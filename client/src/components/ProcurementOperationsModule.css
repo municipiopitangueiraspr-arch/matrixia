@@ -432,3 +432,50 @@
 .proc-late-detail-list article { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:16px; align-items:center; padding:12px 14px; border:1px solid #f0d9d6; border-radius:9px; background:#fffafa; }
 .proc-late-detail-list article > div { display:grid; gap:5px; }.proc-late-detail-list strong { color:#8f4847; font-size:12px; }.proc-late-detail-list small { color:#8c9ba3; font-size:10px; line-height:1.45; }
 @media(max-width:760px){ .proc-late-metrics{grid-template-columns:1fr}.proc-late-detail-list article{grid-template-columns:1fr;gap:8px}.proc-late-report .proc-section-title{align-items:flex-start;flex-direction:column} }
+
+/* Saúde das Atas — workspace operacional do item 5. */
+.proc-health-summary { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
+.proc-health-summary-card { position:relative; display:flex; align-items:flex-start; gap:10px; min-height:94px; padding:15px; overflow:hidden; border:1px solid #dce7ee; border-radius:13px; background:#fff; box-shadow:0 4px 14px rgba(32,79,104,.04); }
+.proc-health-summary-card::before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:currentColor; }
+.proc-health-summary-card > svg { flex:none; margin-top:2px; padding:7px; width:32px; height:32px; border-radius:9px; }
+.proc-health-summary-card > div { display:grid; gap:3px; min-width:0; }
+.proc-health-summary-card strong { color:#244e65; font:800 23px/1 Manrope,sans-serif; }
+.proc-health-summary-card span { color:#587486; font-size:10px; font-weight:800; line-height:1.25; }
+.proc-health-summary-card small { color:#8a9ca7; font-size:9px; line-height:1.3; }
+.proc-health-summary-card--blue { color:#2788ad; background:#f3fbfe; } .proc-health-summary-card--blue > svg { color:#2788ad; background:#dceff7; }
+.proc-health-summary-card--danger { color:#be5b51; background:#fff7f5; } .proc-health-summary-card--danger > svg { color:#be5b51; background:#fbe2df; }
+.proc-health-summary-card--warning { color:#bf8730; background:#fffaf1; } .proc-health-summary-card--warning > svg { color:#b67c20; background:#ffedc9; }
+.proc-health-summary-card--teal { color:#348d91; background:#f2fbfb; } .proc-health-summary-card--teal > svg { color:#348d91; background:#dcf1f0; }
+.proc-health-summary-card--red { color:#a55b75; background:#fff5f8; } .proc-health-summary-card--red > svg { color:#a55b75; background:#f5e1e9; }
+.proc-health-risk-strip { display:flex; gap:7px; margin-bottom:15px; overflow:auto; padding-bottom:2px; }
+.proc-health-risk-strip button { display:inline-flex; align-items:center; gap:7px; flex:none; padding:8px 10px; border:1px solid #dce7ee; border-radius:8px; color:#6d8593; background:#fff; font:700 10px/1 inherit; cursor:pointer; }
+.proc-health-risk-strip button:hover { border-color:#9dc8d9; color:#1b7498; background:#f5fbfd; }
+.proc-health-risk-strip button.is-active { border-color:#78b8cc; color:#146c8c; background:#eaf7fb; box-shadow:0 2px 7px rgba(25,113,146,.08); }
+.proc-health-risk-strip b { display:grid; min-width:18px; height:18px; place-items:center; border-radius:99px; color:#3c778a; background:#e2f1f5; font-size:9px; }
+.proc-health-toolbar { margin-bottom:14px; }
+.proc-health-result-count { margin-left:auto; color:#8498a4; font-size:11px; }
+.proc-health-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(275px,350px); gap:15px; align-items:start; }
+.proc-health-table { min-width:850px; }
+.proc-health-table tbody tr { cursor:pointer; transition:background .15s ease; }
+.proc-health-table tbody tr:hover, .proc-health-table tbody tr.is-selected { background:#f2f9fc; }
+.proc-health-table td { vertical-align:top; }
+.proc-health-progress { width:100px; height:7px; margin:3px 0 5px; overflow:hidden; border-radius:99px; background:#e5eef2; }
+.proc-health-progress span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#3c9dbd,#2b7da2); }
+.proc-health-drilldown { position:sticky; top:18px; border:1px solid #d4e4ec; border-radius:13px; background:#fff; box-shadow:0 7px 20px rgba(29,76,101,.07); overflow:hidden; }
+.proc-health-drilldown-head { display:flex; justify-content:space-between; gap:10px; padding:17px 17px 13px; border-bottom:1px solid #e7eef2; background:#f8fcfd; }
+.proc-health-drilldown-head > div { min-width:0; } .proc-health-drilldown-head span { color:#3d91aa; font-size:9px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.proc-health-drilldown h2 { margin:5px 0 4px; color:#204f64; font:800 19px/1.1 Manrope,sans-serif; }
+.proc-health-drilldown-head p { margin:0; overflow:hidden; color:#78909d; font-size:10px; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+.proc-health-drilldown-status { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 17px 0; } .proc-health-drilldown-status small { color:#8298a3; font-size:10px; text-align:right; }
+.proc-health-drilldown-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:7px; padding:13px 17px; }
+.proc-health-drilldown-stats > div { display:grid; gap:4px; padding:9px; border:1px solid #e2edf1; border-radius:8px; background:#fbfdfe; }
+.proc-health-drilldown-stats span { color:#879aa4; font-size:9px; } .proc-health-drilldown-stats strong { color:#2d6780; font-size:14px; }
+.proc-health-drilldown-section { display:grid; gap:8px; padding:13px 17px; border-top:1px solid #e7eef2; }
+.proc-health-drilldown-section > strong { color:#4b7180; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+.proc-health-drilldown-section > div { display:grid; gap:3px; padding:8px 0; border-top:1px solid #eef3f5; } .proc-health-drilldown-section > div:first-of-type { border-top:0; }
+.proc-health-drilldown-section > div span { display:flex; gap:5px; color:#517582; font-size:10px; line-height:1.35; } .proc-health-drilldown-section > div span b { color:#2d7897; } .proc-health-drilldown-section > div small, .proc-health-drilldown-section > p { margin:0; color:#8498a1; font-size:9px; line-height:1.4; }
+.proc-health-drilldown-section ul { display:grid; gap:7px; margin:0; padding-left:17px; color:#708b96; font-size:10px; line-height:1.45; }
+.proc-health-open-button { width:calc(100% - 34px); margin:0 17px 17px; }
+@media (max-width:1100px) { .proc-health-summary { grid-template-columns:repeat(3,minmax(0,1fr)); } .proc-health-layout { grid-template-columns:1fr; } .proc-health-drilldown { position:static; } }
+@media (max-width:760px) { .proc-health-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; } .proc-health-summary-card { min-height:82px; padding:12px; } .proc-health-summary-card strong { font-size:20px; } .proc-health-result-count { width:100%; margin-left:0; } .proc-health-table { min-width:780px; } }
+@media (max-width:480px) { .proc-health-summary { grid-template-columns:1fr; } .proc-health-summary-card { min-height:70px; } }
