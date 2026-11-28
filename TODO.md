@@ -8,7 +8,7 @@
 - [ ] Cadastro de Ata com listagem, novo cadastro, edição, dados completos, itens, cálculos, importação, validação, revisão, publicação e auditoria no Supabase.
 - [ ] Saúde das Atas com indicadores, vigência, saldos críticos, consumo, divergências, filtros, drill-down, alertas e correções autorizadas.
 - [ ] Gestão de Saldos e Consumo com consulta por ata/item/órgão/período e ajuste/reconciliação via RPC.
-- [ ] Meu Carrinho com itens de várias atas, quantidades, saldos, órgão/unidade, entrega, revisão, remoção, cálculo e finalização transacional.
+- [x] Meu Carrinho com itens de várias atas, quantidades, saldos, órgão/unidade, entrega, revisão, remoção, cálculo e finalização transacional.
 - [x] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.
 - [x] Recebimentos, divergências e pendências como filas de trabalho: recebimento atualiza estado canônico no backend; ocorrências persistem severidade, bloqueio e resolução; a fila permite abrir e resolver pendências por RPC, com auditoria e isolamento municipal.
 - [x] Consumo conciliado por pedido/entrega: lançamentos vinculam pedido, item e entrega; reservas são marcadas como consumidas somente após a conciliação; encerramento exige entrega integral, consumo integral e ausência de pendência bloqueante.

@@ -12,7 +12,7 @@ export async function createAtaWithItems(ata: Record<string, unknown>, itens: Ar
 }
 
 export async function createPedidoDraft(input: { numero: string; ata: Ata; orgaoId: number; unidadeId: string; unidadeLegado?: string | null; localEntrega?: string | null; dataPrevistaEntrega?: string | null; itens: Array<{ itemAtaId: number; quantidade: number; lote?: string }> }) {
-  const created = await callAtaRpc<{ id: number }>("compras_criar_pedido_rascunho", {
+  const created = await callAtaRpc<{ id: number }>("compras_criar_pedido_rascunho_com_itens", {
     p_numero_pedido: input.numero,
     p_ata_id: input.ata.id,
     p_orgao_solicitante_id: input.orgaoId,
@@ -20,13 +20,13 @@ export async function createPedidoDraft(input: { numero: string; ata: Ata; orgao
     p_data_solicitacao: new Date().toISOString().slice(0, 10),
     p_unidade_id: input.unidadeLegado || input.unidadeId,
     p_unidade_organizacional_id: input.unidadeId,
+    p_itens: input.itens.map((item) => ({ item_ata_id: item.itemAtaId, quantidade: item.quantidade, lote_numero: item.lote || null })),
     p_numero_requisicao: null,
-    p_observacoes: "Criado pelo MatrixIA.",
+    p_observacoes: "Criado pelo carrinho do MatrixIA.",
     p_justificativa: null,
     p_local_entrega: input.localEntrega?.trim() || null,
   });
   if (input.dataPrevistaEntrega) await callAtaRpc("compras_atualizar_data_prevista_entrega", { p_pedido_id: created.id, p_data_prevista_entrega: input.dataPrevistaEntrega });
-  await callAtaRpc("compras_substituir_itens_pedido", { p_pedido_id: created.id, p_itens: input.itens.map((item) => ({ item_ata_id: item.itemAtaId, quantidade: item.quantidade, lote_numero: item.lote || null })) });
   return created;
 }
 
