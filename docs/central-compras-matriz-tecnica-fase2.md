@@ -1,4 +1,4 @@
-# MatrixIA — Matriz técnica da Fase 2 (Solicitação → Aprovação)
+# MatrixIA — Matriz técnica da Fase 2 (Solicitação → Aprovação → Execução)
 
 Escopo: incremento transacional de rascunho, itens, envio e aprovação. Projeto Supabase de homologação `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`). A migration desta etapa é `20261128223259_compras_fluxo_solicitacao_aprovacao.sql`.
 
@@ -7,12 +7,13 @@ Escopo: incremento transacional de rascunho, itens, envio e aprovação. Projeto
 | `pedidos` | Tabela | Manter | Preservar `estado_fluxo`, `versao`, RBAC, tenant e triggers canônicos; aprovação continua atualizando o campo legado sob sincronização canônica. | Sem alteração estrutural; RPC substituída |
 | `itens_pedido` | Tabela | Manter | Continuar usando validação de item/ata e auditoria existentes; não reservar ao inserir/editar itens antes da aprovação. | Remover `trg_reservar_item_pedido`; nova RPC atômica |
 | `pedidos_reservas` | Tabela | Manter | Inserção/atualização exclusivamente no backend; aprovação cria reserva ativa; devolução/reprovação/cancelamento liberam. Grants/RLS de tabela não são ampliados. | Substituição de RPCs/triggers |
-| `consumos` | Tabela | Manter; investigar vínculo | A aprovação deixa de escrever consumo. A tabela não tem FK para pedido/entrega; o registro de consumo referenciado é etapa posterior. Não há backfill. | Nenhuma mudança nesta etapa |
-| `pedidos_entregas` e `pedidos_entregas_itens` | Tabelas | Manter; alterar em fase seguinte | O RPC atual de recebimento permanece sem mudança e não atualiza o estado canônico/consumo. O encerramento é bloqueado enquanto houver reserva ativa para não fechar uma execução sem conciliação. | Guard de encerramento nesta migration; recebimento pendente |
+| `consumos` | Tabela | Manter; vincular na conciliação | A aprovação continua sem escrever consumo. A conciliação passa a gravar `pedido_id`, `item_pedido_id`, `entrega_id` e `entrega_item_id`, preservando consumos legados sem vínculo. | `20261128235900_compras_conciliacao_consumo_encerramento.sql` |
+| `pedidos_entregas` e `pedidos_entregas_itens` | Tabelas | Manter; referenciar | A conciliação valida a quantidade entregue por item e referencia o item de entrega usado como evidência do consumo. | `20261128235000_compras_recebimentos_divergencias_pendencias.sql` + `20261128235900_compras_conciliacao_consumo_encerramento.sql` |
 | `compras_criar_pedido_rascunho` + `compras_substituir_itens_pedido` | RPCs | Manter e orquestrar | Nova wrapper transacional chama as RPCs seguras existentes; se validação/gravação de item falhar, todo o comando reverte. Mantêm-se permissões granulares e eventos existentes. | `compras_criar_pedido_rascunho_com_itens` |
 | `compras_aprovar_pedido` | RPC | Alterar | Trava saldo por item da ata, agrega linhas repetidas para validar concorrência, cria/atualiza reservas ativas, registra evento e muda estado; não cria consumo nem reduz saldo. | Substituída |
 | `app_private.liberar_reserva_pedido` | Trigger function | Alterar | Aprovação mantém reserva; devolução/reprovação/cancelamento liberam; encerramento só consome reserva após etapa de conciliação. | Substituída |
-| `compras_encerrar_pedido` | RPC | Alterar | Mantém validações existentes de perfil, escopo e entrega integral; bloqueia encerramento se ainda existir reserva ativa. | Substituída |
+| `compras_encerrar_pedido` | RPC | Alterar | Exige entrega integral, consumo conciliado por item, ausência de pendência bloqueante e ausência de reserva ativa antes de mudar o pedido para `ENCERRADO`. | Substituída em `20261128235900_compras_conciliacao_consumo_encerramento.sql` |
+| `compras_conciliar_consumo_pedido` | RPC | Criar | Recebe lançamentos por item, valida entrega e saldo solicitado, insere consumo vinculado à entrega, marca reservas totalmente conciliadas como `CONSUMIDA` e registra evento auditável. | `20261128235900_compras_conciliacao_consumo_encerramento.sql` |
 | Histórico de migrations | Controle de versão | Investigar | A migration canônica está registrada no Supabase remoto como `20261128213746`, mas seu arquivo não está no clone; o repositório também não contém várias migrations remotas mais antigas. Não reescrever histórico nesta etapa. | Pendência transversal |
 
 ## Integridade e autorização
@@ -21,4 +22,4 @@ A migration não atualiza linhas existentes, não insere reservas, não cria con
 
 ## Limites e sequência
 
-Não houve execução de aprovação real nem teste autenticado de RLS/concorrência por sessão de usuário. A validação automatizada desta entrega cobre TypeScript, testes do projeto e build estático; a equipe deve rodar o roteiro de homologação em pedido de teste acordado. O próximo incremento precisa ligar recebimento aos estados `PARCIALMENTE_RECEBIDO`/`RECEBIDO`, modelar divergências/pendências e relacionar consumo a pedido/entrega antes de liberar encerramento de novos pedidos.
+Não houve execução de aprovação, recebimento ou conciliação real em registro de produção, nem teste autenticado de RLS/concorrência por sessão de usuário. A validação automatizada cobre TypeScript, testes do projeto e build estático; a equipe deve rodar o roteiro de homologação em pedido de teste acordado. Consumos legados permanecem válidos e sem backfill; somente o novo fluxo de conciliação cria referências de pedido/entrega.

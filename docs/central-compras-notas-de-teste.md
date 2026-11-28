@@ -8,7 +8,7 @@ O rascunho e seus itens agora são gravados em uma única chamada `compras_criar
 
 A RPC `compras_aprovar_pedido` revalida acesso, ação granular, estado, saldo disponível e concorrência; cria ou atualiza uma reserva ativa por item e registra o evento. A aprovação não insere consumo nem reduz o saldo de `itens_ata`. Devolução, reprovação e cancelamento liberam reservas ativas. Ajustes de itens durante a análise não criam reserva fora da RPC de aprovação.
 
-O encerramento fica bloqueado enquanto houver reserva ativa, pois a conciliação de consumo e sua relação formal com pedido/entrega ainda pertencem à próxima etapa. A RPC de recebimento existente permanece sem mudanças neste incremento: ela registra entrega/itens/evento, mas ainda não atualiza `estado_fluxo` nem registra consumo. Portanto, esta publicação conclui Solicitação → Aprovação e não afirma que recebimento/encerramento estejam completos.
+O encerramento exige agora entrega integral, consumo conciliado por item, ausência de pendência bloqueante e nenhuma reserva ativa. A nova RPC de conciliação registra consumo com `pedido_id`, `item_pedido_id`, `entrega_id` e `entrega_item_id`; consumos legados continuam sem backfill. A tela de pedidos oferece a conciliação após o recebimento e a operação permanece autoritativa no Supabase.
 
 ## Cautelas de homologação
 
@@ -24,7 +24,8 @@ O diretório local de migrations não contém a migration canônica já registra
 2. Enviar o pedido para aprovação e confirmar o estado `ENVIADO_PARA_ANALISE` e os eventos da trilha.
 3. Aprovar somente o pedido de teste autorizado; confirmar estado `APROVADO`, reserva ativa por item e evento `SALDO_RESERVADO`. O saldo de quantidade/valor da ata e a tabela `consumos` devem permanecer sem baixa causada pela aprovação.
 4. Exercitar rejeição/devolução/cancelamento apenas no registro de teste e confirmar a liberação da reserva nos casos permitidos.
-5. Verificar que o botão de encerramento fica bloqueado enquanto a reserva estiver ativa. Recebimento canônico, consumo vinculado e encerramento após conciliação serão testados na próxima etapa.
+5. Registrar entrega integral e confirmar o estado `RECEBIDO`; conciliar o consumo por item e verificar que a reserva passa a `CONSUMIDA` e que surge o evento `CONSUMO_CONCILIADO` com referências de pedido/entrega.
+6. Tentar encerrar antes da conciliação e confirmar a recusa; depois conciliar todos os itens e confirmar `ENCERRADO`. Manter uma pendência bloqueante aberta deve continuar impedindo o encerramento.
 
 ## Evidência esperada para revisão pelo banco
 
@@ -32,4 +33,4 @@ Para o pedido de teste, consultar `pedidos.estado_fluxo`, `itens_pedido`, `pedid
 
 ## Próximo incremento
 
-Implementar recebimento com estados canônicos, divergências/pendências e consumo referenciado a pedido/entrega; então permitir encerramento após consumo conciliado. Depois, produzir snapshot de execução consistente e reconciliar a árvore de migrations remotas com a fonte versionada.
+Produzir snapshot de execução consistente e reconciliar a árvore de migrations remotas com a fonte versionada.
