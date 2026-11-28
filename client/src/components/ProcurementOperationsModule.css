@@ -346,3 +346,58 @@
 @media (max-width: 760px) {
   .proc-operations-shell { padding-top: 68px; }
 }
+
+/* Dashboard inicial: indicadores, gráficos, alertas e atalhos operacionais. */
+.proc-overview-kicker { display: block; margin-bottom: 6px; color: #19789f; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.proc-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 18px; }
+.proc-kpi-card { display: grid; min-height: 154px; gap: 7px; padding: 18px 19px 16px; border: 1px solid #dce7ee; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(32,79,104,.035); }
+.proc-kpi-card > span { display: flex; align-items: center; gap: 7px; color: #71899a; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.proc-kpi-card > span svg { color: #16739a; }
+.proc-kpi-card > strong { color: #16739a; font-family: Manrope, sans-serif; font-size: 30px; line-height: 1; }
+.proc-kpi-card > small { color: #849aa7; font-size: 11px; }
+.proc-kpi-card > button { display: inline-flex; align-items: center; gap: 5px; justify-self: start; margin-top: auto; border: 0; padding: 0; color: #19789f; background: transparent; font-size: 11px; font-weight: 800; }
+.proc-kpi-card > button:hover { color: #0d5e83; }
+.proc-kpi-card--warning { border-color: #f0d49f; background: linear-gradient(145deg, #fffdf8, #fff8e9); }
+.proc-kpi-card--warning > span, .proc-kpi-card--warning > strong { color: #a46b13; }
+.proc-kpi-card--warning > span svg { color: #d18a19; }
+.proc-overview-chart-grid { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(0, 1.5fr); gap: 18px; margin-bottom: 20px; }
+.proc-overview-chart { min-height: 270px; padding: 20px; border: 1px solid #dce7ee; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(32,79,104,.035); }
+.proc-chart-head, .proc-section-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.proc-chart-head > div, .proc-section-title > div { display: grid; gap: 4px; }
+.proc-chart-head span, .proc-section-title span { color: #7d95a3; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+.proc-chart-head strong, .proc-section-title strong { color: #31566a; font-family: Manrope, sans-serif; font-size: 16px; }
+.proc-chart-head > b { color: #247c72; font-size: 11px; }
+.proc-chart-link { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 0; color: #19789f; background: transparent; font-size: 11px; font-weight: 800; }
+.proc-donut-wrap { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 200px; }
+.proc-donut { display: grid; place-items: center; width: 146px; height: 146px; flex: 0 0 auto; border-radius: 50%; background: conic-gradient(#36a59a var(--proc-rate), #e8f0f2 0); transform: rotate(-90deg); }
+.proc-donut::after { content: ''; position: absolute; width: 108px; height: 108px; border-radius: 50%; background: #fff; }
+.proc-donut > div { position: relative; z-index: 1; display: grid; gap: 3px; place-items: center; transform: rotate(90deg); }
+.proc-donut strong { color: #247c72; font-family: Manrope, sans-serif; font-size: 25px; }
+.proc-donut span { color: #849aa7; font-size: 9px; }
+.proc-chart-legend { display: grid; gap: 12px; min-width: 145px; }
+.proc-chart-legend span { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 6px; color: #68818f; font-size: 10px; }
+.proc-chart-legend b { color: #315d72; font-size: 11px; }
+.proc-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.proc-legend-dot--balance { background: #36a59a; }.proc-legend-dot--consumed { background: #dce8ec; }
+.proc-chart-legend small, .proc-chart-note { color: #9aabb4; font-size: 9px; line-height: 1.4; }
+.proc-bar-chart { display: grid; gap: 13px; margin-top: 24px; }
+.proc-bar-row { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 10px; }
+.proc-bar-row > span { overflow: hidden; color: #66818f; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.proc-bar-row > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.proc-bar-row > div::before { content: ''; position: absolute; }
+.proc-bar-row > div { position: relative; height: 11px; border-radius: 99px; background: #edf3f5; }
+.proc-bar-row i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #197ca2, #5db9c2); }
+.proc-bar-row b { position: absolute; right: -38px; color: #4e7282; font-size: 9px; font-weight: 800; }
+.proc-chart-note { display: block; margin-top: 20px; }
+.proc-chart-empty { padding: 30px 0; color: #8ca0ab; font-size: 11px; text-align: center; }
+.proc-overview-alerts, .proc-overview-shortcuts { margin-bottom: 20px; padding: 20px; border: 1px solid #dce7ee; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px rgba(32,79,104,.035); }
+.proc-alert-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.proc-expiry-card { display: flex; align-items: center; gap: 11px; min-height: 75px; padding: 13px 14px; border: 1px solid; border-radius: 10px; }
+.proc-expiry-card--danger { border-color: #efc6c4; background: #fff5f4; color: #a74643; }.proc-expiry-card--warning { border-color: #efd59f; background: #fffaf0; color: #a36b14; }
+.proc-expiry-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; }.proc-expiry-card--danger .proc-expiry-icon { background: #f8dedd; }.proc-expiry-card--warning .proc-expiry-icon { background: #f8e7bd; }
+.proc-expiry-card > div:nth-child(2) { display: grid; gap: 4px; min-width: 0; }.proc-expiry-card strong { font-size: 12px; }.proc-expiry-card span { color: #8b8c83; font-size: 10px; }.proc-expiry-card button { display: grid; place-items: center; margin-left: auto; border: 0; color: inherit; background: transparent; }
+.proc-expiry-list { display: grid; gap: 1px; margin-top: 14px; border-top: 1px solid #edf2f5; }.proc-expiry-list button { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 12px; padding: 11px 4px; border: 0; border-bottom: 1px solid #edf2f5; color: #66818f; background: transparent; text-align: left; }.proc-expiry-list button:hover { background: #fafcfd; }.proc-expiry-list strong { color: #315d72; font-size: 11px; }.proc-expiry-list span { overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }.proc-expiry-date { font-size: 10px; font-weight: 800; }.proc-expiry-date--danger { color: #b14c49; }.proc-expiry-date--warning { color: #ad7417; }
+.proc-shortcut-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 17px; }.proc-shortcut-grid button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 11px; border: 1px solid #dce7ee; border-radius: 10px; color: #5f7a89; background: #fbfdfe; text-align: left; }.proc-shortcut-grid button:hover { border-color: #9fc9dc; background: #f2f9fc; }.proc-shortcut-grid button > span:nth-child(2) { display: grid; gap: 4px; flex: 1; }.proc-shortcut-grid strong { color: #315d72; font-size: 11px; }.proc-shortcut-grid small { color: #8ca0ab; font-size: 9px; }.proc-shortcut-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 9px; color: #16739a; background: #eaf7fc; }
+@media (max-width: 1100px) { .proc-kpi-grid { grid-template-columns: repeat(2, 1fr); } .proc-overview-chart-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .proc-kpi-grid, .proc-alert-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .proc-kpi-card { min-height: 143px; padding: 14px; }.proc-kpi-card > strong { font-size: 25px; }.proc-donut-wrap { gap: 13px; }.proc-donut { width: 118px; height: 118px; }.proc-donut::after { width: 86px; height: 86px; }.proc-shortcut-grid { grid-template-columns: 1fr 1fr; }.proc-expiry-list button { grid-template-columns: 90px 1fr; }.proc-expiry-list b { display: none; } }
+@media (max-width: 460px) { .proc-kpi-grid, .proc-alert-grid, .proc-shortcut-grid { grid-template-columns: 1fr; }.proc-overview-chart, .proc-overview-alerts, .proc-overview-shortcuts { padding: 16px; }.proc-donut-wrap { align-items: flex-start; flex-direction: column; }.proc-donut { align-self: center; }.proc-chart-legend { width: 100%; }.proc-section-title { align-items: flex-start; flex-direction: column; } }
