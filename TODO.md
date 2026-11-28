@@ -9,11 +9,11 @@
 - [ ] Saúde das Atas com indicadores, vigência, saldos críticos, consumo, divergências, filtros, drill-down, alertas e correções autorizadas.
 - [ ] Gestão de Saldos e Consumo com consulta por ata/item/órgão/período e ajuste/reconciliação via RPC.
 - [ ] Meu Carrinho com itens de várias atas, quantidades, saldos, órgão/unidade, entrega, revisão, remoção, cálculo e finalização transacional.
-- [ ] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.
+- [x] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.
 - [x] Recebimentos, divergências e pendências como filas de trabalho: recebimento atualiza estado canônico no backend; ocorrências persistem severidade, bloqueio e resolução; a fila permite abrir e resolver pendências por RPC, com auditoria e isolamento municipal.
 - [x] Consumo conciliado por pedido/entrega: lançamentos vinculam pedido, item e entrega; reservas são marcadas como consumidas somente após a conciliação; encerramento exige entrega integral, consumo integral e ausência de pendência bloqueante.
 - [ ] Relatórios com índice/favoritos, vencimentos, execução, projeção, saldos, consumos, riscos, pedidos, aprovações, fornecedores, aditivos, histórico, divergências, auditoria e exportação CSV/PDF.
 - [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
 - [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.
-- [ ] `pnpm check`, `pnpm build`, `pnpm build:static`, testes e `git diff --check` aprovados.
+- [x] `pnpm check`, `pnpm build`, `pnpm build:static`, testes e `git diff --check` aprovados para os fluxos publicados até o item 4.
 - [ ] Validação publicada de cada tela e fluxo antes de commit/push final.
