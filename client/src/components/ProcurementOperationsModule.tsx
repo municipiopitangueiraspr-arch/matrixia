@@ -11,13 +11,14 @@ import { ProcurementBalancesPage } from "./procurement/ProcurementBalancesPage";
 import { ProcurementCartPage } from "./procurement/ProcurementCartPage";
 import { ProcurementAdditivesPage, ProcurementFaqPage } from "./procurement/ProcurementComplementaryPages";
 import { ProcurementHealthPage } from "./procurement/ProcurementHealthPage";
+import { ProcurementIssuesPage } from "./procurement/ProcurementIssuesPage";
 import { ProcurementOrdersPage } from "./procurement/ProcurementOrdersPage";
 import { ProcurementRegistrationPage } from "./procurement/ProcurementRegistrationPage";
 import { ProcurementReportsPage } from "./procurement/ProcurementReportsPage";
 import { pedidoEstado } from "@/lib/procurementStates";
 import "./ProcurementOperationsModule.css";
 
-export type ProcurementOperationsScreen = "inicio" | "consulta" | "cadastro" | "saude" | "saldos" | "carrinho" | "solicitacoes" | "aprovacoes" | "recebimentos" | "pedidos" | "relatorios" | "aditivos" | "faq";
+export type ProcurementOperationsScreen = "inicio" | "consulta" | "cadastro" | "saude" | "saldos" | "carrinho" | "solicitacoes" | "aprovacoes" | "recebimentos" | "pendencias" | "pedidos" | "relatorios" | "aditivos" | "faq";
 type Screen = ProcurementOperationsScreen;
 type Props = { user: User; onBack: () => void; onLogout: () => void; initialScreen?: Screen };
 const nav: Array<{ id: Screen; label: string; description: string; icon: typeof LayoutDashboard }> = [
@@ -30,6 +31,7 @@ const nav: Array<{ id: Screen; label: string; description: string; icon: typeof 
   { id: "solicitacoes", label: "Solicitações", description: "Pedidos e correções", icon: FilePlus2 },
   { id: "aprovacoes", label: "Aprovações", description: "Decisões pendentes", icon: ClipboardList },
   { id: "recebimentos", label: "Recebimentos", description: "Entregas e conferência", icon: Truck },
+  { id: "pendencias", label: "Pendências", description: "Divergências e resoluções", icon: AlertTriangle },
   { id: "pedidos", label: "Todos os pedidos", description: "Visão completa do fluxo", icon: PackageCheck },
   { id: "relatorios", label: "Relatórios", description: "Índices e exportação", icon: BarChart3 },
   { id: "aditivos", label: "Aditivos", description: "Alterações contratuais", icon: SlidersHorizontal },
@@ -57,7 +59,8 @@ export function ProcurementOperationsModule({ user, onBack, onLogout, initialScr
             : screen === "carrinho" ? <ProcurementCartPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
               : screen === "solicitacoes" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="requests" />
                 : screen === "aprovacoes" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="approvals" />
-                  : screen === "recebimentos" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="receipts" />
+                    : screen === "recebimentos" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="receipts" />
+                    : screen === "pendencias" ? <ProcurementIssuesPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
                     : screen === "pedidos" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
                       : screen === "relatorios" ? <ProcurementReportsPage data={data} />
                         : screen === "aditivos" ? <ProcurementAdditivesPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
