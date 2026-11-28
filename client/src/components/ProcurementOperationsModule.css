@@ -342,6 +342,7 @@
 
 /* O módulo usa exatamente o cabeçalho fixo dos demais módulos MatrixIA. */
 .proc-operations-shell { padding-top: 76px; }
+.proc-operations-shell > .app-header { border-bottom-color: transparent; box-shadow: 0 4px 22px rgba(25,70,100,.025); }
 @media (max-width: 760px) {
   .proc-operations-shell { padding-top: 68px; }
 }
