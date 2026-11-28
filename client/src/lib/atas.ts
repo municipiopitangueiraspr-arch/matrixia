@@ -4,7 +4,7 @@ export type Ata = { id: number; municipio_id: string; numero_ata: string; proces
 export type Fornecedor = { id: number; razao_social: string; nome_fantasia: string | null; cnpj: string };
 export type Orgao = { id: number; nome: string; sigla: string | null };
 export type ItemAta = { id: number; ata_id: number; item_numero: string; descricao: string; unidade_medida: string; quantidade_contratada: number; valor_unitario: number; valor_total: number; saldo_quantidade: number; saldo_valor: number; situacao: string | null };
-export type Pedido = { id: number; numero_pedido: string | null; ata_id: number; status: string | null; status_aprovacao: string | null; valor_total: number | null; data_solicitacao: string | null; orgao_solicitante_id: number | null; unidade_organizacional_id: string | null; unidade_id: string | null; created_at: string };
+export type Pedido = { id: number; numero_pedido: string | null; ata_id: number; fornecedor_id: number | null; status: string | null; status_aprovacao: string | null; valor_total: number | null; data_solicitacao: string | null; data_prevista_entrega: string | null; orgao_solicitante_id: number | null; unidade_organizacional_id: string | null; unidade_id: string | null; created_at: string };
 export type ItemPedido = { id: number; pedido_id: number; item_ata_id: number; quantidade_solicitada: number; valor_total: number; valor_unitario: number };
 export type AtaOrgao = { id: number; ata_id: number; orgao_id: number; ativo: boolean; observacoes: string | null };
 export type AtaHistorico = { id: number; ata_id: number; campo_alterado: string; valor_antigo: string | null; valor_novo: string | null; created_at: string; usuario_id: number | null };
@@ -27,7 +27,7 @@ export async function loadAtasWorkspace(): Promise<AtasWorkspaceData> {
     supabase.from("fornecedores").select("id,razao_social,nome_fantasia,cnpj").order("razao_social", { ascending: true }).limit(500),
     supabase.from("orgaos").select("id,nome,sigla").order("nome", { ascending: true }).limit(200),
     supabase.from("itens_ata").select("id,ata_id,item_numero,descricao,unidade_medida,quantidade_contratada,valor_unitario,valor_total,saldo_quantidade,saldo_valor,situacao").order("item_numero", { ascending: true }).limit(2000),
-    supabase.from("pedidos").select("id,numero_pedido,ata_id,status,status_aprovacao,valor_total,data_solicitacao,orgao_solicitante_id,unidade_organizacional_id,unidade_id,created_at").order("created_at", { ascending: false }).limit(500),
+    supabase.from("pedidos").select("id,numero_pedido,ata_id,fornecedor_id,status,status_aprovacao,valor_total,data_solicitacao,data_prevista_entrega,orgao_solicitante_id,unidade_organizacional_id,unidade_id,created_at").order("created_at", { ascending: false }).limit(500),
     supabase.from("itens_pedido").select("id,pedido_id,item_ata_id,quantidade_solicitada,valor_unitario,valor_total").limit(1500),
     supabase.from("atas_orgaos_consumidores").select("id,ata_id,orgao_id,ativo,observacoes").limit(500),
     supabase.from("atas_historico").select("id,ata_id,campo_alterado,valor_antigo,valor_novo,created_at,usuario_id").order("created_at", { ascending: false }).limit(1500),
