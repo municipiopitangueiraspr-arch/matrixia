@@ -30,6 +30,23 @@ export async function createPedidoDraft(input: { numero: string; ata: Ata; orgao
   return created;
 }
 
+export async function finalizeCart(groups: Array<{ numero: string; ata: Ata; orgaoId: number; unidadeId: string; unidadeLegado?: string | null; localEntrega?: string | null; dataPrevistaEntrega?: string | null; itens: Array<{ itemAtaId: number; quantidade: number; lote?: string }> }>) {
+  return callAtaRpc<{ ok: boolean; pedidos: Array<{ id: number }>; pedidos_criados: number; transacional: true }>("compras_finalizar_carrinho", {
+    p_pedidos: groups.map((group) => ({
+      numero_pedido: group.numero,
+      ata_id: group.ata.id,
+      orgao_solicitante_id: group.orgaoId,
+      fornecedor_id: group.ata.fornecedor_id,
+      data_solicitacao: new Date().toISOString().slice(0, 10),
+      unidade_id: group.unidadeLegado || group.unidadeId,
+      unidade_organizacional_id: group.unidadeId,
+      itens: group.itens.map((item) => ({ item_ata_id: item.itemAtaId, quantidade: item.quantidade, lote_numero: item.lote || null })),
+      local_entrega: group.localEntrega?.trim() || null,
+      data_prevista_entrega: group.dataPrevistaEntrega || null,
+    })),
+  });
+}
+
 export function itemExecution(item: ItemAta, data: AtasWorkspaceData) {
   const consumed = data.consumos.filter((row) => row.item_ata_id === item.id).reduce((sum, row) => sum + Number(row.quantidade || 0), 0);
   const reserved = data.reservas.filter((row) => row.item_ata_id === item.id && ["ATIVA", "RESERVADA"].includes(row.status)).reduce((sum, row) => sum + Number(row.quantidade || 0), 0);

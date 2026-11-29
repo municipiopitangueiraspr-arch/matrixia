@@ -17,7 +17,7 @@ Projeto Supabase ativo: `qgkjnzcqjhhqdgxmvtew` (Inteligência Municipal), status
 Campos críticos confirmados: `atas.municipio_id` é obrigatório; `atas.numero_ata` é obrigatório; itens exigem ata, número, descrição, unidade, quantidade contratada, valor unitário, valor total, saldo de quantidade, saldo de valor e município; pedidos exigem município, usuário, ata, órgão, fornecedor, data, unidade e unidade organizacional; consumos exigem órgão, unidade, unidade organizacional e município.
 
 ## RPCs públicas confirmadas
-- Pedido/carrinho: `compras_criar_pedido_rascunho`, `compras_substituir_itens_pedido`.
+- Pedido/carrinho: `compras_criar_pedido_rascunho`, `compras_substituir_itens_pedido`, `compras_finalizar_carrinho`.
 - Aprovação: `compras_enviar_pedido_aprovacao`, `compras_aprovar_pedido`, `compras_rejeitar_pedido`, `compras_devolver_pedido`, `compras_responder_devolucao`, `compras_cancelar_pedido`.
 - Operação: `compras_registrar_entrega`, `compras_encerrar_pedido`, `compras_registrar_ocorrencia`, `compras_solicitar_estorno`, `compras_aprovar_estorno`.
 - Ata/importação: `compras_gerar_ata`, `compras_criar_rascunho_ata_importacao`, `compras_salvar_rascunho_ata_importacao`, `compras_analisar_publicacao_ata_importacao`, `compras_publicar_ata_importacao`, `compras_registrar_documento`.

@@ -2,9 +2,9 @@ import { AlertTriangle, ClipboardList, Minus, Plus, ShoppingCart, Trash2, CheckC
 import { useMemo, useState } from "react";
 import type { Ata, AtasWorkspaceData, ItemAta } from "@/lib/atas";
 import { formatMoney, formatNumber } from "@/lib/atas";
-import { createPedidoDraft } from "@/lib/atasOperations";
+import { finalizeCart } from "@/lib/atasOperations";
 
-type CartRow = { itemId: number; quantidade: number; local: string };
+type CartRow = { itemId: number; quantidade: number };
 type Props = { data: AtasWorkspaceData; busy: boolean; onRefresh: () => void; onFeedback: (message: string, error?: boolean) => void };
 type ResolvedRow = { row: CartRow; item: ItemAta; ata: Ata };
 
@@ -40,7 +40,7 @@ export function ProcurementCartPage({ data, busy, onRefresh, onFeedback }: Props
     if (!item) return onFeedback("Selecione um item válido.", true);
     if (Number(item.saldo_quantidade || 0) <= 0) return onFeedback("Esse item não possui saldo disponível.", true);
     if (rows.some((row) => row.itemId === item.id)) return onFeedback("Esse item já está no carrinho.", true);
-    setRows((current) => [...current, { itemId: item.id, quantidade: 1, local }]);
+    setRows((current) => [...current, { itemId: item.id, quantidade: 1 }]);
     setItemId("");
   };
   const openReview = () => {
@@ -54,19 +54,17 @@ export function ProcurementCartPage({ data, busy, onRefresh, onFeedback }: Props
     if (invalidRows.length) return onFeedback("Há quantidade maior que o saldo disponível ou inválida.", true);
     if (!grouped.length) return onFeedback("Nenhum item válido foi localizado.", true);
     try {
-      for (const [index, group] of grouped.entries()) {
-        await createPedidoDraft({
-          numero: grouped.length > 1 ? `${number.trim()}-${index + 1}` : number.trim(),
-          ata: group.ata,
-          orgaoId: Number(orgaoId),
-          unidadeId: unitId,
-          unidadeLegado: unit?.legacy_unidade_id,
-          localEntrega: local,
-          dataPrevistaEntrega: dataPrevistaEntrega || null,
-          itens: group.entries.map(({ row }) => ({ itemAtaId: row.itemId, quantidade: row.quantidade, lote: row.local || local })),
-        });
-      }
-      onFeedback(`${grouped.length} pedido(s) criado(s) em rascunho. Nenhuma reserva foi criada antes da aprovação.`);
+      const result = await finalizeCart(grouped.map((group, index) => ({
+        numero: grouped.length > 1 ? `${number.trim()}-${index + 1}` : number.trim(),
+        ata: group.ata,
+        orgaoId: Number(orgaoId),
+        unidadeId: unitId,
+        unidadeLegado: unit?.legacy_unidade_id,
+        localEntrega: local,
+        dataPrevistaEntrega: dataPrevistaEntrega || null,
+        itens: group.entries.map(({ row }) => ({ itemAtaId: row.itemId, quantidade: row.quantidade })),
+      })));
+      onFeedback(`${result.pedidos_criados} pedido(s) criado(s) em rascunho por uma única transação. Nenhuma reserva foi criada antes da aprovação.`);
       setRows([]); setReviewOpen(false); onRefresh();
     } catch (error) {
       onFeedback(error instanceof Error ? error.message : "A finalização foi recusada pelo Supabase. Nenhum pedido parcial deve ser considerado válido; atualize a tela para conferir o snapshot autorizado.", true);
