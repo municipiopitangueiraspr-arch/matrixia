@@ -21,6 +21,7 @@
 - [x] Item 13 — primeira tranche implementada: `20261129193000_compras_item13_importacoes_rls.sql` restringiu as policies de `compras_atas_importacoes` a `authenticated`, preservando escopo municipal e papéis autorizados.
 - [x] Item 13 — tranche de auditoria/documentos implementada: `20261129203000_compras_item13_auditoria_documentos.sql` escolheu `auditoria_eventos` como trilha canônica, adicionou auditoria a `compras_documentos_modulo`, tornou as trilhas append-only para DML direto e endureceu MIME, path, tamanho e vínculo municipal da RPC `compras_registrar_documento`; históricos e tabelas foram preservados.
 - [x] Item 13 — ACL da staging endurecida em `20261129231903_compras_item13_importacoes_acl.sql`: revogados privilégios diretos de `anon` e de escrita/truncamento de `authenticated`; mantido somente `SELECT` autenticado sob RLS municipal, com mutações via RPC.
+- [ ] Item 13 — reconciliação forward preparada em `20261129234500_compras_item13_auditoria_unificada_reconcile.sql` para reproduzir no histórico versionado os triggers canônicos observados remotamente; não é cópia do SQL remoto ausente e ainda precisa de revisão e decisão/aplicação controlada.
 - [ ] Item 13 — revisar estruturas classificadas como `Alterar`/`Investigar`, fechar contrato final de estados, auditoria, documentos e pendências e somente então criar migrations, constraints, índices, RLS e RPCs.
 - [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
 - [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.

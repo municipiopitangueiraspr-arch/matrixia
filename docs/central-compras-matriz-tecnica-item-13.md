@@ -174,6 +174,10 @@ Foi aplicada a migration `20261129203000_compras_item13_auditoria_documentos.sql
 
 Foi aplicada `20261129231903_compras_item13_importacoes_acl.sql`: `anon` perdeu todos os privilégios sobre `compras_atas_importacoes`; `authenticated` conserva apenas `SELECT` sob RLS municipal; a policy de escrita direta foi removida. As quatro RPCs de importação continuam executáveis por `authenticated`, não por `anon`. A migration inclui assertions para esses privilégios e contratos. Nenhum registro foi alterado.
 
+O histórico remoto também registra `20261129233154_compras_item13_auditoria_unificada`, cujo SQL original não foi encontrado no `main`, em branches ou no histórico Git disponível. O anexo posterior demonstrou que seis tabelas não vazias (`compras_classificacoes`, `compras_contratos`, `compras_modelos_artefato`, `compras_modelos_artefato_versoes`, `compras_processos_itens` e `compras_processos`) produziram um evento em `auditoria_eventos` e nenhum em `compras_eventos_auditoria`; as outras tabelas consultadas estavam vazias e não foram testadas por DML. O bloco de teste terminou com `RAISE EXCEPTION`, portanto sua execução como uma única instrução PL/pgSQL reverte as atualizações de teste.
+
+Foi preparada no repositório a migration forward `20261129234500_compras_item13_auditoria_unificada_reconcile.sql`, que declara explicitamente não ser uma cópia da migration ausente e codifica o estado observado para as 22 tabelas do teste anexado. Ela ainda não foi aplicada; antes de qualquer aplicação, revisar o diff e comparar os catálogos do destino. Não há backfill nem alteração de dados prevista.
+
 ## 12. Evidências da inspeção
 
 - Projeto remoto: `qgkjnzcqjhhqdgxmvtew`, status `ACTIVE_HEALTHY`.
@@ -182,3 +186,4 @@ Foi aplicada `20261129231903_compras_item13_importacoes_acl.sql`: `anon` perdeu 
 - Funções relevantes confirmadas: criação/envio/aprovação/rejeição/devolução/cancelamento de pedidos, registro de entrega, conciliação, encerramento, saldos, consumo, importação/publicação, aditivos, relatórios e notificações.
 - O frontend ainda referencia diretamente `atas_historico`, `pedidos_reservas`, `pedidos_entregas`, `pedidos_entregas_itens`, `pedidos_ocorrencias`, `consumos`, `compras_documentos_modulo`, `compras_atas_importacoes` e `compras_atas_aditivos`; essas referências impedem uma exclusão imediata.
 - Validações desta etapa: migration `20261129203000_compras_item13_auditoria_documentos` e migration `20261129231903_compras_item13_importacoes_acl` aplicadas. Triggers documentais/append-only, privilégios efetivos da tabela, policy de leitura e EXECUTE das quatro RPCs verificados remotamente. Ainda faltam testes autenticados de isolamento por município/papel, upload/URL assinada, idempotência e consolidação do par documentos/versões.
+- A migration forward de reconciliação `20261129234500_compras_item13_auditoria_unificada_reconcile.sql` é somente código versionado preparado: não foi executada no Supabase; o conteúdo exato da versão remota `20261129233154` continua desconhecido. O teste anexado demonstrou a emissão canônica em seis tabelas com registros; as tabelas vazias não foram funcionalmente testadas.
