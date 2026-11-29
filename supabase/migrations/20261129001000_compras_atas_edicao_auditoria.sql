@@ -108,7 +108,7 @@ begin
        where id = v_item_id and ata_id = p_ata_id and municipio_id = v_municipio
        for update;
       if v_item.id is null then
-        raise exception 'Item % não pertence à ata corrente' using errcode = '22023', detail = v_item_id::text;
+        raise exception using message = concat('Item não pertence à ata corrente: ', v_item_id), errcode = '22023';
       end if;
       select coalesce(sum(c.quantidade), 0) into v_consumido
         from public.consumos c where c.item_ata_id = v_item.id;
@@ -116,7 +116,7 @@ begin
         from public.pedidos_reservas r
        where r.item_ata_id = v_item.id and r.status in ('ATIVA', 'RESERVADA');
       if v_quantidade < v_consumido + v_reservado then
-        raise exception 'A quantidade do item % não pode ficar abaixo do consumido/reservado (%)', v_item.item_numero, v_consumido + v_reservado using errcode = '23514';
+        raise exception using message = concat('Quantidade do item ', v_item.item_numero, ' abaixo do consumido/reservado (', v_consumido + v_reservado, ')'), errcode = '23514';
       end if;
       update public.itens_ata set
         item_numero = trim(v_payload->>'item_numero'),
