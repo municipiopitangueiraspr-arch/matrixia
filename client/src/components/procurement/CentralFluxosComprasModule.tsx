@@ -3,17 +3,18 @@ import type { User } from "@supabase/supabase-js";
 import { RefreshCw } from "lucide-react";
 import { loadAtasWorkspace, type AtasWorkspaceData } from "@/lib/atas";
 import { ProcurementMinuteDetailPage } from "@/components/ProcurementMinuteDetailPage";
-import { ProcurementMinutesModule } from "@/components/ProcurementMinutesModule";
-import { ProcurementCentralOverview } from "./ProcurementCentralOverview";
-import { ProcurementBalancesPage } from "./ProcurementBalancesPage";
 import { ProcurementCartPage } from "./ProcurementCartPage";
-import { ProcurementAdditivesPage, ProcurementFaqPage } from "./ProcurementComplementaryPages";
 import { ProcurementHealthPage } from "./ProcurementHealthPage";
-import { ProcurementIssuesPage } from "./ProcurementIssuesPage";
-import { ProcurementOrdersPage } from "./ProcurementOrdersPage";
-import { ProcurementRegistrationPage } from "./ProcurementRegistrationPage";
-import { ProcurementReportsPage } from "./ProcurementReportsPage";
 import { CentralWorkspaceLayout } from "./central/CentralWorkspaceLayout";
+import { AdminWorkspace } from "./workspaces/AdminWorkspace";
+import { ApprovalsWorkspace } from "./workspaces/ApprovalsWorkspace";
+import { ExecutionWorkspace } from "./workspaces/ExecutionWorkspace";
+import { IssuesWorkspace } from "./workspaces/IssuesWorkspace";
+import { MinutesWorkspace } from "./workspaces/MinutesWorkspace";
+import { OverviewWorkspace } from "./workspaces/OverviewWorkspace";
+import { ReceiptsWorkspace } from "./workspaces/ReceiptsWorkspace";
+import { ReportsWorkspace } from "./workspaces/ReportsWorkspace";
+import { RequestsWorkspace } from "./workspaces/RequestsWorkspace";
 import "../ProcurementOperationsModule.css";
 
 export type ProcurementOperationsScreen = "inicio" | "consulta" | "cadastro" | "saude" | "saldos" | "carrinho" | "solicitacoes" | "aprovacoes" | "recebimentos" | "pendencias" | "pedidos" | "relatorios" | "aditivos" | "faq";
@@ -45,21 +46,22 @@ export function CentralFluxosComprasModule({ user, onBack, onLogout, initialScre
   if (!data) return <div className="proc-boot proc-boot--error"><strong>Não foi possível abrir Gestão de Saldos, Pedidos e Entregas</strong><span>{error}</span><button className="proc-primary" type="button" onClick={() => void load()}>Tentar novamente</button></div>;
 
   const selectedAta = detailId ? data.atas.find((ata) => ata.id === detailId) : null;
+  const workspaceProps = { data, busy, onRefresh: refresh, onFeedback: feedback };
   const content = selectedAta && screen === "consulta" && detailId ? <ProcurementMinuteDetailPage ata={selectedAta} data={data} onBack={() => setDetailId(null)} onLogout={onLogout} />
-    : screen === "inicio" ? <ProcurementCentralOverview data={data} onNavigate={(destination) => navigate(destination as ProcurementOperationsScreen)} onRefresh={refresh} />
-    : screen === "consulta" ? <ProcurementMinutesModule onBack={() => navigate("inicio")} onLogout={onLogout} />
-    : screen === "cadastro" ? <ProcurementRegistrationPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
+    : screen === "inicio" ? <OverviewWorkspace data={data} onNavigate={(destination) => navigate(destination as ProcurementOperationsScreen)} onRefresh={refresh} />
+    : screen === "consulta" ? <MinutesWorkspace onBack={() => navigate("inicio")} onLogout={onLogout} />
+    : screen === "cadastro" ? <AdminWorkspace {...workspaceProps} mode="cadastro" />
     : screen === "saude" ? <ProcurementHealthPage data={data} busy={busy} onRefresh={refresh} onOpenAta={openDetail} onFeedback={feedback} />
-    : screen === "saldos" ? <ProcurementBalancesPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
+    : screen === "saldos" ? <ExecutionWorkspace {...workspaceProps} />
     : screen === "carrinho" ? <ProcurementCartPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
-    : screen === "solicitacoes" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="requests" />
-    : screen === "aprovacoes" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="approvals" />
-    : screen === "recebimentos" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} initialQueue="receipts" />
-    : screen === "pendencias" ? <ProcurementIssuesPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
-    : screen === "pedidos" ? <ProcurementOrdersPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
-    : screen === "relatorios" ? <ProcurementReportsPage data={data} />
-    : screen === "aditivos" ? <ProcurementAdditivesPage data={data} busy={busy} onRefresh={refresh} onFeedback={feedback} />
-    : <ProcurementFaqPage />;
+    : screen === "solicitacoes" ? <RequestsWorkspace {...workspaceProps} />
+    : screen === "aprovacoes" ? <ApprovalsWorkspace {...workspaceProps} />
+    : screen === "recebimentos" ? <ReceiptsWorkspace {...workspaceProps} />
+    : screen === "pendencias" ? <IssuesWorkspace {...workspaceProps} />
+    : screen === "pedidos" ? <RequestsWorkspace {...workspaceProps} />
+    : screen === "relatorios" ? <ReportsWorkspace data={data} />
+    : screen === "aditivos" ? <AdminWorkspace {...workspaceProps} mode="aditivos" />
+    : <AdminWorkspace {...workspaceProps} mode="faq" />;
 
   return <CentralWorkspaceLayout user={user} screen={screen} data={data} error={error} notice={notice} busy={busy} onNavigate={navigate} onBack={onBack} onLogout={onLogout} onRefresh={refresh} onDismiss={() => { setError(""); setNotice(""); }}>{content}</CentralWorkspaceLayout>;
 }
