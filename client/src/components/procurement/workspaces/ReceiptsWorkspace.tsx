@@ -1,6 +1,6 @@
-import { ProcurementOrdersPage } from "../ProcurementOrdersPage";
-import type { OrderWorkspaceProps } from "./types";
+import { ReceiptFlow } from "../flows/ReceiptFlow";
+import type { WorkspaceProps } from "./types";
 
-export function ReceiptsWorkspace(props: Omit<OrderWorkspaceProps, "initialQueue">) {
-  return <ProcurementOrdersPage {...props} initialQueue="receipts" />;
+export function ReceiptsWorkspace(props: WorkspaceProps) {
+  return <ReceiptFlow {...props} />;
 }
