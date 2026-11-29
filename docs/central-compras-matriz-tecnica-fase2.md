@@ -23,3 +23,13 @@ A migration não atualiza linhas existentes, não insere reservas, não cria con
 ## Limites e sequência
 
 Não houve execução de aprovação, recebimento ou conciliação real em registro de produção, nem teste autenticado de RLS/concorrência por sessão de usuário. A validação automatizada cobre TypeScript, testes do projeto e build estático; a equipe deve rodar o roteiro de homologação em pedido de teste acordado. Consumos legados permanecem válidos e sem backfill; somente o novo fluxo de conciliação cria referências de pedido/entrega.
+
+## Incremento: segurança das RPCs e Relatórios (item 11)
+| Estrutura | Tipo | Decisão | Motivo e regra resultante | Migration |
+|---|---|---|---|---|
+| Funções `compras_*`, `gestao_atas_*`, `registrar_consumo_*` | Permissões | Alterar | EXECUTE revogado de PUBLIC e `anon`; mantido para `authenticated`. Guarda de regressão na própria migration. | `20261129141110_compras_seguranca_rpcs_views.sql` |
+| `compras_vw_saldos_operacionais` | View | Excluir | Duplicava a fórmula de saldo, não respeitava o RLS granular e não tinha consumidor no front-end. A fórmula canônica continua em `vw_matrixia_atas_saude_itens`. | `20261129141110_compras_seguranca_rpcs_views.sql` |
+| `app_private.rel_*` | Funções auxiliares | Criar | Builders por relatório, escopo por RLS (`rel_atas_escopo`, `rel_itens_escopo`), envelope padronizado (`rel_montar`) e KPIs (`rel_kpi`). Sem EXECUTE para `anon`. | `20261129142009_compras_relatorios_base.sql`, `20261129142153_compras_relatorios_rpc.sql` |
+| `compras_relatorios_catalogo`, `compras_alternar_relatorio_favorito`, `compras_relatorio` | RPCs | Criar | `SECURITY INVOKER`, somente `authenticated`. Os favoritos ficam por usuário. | `20261129142153_compras_relatorios_rpc.sql` |
+| Janela da projeção | Regra | Ajustar | 180 dias exatos (hoje − 179). | `20261129142323_compras_relatorios_ajuste_projecao.sql` |
+| `ProcurementReportsPage` | Front-end | Reescrever | Deixa de calcular no navegador e de usar `window.print()` como PDF. Consome as RPCs e exporta CSV e PDF reais. | Sem migration |

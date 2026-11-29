@@ -12,7 +12,7 @@
 - [x] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.
 - [x] Recebimentos, divergências e pendências como filas de trabalho: recebimento atualiza estado canônico no backend; ocorrências persistem severidade, bloqueio e resolução; a fila permite abrir e resolver pendências por RPC, com auditoria e isolamento municipal.
 - [x] Consumo conciliado por pedido/entrega: lançamentos vinculam pedido, item e entrega; reservas são marcadas como consumidas somente após a conciliação; encerramento exige entrega integral, consumo integral e ausência de pendência bloqueante.
-- [ ] Relatórios com índice/favoritos, vencimentos, execução, projeção, saldos, consumos, riscos, pedidos, aprovações, fornecedores, aditivos, histórico, divergências, auditoria e exportação CSV/PDF.
+- [x] Relatórios com índice/favoritos, vencimentos, execução, projeção, saldos, consumos, riscos, pedidos, aprovações, fornecedores, aditivos, histórico, divergências, auditoria e exportação CSV/PDF.
 - [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
 - [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.
 - [x] `pnpm check`, `pnpm build`, `pnpm build:static`, testes e `git diff --check` aprovados para os fluxos publicados até o item 4.

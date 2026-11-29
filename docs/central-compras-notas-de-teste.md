@@ -31,6 +31,13 @@ O diretório local de migrations não contém a migration canônica já registra
 
 Para o pedido de teste, consultar `pedidos.estado_fluxo`, `itens_pedido`, `pedidos_reservas` (incluindo `status`, `quantidade` e item correspondente), `itens_ata.saldo_quantidade/saldo_valor`, `consumos` e `pedidos_eventos`. Comparar o saldo antes/depois da aprovação; a diferença esperada é zero. Não use o pedido 29 ou 30 para repetir esse roteiro sem autorização da equipe.
 
+## Relatórios e permissões das RPCs (29/11/2026)
+Implementado: as RPCs `compras_relatorios_catalogo`, `compras_alternar_relatorio_favorito` e `compras_relatorio`; a tela de Relatórios com índice, favoritos por usuário, filtros (período, ata, órgão), resumo, bloco "Como este relatório é calculado", aviso de truncamento e exportação CSV/PDF. O EXECUTE das funções de compras foi revogado de `anon`.
+Validado: testes SQL transacionais com rollback, personificando o administrador. Os 13 relatórios executam; EXECUCAO fecha com a soma da view canônica (R$ 26.491.514,18); favoritos ligam e desligam; id inválido, período invertido e ata inexistente dão `22023` e `P0002`; usuário sem vínculo e `anon` dão `42501`; `p_limite=1` marca `truncado`. APROVACOES, HISTORICO e AUDITORIA foram testados com dados temporários, desfeitos por rollback. No front-end passaram `pnpm check`, `pnpm test` (36 testes) e `pnpm build:static`.
+Pendente: homologação autenticada no navegador, com o seu usuário, passando por cada relatório e conferindo os PDFs e CSVs gerados. Os relatórios de recebimentos e pendências estão cobertos só em parte por DIVERGENCIAS.
+Achado de dados: 516 dos 928 itens têm saldo armazenado diferente do saldo derivado (`reconciliacao_status` = PENDENTE_VALIDACAO). O saldo importado já considera consumo anterior ao sistema, que o saldo derivado não conhece. Os relatórios mostram as duas colunas e a divergência. O sistema não corrige isso sozinho; a correção passa por `gestao_atas_ajustar_saldo`, com justificativa.
+Fora do escopo desta etapa, mas apontado pelo advisor de segurança: funções SECURITY DEFINER de outros módulos (bib_*, census_*, fleet_*, inteligencia_*, saude_*, pessoas_fundir, municipal_governance_save_module) ainda executáveis por `anon`; 14 tabelas com RLS ativo e sem policy; 3 views SECURITY DEFINER; 4 funções com `search_path` mutável.
+
 ## Próximo incremento
 
 Produzir snapshot de execução consistente e reconciliar a árvore de migrations remotas com a fonte versionada.
