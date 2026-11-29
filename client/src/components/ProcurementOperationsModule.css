@@ -343,8 +343,25 @@
 /* O módulo usa exatamente o cabeçalho fixo dos demais módulos MatrixIA. */
 .proc-operations-shell { padding-top: 76px; }
 .proc-operations-shell > .app-header { border-bottom-color: transparent; box-shadow: 0 4px 22px rgba(25,70,100,.025); }
+.central-header-back { display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; border: 0; color: #28718f; background: transparent; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.central-header-back:hover { color: #0c5574; }
+.central-header-context { display: grid; gap: 3px; min-width: 0; margin-right: auto; }
+.central-header-context span { color: #71899a; font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.central-header-context strong { overflow: hidden; color: #173a53; font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
+.proc-sidebar-back { display: none !important; }
+.central-pending-panel { display: flex; align-items: center; gap: 11px; margin: 0 auto 18px; max-width: 1420px; padding: 11px 14px; border: 1px solid #efd7a5; border-radius: 10px; color: #8b651f; background: #fffaf0; font-size: 11px; }
+.central-pending-panel > svg { flex: none; }
+.central-pending-panel > div { display: grid; gap: 2px; }
+.central-pending-panel strong { color: #7a5717; }
+.central-pending-panel span { color: #9a7b42; }
+.central-pending-panel button { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; border: 0; color: #8b651f; background: transparent; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
 @media (max-width: 760px) {
   .proc-operations-shell { padding-top: 68px; }
+  .central-header-context strong { max-width: 42vw; font-size: 12px; }
+  .central-header-context span { font-size: 8px; }
+  .central-header-back { margin-right: 8px; font-size: 0; }
+  .central-pending-panel { align-items: flex-start; flex-wrap: wrap; }
+  .central-pending-panel button { margin-left: 28px; }
 }
 
 /* Dashboard inicial: indicadores, gráficos, alertas e atalhos operacionais. */
