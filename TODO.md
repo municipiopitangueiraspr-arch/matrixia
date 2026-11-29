@@ -16,6 +16,7 @@
 - [x] Item 12 — shell `CentralFluxosComprasModule` separado em cabeçalho, sidebar, layout, alertas e painel de pendências; páginas existentes preservadas como workspaces/adaptadores e abertura conectada ao Home.
 - [x] Item 12 — workspaces explícitos para visão geral, solicitações, aprovações, recebimentos, atas, execução, pendências, relatórios e administração, conectados às filas e páginas operacionais existentes sem duplicar regras de negócio.
 - [x] Item 12 — fluxos `RequestFlow`, `ApprovalFlow` e `ReceiptFlow` separados sob `flows/`, com contratos próprios e filas transacionais preservadas sem duplicação das RPCs.
+- [x] Item 12 — fluxos `MinuteRegistrationFlow` e `IssueResolutionFlow` separados sob `flows/`, conectados ao cadastro/importação de atas e à fila de resolução de pendências.
 - [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
 - [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.
 - [x] `pnpm check`, `pnpm build`, `pnpm build:static`, testes e `git diff --check` aprovados para os fluxos publicados até o item 4.

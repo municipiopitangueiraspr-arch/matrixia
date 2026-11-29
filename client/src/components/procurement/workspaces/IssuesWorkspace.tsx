@@ -1,6 +1,6 @@
-import { ProcurementIssuesPage } from "../ProcurementIssuesPage";
+import { IssueResolutionFlow } from "../flows/IssueResolutionFlow";
 import type { WorkspaceProps } from "./types";
 
 export function IssuesWorkspace(props: WorkspaceProps) {
-  return <ProcurementIssuesPage {...props} />;
+  return <IssueResolutionFlow {...props} />;
 }
