@@ -6,7 +6,7 @@
 - [x] Consulta de Atas com cards, favoritos por usuário, favoritas padrão, alternância favoritas/todas, busca, filtros, alertas de vencimento e visualização existente.
 - [x] Detalhe dedicado com itens/saldos, consumo, consumidores, pedidos/reservas/entregas, timeline, documentos e histórico, sem painel lateral na consulta.
 - [x] Cadastro de Ata com listagem, novo cadastro, edição transacional, dados completos, itens, cálculos, importação assistida, validação, revisão, publicação com confirmação de conflitos e auditoria no Supabase.
-- [ ] Saúde das Atas com indicadores, vigência, saldos críticos, consumo, divergências, filtros, drill-down, alertas e correções autorizadas.
+- [x] Saúde das Atas com indicadores, vigência, saldos críticos, consumo, divergências, filtros, drill-down, alertas, reconciliação e correções autorizadas por RPC com justificativa e auditoria.
 - [ ] Gestão de Saldos e Consumo com consulta por ata/item/órgão/período e ajuste/reconciliação via RPC.
 - [x] Meu Carrinho com itens de várias atas, quantidades, saldos, órgão/unidade, entrega, revisão, remoção, cálculo e finalização transacional.
 - [x] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.

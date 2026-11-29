@@ -433,7 +433,7 @@
 .proc-late-detail-list article > div { display:grid; gap:5px; }.proc-late-detail-list strong { color:#8f4847; font-size:12px; }.proc-late-detail-list small { color:#8c9ba3; font-size:10px; line-height:1.45; }
 @media(max-width:760px){ .proc-late-metrics{grid-template-columns:1fr}.proc-late-detail-list article{grid-template-columns:1fr;gap:8px}.proc-late-report .proc-section-title{align-items:flex-start;flex-direction:column} }
 
-/* Saúde das Atas — workspace operacional do item 5. */
+/* Saúde das Atas — workspace operacional do item 9. */
 .proc-health-summary { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
 .proc-health-summary-card { position:relative; display:flex; align-items:flex-start; gap:10px; min-height:94px; padding:15px; overflow:hidden; border:1px solid #dce7ee; border-radius:13px; background:#fff; box-shadow:0 4px 14px rgba(32,79,104,.04); }
 .proc-health-summary-card::before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:currentColor; }
