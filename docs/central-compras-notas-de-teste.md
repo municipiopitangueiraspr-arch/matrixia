@@ -38,6 +38,14 @@ Pendente: homologação autenticada no navegador, com o seu usuário, passando p
 Achado de dados: 516 dos 928 itens têm saldo armazenado diferente do saldo derivado (`reconciliacao_status` = PENDENTE_VALIDACAO). O saldo importado já considera consumo anterior ao sistema, que o saldo derivado não conhece. Os relatórios mostram as duas colunas e a divergência. O sistema não corrige isso sozinho; a correção passa por `gestao_atas_ajustar_saldo`, com justificativa.
 Fora do escopo desta etapa, mas apontado pelo advisor de segurança: funções SECURITY DEFINER de outros módulos (bib_*, census_*, fleet_*, inteligencia_*, saude_*, pessoas_fundir, municipal_governance_save_module) ainda executáveis por `anon`; 14 tabelas com RLS ativo e sem policy; 3 views SECURITY DEFINER; 4 funções com `search_path` mutável.
 
+## Item 13 — ACL da staging de importação (29/11/2026)
+
+Achado: embora as policies RLS da tabela `compras_atas_importacoes` fossem destinadas a `authenticated`, o catálogo ainda concedia a `anon` e `authenticated` privilégios diretos amplos, inclusive `TRUNCATE`; para `authenticated`, a policy `FOR ALL` permitia escrita fora dos guards transacionais das RPCs.
+
+Aplicada `20261129231903_compras_item13_importacoes_acl.sql`: revogados os privilégios de `anon`; para `authenticated`, mantido apenas `SELECT` com a policy municipal `compras_atas_importacoes_read`; removida a policy de escrita direta. As RPCs SECURITY DEFINER de criação, revisão, análise e publicação continuam executáveis por `authenticated` e não por `anon`. A migration inclui verificações de regressão dos privilégios/policy/grants. Nenhuma linha foi criada ou alterada.
+
+Validado no catálogo remoto após a migration: `anon` sem SELECT/DML/TRUNCATE; `authenticated` apenas com SELECT; `service_role` preservado; policy efetiva somente para SELECT em `authenticated` e município; quatro RPCs permanecem disponíveis a `authenticated`, vedadas a `anon`. Ainda falta teste autenticado ponta a ponta e matriz de municípios/papéis; a verificação SQL de grants não substitui essa homologação.
+
 ## Próximo incremento
 
 Produzir snapshot de execução consistente e reconciliar a árvore de migrations remotas com a fonte versionada.

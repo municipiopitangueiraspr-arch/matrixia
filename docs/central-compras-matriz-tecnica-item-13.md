@@ -4,7 +4,7 @@
 **Projeto Supabase:** `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`)
 **Branch/repositório:** `main` / `municipiopitangueiraspr-arch/matrixia`
 **Data da inspeção:** 29/11/2026
-**Status:** matriz inicial concluída; nenhuma migration nova foi aplicada por causa deste documento.
+**Status:** matriz inicial concluída; tranches de RLS de importação, auditoria/documentos e ACL de importação aplicadas. Homologação autenticada e consolidação do item 13 continuam pendentes.
 
 ## 1. Objetivo e regra de controle
 
@@ -59,7 +59,7 @@ Os estados canônicos de pedido são `RASCUNHO`, `ENVIADO_PARA_ANALISE`, `EM_ANA
 | `compras_documentos` | Tabela | cadastro de processos, RPC de documento e policies | Alterar | Entidade documental geral; precisa suportar associação explícita ao fluxo/entidade e download protegido. | Futura revisão de vínculo e RLS |
 | `compras_documento_versoes` | Tabela | documentos, Storage, RPC de registro | Manter | Preserva versões, hash, MIME, tamanho e autor; atende ao requisito de não sobrescrever evidência. | Sem nova migration definida |
 | `compras_documentos_modulo` | Tabela | `atas.ts`, detalhe da ata e Storage | Alterar progressivamente | Contrato simplificado ainda é consumidor direto do frontend e sobrepõe `compras_documentos`; permanece sem remoção, mas agora toda mutação entra na trilha canônica. | `20261129203000_compras_item13_auditoria_documentos.sql` aplicado |
-| `compras_atas_importacoes` | Tabela | cadastro/importação, `MinuteRegistrationFlow`, RPCs de rascunho/revisão/publicação | Alterar | Staging não oficial é obrigatório; a exposição anterior das policies a `public` foi corrigida para `authenticated`, permanecendo pendentes idempotência e vínculo documental. | `20261129193000_compras_item13_importacoes_rls.sql` aplicado |
+| `compras_atas_importacoes` | Tabela | cadastro/importação, `MinuteRegistrationFlow`, RPCs de rascunho/revisão/publicação | Alterar | Staging não oficial é obrigatória; leitura direta fica restrita a `authenticated` e ao município via RLS; escritas só por RPC. ACL ampla, inclusive `TRUNCATE`, foi removida de `anon`/`authenticated`. Idempotência e vínculo documental continuam pendentes. | `20261129193000_compras_item13_importacoes_rls.sql` e `20261129231903_compras_item13_importacoes_acl.sql` aplicadas |
 | `compras_atas_aditivos` | Tabela | cadastro, aditivos, RPCs de salvar/aplicar/cancelar | Manter | Aditivo é escopo explícito do produto e possui guards/auditoria; validar aplicação idempotente e snapshot de item. | Migrations de aditivos já remotas |
 | `compras_atas_aditivos_itens` | Tabela | aplicação de aditivos e auditoria | Manter | Preserva antes/depois, delta e saldo afetado; necessário para rastreabilidade. | Sem nova migration definida |
 | `compras_notificacoes` | Tabela | cabeçalho/alertas, RPCs de listar/marcar lida | Manter | Notificação in-app por usuário é requisito do fluxo. Deve continuar derivada de eventos/pendências e não bloquear a transação principal. | Sem nova migration definida |
@@ -161,7 +161,7 @@ Os estados canônicos de pedido são `RASCUNHO`, `ENVIADO_PARA_ANALISE`, `EM_ANA
 1. Confirmar com consulta de dependências quais tabelas, funções, views, triggers e policies são realmente consumidoras das estruturas marcadas `Investigar`.
 2. Fechar o contrato de estado de pedido, pendência, auditoria e relação ata/contrato.
 3. Definir se `compras_documentos_modulo` será migrada para o par de documentos/versões e produzir plano de dados de homologação.
-4. ~~Corrigir a exposição de `compras_atas_importacoes` para não depender de role `public`.~~ Concluído na migration `20261129193000_compras_item13_importacoes_rls.sql`; falta teste autenticado por município/papel.
+4. ~~Restringir a exposição de `compras_atas_importacoes` e bloquear mutação direta fora das RPCs.~~ Policies de leitura municipal e ACL SELECT-only autenticada aplicadas em `20261129193000_compras_item13_importacoes_rls.sql` e `20261129231903_compras_item13_importacoes_acl.sql`; falta homologação autenticada por município/papel.
 5. ~~Escolher a trilha canônica entre `auditoria_eventos` e `compras_eventos_auditoria`, mantendo leitura histórica durante a transição.~~ Decidido: `auditoria_eventos` é canônica para novas operações; `compras_eventos_auditoria` permanece somente como trilha histórica/transitória e append-only.
 6. Especificar constraints, índices, RLS, Storage policies e RPCs por migration, com rollback ou procedimento de reconstrução em homologação.
 7. Aplicar migrations somente após revisão da matriz e executar testes de isolamento municipal, transições inválidas, concorrência, documentos privados e idempotência.
@@ -172,6 +172,8 @@ A matriz inicial do item 13 está concluída e versionada. O resultado conservad
 
 Foi aplicada a migration `20261129203000_compras_item13_auditoria_documentos.sql`: `compras_documentos_modulo` agora grava auditoria canônica; as duas tabelas de auditoria impedem DML direto de `anon`/`authenticated`; e `compras_registrar_documento` valida MIME, path, tamanho e vínculo municipal da ATA. Nenhuma tabela, histórico ou bucket foi excluído. A substituição das policies Storage amplas e a consolidação no par documentos/versões permanecem pendentes.
 
+Foi aplicada `20261129231903_compras_item13_importacoes_acl.sql`: `anon` perdeu todos os privilégios sobre `compras_atas_importacoes`; `authenticated` conserva apenas `SELECT` sob RLS municipal; a policy de escrita direta foi removida. As quatro RPCs de importação continuam executáveis por `authenticated`, não por `anon`. A migration inclui assertions para esses privilégios e contratos. Nenhum registro foi alterado.
+
 ## 12. Evidências da inspeção
 
 - Projeto remoto: `qgkjnzcqjhhqdgxmvtew`, status `ACTIVE_HEALTHY`.
@@ -179,4 +181,4 @@ Foi aplicada a migration `20261129203000_compras_item13_auditoria_documentos.sql
 - Views encontradas: `auditoria_eventos_relatorio`, `compras_pedidos_estado`, `compras_vw_pedidos_entregas`, `vw_gestao_atas_reconciliacao_itens`, `vw_matrixia_atas_saude_itens`.
 - Funções relevantes confirmadas: criação/envio/aprovação/rejeição/devolução/cancelamento de pedidos, registro de entrega, conciliação, encerramento, saldos, consumo, importação/publicação, aditivos, relatórios e notificações.
 - O frontend ainda referencia diretamente `atas_historico`, `pedidos_reservas`, `pedidos_entregas`, `pedidos_entregas_itens`, `pedidos_ocorrencias`, `consumos`, `compras_documentos_modulo`, `compras_atas_importacoes` e `compras_atas_aditivos`; essas referências impedem uma exclusão imediata.
-- Validações desta etapa: migration `20261129203000_compras_item13_auditoria_documentos` aplicada; trigger canônico de `compras_documentos_modulo`, trigger append-only da trilha legada e assinatura da RPC verificados remotamente. Ainda faltam testes autenticados de isolamento, upload/URL assinada, idempotência e consolidação do par documentos/versões.
+- Validações desta etapa: migration `20261129203000_compras_item13_auditoria_documentos` e migration `20261129231903_compras_item13_importacoes_acl` aplicadas. Triggers documentais/append-only, privilégios efetivos da tabela, policy de leitura e EXECUTE das quatro RPCs verificados remotamente. Ainda faltam testes autenticados de isolamento por município/papel, upload/URL assinada, idempotência e consolidação do par documentos/versões.

@@ -17,9 +17,10 @@
 - [x] Item 12 — workspaces explícitos para visão geral, solicitações, aprovações, recebimentos, atas, execução, pendências, relatórios e administração, conectados às filas e páginas operacionais existentes sem duplicar regras de negócio.
 - [x] Item 12 — fluxos `RequestFlow`, `ApprovalFlow` e `ReceiptFlow` separados sob `flows/`, com contratos próprios e filas transacionais preservadas sem duplicação das RPCs.
 - [x] Item 12 — fluxos `MinuteRegistrationFlow` e `IssueResolutionFlow` separados sob `flows/`, conectados ao cadastro/importação de atas e à fila de resolução de pendências.
-- [x] Item 13 — matriz técnica consolidada versionada em `docs/central-compras-matriz-tecnica-item-13.md`, cobrindo tabelas, RPCs/funções, views, triggers, policies/RLS, bucket, imports e referências do frontend; nenhuma migration nova foi aplicada nesta etapa.
+- [x] Item 13 — matriz técnica consolidada versionada em `docs/central-compras-matriz-tecnica-item-13.md`, cobrindo tabelas, RPCs/funções, views, triggers, policies/RLS, bucket, imports e referências do frontend; inventário inicial somente leitura.
 - [x] Item 13 — primeira tranche implementada: `20261129193000_compras_item13_importacoes_rls.sql` restringiu as policies de `compras_atas_importacoes` a `authenticated`, preservando escopo municipal e papéis autorizados.
 - [x] Item 13 — tranche de auditoria/documentos implementada: `20261129203000_compras_item13_auditoria_documentos.sql` escolheu `auditoria_eventos` como trilha canônica, adicionou auditoria a `compras_documentos_modulo`, tornou as trilhas append-only para DML direto e endureceu MIME, path, tamanho e vínculo municipal da RPC `compras_registrar_documento`; históricos e tabelas foram preservados.
+- [x] Item 13 — ACL da staging endurecida em `20261129231903_compras_item13_importacoes_acl.sql`: revogados privilégios diretos de `anon` e de escrita/truncamento de `authenticated`; mantido somente `SELECT` autenticado sob RLS municipal, com mutações via RPC.
 - [ ] Item 13 — revisar estruturas classificadas como `Alterar`/`Investigar`, fechar contrato final de estados, auditoria, documentos e pendências e somente então criar migrations, constraints, índices, RLS e RPCs.
 - [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
 - [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.
