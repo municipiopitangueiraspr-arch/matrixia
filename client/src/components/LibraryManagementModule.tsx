@@ -4,6 +4,7 @@ import { ArrowLeft, BarChart3, Bell, BookOpen, Check, ChevronRight, CircleAlert,
 import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
+import { filterAuditRows, filterNotificationRows, getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 
 type Row = Record<string, any>;
 type Tab = "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -43,7 +44,23 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
 }
 function LibraryAccessDenied(p: { onBack: () => void }) { return <section className="library-panel library-access-denied"><Shield size={28} /><span className="section-kicker">Acesso institucional</span><h2>Acesso restrito à Biblioteca Municipal</h2><p>Este módulo está disponível apenas para usuários autorizados da Secretaria de Cultura e Turismo.</p><button type="button" onClick={p.onBack}>Voltar às secretarias</button></section>; }
 
-function Content(p: any) { const { tab } = p; if (tab === "painel") return <Dashboard {...p} />; if (tab === "ajuda") return <Help />; if (tab === "configuracoes") return <ConfigPanel {...p} />; if (tab === "auditoria") return <AuditPanel {...p} />; if (tab === "inventario") return <InventoryPanel {...p} />; if (tab === "reservas") return <ReservationsPanel {...p} />; if (tab === "bloqueios") return <BlocksPanel {...p} />; if (tab === "relatorios") return <ReportsPanel {...p} />; if (tab === "localizacao") return <LocationPanel {...p} />; if (tab === "emprestimos" || tab === "devolucoes") return <LoansPanel {...p} mode={tab} />; if (["autores", "editoras", "categorias"].includes(tab)) return <EntityPanel {...p} kind={tab} />; if (tab === "exemplares") return <CopiesPanel {...p} />; if (tab === "leitores") return <ReadersPanel {...p} />; return <BooksPanel {...p} />; }
+function Content(p: any) {
+  const { tab } = p;
+  if (tab === "painel") return <Dashboard {...p} />;
+  if (tab === "ajuda") return <Help {...p} />;
+  if (tab === "configuracoes") return <ConfigPanel {...p} />;
+  if (tab === "auditoria") return <AuditPanel {...p} />;
+  if (tab === "inventario") return <InventoryPanel {...p} />;
+  if (tab === "reservas") return <ReservationsPanel {...p} />;
+  if (tab === "bloqueios") return <BlocksPanel {...p} />;
+  if (tab === "relatorios") return <ReportsPanel {...p} />;
+  if (tab === "localizacao") return <LocationPanel {...p} />;
+  if (tab === "emprestimos" || tab === "devolucoes") return <LoansPanel {...p} mode={tab} />;
+  if (["autores", "editoras", "categorias"].includes(tab)) return <EntityPanel {...p} kind={tab} />;
+  if (tab === "exemplares") return <CopiesPanel {...p} />;
+  if (tab === "leitores") return <ReadersPanel {...p} />;
+  return <BooksPanel {...p} />;
+}
 function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   return (
     <aside className="library-sidebar" aria-label="Navegação da Biblioteca Municipal">
@@ -1284,8 +1301,189 @@ function ReportsPanel(p: any) {
     </section>
   );
 }
-function AuditPanel(p: any) { return <section className="library-panel"><Header title="Histórico e notificações" description="Histórico das operações e avisos da biblioteca." search={p.search} setSearch={p.setSearch} /><h3>Auditoria</h3><Table headers={["Data", "Ação", "Entidade", "Usuário", "Detalhes"]}>{p.audit.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.acao || x.operacao || "—"}</td><td>{x.entidade || x.tabela || "—"}</td><td>{x.usuario_id || "—"}</td><td>{x.detalhes ? JSON.stringify(x.detalhes) : "—"}</td></tr>)}</Table><h3>Notificações</h3><Table headers={["Data", "Título", "Mensagem", "Status"]}>{p.notifications.map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.titulo || "—"}</td><td>{x.mensagem || x.conteudo || "—"}</td><td>{x.lida ? "Lida" : "Não lida"}</td></tr>)}</Table></section>; }
-function Help() { return <section className="library-panel"><span className="section-kicker">Manual operacional</span><h2>Como operar a Biblioteca</h2><div className="library-help-grid"><article><h3>Catálogo e acervo</h3><p>Cadastre obras, autores, editoras e categorias. Depois registre cada exemplar com código, conservação e localização.</p></article><article><h3>Circulação</h3><p>Empréstimos respeitam leitor ativo, limite configurado e prazo máximo. Devoluções podem ser parciais e as renovações seguem as regras da biblioteca.</p></article><article><h3>Governança</h3><p>Reservas, bloqueios, inventário, documentos, notificações e histórico são protegidos e acessíveis apenas a usuários autorizados.</p></article></div></section>; }
+function AuditPanel(p: any) {
+  const [notificationFilter, setNotificationFilter] = useState<"TODAS" | "NAO_LIDAS" | "LIDAS">("TODAS");
+  const [auditPage, setAuditPage] = useState(1);
+  const [notificationPage, setNotificationPage] = useState(1);
+  const auditRows = (p.audit || []) as Row[];
+  const notificationRows = (p.notifications || []) as Row[];
+  const query = String(p.search ?? "");
+  const filteredAudit = filterAuditRows(auditRows, query) as Row[];
+  const filteredNotifications = filterNotificationRows(notificationRows, query, notificationFilter) as Row[];
+  const unreadCount = notificationRows.filter((row) => !isNotificationRead(row)).length;
+  const pageSize = 25;
+  const auditPageCount = Math.max(1, Math.ceil(filteredAudit.length / pageSize));
+  const notificationPageCount = Math.max(1, Math.ceil(filteredNotifications.length / pageSize));
+  const currentAuditPage = Math.min(auditPage, auditPageCount);
+  const currentNotificationPage = Math.min(notificationPage, notificationPageCount);
+  const visibleAudit = filteredAudit.slice((currentAuditPage - 1) * pageSize, currentAuditPage * pageSize);
+  const visibleNotifications = filteredNotifications.slice((currentNotificationPage - 1) * pageSize, currentNotificationPage * pageSize);
+
+  useEffect(() => {
+    setAuditPage(1);
+    setNotificationPage(1);
+  }, [query, notificationFilter]);
+
+  const priorityLabel: Record<string, string> = { normal: "Normal", alta: "Alta", critica: "Crítica" };
+
+  return (
+    <section className="library-panel library-audit-panel">
+      <Header
+        title="Auditoria e notificações"
+        description="Consulte os registros de operação e os avisos da Biblioteca em um só lugar."
+        search={p.search}
+        setSearch={p.setSearch}
+        searchLabel="Buscar por ação, entidade, usuário, título ou mensagem"
+      />
+
+      <section className="library-audit-section" aria-labelledby="library-audit-history-title">
+        <div className="library-audit-section-heading">
+          <div><span className="section-kicker">Rastreabilidade</span><h3 id="library-audit-history-title">Histórico de operações</h3><p>Eventos registrados durante as rotinas da Biblioteca.</p></div>
+          <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditRows.length} registros</span>
+        </div>
+        {visibleAudit.length ? (
+          <>
+            <Table headers={["Data e hora", "Ação", "Entidade", "Usuário", "Dados registrados"]}>
+              {visibleAudit.map((row) => {
+                const details = getAuditDetailsText(row);
+                return (
+                  <tr key={row.id}>
+                    <td><time className="library-audit-time" dateTime={row.created_at ? String(row.created_at) : undefined}>{date(row.created_at)}<small>{time(row.created_at)}</small></time></td>
+                    <td><strong>{row.acao || row.operacao || "—"}</strong></td>
+                    <td><strong>{row.entidade || row.tabela || "—"}</strong><small>{row.entidade_id ? `Registro #${row.entidade_id}` : ""}</small></td>
+                    <td>{row.usuario_id ? `Usuário #${row.usuario_id}` : "—"}</td>
+                    <td className="library-audit-data-cell">{details ? <details className="library-audit-details"><summary>Ver dados</summary><pre>{details}</pre></details> : <span className="library-muted">Sem dados complementares</span>}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+            <Pagination page={currentAuditPage} total={filteredAudit.length} onChange={setAuditPage} pageSize={pageSize} />
+          </>
+        ) : (
+          <div className="library-audit-empty" role="status">
+            <Shield size={24} aria-hidden="true" />
+            <strong>{query ? "Nenhum registro corresponde à busca." : "Nenhuma operação registrada ainda."}</strong>
+            <p>{query ? "Revise os termos pesquisados ou limpe a busca para ver o histórico completo." : "As ações registradas pela Biblioteca aparecerão aqui."}</p>
+            {query && <button type="button" onClick={() => p.setSearch("")}><X size={14} /> Limpar busca</button>}
+          </div>
+        )}
+      </section>
+
+      <section className="library-audit-section library-audit-notifications" aria-labelledby="library-notifications-title">
+        <div className="library-audit-section-heading">
+          <div><span className="section-kicker">Avisos do sistema</span><h3 id="library-notifications-title">Notificações</h3><p>O estado de leitura é obtido do registro da notificação.</p></div>
+          <span className="library-audit-unread-count">{unreadCount} não {unreadCount === 1 ? "lida" : "lidas"}</span>
+        </div>
+        <div className="library-audit-notification-toolbar">
+          <label htmlFor="library-notification-read-filter">Exibir</label>
+          <select id="library-notification-read-filter" value={notificationFilter} onChange={(event) => setNotificationFilter(event.target.value as "TODAS" | "NAO_LIDAS" | "LIDAS")}>
+            <option value="TODAS">Todas as notificações</option>
+            <option value="NAO_LIDAS">Não lidas</option>
+            <option value="LIDAS">Lidas</option>
+          </select>
+          <span role="status" aria-live="polite">{filteredNotifications.length} de {notificationRows.length} notificações</span>
+        </div>
+        {visibleNotifications.length ? (
+          <>
+            <Table headers={["Data e hora", "Notificação", "Mensagem", "Prioridade", "Leitura"]}>
+              {visibleNotifications.map((row) => {
+                const isRead = isNotificationRead(row);
+                const priority = String(row.prioridade || "normal").toLowerCase();
+                const priorityTone = priority === "critica" || priority === "alta" ? "library-pill--orange" : "library-pill--gray";
+                return (
+                  <tr key={row.id}>
+                    <td><time className="library-audit-time" dateTime={row.created_at ? String(row.created_at) : undefined}>{date(row.created_at)}<small>{time(row.created_at)}</small></time></td>
+                    <td><strong>{row.titulo || "Aviso da Biblioteca"}</strong><small>{row.tipo ? String(row.tipo).replaceAll("_", " ") : ""}</small></td>
+                    <td className="library-notification-message">{row.mensagem || row.conteudo || "Sem mensagem."}</td>
+                    <td><span className={`library-pill ${priorityTone}`}>{priorityLabel[priority] || statusLabel(priority)}</span></td>
+                    <td><span className={`library-pill ${isRead ? "library-pill--green" : "library-pill--orange"}`}>{isRead ? "Lida" : "Não lida"}</span>{isRead && row.lida_em && <small className="library-audit-read-time">Em {date(row.lida_em)} · {time(row.lida_em)}</small>}</td>
+                  </tr>
+                );
+              })}
+            </Table>
+            <Pagination page={currentNotificationPage} total={filteredNotifications.length} onChange={setNotificationPage} pageSize={pageSize} />
+          </>
+        ) : (
+          <div className="library-audit-empty" role="status">
+            <Bell size={24} aria-hidden="true" />
+            <strong>{query ? "Nenhuma notificação corresponde aos filtros." : notificationRows.length ? "Não há notificações neste filtro." : "Nenhuma notificação disponível."}</strong>
+            <p>{query ? "Tente outro termo ou limpe a busca para consultar os avisos." : "Quando houver avisos para a Biblioteca, eles serão exibidos nesta lista."}</p>
+            {query && <button type="button" onClick={() => p.setSearch("")}><X size={14} /> Limpar busca</button>}
+          </div>
+        )}
+      </section>
+    </section>
+  );
+}
+
+function Help(p: any) {
+  const topics = [
+    {
+      number: "01",
+      icon: BookOpen,
+      title: "Organizar o acervo",
+      description: "Monte o catálogo e depois registre cada exemplar físico com código e localização.",
+      steps: ["Cadastre obras e associe autores, editoras e categorias.", "Inclua exemplares e informe conservação, estante e prateleira."],
+      actions: [{ tab: "livros", label: "Abrir catálogo" }, { tab: "exemplares", label: "Ver exemplares" }],
+    },
+    {
+      number: "02",
+      icon: Users,
+      title: "Atender leitores",
+      description: "Use os fluxos de circulação para registrar retiradas e devoluções com clareza.",
+      steps: ["Confira o cadastro e a situação do leitor antes do empréstimo.", "Na devolução, selecione os itens pendentes; a entrega pode ser parcial."],
+      actions: [{ tab: "leitores", label: "Abrir leitores" }, { tab: "emprestimos", label: "Novo empréstimo" }, { tab: "devolucoes", label: "Registrar devolução" }],
+    },
+    {
+      number: "03",
+      icon: ClipboardList,
+      title: "Reservas e conferência",
+      description: "Acompanhe reservas, bloqueios e inventários a partir de suas telas específicas.",
+      steps: ["Confira em Configurações se as reservas estão habilitadas; a tela Reservas reúne as solicitações registradas.", "O inventário ajuda a conferir exemplares e revisar divergências do acervo."],
+      actions: [{ tab: "reservas", label: "Abrir reservas" }, { tab: "inventario", label: "Abrir inventário" }],
+    },
+    {
+      number: "04",
+      icon: BarChart3,
+      title: "Acompanhar e administrar",
+      description: "Consulte indicadores, ajuste parâmetros e confira o histórico das operações.",
+      steps: ["Relatórios permitem filtrar por período e status, exportar CSV ou imprimir.", "Auditoria e notificações reúnem registros e avisos da Biblioteca."],
+      actions: [{ tab: "relatorios", label: "Abrir relatórios" }, { tab: "configuracoes", label: "Ver configurações" }, { tab: "auditoria", label: "Abrir auditoria" }],
+    },
+  ];
+
+  return (
+    <section className="library-panel library-help-panel">
+      <header className="library-help-hero">
+        <span className="library-help-hero-icon"><BookOpen size={24} aria-hidden="true" /></span>
+        <div><span className="section-kicker">Manual operacional</span><h2>Central de ajuda</h2><p>Orientações rápidas para as rotinas da Biblioteca Municipal.</p></div>
+      </header>
+      <div className="library-help-note"><Info size={16} /><span>Escolha um tema para consultar os passos recomendados ou abra diretamente a tela correspondente.</span></div>
+      <div className="library-help-grid">
+        {topics.map((topic) => {
+          const Icon = topic.icon;
+          return (
+            <article className="library-help-card" key={topic.number}>
+              <div className="library-help-card-heading">
+                <span className="library-help-card-icon"><Icon size={18} aria-hidden="true" /></span>
+                <div><span className="library-help-step">ETAPA {topic.number}</span><h3>{topic.title}</h3></div>
+              </div>
+              <p>{topic.description}</p>
+              <ol>{topic.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+              <div className="library-help-actions">
+                {topic.actions.map((action) => (
+                  <button type="button" key={action.tab} onClick={() => p.setTab(action.tab)}>
+                    <span>{action.label}</span><ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 function LibraryModal({ children, onClose, labelledBy, ariaLabel }: { children: ReactNode; onClose: () => void; labelledBy?: string; ariaLabel?: string }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);

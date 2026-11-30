@@ -1458,3 +1458,62 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   body.library-report-print-mode .library-report-note { border:0 !important; padding-inline:0 !important; }
   body.library-report-print-mode .library-dashboard-card { box-shadow:none !important; break-inside:avoid; }
 }
+
+
+/* Biblioteca: auditoria legível e ajuda operacional */
+.library-audit-section { margin-top:22px; padding-top:19px; border-top:1px solid #e8ecf2; }
+.library-audit-section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:13px; }
+.library-audit-section-heading h3 { margin:3px 0 4px; color:#33465f; font-size:17px; }
+.library-audit-section-heading p { margin:0; color:#7d8ba1; font-size:11px; line-height:1.5; }
+.library-audit-result-count,.library-audit-unread-count { display:inline-flex; align-items:center; flex:0 0 auto; padding:7px 10px; border:1px solid #e3e7ef; border-radius:99px; color:#64748b; background:#f8fafc; font-size:10px; font-weight:800; white-space:nowrap; }
+.library-audit-unread-count { border-color:#f0ddc5; color:#9b652d; background:#fff7ec; }
+.library-audit-notification-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 11px; }
+.library-audit-notification-toolbar label { color:#56677e; font-size:11px; font-weight:800; }
+.library-audit-notification-toolbar select { min-width:190px; min-height:36px; border:1px solid #d8dfeb; border-radius:9px; padding:7px 10px; color:#40536d; background:#fff; font:inherit; font-size:11px; }
+.library-audit-notification-toolbar select:focus-visible { border-color:#73599a; outline:3px solid #73599a; outline-offset:2px; }
+.library-audit-notification-toolbar > span { margin-left:auto; color:#8490a4; font-size:10px; }
+.library-audit-panel .library-table { min-width:850px; }
+.library-audit-panel .library-table th:first-child,.library-audit-panel .library-table td:first-child { min-width:130px; }
+.library-audit-panel .library-table th:last-child,.library-audit-panel .library-table td:last-child { min-width:180px; }
+.library-audit-panel .library-table td { vertical-align:top; }
+.library-audit-time { display:block; color:#52627a; white-space:nowrap; }
+.library-audit-time small,.library-audit-panel .library-table td small { display:block; margin-top:3px; color:#8995a7; font-size:10px; }
+.library-audit-panel .library-table td strong { color:#354760; font-size:11px; }
+.library-audit-data-cell { max-width:320px; overflow-wrap:anywhere; }
+.library-audit-details summary { width:max-content; max-width:100%; color:#73599a; font-size:10px; font-weight:850; cursor:pointer; }
+.library-audit-details pre { max-width:360px; max-height:220px; overflow:auto; margin:8px 0 0; padding:9px; border:1px solid #e7eaf0; border-radius:8px; color:#52627a; background:#f8fafc; font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.library-audit-panel .library-notification-message { min-width:240px; max-width:420px; color:#63738a; line-height:1.5; overflow-wrap:anywhere; }
+.library-audit-read-time { display:block; margin-top:5px; color:#8490a4; font-size:9px; white-space:nowrap; }
+.library-audit-empty { display:grid; justify-items:center; gap:7px; min-height:135px; padding:22px; border:1px dashed #dfe4ed; border-radius:12px; color:#8490a4; text-align:center; background:#fbfcfe; }
+.library-audit-empty > svg { color:#9b87b3; }
+.library-audit-empty > strong { color:#53647c; font-size:12px; }
+.library-audit-empty > p { max-width:360px; margin:0; font-size:11px; line-height:1.5; }
+.library-audit-empty > button { display:inline-flex; align-items:center; gap:6px; margin-top:4px; padding:8px 10px; border:1px solid #d9e0eb; border-radius:9px; color:#654886; background:#fff; font-size:10px; font-weight:800; cursor:pointer; }
+
+.library-help-hero { display:flex; align-items:center; gap:14px; padding:17px; border:1px solid #e3d9ee; border-radius:14px; background:linear-gradient(115deg,#faf7fd,#fff); }
+.library-help-hero-icon { display:grid; place-items:center; width:48px; height:48px; flex:0 0 auto; border-radius:14px; color:#73599a; background:#eee8f7; }
+.library-help-hero h2 { margin:3px 0 4px; color:#2d4058; font-size:21px; }
+.library-help-hero p { margin:0; color:#74819a; font-size:12px; line-height:1.5; }
+.library-help-note { display:flex; align-items:flex-start; gap:8px; margin-top:13px; padding:11px 12px; border:1px solid #dce9f4; border-radius:10px; color:#58718d; background:#f4f9fd; font-size:11px; line-height:1.5; }
+.library-help-note > svg { flex:0 0 auto; margin-top:1px; color:#4d83ab; }
+.library-help-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:15px; }
+.library-help-card { display:flex; min-width:0; flex-direction:column; padding:17px; border:1px solid #e5e9f1; border-radius:14px; background:#fff; box-shadow:0 6px 18px rgba(42,59,88,.035); }
+.library-help-card-heading { display:flex; align-items:center; gap:10px; }
+.library-help-card-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 auto; border-radius:11px; color:#73599a; background:#f0eafb; }
+.library-help-step { color:#8b78a4; font-size:9px; font-weight:900; letter-spacing:.08em; }
+.library-help-card h3 { margin:2px 0 0; color:#33465f; font-size:15px; }
+.library-help-card > p { margin:12px 0 8px; color:#66768d; font-size:11px; line-height:1.55; }
+.library-help-card ol { display:grid; gap:7px; margin:0 0 15px; padding-left:19px; color:#708098; font-size:10px; line-height:1.5; }
+.library-help-card li::marker { color:#8b78a4; font-weight:800; }
+.library-help-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:auto; padding-top:11px; border-top:1px solid #edf0f4; }
+.library-help-actions button { display:inline-flex; align-items:center; justify-content:space-between; gap:6px; min-height:32px; padding:7px 9px; border:1px solid #e2d9ec; border-radius:9px; color:#654886; background:#faf8fd; font-size:10px; font-weight:800; cursor:pointer; transition:background .18s ease,border-color .18s ease,color .18s ease; }
+.library-help-actions button:hover { border-color:#cdbce0; color:#523b70; background:#f1ecf8; }
+@media (max-width:700px) {
+  .library-audit-section-heading { flex-direction:column; align-items:stretch; gap:9px; }
+  .library-audit-result-count,.library-audit-unread-count { align-self:flex-start; }
+  .library-audit-notification-toolbar > span { width:100%; margin-left:0; }
+  .library-audit-notification-toolbar select { flex:1; min-width:0; }
+  .library-help-grid { grid-template-columns:1fr; }
+  .library-help-hero { align-items:flex-start; padding:14px; }
+  .library-help-card { padding:14px; }
+}
