@@ -55,8 +55,8 @@ const faq = [
     a: "Escolha Relatórios, aplique os filtros disponíveis e use CSV ou PDF. A integração registra antes do download somente metadados (tipo, formato, período, filtros permitidos, quantidade, correlação e request_id) em auditoria_exportacoes; não armazena o arquivo, as linhas nem os valores. Se o registro inicial falhar, o download é bloqueado. Se a finalização falhar, a tentativa pode permanecer INICIADA para reconciliação. A migration foi aplicada ao Supabase de testes; a homologação H13 permanece pendente.",
   },
   {
-    q: "O que significa um estado de pedido não reconhecido?",
-    a: "A Central usa estado_fluxo como estado canônico e mantém status/status_aprovacao como compatibilidade legada. A transição EM_ANALISE e a sincronização precisam de revisão e homologação; não tente contornar o estado alterando dados manualmente.",
+    q: "Como interpretar EM_ANALISE e um estado de pedido não reconhecido?",
+    a: "A Central usa estado_fluxo como estado canônico. Para EM_ANALISE, a compatibilidade legada mantém status=PEDIDO_REALIZADO e status_aprovacao=AGUARDANDO_APROVACAO; não se grava EM_ANALISE em status_aprovacao. A migration de correção foi aplicada ao Supabase de testes; a entrada nesse estado segue sem homologação. Se aparecer um valor desconhecido, não altere dados manualmente: solicite revisão técnica.",
   },
   {
     q: "A Central tem fluxo de aditivos?",

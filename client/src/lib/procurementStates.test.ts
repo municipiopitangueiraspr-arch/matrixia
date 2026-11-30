@@ -11,6 +11,7 @@ const pedido = (overrides: Partial<{ estado_fluxo: string | null; status: string
 describe("pedidoEstado", () => {
   it("prioriza o estado canônico em relação aos campos legados", () => {
     expect(pedidoEstado(pedido({ estado_fluxo: "EM_RECEBIMENTO", status_aprovacao: "APROVADO" }))).toBe("EM_RECEBIMENTO");
+    expect(pedidoEstado(pedido({ estado_fluxo: "EM_ANALISE", status: "PEDIDO_REALIZADO", status_aprovacao: "AGUARDANDO_APROVACAO" }))).toBe("EM_ANALISE");
   });
 
   it("mapeia estados legados conhecidos para a fila canônica", () => {
