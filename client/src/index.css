@@ -889,6 +889,13 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-books-panel .library-form input:focus-visible,.library-books-panel .library-form select:focus-visible,.library-books-panel .library-form textarea:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 .library-books-panel .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 
+/* Correções visuais do cadastro de Autores */
+.library-entity-panel--autores .library-table { min-width:620px; }
+.library-entity-panel--autores .library-table th,.library-entity-panel--autores .library-table td small { color:#5f6f85; }
+.library-author-form textarea { min-height:150px; }
+.library-author-form input:focus-visible,.library-author-form textarea:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-entity-panel--autores .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }
