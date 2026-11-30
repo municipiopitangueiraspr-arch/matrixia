@@ -953,6 +953,25 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-blocks-guidance p { margin:0;color:#5f5570;font-size:12px;line-height:1.5; }
 @media (max-width:620px) { .library-blocks-summary { grid-template-columns:1fr; }.library-blocks-summary > div { padding:10px 12px; } }
 
+/* Correções visuais e acessibilidade de Inventários */
+.library-inventory-panel .library-table { min-width:760px; }
+.library-inventory-panel .library-table th,.library-inventory-panel .library-table td small,.library-inventory-panel .library-toolbar p,.library-inventory-panel .library-inventory-heading p,.library-inventory-panel .library-inventory-note,.library-inventory-panel .library-empty { color:#5f6f85; }
+.library-inventory-panel .library-toolbar-actions label:focus-within,.library-inventory-panel .library-inventory-scan input:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-inventory-panel .library-inventory-workspace { min-width:0; }
+.library-inventory-panel .library-inventory-scan { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; }
+.library-inventory-panel .library-inventory-scan label { min-width:0; }
+.library-inventory-panel .library-inventory-scan input { width:100%;min-width:0;color:#2e4057; }
+.library-inventory-panel .library-inventory-note { margin:0;font-size:12px;line-height:1.5; }
+.library-inventory-panel > .library-inventory-note,.library-inventory-panel > :last-child.library-inventory-note { margin-top:14px; }
+.library-inventory-navigation { display:flex;align-items:center;flex-wrap:wrap;gap:10px; }
+.library-inventory-navigation button { display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;border:1px solid #d9e0eb;border-radius:10px;background:#fff;color:#654886;font-size:12px;font-weight:750;cursor:pointer; }
+.library-inventory-navigation button:hover:not(:disabled) { background:#f3eef9;border-color:#cdbce0; }
+.library-inventory-navigation span { color:#5f6f85;font-size:12px; }
+.library-inventory-progress-label { display:flex;align-items:center;justify-content:space-between;gap:12px;color:#5f6f85;font-size:12px; }
+.library-inventory-progress-label strong { color:#654886; }
+.library-inventory-limit { margin:0 0 16px;padding:12px;border:1px solid #e5c38e;border-radius:10px;background:#fff7e9;color:#79501e;font-size:12px;line-height:1.5; }
+@media (max-width:900px) { .library-inventory-panel .library-inventory-scan { grid-template-columns:1fr; }.library-inventory-panel .library-inventory-heading { flex-direction:column;align-items:stretch; }.library-inventory-panel .library-inventory-heading .library-form-actions { flex-wrap:wrap;margin-top:0; } }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }

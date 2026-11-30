@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowLeft, BarChart3, BookOpen, Check, ChevronRight, CircleAlert, ClipboardList, Edit3, FileText, Library, Plus, RefreshCw, Search, Settings2, Shield, UserRound, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 
 type Row = Record<string, any>;
 type Tab = "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -27,7 +28,9 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
   const [tab, setTab] = useState<Tab>("painel"); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null); const [search, setSearch] = useState("");
   const [books, setBooks] = useState<Row[]>([]); const [readers, setReaders] = useState<Row[]>([]); const [copies, setCopies] = useState<Row[]>([]); const [loans, setLoans] = useState<Row[]>([]); const [loanItems, setLoanItems] = useState<Row[]>([]); const [authors, setAuthors] = useState<Row[]>([]); const [publishers, setPublishers] = useState<Row[]>([]); const [categories, setCategories] = useState<Row[]>([]); const [shelves, setShelves] = useState<Row[]>([]); const [racks, setRacks] = useState<Row[]>([]); const [reservations, setReservations] = useState<Row[]>([]); const [inventories, setInventories] = useState<Row[]>([]); const [inventoryItems, setInventoryItems] = useState<Row[]>([]); const [audit, setAudit] = useState<Row[]>([]); const [notifications, setNotifications] = useState<Row[]>([]); const [config, setConfig] = useState<Row>({});
   const [editing, setEditing] = useState<Row | null>(null); const [form, setForm] = useState<string | null>(null); const [initialReaderId, setInitialReaderId] = useState<number | null>(null); const [confirm, setConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null); const [bookAuthors, setBookAuthors] = useState<Row[]>([]); const [bookCategories, setBookCategories] = useState<Row[]>([]); const [documents, setDocuments] = useState<Row[]>([]); const [blocks, setBlocks] = useState<Row[]>([]); const [profile, setProfile] = useState<Row | null>(null); const [authorized, setAuthorized] = useState<boolean | null>(null); const setError = (e: any) => setNotice({ kind: "error", text: text(e) });
-  const load = async () => { setLoading(true); const q = async (table: string) => supabase.from(table).select("*").limit(1000); const [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf] = await Promise.all([q("bib_livros"), q("bib_leitores"), q("bib_exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), q("bib_autores"), q("bib_editoras"), q("bib_categorias"), q("bib_estantes"), q("bib_prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), q("bib_livro_autores"), q("bib_livro_categorias"), q("bib_configuracoes")]); const me = await supabase.from("usuarios").select("id,uuid,perfil,ativo,orgao_id").eq("uuid", user?.id).maybeSingle(); const access = await supabase.rpc("bib_pode_acessar"); setAuthorized(access.data === true); setBooks(b.data || []); setReaders(r.data || []); setCopies(c.data || []); setLoans(l.data || []); setLoanItems(li.data || []); setAuthors(a.data || []); setPublishers(p.data || []); setCategories(g.data || []); setRacks(es.data || []); setShelves(pr.data || []); setReservations(rs.data || []); setBlocks(bl.data || []); setInventories(inv.data || []); setInventoryItems(invItems.data || []); setAudit(au.data || []); setNotifications(nt.data || []); setDocuments(docs.data || []); setBookAuthors(la.data || []); setBookCategories(lc.data || []); setConfig(cf.data?.[0] || {}); setProfile(me.data || null); const first = [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf, access].find((x) => x.error); if (first?.error) setError(first.error); setLoading(false); };
+  const activeTabRef = useRef(tab);
+  activeTabRef.current = tab;
+  const load = async (options?: { background?: boolean }) => { if (!options?.background && activeTabRef.current !== "inventario") setLoading(true); const q = async (table: string) => supabase.from(table).select("*").limit(1000); const [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf] = await Promise.all([q("bib_livros"), q("bib_leitores"), q("bib_exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), q("bib_autores"), q("bib_editoras"), q("bib_categorias"), q("bib_estantes"), q("bib_prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), q("bib_livro_autores"), q("bib_livro_categorias"), q("bib_configuracoes")]); const me = await supabase.from("usuarios").select("id,uuid,perfil,ativo,orgao_id").eq("uuid", user?.id).maybeSingle(); const access = await supabase.rpc("bib_pode_acessar"); setAuthorized(access.data === true); setBooks(b.data || []); setReaders(r.data || []); setCopies(c.data || []); setLoans(l.data || []); setLoanItems(li.data || []); setAuthors(a.data || []); setPublishers(p.data || []); setCategories(g.data || []); setRacks(es.data || []); setShelves(pr.data || []); setReservations(rs.data || []); setBlocks(bl.data || []); setInventories(inv.data || []); setInventoryItems(invItems.data || []); setAudit(au.data || []); setNotifications(nt.data || []); setDocuments(docs.data || []); setBookAuthors(la.data || []); setBookCategories(lc.data || []); setConfig(cf.data?.[0] || {}); setProfile(me.data || null); const first = [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf, access].find((x) => x.error); if (first?.error) setError(first.error); setLoading(false); };
   useEffect(() => { void load(); }, []); useEffect(() => { setSearch(""); setEditing(null); setForm(null); setInitialReaderId(null); setNotice(null); setConfirm(null); }, [tab]); useEffect(() => { const channel = supabase.channel(`biblioteca-circulacao-${user?.id || "session"}`).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimos" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimo_itens" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_exemplares" }, () => void load()).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [user?.id]);
   const canManage = authorized === true; const activeBooks = books.filter((x) => x.ativo !== false); const activeReaders = readers.filter((x) => x.status === "ATIVO"); const available = copies.filter((x) => x.situacao === "DISPONIVEL" && x.ativo !== false); const overdue = loans.filter((x) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status) && x.prazo_devolucao && new Date(x.prazo_devolucao) < new Date()); const bookTitle = (id: any) => books.find((x) => x.id === id)?.titulo || `Livro #${id}`; const readerName = (id: any) => readers.find((x) => x.id === id)?.nome || `Leitor #${id}`;
   const save = async (table: string, payload: Row, id?: any) => { setBusy(true); const r = id ? await supabase.from(table).update(payload).eq("id", id) : await supabase.from(table).insert(payload); setBusy(false); if (r.error) setError(r.error); else { setNotice({ kind: "ok", text: id ? "Cadastro atualizado." : "Cadastro criado." }); setForm(null); setEditing(null); await load(); } };
@@ -63,7 +66,7 @@ function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void 
     </aside>
   );
 }
-function Header({ title, description, search, setSearch, action, actionLabel, searchLabel }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions"><label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>{action && <button type="button" className="library-primary" onClick={action}><Plus size={15} /> {actionLabel}</button>}</div></div>; }
+function Header({ title, description, search, setSearch, action, actionLabel, searchLabel, actionDisabled }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions"><label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>{action && <button type="button" className="library-primary" disabled={actionDisabled} onClick={action}><Plus size={15} /> {actionLabel}</button>}</div></div>; }
 function Metric({ icon: Icon, value, label, tone }: any) { return <div className={`library-metric library-metric--${tone}`}><span><Icon size={19} /></span><strong>{value}</strong><small>{label}</small></div>; }
 function Dashboard(p: any) { const recent = p.loans.slice(0, 6); const today = dayKey(new Date()); const loansToday = p.loans.filter((x: Row) => dayKey(x.data_retirada) === today); const returnsToday = p.loanItems.filter((x: Row) => dayKey(x.data_devolucao) === today); const activeLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const liveRows = [...loansToday.map((x: Row) => ({ key: `loan-${x.id}`, label: "Empréstimo registrado", detail: `${p.readerName(x.leitor_id)} · ${time(x.data_retirada)}`, tone: "blue" })), ...returnsToday.map((x: Row) => ({ key: `return-${x.id}`, label: "Devolução registrada", detail: `Exemplar #${x.exemplar_id} · ${time(x.data_devolucao)}`, tone: "green" }))].sort((a, b) => b.detail.localeCompare(a.detail)).slice(0, 5); return <section className="library-dashboard"><div className="library-dashboard-card library-dashboard-card--hero"><span className="library-hero-icon"><Library size={28} /></span><div><span className="section-kicker">Visão operacional</span><h2>Biblioteca Municipal</h2><p>Catálogo, atendimento, circulação, inventário e governança em um único módulo.</p></div><ChevronRight size={22} /></div><div className="library-routine-actions"><div><span className="section-kicker">Comece por aqui</span><h3>O que você precisa fazer?</h3></div><div className="library-routine-action-list"><button type="button" onClick={() => p.setTab("emprestimos")}><Users size={16} /><span><strong>Novo atendimento</strong><small>Empréstimo ou consulta de leitor</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("devolucoes")}><Check size={16} /><span><strong>Registrar devolução</strong><small>Encerrar ou atualizar circulação</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("livros")}><BookOpen size={16} /><span><strong>Gerenciar acervo</strong><small>Obras, exemplares e catálogo</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("inventario")}><ClipboardList size={16} /><span><strong>Iniciar inventário</strong><small>Conferir o acervo físico</small></span><ChevronRight size={15} /></button></div></div><div className="library-live-panel"><div className="library-live-heading"><div><span className="section-kicker">Monitoramento do dia</span><h3>Circulação em tempo real</h3><p>Atualização automática quando há uma nova retirada ou devolução.</p></div><span className="library-live-status"><i /> Ao vivo</span></div><div className="library-live-grid"><LiveMetric icon={ChevronRight} value={loansToday.length} label="Empréstimos hoje" tone="blue" /><LiveMetric icon={Check} value={returnsToday.length} label="Devoluções hoje" tone="green" /><LiveMetric icon={BookOpen} value={activeLoans.length} label="Em circulação" tone="purple" /></div><div className="library-live-activity">{liveRows.length ? liveRows.map((row) => <div className="library-live-row" key={row.key}><span className={`library-live-dot library-live-dot--${row.tone}`} /><span><strong>{row.label}</strong><small>{row.detail}</small></span></div>) : <span className="library-muted">Nenhuma movimentação registrada hoje.</span>}</div></div><div className="library-shortcuts"><Shortcut icon={BookOpen} title="Catálogo" value={`${p.activeBooks.length} obras ativas`} /><Shortcut icon={Users} title="Atendimento" value={`${p.activeReaders.length} leitores ativos`} /><Shortcut icon={BarChart3} title="Circulação" value={`${p.loans.length} empréstimos`} /><Shortcut icon={CircleAlert} title="Atenção" value={`${p.overdue.length} atrasados`} /></div><div className="library-dashboard-grid"><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Movimentações</span><h3>Empréstimos recentes</h3></div></div>{recent.length ? recent.map((x: Row) => <div className="library-activity" key={x.id}><span className="activity-dot" /><div><strong>{p.readerName(x.leitor_id)}</strong><small>{x.codigo || `#${x.id}`} · prazo {date(x.prazo_devolucao)}</small></div><span className="library-pill library-pill--blue">{statusLabel(x.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</div><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo físico</span><h3>Disponibilidade</h3></div><BookOpen size={19} /></div><div className="library-progress-row"><span>Exemplares disponíveis</span><strong>{p.available.length} / {p.copies.length}</strong></div><div className="library-progress"><i style={{ width: `${p.copies.length ? Math.round(p.available.length / p.copies.length * 100) : 0}%` }} /></div><p className="library-muted">O inventário e a localização física podem ser acessados nas abas específicas.</p></div></div></section>; }
 function LiveMetric(p: any) { const Icon = p.icon; return <div className={`library-live-metric library-live-metric--${p.tone}`}><span><Icon size={17} /></span><strong>{p.value}</strong><small>{p.label}</small></div>; }
@@ -823,7 +826,217 @@ function ReservationsPanel(p: any) {
   );
 }
 
-function InventoryPanel(p: any) { const [selectedId, setSelectedId] = useState<number | null>(null); const [page, setPage] = useState(1); const active = p.inventories.find((x: Row) => x.id === selectedId); const items = p.inventoryItems.filter((x: Row) => x.inventario_id === selectedId); const visibleItems = items.slice((page - 1) * 25, page * 25); const read = items.filter((x: Row) => x.lido_em); const missing = items.filter((x: Row) => !x.lido_em); const start = async () => { const r = await supabase.rpc("bib_iniciar_inventario", { p_nome: `Inventário físico ${new Date().toLocaleDateString("pt-BR")}`, p_escopo: {} }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setNotice({ kind: "ok", text: "Inventário iniciado com todos os exemplares ativos." }); await p.load(); } }; const scan = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); const codigo = String(d.get("codigo") || "").trim(); if (!active || !codigo) return; const r = await supabase.rpc("bib_registrar_leitura_inventario", { p_inventario_id: active.id, p_codigo: codigo, p_observacao: String(d.get("observacao") || "").trim() || null }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setNotice({ kind: "ok", text: `Exemplar ${codigo} conferido.` }); e.currentTarget.reset(); await p.load(); } }; const finish = async () => { if (!active) return; const r = await supabase.rpc("bib_concluir_inventario", { p_inventario_id: active.id, p_observacao: `Conferência concluída: ${read.length} de ${items.length} itens lidos.` }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setNotice({ kind: "ok", text: "Inventário concluído e registrado no histórico." }); setSelectedId(null); await p.load(); } }; const requestFinish = () => { if (!active) return; p.setConfirm({ title: "Concluir inventário?", message: missing.length ? `Há ${missing.length} exemplar(es) ainda pendente(s). Deseja concluir mesmo assim?` : "Todos os exemplares foram conferidos. Deseja concluir este inventário?", action: finish }); }; const cancel = async () => { if (!active) return; const r = await supabase.rpc("bib_cancelar_inventario", { p_inventario_id: active.id, p_motivo: "Cancelado pelo operador no módulo" }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setNotice({ kind: "ok", text: "Inventário cancelado." }); setSelectedId(null); await p.load(); } }; const requestCancel = () => { if (!active) return; p.setConfirm({ title: "Cancelar inventário?", message: "A conferência será encerrada e permanecerá registrada no histórico. Deseja continuar?", action: cancel }); }; return <section className="library-panel"><Header title="Inventário físico" description="Abra uma conferência, leia os códigos dos exemplares e acompanhe divergências em tempo real." search={p.search} setSearch={p.setSearch} action={start} actionLabel="Iniciar inventário" />{active ? <div className="library-inventory-workspace"><div className="library-inventory-heading"><div><span className="section-kicker">Conferência em andamento</span><h3>{active.codigo || active.nome || `Inventário #${active.id}`}</h3><p>{read.length} conferidos de {items.length} exemplares · {missing.length} pendentes</p></div><div className="library-form-actions"><button type="button" onClick={requestCancel}>Cancelar</button><button type="button" className="library-primary" disabled={!items.length} onClick={requestFinish}>Concluir inventário</button></div></div><div className="library-inventory-progress"><i style={{ width: `${items.length ? Math.round(read.length / items.length * 100) : 0}%` }} /></div><form className="library-inventory-scan" onSubmit={scan}><label>Código do exemplar<input autoFocus name="codigo" placeholder="Digite ou leia o código de barras" /></label><label>Observação<input name="observacao" placeholder="Opcional: avaria, localização divergente..." /></label><button className="library-primary" type="submit"><Check size={15} /> Registrar leitura</button></form><Table headers={["Exemplar", "Situação", "Leitura", "Observação"]}>{visibleItems.map((item: Row) => <tr key={item.id}><td><strong>{item.codigo_informado || item.exemplar_id}</strong></td><td>{statusLabel(item.situacao_encontrada)}</td><td><span className={`library-pill ${item.lido_em ? "library-pill--green" : "library-pill--orange"}`}>{item.lido_em ? `Conferido às ${time(item.lido_em)}` : "Pendente"}</span></td><td>{item.observacao || "—"}</td></tr>)}</Table><Pagination page={page} total={items.length} onChange={setPage} /></div> : <><Table headers={["Inventário", "Status", "Início", "Progresso", "Ações"]}>{p.inventories.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => { const total = p.inventoryItems.filter((item: Row) => item.inventario_id === x.id); const done = total.filter((item: Row) => item.lido_em).length; return <tr key={x.id}><td><strong>{x.codigo || x.nome || `#${x.id}`}</strong><small>{x.observacoes || x.escopo?.descricao || "Conferência do acervo ativo"}</small></td><td><span className={`library-pill ${x.status === "EM_EXECUCAO" ? "library-pill--blue" : x.status === "CONCLUIDO" ? "library-pill--green" : "library-pill--gray"}`}>{statusLabel(x.status)}</span></td><td>{date(x.created_at || x.data_inicio)}</td><td>{done} / {total.length}</td><td>{x.status === "EM_EXECUCAO" && <button type="button" onClick={() => { setSelectedId(x.id); setPage(1); }}>Abrir conferência</button>}</td></tr>; })}</Table><p className="library-muted">Cada inventário mantém o histórico da conferência, dos itens não localizados e das divergências.</p></>}</section>; }
+export function InventoryPanel(p: any) {
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [listPage, setListPage] = useState(1);
+  const [itemPage, setItemPage] = useState(1);
+  const [pending, setPending] = useState(false);
+  const actionLock = useRef(false);
+  const active = p.inventories.find((inventory: Row) => inventory.id === selectedId);
+  const items: Row[] = p.inventoryItems.filter((item: Row) => item.inventario_id === selectedId);
+  const progress = getInventoryProgress(items);
+  const copyFor = (item: Row) => p.copies.find((copy: Row) => copy.id === item.exemplar_id);
+  const copyCode = (item: Row) => item.codigo_informado || copyFor(item)?.codigo || `Exemplar #${item.exemplar_id}`;
+  const copyTitle = (item: Row) => {
+    const copy = copyFor(item);
+    return copy ? p.bookTitle(copy.livro_id) : "";
+  };
+  const inventoryTitle = (inventory: Row) => inventory.codigo || inventory.nome || `Inventário #${inventory.id}`;
+  const listView = getInventoryPage<Row>(p.inventories, p.search, listPage, (inventory) => [
+    inventoryTitle(inventory), inventory.nome, statusLabel(inventory.status), inventory.status,
+    inventory.observacoes, inventory.escopo?.descricao, date(inventory.created_at || inventory.data_inicio),
+  ].join(" "));
+  const itemView = getInventoryPage<Row>(items, p.search, itemPage, (item) => [
+    copyCode(item), copyTitle(item), statusLabel(item.situacao_encontrada),
+    item.lido_em ? "Conferido" : "Pendente", item.observacao,
+  ].join(" "));
+
+  useEffect(() => { setListPage(1); setItemPage(1); }, [p.search, selectedId]);
+
+  const perform = async (action: () => Promise<void>) => {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setPending(true);
+    try { await action(); }
+    catch (error) { p.setNotice({ kind: "error", text: text(error) }); }
+    finally { actionLock.current = false; setPending(false); }
+  };
+  const start = () => perform(async () => {
+    const result = await supabase.rpc("bib_iniciar_inventario", {
+      p_nome: `Inventário físico ${new Date().toLocaleDateString("pt-BR")}`,
+      p_escopo: {},
+    });
+    if (result.error) p.setNotice({ kind: "error", text: text(result.error) });
+    else {
+      p.setNotice({ kind: "ok", text: "Inventário iniciado com todos os exemplares ativos." });
+      await p.load({ background: true });
+    }
+  });
+  const scan = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const scanForm = event.currentTarget;
+    const data = new FormData(scanForm);
+    const codigo = String(data.get("codigo") || "").trim();
+    if (!active || !codigo || pending) return;
+    await perform(async () => {
+      const result = await supabase.rpc("bib_registrar_leitura_inventario", {
+        p_inventario_id: active.id,
+        p_codigo: codigo,
+        p_observacao: String(data.get("observacao") || "").trim() || null,
+      });
+      if (result.error) p.setNotice({ kind: "error", text: text(result.error) });
+      else {
+        scanForm.reset();
+        p.setNotice({ kind: "ok", text: `Exemplar ${codigo} conferido.` });
+        await p.load({ background: true });
+      }
+    });
+  };
+  const finish = () => perform(async () => {
+    if (!active) return;
+    const result = await supabase.rpc("bib_concluir_inventario", {
+      p_inventario_id: active.id,
+      p_observacao: `Conferência concluída: ${progress.reviewed} de ${progress.total} itens lidos.`,
+    });
+    if (result.error) p.setNotice({ kind: "error", text: text(result.error) });
+    else {
+      p.setNotice({ kind: "ok", text: "Inventário concluído e registrado no histórico." });
+      setSelectedId(null);
+      p.setSearch("");
+      await p.load({ background: true });
+    }
+  });
+  const requestFinish = () => {
+    if (!active || pending) return;
+    p.setConfirm({
+      title: "Concluir inventário?",
+      message: progress.pending
+        ? `Há ${progress.pending} exemplar(es) ainda pendente(s). Deseja concluir mesmo assim?`
+        : "Todos os exemplares foram conferidos. Deseja concluir este inventário?",
+      action: finish,
+    });
+  };
+  const cancel = () => perform(async () => {
+    if (!active) return;
+    const result = await supabase.rpc("bib_cancelar_inventario", {
+      p_inventario_id: active.id,
+      p_motivo: "Cancelado pelo operador no módulo",
+    });
+    if (result.error) p.setNotice({ kind: "error", text: text(result.error) });
+    else {
+      p.setNotice({ kind: "ok", text: "Inventário cancelado." });
+      setSelectedId(null);
+      p.setSearch("");
+      await p.load({ background: true });
+    }
+  });
+  const requestCancel = () => {
+    if (!active || pending) return;
+    p.setConfirm({
+      title: "Cancelar inventário?",
+      message: "A conferência será encerrada e permanecerá registrada no histórico. Deseja continuar?",
+      action: cancel,
+    });
+  };
+  const backToList = () => { setSelectedId(null); p.setSearch(""); };
+
+  return (
+    <section className="library-panel library-inventory-panel" aria-busy={pending}>
+      <Header
+        title="Inventário físico"
+        description={active ? "Confira os exemplares e acompanhe os itens pendentes desta conferência." : "Consulte as conferências do acervo e inicie um novo inventário físico."}
+        search={p.search}
+        setSearch={p.setSearch}
+        searchLabel={active ? "Buscar exemplares por código, livro, situação ou observação" : "Buscar inventários por nome, código, status ou observações"}
+        action={active ? undefined : start}
+        actionDisabled={pending}
+        actionLabel={pending ? "Iniciando inventário..." : "Iniciar inventário"}
+      />
+      {(p.inventories.length >= 1000 || p.inventoryItems.length >= 1000) && (
+        <p className="library-inventory-limit" role="status">A visualização atingiu o limite de 1.000 registros carregados. A lista, as contagens e o progresso podem estar incompletos; solicite uma conferência à equipe responsável antes de concluir o inventário.</p>
+      )}
+      {active ? (
+        <div className="library-inventory-workspace">
+          <div className="library-inventory-navigation">
+            <button type="button" disabled={pending} onClick={backToList}><ArrowLeft size={15} /> Voltar à lista de inventários</button>
+            <span>Voltar à lista não cancela a conferência.</span>
+          </div>
+          <div className="library-inventory-heading">
+            <div>
+              <span className="section-kicker">Conferência em andamento</span>
+              <h3>{inventoryTitle(active)}</h3>
+              <p>{progress.reviewed} conferidos de {progress.total} exemplares · {progress.pending} pendentes</p>
+            </div>
+            <div className="library-form-actions">
+              <button type="button" disabled={pending} onClick={requestCancel}>Cancelar inventário</button>
+              <button type="button" className="library-primary" disabled={pending || !items.length} onClick={requestFinish}>Concluir inventário</button>
+            </div>
+          </div>
+          <div className="library-inventory-progress-label"><span>Progresso da conferência</span><strong>{progress.percent}%</strong></div>
+          <div className="library-inventory-progress" role="progressbar" aria-label="Progresso da conferência" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-valuetext={`${progress.reviewed} de ${progress.total} exemplares conferidos`}>
+            <i style={{ width: `${progress.percent}%` }} />
+          </div>
+          <form className="library-inventory-scan" onSubmit={scan}>
+            <label>Código do exemplar<input autoFocus required autoComplete="off" name="codigo" disabled={pending} aria-describedby="inventory-scan-help" placeholder="Digite ou leia o código de barras" /></label>
+            <label>Observação<input name="observacao" disabled={pending} placeholder="Opcional: avaria, localização divergente..." /></label>
+            <button className="library-primary" disabled={pending || !items.length} type="submit"><Check size={15} /> {pending ? "Processando..." : "Registrar leitura"}</button>
+          </form>
+          <p id="inventory-scan-help" className="library-muted library-inventory-note">Informe o código e confirme em Registrar leitura. A busca da tabela não altera o total nem o progresso do inventário.</p>
+          {itemView.rows.length ? (
+            <Table headers={["Exemplar", "Situação", "Leitura", "Observação"]}>
+              {itemView.rows.map((item: Row) => (
+                <tr key={item.id}>
+                  <td><strong>{copyCode(item)}</strong>{copyTitle(item) && <small>{copyTitle(item)}</small>}</td>
+                  <td>{statusLabel(item.situacao_encontrada)}</td>
+                  <td><span className={`library-pill ${item.lido_em ? "library-pill--green" : "library-pill--orange"}`}>{item.lido_em ? `Conferido às ${time(item.lido_em)}` : "Pendente"}</span></td>
+                  <td>{item.observacao || "—"}</td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <div className="library-empty" role="status">
+              <ClipboardList size={30} aria-hidden="true" />
+              <strong>{itemView.query ? "Nenhum exemplar corresponde à busca nesta conferência." : "Nenhum exemplar vinculado a este inventário."}</strong>
+              {itemView.query && <button className="library-primary" type="button" onClick={() => p.setSearch("")}><X size={15} /> Limpar busca</button>}
+            </div>
+          )}
+          <Pagination page={itemView.currentPage} total={itemView.total} onChange={setItemPage} />
+        </div>
+      ) : (
+        <>
+          {listView.rows.length ? (
+            <Table headers={["Inventário", "Status", "Início", "Progresso", "Ações"]}>
+              {listView.rows.map((inventory: Row) => {
+                const total = p.inventoryItems.filter((item: Row) => item.inventario_id === inventory.id);
+                const inventoryProgress = getInventoryProgress(total);
+                return (
+                  <tr key={inventory.id}>
+                    <td><strong>{inventoryTitle(inventory)}</strong><small>{inventory.observacoes || inventory.escopo?.descricao || "Conferência do acervo ativo"}</small></td>
+                    <td><span className={`library-pill ${inventory.status === "EM_EXECUCAO" ? "library-pill--blue" : inventory.status === "CONCLUIDO" ? "library-pill--green" : "library-pill--gray"}`}>{statusLabel(inventory.status)}</span></td>
+                    <td>{date(inventory.created_at || inventory.data_inicio)}</td>
+                    <td>{inventoryProgress.reviewed} / {inventoryProgress.total}<small>{inventoryProgress.percent}% conferido</small></td>
+                    <td className="table-actions">
+                      {inventory.status === "EM_EXECUCAO" && <button type="button" disabled={pending} aria-label={`Abrir conferência: ${inventoryTitle(inventory)}`} onClick={() => { setSelectedId(inventory.id); p.setSearch(""); }}>Abrir conferência</button>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : (
+            <div className="library-empty" role="status">
+              <ClipboardList size={30} aria-hidden="true" />
+              <strong>{listView.query ? "Nenhum inventário corresponde à busca." : "Nenhum inventário cadastrado."}</strong>
+              {listView.query && <button className="library-primary" type="button" onClick={() => p.setSearch("")}><X size={15} /> Limpar busca</button>}
+            </div>
+          )}
+          <Pagination page={listView.currentPage} total={listView.total} onChange={setListPage} />
+          <p className="library-muted library-inventory-note">Cada inventário mantém o histórico da conferência, dos itens não localizados e das divergências.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function ConfigPanel(p: any) { const x = p.config; return <section className="library-panel"><Header title="Configurações da Biblioteca" description="Identificação, prazos, limites, renovações, alertas e reservas." search="" setSearch={() => undefined} action={() => p.setForm("configuracoes")} actionLabel="Editar configurações" />{p.form === "configuracoes" && <LibraryModal onClose={() => p.setForm(null)}><form className="library-form" onSubmit={(e: any) => { e.preventDefault(); const d = new FormData(e.currentTarget); void (async () => { if (!p.canManage) return p.setNotice({ kind: "error", text: "Seu perfil não pode alterar as configurações da Biblioteca." }); const r = await supabase.rpc("bib_salvar_configuracao", { p_nome_biblioteca: d.get("nome"), p_prazo_padrao: Number(d.get("padrao")), p_prazo_maximo: Number(d.get("maximo")), p_renovacoes: Number(d.get("renovacoes")), p_limite: Number(d.get("limite")), p_dias_alerta: Number(d.get("alerta")), p_permite_reserva: d.get("reservas") === "on" }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setForm(null); p.setNotice({ kind: "ok", text: "Configuração salva com sucesso." }); await p.load(); } })(); }}><div className="library-form-grid"><label>Nome da biblioteca<input required name="nome" defaultValue={x.nome_biblioteca || x.nome || "Biblioteca Municipal"} /></label><label>Prazo padrão<input name="padrao" type="number" min="1" defaultValue={x.prazo_padrao_dias || 14} /></label><label>Prazo máximo<input name="maximo" type="number" min="1" defaultValue={x.prazo_maximo_dias || 30} /></label><label>Renovações máximas<input name="renovacoes" type="number" min="0" defaultValue={x.renovacoes_maximas ?? 1} /></label><label>Limite por leitor<input name="limite" type="number" min="1" defaultValue={x.limite_livros_por_leitor || 3} /></label><label>Dias para alerta<input name="alerta" type="number" min="0" defaultValue={x.dias_alerta_atraso ?? 1} /></label><label><input name="reservas" type="checkbox" defaultChecked={x.permite_reserva === true} /> Permitir reservas</label></div><div className="library-form-actions"><button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar configuração</button></div></form></LibraryModal>}</section>; }
 function ReportsPanel(p: any) { const [period, setPeriod] = useState("30"); const [status, setStatus] = useState("TODOS"); const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - Number(period)); const filtered = p.loans.filter((x: Row) => (!x.data_retirada || new Date(x.data_retirada) >= cutoff) && (status === "TODOS" || x.status === status)); const returned = p.loanItems.filter((x: Row) => x.data_devolucao && new Date(x.data_devolucao) >= cutoff); const delayed = filtered.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const active = filtered.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const bookCounts: Row = {}; returned.forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); filtered.forEach((loan: Row) => { p.loanItems.filter((item: Row) => item.emprestimo_id === loan.id).forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); }); const topBooks = Object.entries(bookCounts).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 5); const exportCsv = () => { const lines = [["codigo", "leitor", "retirada", "prazo", "status"], ...filtered.map((x: Row) => [x.codigo || x.id, p.readerName(x.leitor_id), x.data_retirada, x.prazo_devolucao, x.status])].map((x) => x.map((v: any) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv;charset=utf-8" })); a.download = `relatorio-circulacao-${period}-dias.csv`; a.click(); URL.revokeObjectURL(a.href); }; return <section className="library-panel"><Header title="Relatórios operacionais" description="Acompanhe circulação, atrasos, devoluções e livros mais movimentados por período." search={p.search} setSearch={p.setSearch} /><div className="library-report-filters"><label>Período<select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value)}><option>TODOS</option><option>ABERTO</option><option>PARCIAL</option><option>ATRASADO</option><option>DEVOLVIDO</option></select></label><button className="library-primary" type="button" onClick={exportCsv}><FileText size={15} /> Exportar CSV</button><button type="button" onClick={() => window.print()}>Imprimir relatório</button></div><div className="library-shortcuts"><Shortcut icon={BarChart3} title="Empréstimos" value={`${filtered.length} no período`} /><Shortcut icon={Check} title="Devoluções" value={`${returned.length} itens`} /><Shortcut icon={CircleAlert} title="Atrasados" value={`${delayed.length} empréstimos`} /><Shortcut icon={Users} title="Em circulação" value={`${active.length} empréstimos`} /></div><div className="library-report-grid"><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Demanda</span><h3>Livros mais movimentados</h3></div></div>{topBooks.length ? topBooks.map(([id, count]) => <div className="library-activity" key={id}><span className="activity-dot" /><div><strong>{p.bookTitle(Number(id))}</strong><small>{count} movimentação(ões) no período</small></div></div>) : <p className="library-muted">Sem movimentações no período selecionado.</p>}</section><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo</span><h3>Visão geral</h3></div></div><div className="library-report-summary"><span><strong>{p.books.length}</strong> obras cadastradas</span><span><strong>{p.copies.length}</strong> exemplares físicos</span><span><strong>{p.available.length}</strong> disponíveis agora</span><span><strong>{p.reservations.length}</strong> reservas registradas</span></div></section></div></section>; }
 function AuditPanel(p: any) { return <section className="library-panel"><Header title="Histórico e notificações" description="Histórico das operações e avisos da biblioteca." search={p.search} setSearch={p.setSearch} /><h3>Auditoria</h3><Table headers={["Data", "Ação", "Entidade", "Usuário", "Detalhes"]}>{p.audit.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.acao || x.operacao || "—"}</td><td>{x.entidade || x.tabela || "—"}</td><td>{x.usuario_id || "—"}</td><td>{x.detalhes ? JSON.stringify(x.detalhes) : "—"}</td></tr>)}</Table><h3>Notificações</h3><Table headers={["Data", "Título", "Mensagem", "Status"]}>{p.notifications.map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.titulo || "—"}</td><td>{x.mensagem || x.conteudo || "—"}</td><td>{x.lida ? "Lida" : "Não lida"}</td></tr>)}</Table></section>; }
