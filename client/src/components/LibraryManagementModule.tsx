@@ -145,6 +145,21 @@ function EntityPanel(p: any) {
     : p.kind === "editoras"
       ? ["nome", "cidade", "uf"]
       : ["nome", "descricao", "cor"];
+  const formCopy = p.kind === "autores"
+    ? {
+        createTitle: "Novo autor",
+        editTitle: "Editar autor",
+        sectionLabel: "Cadastro de autores",
+        labels: { nome: "Nome do autor *", nacionalidade: "Nacionalidade", biografia: "Biografia" },
+      }
+    : p.kind === "editoras"
+      ? {
+          createTitle: "Nova editora",
+          editTitle: "Editar editora",
+          sectionLabel: "Cadastro de editoras",
+          labels: { nome: "Nome da editora *", cidade: "Cidade", uf: "UF" },
+        }
+      : null;
 
   return (
     <section className={`library-panel library-entity-panel library-entity-panel--${p.kind}`}>
@@ -154,7 +169,7 @@ function EntityPanel(p: any) {
         search={p.search}
         setSearch={p.setSearch}
         action={p.openNew}
-        actionLabel={p.kind === "autores" ? "Novo autor" : `Novo ${title.slice(0, -1).toLowerCase()}`}
+        actionLabel={p.kind === "autores" ? "Novo autor" : p.kind === "editoras" ? "Nova editora" : `Novo ${title.slice(0, -1).toLowerCase()}`}
       />
       {p.form === p.kind && (
         <LibraryModal onClose={() => p.setForm(null)}>
@@ -162,7 +177,7 @@ function EntityPanel(p: any) {
             {...p}
             table={table}
             kind={p.kind}
-            entityName={p.kind === "autores" ? "autor" : undefined}
+            formCopy={formCopy}
             fields={fields}
           />
         </LibraryModal>
@@ -199,18 +214,14 @@ function EntityPanel(p: any) {
 
 function SimpleForm(p: any) {
   const x = p.editing || {};
-  const authorLabels: Record<string, string> = {
-    nome: "Nome do autor *",
-    nacionalidade: "Nacionalidade",
-    biografia: "Biografia",
-  };
-  const title = p.entityName
-    ? `${p.editing ? "Editar" : "Novo"} ${p.entityName}`
-    : p.editing ? "Editar cadastro" : "Novo cadastro";
+  const labels = p.formCopy?.labels || {};
+  const title = p.editing
+    ? p.formCopy?.editTitle || "Editar cadastro"
+    : p.formCopy?.createTitle || "Novo cadastro";
 
   return (
     <form
-      className={`library-form${p.kind === "autores" ? " library-author-form" : ""}`}
+      className={`library-form${p.kind === "autores" ? " library-author-form" : p.kind === "editoras" ? " library-publisher-form" : ""}`}
       onSubmit={(e: any) => {
         e.preventDefault();
         const d = new FormData(e.currentTarget);
@@ -221,7 +232,7 @@ function SimpleForm(p: any) {
     >
       <div className="library-form-head">
         <div>
-          {p.entityName && <span className="section-kicker">Cadastro de autores</span>}
+          {p.formCopy?.sectionLabel && <span className="section-kicker">{p.formCopy.sectionLabel}</span>}
           <h3>{title}</h3>
         </div>
         <button type="button" aria-label="Fechar formulário" onClick={() => p.setForm(null)}>
@@ -230,7 +241,7 @@ function SimpleForm(p: any) {
       </div>
       <div className="library-form-grid">
         {p.fields.map((f: string) => {
-          const label = authorLabels[f] || f.replace("_", " ");
+          const label = labels[f] || f.replace("_", " ");
           const value = x[f] || "";
           return (
             <label className={f === "biografia" && p.kind === "autores" ? "library-form-wide" : undefined} key={f}>

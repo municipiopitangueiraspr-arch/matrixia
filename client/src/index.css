@@ -896,6 +896,12 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-author-form input:focus-visible,.library-author-form textarea:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 .library-entity-panel--autores .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 
+/* Correções visuais do cadastro de Editoras */
+.library-entity-panel--editoras .library-table { min-width:620px; }
+.library-entity-panel--editoras .library-table th,.library-entity-panel--editoras .library-table td small { color:#5f6f85; }
+.library-publisher-form input:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-entity-panel--editoras .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }
