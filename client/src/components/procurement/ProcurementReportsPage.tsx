@@ -6,7 +6,7 @@ import {
   FILTROS_VAZIOS, buildCsv, buildExportModel, codeTone, describeFilters, exportFileName, filterAditivoReports, formatCell, groupRelatorios, summaryValue, validateFiltros,
   type RelatorioColuna, type RelatorioFiltro, type RelatorioFiltrosForm, type RelatorioMeta, type RelatorioResultado,
 } from "@/lib/relatorios";
-import { alternarRelatorioFavorito, gerarRelatorio, loadRelatoriosCatalogo } from "@/lib/relatoriosApi";
+import { alternarRelatorioFavorito, finalizarExportacaoAuditada, gerarRelatorio, iniciarExportacaoAuditada, loadRelatoriosCatalogo } from "@/lib/relatoriosApi";
 import { describeRpcError, type RpcErrorInfo } from "@/lib/rpcErrors";
 import "./ProcurementReports.css";
 
@@ -142,32 +142,70 @@ export function ProcurementReportsPage({ data }: Props) {
   }, [data.atas, data.orgaos, result]);
   const appliedFilters = result ? describeFilters(result, lookup) : [];
 
-  const exportCsv = () => {
-    if (!result) return;
-    setExportError("");
+  const runAuditedExport = async (
+    format: "csv" | "pdf",
+    createAndDownload: (currentResult: RelatorioResultado, labels: typeof lookup) => Promise<void> | void,
+  ) => {
+    const currentResult = result;
+    if (!currentResult || exporting) return;
+    const currentLookup = lookup;
+    let requestId: string;
     try {
-      const model = buildExportModel(result, lookup);
-      downloadCsvText(exportFileName(model, "csv"), buildCsv(model));
-    } catch (error) {
-      setExportError(describeRpcError(error, "Não foi possível gerar o CSV.").message);
+      requestId = crypto.randomUUID();
+    } catch {
+      setExportError("Não foi possível criar a chave segura da tentativa; nenhum arquivo foi baixado.");
+      return;
     }
-  };
-
-  const exportPdf = async () => {
-    if (!result || exporting) return;
-    setExporting("pdf");
+    setExporting(format);
     setExportError("");
     try {
-      const model = buildExportModel(result, lookup);
-      const { buildRelatorioPdf } = await import("@/lib/relatoriosPdf");
-      const doc = await buildRelatorioPdf(model);
-      downloadBlob(exportFileName(model, "pdf"), doc.output("blob"));
-    } catch (error) {
-      if (mounted.current) setExportError(describeRpcError(error, "Não foi possível gerar o PDF.").message);
+      try {
+        await iniciarExportacaoAuditada(currentResult, format === "csv" ? "CSV" : "PDF", requestId);
+      } catch (error) {
+        if (mounted.current) {
+          setExportError(`A exportação foi bloqueada porque não foi possível iniciar sua auditoria. ${describeRpcError(error, "Falha ao registrar a tentativa.").message}`);
+        }
+        return;
+      }
+
+      try {
+        await createAndDownload(currentResult, currentLookup);
+      } catch (error) {
+        const generationError = describeRpcError(error, `Não foi possível gerar o ${format.toUpperCase()}.`).message;
+        try {
+          await finalizarExportacaoAuditada(requestId, "FALHOU");
+          if (mounted.current) setExportError(`${generationError} A falha foi registrada na auditoria.`);
+        } catch (auditError) {
+          if (mounted.current) {
+            setExportError(`${generationError} Não foi possível confirmar a finalização da auditoria; a tentativa pode permanecer como INICIADA para reconciliação. ${describeRpcError(auditError, "Falha ao finalizar a auditoria.").message}`);
+          }
+        }
+        return;
+      }
+
+      try {
+        await finalizarExportacaoAuditada(requestId, "CONCLUIDA");
+      } catch (error) {
+        if (mounted.current) {
+          setExportError(`O download foi acionado, mas não foi possível confirmar a finalização da auditoria. A tentativa pode permanecer como INICIADA para reconciliação. ${describeRpcError(error, "Falha ao finalizar a auditoria.").message}`);
+        }
+      }
     } finally {
       if (mounted.current) setExporting(null);
     }
   };
+
+  const exportCsv = () => void runAuditedExport("csv", (currentResult, labels) => {
+    const model = buildExportModel(currentResult, labels);
+    downloadCsvText(exportFileName(model, "csv"), buildCsv(model));
+  });
+
+  const exportPdf = () => runAuditedExport("pdf", async (currentResult, labels) => {
+    const model = buildExportModel(currentResult, labels);
+    const { buildRelatorioPdf } = await import("@/lib/relatoriosPdf");
+    const doc = await buildRelatorioPdf(model);
+    downloadBlob(exportFileName(model, "pdf"), doc.output("blob"));
+  });
 
   const favoriteCard = (meta: RelatorioMeta) => {
     const isFavorite = favoritos.includes(meta.id);
@@ -198,7 +236,7 @@ export function ProcurementReportsPage({ data }: Props) {
           <p>Cada relatório é calculado no Supabase com o seu perfil de acesso. A tela e as exportações mostram exatamente as linhas devolvidas.</p>
         </div>
         <div className="proc-actions">
-          <button type="button" className="proc-button" onClick={exportCsv} disabled={!canExport} title="Exportar as linhas exibidas em CSV (separador ponto e vírgula, UTF-8)"><FileSpreadsheet size={15} /> CSV</button>
+          <button type="button" className="proc-button" onClick={exportCsv} disabled={!canExport} title="Exportar as linhas retornadas em CSV; a tentativa é registrada por metadados antes do download">{exporting === "csv" ? <Loader2 size={15} className="proc-rep-spin" /> : <FileSpreadsheet size={15} />} CSV</button>
           <button type="button" className="proc-button" onClick={() => void exportPdf()} disabled={!canExport} title="Gerar PDF com cabeçalho, filtros e paginação">
             {exporting === "pdf" ? <Loader2 size={15} className="proc-rep-spin" /> : <FileDown size={15} />} PDF
           </button>

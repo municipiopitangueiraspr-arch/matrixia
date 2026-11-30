@@ -295,3 +295,33 @@ O texto evita atribuir permissões a papéis não homologados e mantém H13-01 a
 ## 18. Verificações locais do FAQ/manual — 30/11/2026
 
 `pnpm check` passou; `pnpm test` passou com 7 arquivos de teste e 40 testes; `pnpm build:static` passou; `git diff --check` passou. O build reportou o aviso já conhecido de chunk acima de 500 kB. Essas verificações confirmam compilação e testes automatizados locais, não autorização por usuário, isolamento municipal, uso autenticado, transições reais ou homologação H13. Nenhuma migration, DML, chamada transacional ao Supabase, commit ou push foi executada como parte da finalização do FAQ/manual.
+
+
+## 19. Destino documental e preparação local da auditoria de exportações — 30/11/2026
+
+Esta atualização complementa e prevalece sobre as pendências históricas anteriores relativas a esses dois assuntos. A inspeção remota foi somente leitura; nenhum dado, migration ou objeto do Supabase foi alterado.
+
+| Tema | Decisão/implementação preparada | Estado e dependência |
+|---|---|---|
+| Destino documental da Central | Manter `compras_documentos_modulo` como contrato operacional ativo e o bucket privado `compras-documentos`. Não migrar nem fazer backfill para `compras_documentos`/`compras_documento_versoes` nesta etapa. | Migração futura exige mapa de equivalência, dependências de consumidores, ACL/Storage e plano de migração com reconciliação; nenhuma tabela ou histórico deve ser removido por suposição. |
+| Fonte da auditoria de exportações | `auditoria_exportacoes` permanece como registro canônico de metadados; a leitura continua restrita a ADMIN e a escrita direta por `anon`/`authenticated` é vedada. O conteúdo do arquivo, linhas e valores exportados não deve ser persistido. | O preflight agregado remoto encontrou 0 linhas e 0 grupos duplicados de `(municipio_id, usuario_id, request_id)` em 30/11/2026; nenhuma linha foi selecionada. |
+| Escrita para a Central | Preparadas as RPCs `compras_iniciar_exportacao_auditada` e `compras_finalizar_exportacao_auditada`, ambas `SECURITY DEFINER` e limitadas ao usuário/município derivados do contexto autenticado e `has_municipio_access`. O relatório é validado contra o catálogo ativo, excluindo aditivos; os filtros são allowlisted (`ata_id`, `orgao_id`, `limite_aplicado`, `truncado`). | A migration forward local `supabase/migrations/20261130113500_compras_item13_auditoria_exportacoes_governanca.sql` adiciona `formato`, `finalizado_em`, unicidade parcial por município/usuário/`request_id` e grants somente para `authenticated`. Não aplicada ao Supabase. |
+| Ciclo e idempotência | O frontend preparado registra `INICIADA` antes de criar/disparar o arquivo e finaliza como `CONCLUIDA` ou `FALHOU`; retries usam os mesmos argumentos/`request_id`. Falha no início bloqueia o download. Falha de finalização é comunicada e deixa a tentativa reconciliável. | O frontend não foi publicado e nenhuma chamada das novas RPCs foi feita. A RPC administrativa preexistente `registrar_exportacao_auditada` permanece inalterada para não quebrar consumidores externos; a Central não a chama. |
+| Homologação | Nenhum cenário H13 foi marcado aprovado por esta preparação. | H13-01 a H13-13 permanecem pendentes; em especial H13-08 deve verificar fail-closed, transições, retry, acesso ADMIN-only e ausência de conteúdo no payload persistido. |
+
+**Limites de validação desta atualização:** os agregados e schemas foram verificados via catálogo remoto; a migration e o frontend foram preparados no clone local. Ainda são necessários revisão SQL, `pnpm check`, testes automatizados, build estático e `git diff --check`. Aplicação da migration, publicação, commit/push e homologação não foram autorizados nesta etapa.
+
+
+## 20. Verificações da preparação local de auditoria — 30/11/2026
+
+Após a seção 19, foram concluídos `pnpm check`, `pnpm test` (42 testes em 7 arquivos), `pnpm build:static` e `git diff --check`, todos aprovados. O build mantém o aviso conhecido de bundle acima de 500 kB. Um parser PostgreSQL aceitou as 16 instruções SQL externas da migration; isso não compila nem executa os corpos PL/pgSQL, não substitui uma revisão no PostgreSQL e não comprova os grants/RLS em runtime.
+
+## 21. Aplicação da governança de exportações — 30/11/2026
+
+A migration `20261130113500_compras_item13_auditoria_exportacoes_governanca.sql` foi aplicada ao projeto de testes `qgkjnzcqjhhqdgxmvtew` e registrada pelo Supabase como versão remota `20261130114827` (`compras_item13_auditoria_exportacoes_governanca`). A verificação pós-aplicação confirmou `formato`, `finalizado_em`, as constraints de formato/finalização, o índice único parcial por município/usuário/`request_id` e as RPCs `compras_iniciar_exportacao_auditada` e `compras_finalizar_exportacao_auditada`.
+
+O catálogo confirmou ambas as RPCs como `SECURITY DEFINER`, com `EXECUTE` para `authenticated` e sem `EXECUTE` para `anon`. A tabela mantém RLS habilitada; `authenticated` não tem INSERT/UPDATE/DELETE diretos, e a policy de leitura exige `current_user_is_admin()` e município corrente. A RPC administrativa existente foi preservada. Nenhuma RPC nova foi chamada sob sessão autenticada e nenhum registro de exportação foi criado; portanto, isso não é homologação funcional.
+
+A publicação do frontend será disparada pelo push para `main` e deve ser confirmada pelo workflow GitHub Pages. H13-01 a H13-13 permanecem pendentes, inclusive H13-08 (fail-closed, finalização/reconciliação, retry, leitura ADMIN-only e payload sem conteúdo exportado). O destino documental segue `compras_documentos_modulo` e o bucket privado `compras-documentos`; não houve migração nem backfill para `compras_documentos`/`compras_documento_versoes`.
+
+O verificador de issues do Supabase, executado após a migration, também listou alertas de segurança/performance no projeto. Três views SECURITY DEFINER e múltiplas RPCs SECURITY DEFINER foram sinalizadas; não foram alteradas nesta entrega e exigem triagem própria. As duas novas RPCs da Central foram verificadas separadamente quanto a ACL e não aceitam chamada anônima.

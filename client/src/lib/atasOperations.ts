@@ -19,6 +19,22 @@ export async function callAtaRpc<T = unknown>(name: string, args: Record<string,
   return data as T;
 }
 
+/** Repete apenas com o mesmo payload; indicado para RPCs cujo request_id já garante idempotência no banco. */
+export async function callAtaRpcWithSameArgsRetry<T = unknown>(
+  name: string,
+  args: Record<string, unknown>,
+): Promise<T> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await callAtaRpc<T>(name, args);
+    } catch (error) {
+      if (attempt === 0 && isRetryableRpcFailure(error)) continue;
+      throw error;
+    }
+  }
+  throw new Error("A RPC idempotente não retornou resultado.");
+}
+
 const IDEMPOTENT_RPC_NAMES = new Set([
   "compras_criar_rascunho_ata_importacao",
   "compras_salvar_rascunho_ata_importacao",

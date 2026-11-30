@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildCsv, buildExportModel, buildRelatorioArgs, codeLabel, codeTone, csvCell, describeFilters, exportFileName, filterAditivoReports, formatCell, formatCellForCsv, formatDateOnly, formatDateTime,
+  buildCsv, buildExportAuditStartArgs, buildExportModel, buildRelatorioArgs, codeLabel, codeTone, csvCell, describeFilters, exportFileName, filterAditivoReports, formatCell, formatCellForCsv, formatDateOnly, formatDateTime,
   groupRelatorios, neutralizeFormula, plainSpaces, validateFiltros, FILTROS_VAZIOS, type RelatorioResultado,
 } from "./relatorios";
 
@@ -90,6 +90,28 @@ describe("filtros e argumentos da RPC", () => {
     expect(describeFilters(base, { ata: "78/2025", orgao: "SADMF" })).toEqual(["Ata: 78/2025", "Órgão: SADMF"]);
     expect(describeFilters({ ...base, filtros_suportados: ["periodo", "ata"] }, {})).toEqual(["Período: 01/01/2026 a 29/11/2026", "Ata: #7"]);
     expect(describeFilters({ ...base, filtros: { ...base.filtros, periodo_fim: null }, filtros_suportados: ["periodo"] })).toEqual(["Período: a partir de 01/01/2026"]);
+  });
+});
+
+describe("auditoria de exportação", () => {
+  it("envia somente metadados permitidos, sem linhas, resumo ou valores do relatório", () => {
+    const args = buildExportAuditStartArgs(base, "CSV", "7edfe316-6d6e-4af8-9fd4-f89c3ce63ac8");
+    expect(args).toEqual({
+      p_tipo_relatorio: "EXECUCAO",
+      p_formato: "CSV",
+      p_periodo_inicio: "2026-01-01",
+      p_periodo_fim: "2026-11-29",
+      p_filtros: { ata_id: 7, orgao_id: 3, limite_aplicado: 2000, truncado: false },
+      p_quantidade_registros: 2,
+      p_correlacao_id: "7edfe316-6d6e-4af8-9fd4-f89c3ce63ac8",
+      p_request_id: "7edfe316-6d6e-4af8-9fd4-f89c3ce63ac8",
+    });
+    const payload = JSON.stringify(args);
+    expect(payload).not.toContain("10/2025");
+    expect(payload).not.toContain("HYPERLINK");
+    expect(payload).not.toContain("Renan Ricardo");
+    expect(payload).not.toContain("Pitangueiras");
+    expect(payload).not.toContain("24499.5");
   });
 });
 

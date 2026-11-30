@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc } }));
 
-import { callAtaRpcWithRetry } from "@/lib/atasOperations";
+import { callAtaRpcWithRetry, callAtaRpcWithSameArgsRetry } from "@/lib/atasOperations";
 
 describe("callAtaRpcWithRetry", () => {
   beforeEach(() => rpc.mockReset());
@@ -67,5 +67,22 @@ describe("callAtaRpcWithRetry", () => {
       })
     ).rejects.toThrow("Invalid array length");
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("repete a RPC de auditoria com os mesmos argumentos e request_id", async () => {
+    rpc
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ data: "audit-row-1", error: null });
+    const args = { p_request_id: "7edfe316-6d6e-4af8-9fd4-f89c3ce63ac8", p_status: "CONCLUIDA" };
+
+    await expect(
+      callAtaRpcWithSameArgsRetry("compras_finalizar_exportacao_auditada", args)
+    ).resolves.toBe("audit-row-1");
+
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls).toEqual([
+      ["compras_finalizar_exportacao_auditada", args],
+      ["compras_finalizar_exportacao_auditada", args],
+    ]);
   });
 });

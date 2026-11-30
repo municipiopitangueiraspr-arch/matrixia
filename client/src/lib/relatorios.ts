@@ -32,6 +32,31 @@ export type RelatorioResultado = {
   municipio: { id: string; nome: string | null };
 };
 export type FavoritoResultado = { relatorio_id: string; favorito: boolean; favoritos: string[] };
+export type RelatorioAuditFormato = "CSV" | "PDF";
+export type RelatorioAuditStatusFinal = "CONCLUIDA" | "FALHOU";
+
+/** Payload de início com somente metadados permitidos; nunca serializa linhas, resumo ou valores exportados. */
+export function buildExportAuditStartArgs(
+  result: RelatorioResultado,
+  formato: RelatorioAuditFormato,
+  requestId: string,
+) {
+  return {
+    p_tipo_relatorio: result.relatorio,
+    p_formato: formato,
+    p_periodo_inicio: result.filtros.periodo_inicio,
+    p_periodo_fim: result.filtros.periodo_fim,
+    p_filtros: {
+      ata_id: result.filtros.ata_id,
+      orgao_id: result.filtros.orgao_id,
+      limite_aplicado: result.limite_aplicado,
+      truncado: result.truncado,
+    },
+    p_quantidade_registros: result.linhas.length,
+    p_correlacao_id: requestId,
+    p_request_id: requestId,
+  };
+}
 
 /** Filtros escolhidos na tela (strings vazias = sem filtro). */
 export type RelatorioFiltrosForm = { periodoInicio: string; periodoFim: string; ataId: string; orgaoId: string };

@@ -135,6 +135,8 @@ O detalhe da ata permite abrir documentos disponíveis. O envio de arquivo confi
 
 O backend aceita genericamente `ADITIVO` em parte do contrato documental, mas isso não constitui opção operacional comprovada na Central atual.
 
+**Destino documental da Central:** permanece `compras_documentos_modulo` e o bucket privado `compras-documentos`. Não há migração nem backfill para `compras_documentos`/`compras_documento_versoes` nesta etapa. Uma consolidação futura depende de mapa de equivalência, dependências e plano de migração aprovados.
+
 **Fontes:** `client/src/lib/atasOperations.ts`; `client/src/components/procurement/ProcurementRegistrationPage.tsx`; `client/src/components/ProcurementMinutesModule.tsx`; `client/src/components/ProcurementMinuteDetailPage.tsx`; `client/src/lib/atas.ts`; `supabase/migrations/20261130011030_compras_documentos_upload_seguro.sql`; `docs/central-compras-homologacao-item-13.md`.
 
 ### 3.10 Importar, revisar e publicar ata
@@ -159,7 +161,9 @@ Um documento pode ficar disponível mesmo se a criação posterior da revisão f
 5. Escolha CSV ou PDF. Ambos são gerados no navegador a partir do resultado recebido. CSV usa ponto e vírgula, UTF-8 com BOM e CRLF; há neutralização de prefixos de fórmula em campos textuais.
 6. O limite padrão enviado pelo frontend é 2.000 linhas; a RPC versionada limita a consulta a 1–5.000. Resultado truncado não recupera automaticamente linhas adicionais; refine os filtros se necessário.
 
-**Auditoria:** a trilha de auditoria operacional não é o registro administrativo de exportações. O requisito de registrar metadados (sem o conteúdo do arquivo) em `auditoria_exportacoes` foi aprovado, mas o writer não foi comprovado e a implementação/verificação continuam pendentes. Não afirme que cada exportação já gera registro de auditoria.
+**Auditoria de exportações — estado desta preparação local:** foi integrado ao código local um fluxo fail-closed: antes de gerar/disparar o arquivo, a interface chama `compras_iniciar_exportacao_auditada`; após o download, chama `compras_finalizar_exportacao_auditada` com `CONCLUIDA` ou `FALHOU`. O backend deriva usuário e município da sessão, permite apenas relatórios ativos da Central (sem aditivos) e filtros allowlisted, deduplica por `request_id` e persiste somente metadados em `auditoria_exportacoes`. Se o início falhar, o download não é realizado; se a finalização falhar, a interface avisa que o estado pode continuar `INICIADA`, para reconciliação. A leitura dos registros continua restrita a ADMIN e não são armazenados arquivos, linhas ou valores.
+
+**Dependência de ativação:** a migration forward local `20261130113500_compras_item13_auditoria_exportacoes_governanca.sql` cria essas RPCs e as colunas/índice necessários, mas não foi aplicada ao Supabase; o frontend também não foi publicado nesta etapa. Portanto, não assuma que a versão atualmente publicada já audite cada exportação. A homologação autenticada H13 permanece pendente.
 
 **Fontes:** `client/src/components/procurement/ProcurementReportsPage.tsx`; `client/src/lib/relatoriosApi.ts`; `client/src/lib/relatorios.ts`; `client/src/lib/download.ts`; `supabase/migrations/20261129142153_compras_relatorios_rpc.sql`; `docs/central-compras-matriz-tecnica-item-13.md`.
 
@@ -210,7 +214,7 @@ Não forneça senhas em registros de suporte. Este manual não recomenda altera�
 5. **Recebimento final:** a tela analisada encaminha `PARCIAL`; não se deve extrapolar daí a semântica autoritativa de entrega final.
 6. **Anexos:** o controle **Importar documento** está ligado ao fluxo de revisão de uma ata existente. O detalhe permite abrir documentos da ata. Uploads genéricos para pedidos/entregas/ocorrências/estornos não estão comprovados como controles da interface; upload/download, compensação e isolamento continuam sem homologação.
 7. **Importação/publicação:** implementação e migrações descrevem revisão, conflito e publicação, mas acesso real por papel/município e idempotência ponta a ponta não foram testados funcionalmente.
-8. **Exportações e auditoria:** exportação CSV/PDF no navegador está descrita; o requisito de registrar metadados em `auditoria_exportacoes` foi aprovado, porém o writer não foi comprovado e permanece pendente. Portanto, não está confirmado que exportações já gerem registro de auditoria.
+8. **Exportações e auditoria:** a integração fail-closed e a migration estão preparadas localmente, sem aplicação remota ou publicação. A versão atualmente publicada pode não gerar registros de exportação; após ativação, ainda será necessário testar escopo, idempotência, transições, bloqueio por falha inicial e reconciliação de `INICIADA` na H13.
 9. **Devolução/estorno:** as definições SQL locais das RPCs citadas não foram encontradas; efeitos relatados para estorno são apenas os documentados, sem inferência contábil ou de estoque.
 10. **Aditivos e legados:** aditivos foram removidos do frontend desta Central e backend preservado para módulo separado. Rotas, adaptadores e aplicativos legados devem permanecer até migração e cobertura comprovadas; o inventário completo de dependências/rotas não foi concluído.
 11. **Configurações municipais:** a decisão documental é manter classificações/configurações no escopo municipal, sem globalizar; a UI atual não comprova administração funcional dessas configurações nem autorização homologada.

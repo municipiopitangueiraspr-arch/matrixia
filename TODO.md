@@ -37,11 +37,13 @@
 - [x] Manter classificações e configurações no escopo municipal, conforme `municipio_id` no modelo remoto.
 - [x] Preservar as relações existentes ata-processo-contrato sem impor novas cardinalidades nem tornar processo/contrato pré-requisito dos fluxos atuais, que seguem centrados em atas.
 - [x] Manter `compras_documentos_modulo` e os adaptadores/rotas legados enquanto consumidores atuais não forem migrados e comprovados; não substituir nem excluir tabelas, rotas ou histórico por suposição.
-- [x] Exigir registro das exportações CSV/PDF da Central em `auditoria_exportacoes`; o writer ainda precisa ser implementado/verificado.
+- [x] Manter `compras_documentos_modulo` e o bucket privado `compras-documentos` como destino operacional da Central; não migrar nem fazer backfill para `compras_documentos`/`compras_documento_versoes` até existir mapa de equivalência, dependências e plano aprovado.
+- [x] Exigir registro de metadados das exportações CSV/PDF em `auditoria_exportacoes`; a leitura dos registros permanece restrita a ADMIN, sem persistir arquivos, linhas ou valores exportados. Destino documental operacional confirmado: `compras_documentos_modulo` + bucket privado `compras-documentos`, sem migração/backfill para o par `compras_documentos`/versões nesta etapa.
 
 ## Implementação ainda pendente antes da rodada final de homologação
 
-- [ ] Item 13 — implementar e verificar o registro das exportações CSV/PDF da Central em `auditoria_exportacoes`, incluindo metadados do tipo/período/filtros/quantidade/usuário/correlação conforme o contrato disponível. O catálogo não comprovou writer ativo; não incluir conteúdo exportado nem alterar tabelas sem necessidade demonstrada.
+- [x] Item 13 — implementar frontend e migration forward de auditoria CSV/PDF: RPCs próprias de início/finalização, escopo equivalente a `compras_relatorio`, usuário/município derivados no servidor, allowlists, `request_id` idempotente, estados `INICIADA`/`CONCLUIDA`/`FALHOU` e bloqueio de download se o registro inicial falhar. Persiste somente metadados; a RPC administrativa existente foi preservada. Migration aplicada no Supabase de testes e registrada remotamente como versão `20261130114827`.
+- [ ] Item 13 — publicar o frontend no GitHub Pages pelo push desta rodada e confirmar o workflow; executar H13-08 com autenticação somente na rodada final. H13-01 a H13-13 permanecem pendentes.
 - [ ] Item 13 — revisar o caminho de transições entre `estado_fluxo` e os campos legados antes da rodada final. A inspeção estática identificou que o mapeador contempla `EM_ANALISE`, enquanto o guard de `status_aprovacao` não lista esse valor; não declarar a transição validada sem resolver/verificar esse contrato.
 - [x] FAQ/manual operacional concluído na Central e em `docs/central-compras-faq-manual-operacional.md`, com procedimentos, diferenças entre comportamento observado e autorização não confirmada, limites e cenários ainda reservados à homologação. Não incluir aditivos como fluxo ativo da Central.
 
@@ -51,5 +53,6 @@
 
 - [ ] Executar e registrar H13-01 a H13-13 em `docs/central-compras-homologacao-item-13.md`: autorização e isolamento por papel/município; escrita/RPCs de importação; documentos/Storage; auditoria; estados de pedido/ocorrência; saldos; concorrência; retries e timeout pós-commit. Usar identidades e fixtures de teste; a homologação autenticada permanece reservada para a rodada final.
 - [x] FAQ/manual: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` aprovados. O build mantém o aviso de chunk acima de 500 kB; nenhuma homologação autenticada foi executada.
+- [x] Auditoria de exportações: `pnpm check`, 42 testes em 7 arquivos, `pnpm build:static`, `git diff --check` e migration aplicada/remotamente registrada. Catálogo confirmou colunas, constraints, índice, grants das RPCs e policy ADMIN-only; nenhuma RPC nova foi chamada com sessão autenticada, portanto H13-08 segue pendente.
 - [x] Validações locais da publicação do item 2: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` aprovados. O build ainda informa um chunk acima de 500 kB.
 - [x] Frontend publicado no GitHub Pages pelo workflow do commit `1a66c4a`; URL: https://municipiopitangueiraspr-arch.github.io/matrixia/ .

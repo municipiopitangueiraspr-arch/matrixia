@@ -52,7 +52,7 @@ const faq = [
   },
   {
     q: "Como exporto um relatório e o arquivo fica auditado?",
-    a: "Escolha Relatórios, aplique os filtros disponíveis e use CSV ou PDF. A exportação é gerada no navegador a partir das linhas retornadas. Registrar seus metadados em auditoria_exportacoes foi aprovado como requisito, mas a implementação do writer ainda não foi comprovada; não assuma que cada exportação já esteja registrada.",
+    a: "Escolha Relatórios, aplique os filtros disponíveis e use CSV ou PDF. A integração registra antes do download somente metadados (tipo, formato, período, filtros permitidos, quantidade, correlação e request_id) em auditoria_exportacoes; não armazena o arquivo, as linhas nem os valores. Se o registro inicial falhar, o download é bloqueado. Se a finalização falhar, a tentativa pode permanecer INICIADA para reconciliação. A migration foi aplicada ao Supabase de testes; a homologação H13 permanece pendente.",
   },
   {
     q: "O que significa um estado de pedido não reconhecido?",
