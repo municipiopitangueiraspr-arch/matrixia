@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, BarChart3, BookOpen, Check, ChevronRight, CircleAlert, ClipboardList, Edit3, FileText, Library, Plus, RefreshCw, Search, Settings2, Shield, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, BarChart3, Bell, BookOpen, Check, ChevronRight, CircleAlert, ClipboardList, Clock3, Edit3, FileText, Info, Library, Plus, Printer, RefreshCw, Search, Settings2, Shield, UserRound, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
+import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
 
 type Row = Record<string, any>;
 type Tab = "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -66,7 +67,7 @@ function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void 
     </aside>
   );
 }
-function Header({ title, description, search, setSearch, action, actionLabel, searchLabel, actionDisabled }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions"><label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>{action && <button type="button" className="library-primary" disabled={actionDisabled} onClick={action}><Plus size={15} /> {actionLabel}</button>}</div></div>; }
+function Header({ title, description, search, setSearch, action, actionLabel, actionIcon: ActionIcon = Plus, searchLabel, actionDisabled, showSearch = true }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions">{showSearch && <label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>}{action && <button type="button" className="library-primary" disabled={actionDisabled} onClick={action}><ActionIcon size={15} /> {actionLabel}</button>}</div></div>; }
 function Metric({ icon: Icon, value, label, tone }: any) { return <div className={`library-metric library-metric--${tone}`}><span><Icon size={19} /></span><strong>{value}</strong><small>{label}</small></div>; }
 function Dashboard(p: any) { const recent = p.loans.slice(0, 6); const today = dayKey(new Date()); const loansToday = p.loans.filter((x: Row) => dayKey(x.data_retirada) === today); const returnsToday = p.loanItems.filter((x: Row) => dayKey(x.data_devolucao) === today); const activeLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const liveRows = [...loansToday.map((x: Row) => ({ key: `loan-${x.id}`, label: "Empréstimo registrado", detail: `${p.readerName(x.leitor_id)} · ${time(x.data_retirada)}`, tone: "blue" })), ...returnsToday.map((x: Row) => ({ key: `return-${x.id}`, label: "Devolução registrada", detail: `Exemplar #${x.exemplar_id} · ${time(x.data_devolucao)}`, tone: "green" }))].sort((a, b) => b.detail.localeCompare(a.detail)).slice(0, 5); return <section className="library-dashboard"><div className="library-dashboard-card library-dashboard-card--hero"><span className="library-hero-icon"><Library size={28} /></span><div><span className="section-kicker">Visão operacional</span><h2>Biblioteca Municipal</h2><p>Catálogo, atendimento, circulação, inventário e governança em um único módulo.</p></div><ChevronRight size={22} /></div><div className="library-routine-actions"><div><span className="section-kicker">Comece por aqui</span><h3>O que você precisa fazer?</h3></div><div className="library-routine-action-list"><button type="button" onClick={() => p.setTab("emprestimos")}><Users size={16} /><span><strong>Novo atendimento</strong><small>Empréstimo ou consulta de leitor</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("devolucoes")}><Check size={16} /><span><strong>Registrar devolução</strong><small>Encerrar ou atualizar circulação</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("livros")}><BookOpen size={16} /><span><strong>Gerenciar acervo</strong><small>Obras, exemplares e catálogo</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("inventario")}><ClipboardList size={16} /><span><strong>Iniciar inventário</strong><small>Conferir o acervo físico</small></span><ChevronRight size={15} /></button></div></div><div className="library-live-panel"><div className="library-live-heading"><div><span className="section-kicker">Monitoramento do dia</span><h3>Circulação em tempo real</h3><p>Atualização automática quando há uma nova retirada ou devolução.</p></div><span className="library-live-status"><i /> Ao vivo</span></div><div className="library-live-grid"><LiveMetric icon={ChevronRight} value={loansToday.length} label="Empréstimos hoje" tone="blue" /><LiveMetric icon={Check} value={returnsToday.length} label="Devoluções hoje" tone="green" /><LiveMetric icon={BookOpen} value={activeLoans.length} label="Em circulação" tone="purple" /></div><div className="library-live-activity">{liveRows.length ? liveRows.map((row) => <div className="library-live-row" key={row.key}><span className={`library-live-dot library-live-dot--${row.tone}`} /><span><strong>{row.label}</strong><small>{row.detail}</small></span></div>) : <span className="library-muted">Nenhuma movimentação registrada hoje.</span>}</div></div><div className="library-shortcuts"><Shortcut icon={BookOpen} title="Catálogo" value={`${p.activeBooks.length} obras ativas`} /><Shortcut icon={Users} title="Atendimento" value={`${p.activeReaders.length} leitores ativos`} /><Shortcut icon={BarChart3} title="Circulação" value={`${p.loans.length} empréstimos`} /><Shortcut icon={CircleAlert} title="Atenção" value={`${p.overdue.length} atrasados`} /></div><div className="library-dashboard-grid"><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Movimentações</span><h3>Empréstimos recentes</h3></div></div>{recent.length ? recent.map((x: Row) => <div className="library-activity" key={x.id}><span className="activity-dot" /><div><strong>{p.readerName(x.leitor_id)}</strong><small>{x.codigo || `#${x.id}`} · prazo {date(x.prazo_devolucao)}</small></div><span className="library-pill library-pill--blue">{statusLabel(x.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</div><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo físico</span><h3>Disponibilidade</h3></div><BookOpen size={19} /></div><div className="library-progress-row"><span>Exemplares disponíveis</span><strong>{p.available.length} / {p.copies.length}</strong></div><div className="library-progress"><i style={{ width: `${p.copies.length ? Math.round(p.available.length / p.copies.length * 100) : 0}%` }} /></div><p className="library-muted">O inventário e a localização física podem ser acessados nas abas específicas.</p></div></div></section>; }
 function LiveMetric(p: any) { const Icon = p.icon; return <div className={`library-live-metric library-live-metric--${p.tone}`}><span><Icon size={17} /></span><strong>{p.value}</strong><small>{p.label}</small></div>; }
@@ -1037,8 +1038,252 @@ export function InventoryPanel(p: any) {
   );
 }
 
-function ConfigPanel(p: any) { const x = p.config; return <section className="library-panel"><Header title="Configurações da Biblioteca" description="Identificação, prazos, limites, renovações, alertas e reservas." search="" setSearch={() => undefined} action={() => p.setForm("configuracoes")} actionLabel="Editar configurações" />{p.form === "configuracoes" && <LibraryModal onClose={() => p.setForm(null)}><form className="library-form" onSubmit={(e: any) => { e.preventDefault(); const d = new FormData(e.currentTarget); void (async () => { if (!p.canManage) return p.setNotice({ kind: "error", text: "Seu perfil não pode alterar as configurações da Biblioteca." }); const r = await supabase.rpc("bib_salvar_configuracao", { p_nome_biblioteca: d.get("nome"), p_prazo_padrao: Number(d.get("padrao")), p_prazo_maximo: Number(d.get("maximo")), p_renovacoes: Number(d.get("renovacoes")), p_limite: Number(d.get("limite")), p_dias_alerta: Number(d.get("alerta")), p_permite_reserva: d.get("reservas") === "on" }); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else { p.setForm(null); p.setNotice({ kind: "ok", text: "Configuração salva com sucesso." }); await p.load(); } })(); }}><div className="library-form-grid"><label>Nome da biblioteca<input required name="nome" defaultValue={x.nome_biblioteca || x.nome || "Biblioteca Municipal"} /></label><label>Prazo padrão<input name="padrao" type="number" min="1" defaultValue={x.prazo_padrao_dias || 14} /></label><label>Prazo máximo<input name="maximo" type="number" min="1" defaultValue={x.prazo_maximo_dias || 30} /></label><label>Renovações máximas<input name="renovacoes" type="number" min="0" defaultValue={x.renovacoes_maximas ?? 1} /></label><label>Limite por leitor<input name="limite" type="number" min="1" defaultValue={x.limite_livros_por_leitor || 3} /></label><label>Dias para alerta<input name="alerta" type="number" min="0" defaultValue={x.dias_alerta_atraso ?? 1} /></label><label><input name="reservas" type="checkbox" defaultChecked={x.permite_reserva === true} /> Permitir reservas</label></div><div className="library-form-actions"><button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar configuração</button></div></form></LibraryModal>}</section>; }
-function ReportsPanel(p: any) { const [period, setPeriod] = useState("30"); const [status, setStatus] = useState("TODOS"); const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - Number(period)); const filtered = p.loans.filter((x: Row) => (!x.data_retirada || new Date(x.data_retirada) >= cutoff) && (status === "TODOS" || x.status === status)); const returned = p.loanItems.filter((x: Row) => x.data_devolucao && new Date(x.data_devolucao) >= cutoff); const delayed = filtered.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const active = filtered.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const bookCounts: Row = {}; returned.forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); filtered.forEach((loan: Row) => { p.loanItems.filter((item: Row) => item.emprestimo_id === loan.id).forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); }); const topBooks = Object.entries(bookCounts).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 5); const exportCsv = () => { const lines = [["codigo", "leitor", "retirada", "prazo", "status"], ...filtered.map((x: Row) => [x.codigo || x.id, p.readerName(x.leitor_id), x.data_retirada, x.prazo_devolucao, x.status])].map((x) => x.map((v: any) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv;charset=utf-8" })); a.download = `relatorio-circulacao-${period}-dias.csv`; a.click(); URL.revokeObjectURL(a.href); }; return <section className="library-panel"><Header title="Relatórios operacionais" description="Acompanhe circulação, atrasos, devoluções e livros mais movimentados por período." search={p.search} setSearch={p.setSearch} /><div className="library-report-filters"><label>Período<select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value)}><option>TODOS</option><option>ABERTO</option><option>PARCIAL</option><option>ATRASADO</option><option>DEVOLVIDO</option></select></label><button className="library-primary" type="button" onClick={exportCsv}><FileText size={15} /> Exportar CSV</button><button type="button" onClick={() => window.print()}>Imprimir relatório</button></div><div className="library-shortcuts"><Shortcut icon={BarChart3} title="Empréstimos" value={`${filtered.length} no período`} /><Shortcut icon={Check} title="Devoluções" value={`${returned.length} itens`} /><Shortcut icon={CircleAlert} title="Atrasados" value={`${delayed.length} empréstimos`} /><Shortcut icon={Users} title="Em circulação" value={`${active.length} empréstimos`} /></div><div className="library-report-grid"><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Demanda</span><h3>Livros mais movimentados</h3></div></div>{topBooks.length ? topBooks.map(([id, count]) => <div className="library-activity" key={id}><span className="activity-dot" /><div><strong>{p.bookTitle(Number(id))}</strong><small>{count} movimentação(ões) no período</small></div></div>) : <p className="library-muted">Sem movimentações no período selecionado.</p>}</section><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo</span><h3>Visão geral</h3></div></div><div className="library-report-summary"><span><strong>{p.books.length}</strong> obras cadastradas</span><span><strong>{p.copies.length}</strong> exemplares físicos</span><span><strong>{p.available.length}</strong> disponíveis agora</span><span><strong>{p.reservations.length}</strong> reservas registradas</span></div></section></div></section>; }
+function ConfigPanel(p: any) {
+  const x = p.config || {};
+  const submitConfiguration = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get("nome") ?? "").trim();
+    if (!name) {
+      const nameField = form.elements.namedItem("nome");
+      if (nameField instanceof HTMLInputElement) {
+        nameField.setCustomValidity("Informe o nome da biblioteca.");
+        nameField.reportValidity();
+        nameField.setCustomValidity("");
+      }
+      return;
+    }
+    if (!p.canManage) {
+      p.setNotice({ kind: "error", text: "Seu perfil não pode alterar as configurações da Biblioteca." });
+      return;
+    }
+
+    const payload = {
+      p_nome_biblioteca: name,
+      p_prazo_padrao: Number(data.get("padrao")),
+      p_prazo_maximo: Number(data.get("maximo")),
+      p_renovacoes: Number(data.get("renovacoes")),
+      p_limite: Number(data.get("limite")),
+      p_dias_alerta: Number(data.get("alerta")),
+      p_permite_reserva: data.get("reservas") === "on",
+    };
+
+    void (async () => {
+      p.setBusy(true);
+      try {
+        const result = await supabase.rpc("bib_salvar_configuracao", payload);
+        if (result.error) {
+          p.setNotice({ kind: "error", text: text(result.error) });
+          return;
+        }
+        p.setForm(null);
+        p.setNotice({ kind: "ok", text: "Configuração salva com sucesso." });
+        await p.load();
+      } catch (error) {
+        p.setNotice({ kind: "error", text: text(error) });
+      } finally {
+        p.setBusy(false);
+      }
+    })();
+  };
+
+  return (
+    <section className="library-panel library-config-panel">
+      <Header
+        title="Configurações da Biblioteca"
+        description="Identificação, prazos, limites, renovações, alertas e reservas."
+        action={() => p.setForm("configuracoes")}
+        actionLabel="Editar configurações"
+        actionIcon={Settings2}
+        actionDisabled={!p.canManage}
+        showSearch={false}
+      />
+      <section className="library-config-overview" aria-label="Resumo das configurações atuais">
+        <article className="library-config-card library-config-card--identity">
+          <div className="library-config-card-heading"><span><Library size={17} /></span><h3>Identificação</h3></div>
+          <strong className="library-config-library-name">{x.nome_biblioteca || x.nome || "Biblioteca Municipal"}</strong>
+          <p>Nome exibido nos fluxos de atendimento da Biblioteca.</p>
+        </article>
+        <article className="library-config-card">
+          <div className="library-config-card-heading"><span><Clock3 size={17} /></span><h3>Prazos e limites</h3></div>
+          <dl className="library-config-values">
+            <div><dt>Prazo padrão</dt><dd>{x.prazo_padrao_dias || 14} dias</dd></div>
+            <div><dt>Prazo máximo</dt><dd>{x.prazo_maximo_dias || 30} dias</dd></div>
+            <div><dt>Renovações máximas</dt><dd>{x.renovacoes_maximas ?? 1}</dd></div>
+            <div><dt>Limite por leitor</dt><dd>{x.limite_livros_por_leitor || 3} livros</dd></div>
+          </dl>
+        </article>
+        <article className="library-config-card">
+          <div className="library-config-card-heading"><span><Bell size={17} /></span><h3>Alertas e reservas</h3></div>
+          <dl className="library-config-values">
+            <div><dt>Alerta de atraso</dt><dd>{x.dias_alerta_atraso ?? 1} dias</dd></div>
+            <div><dt>Reservas</dt><dd><span className={`library-config-status ${x.permite_reserva === true ? "is-enabled" : "is-disabled"}`}>{x.permite_reserva === true ? "Permitidas" : "Desativadas"}</span></dd></div>
+          </dl>
+        </article>
+      </section>
+      <p className="library-config-note"><Info size={15} /> Os valores exibidos refletem as configurações carregadas; campos sem valor usam os padrões apresentados no formulário.</p>
+      {p.form === "configuracoes" && (
+        <LibraryModal onClose={() => !p.busy && p.setForm(null)} labelledBy="library-config-form-title">
+          <form className="library-form library-config-form" onSubmit={submitConfiguration}>
+            <div className="library-form-head">
+              <div>
+                <span className="section-kicker">Parâmetros de operação</span>
+                <h3 id="library-config-form-title">Editar configurações da Biblioteca</h3>
+                <p>Atualize os valores usados pelos fluxos atuais de circulação e atendimento.</p>
+              </div>
+              <button type="button" aria-label="Fechar edição das configurações" disabled={p.busy} onClick={() => p.setForm(null)}><X size={17} /></button>
+            </div>
+            <div className="library-config-form-grid">
+              <section className="library-config-form-group" aria-labelledby="library-config-identification-title">
+                <div className="library-config-group-heading"><h4 id="library-config-identification-title">Identificação</h4><p>Como a biblioteca será apresentada à equipe.</p></div>
+                <label className="library-config-field"><span>Nome da biblioteca</span><input required name="nome" type="text" autoComplete="off" defaultValue={x.nome_biblioteca || x.nome || "Biblioteca Municipal"} /><small>Informe um nome para identificar esta unidade.</small></label>
+              </section>
+              <section className="library-config-form-group" aria-labelledby="library-config-circulation-title">
+                <div className="library-config-group-heading"><h4 id="library-config-circulation-title">Prazos e limites</h4><p>Parâmetros apresentados durante a circulação de exemplares.</p></div>
+                <div className="library-config-fields">
+                  <label className="library-config-field"><span>Prazo padrão</span><div className="library-config-input-unit"><input required name="padrao" type="number" min="1" step="1" inputMode="numeric" defaultValue={x.prazo_padrao_dias || 14} /><span>dias</span></div><small>Prazo sugerido ao registrar um empréstimo.</small></label>
+                  <label className="library-config-field"><span>Prazo máximo</span><div className="library-config-input-unit"><input required name="maximo" type="number" min="1" step="1" inputMode="numeric" defaultValue={x.prazo_maximo_dias || 30} /><span>dias</span></div><small>Limite exibido no fluxo de empréstimo.</small></label>
+                  <label className="library-config-field"><span>Renovações máximas</span><div className="library-config-input-unit"><input required name="renovacoes" type="number" min="0" step="1" inputMode="numeric" defaultValue={x.renovacoes_maximas ?? 1} /><span>renovações</span></div><small>Quantidade máxima de renovações permitidas.</small></label>
+                  <label className="library-config-field"><span>Limite por leitor</span><div className="library-config-input-unit"><input required name="limite" type="number" min="1" step="1" inputMode="numeric" defaultValue={x.limite_livros_por_leitor || 3} /><span>livros</span></div><small>Quantidade máxima de empréstimos ativos.</small></label>
+                </div>
+              </section>
+              <section className="library-config-form-group" aria-labelledby="library-config-alerts-title">
+                <div className="library-config-group-heading"><h4 id="library-config-alerts-title">Alertas e reservas</h4><p>Preferências adicionais da rotina de atendimento.</p></div>
+                <div className="library-config-fields library-config-fields--compact">
+                  <label className="library-config-field"><span>Dias para alerta de atraso</span><div className="library-config-input-unit"><input required name="alerta" type="number" min="0" step="1" inputMode="numeric" defaultValue={x.dias_alerta_atraso ?? 1} /><span>dias</span></div><small>Antecedência configurada para os avisos de atraso.</small></label>
+                  <label className="library-config-reservations"><input name="reservas" type="checkbox" defaultChecked={x.permite_reserva === true} /><span><strong>Permitir reservas</strong><small>Disponibiliza a opção de reserva nos fluxos da Biblioteca.</small></span></label>
+                </div>
+              </section>
+            </div>
+            <div className="library-form-actions">
+              <button type="button" disabled={p.busy} onClick={() => p.setForm(null)}>Cancelar</button>
+              <button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> {p.busy ? "Salvando..." : "Salvar configuração"}</button>
+            </div>
+          </form>
+        </LibraryModal>
+      )}
+    </section>
+  );
+}
+
+function ReportsPanel(p: any) {
+  const [period, setPeriod] = useState("30");
+  const [status, setStatus] = useState("TODOS");
+  const periodDays = Number(period);
+  const report = getLibraryReportData({
+    loans: p.loans,
+    loanItems: p.loanItems,
+    copies: p.copies,
+    overdue: p.overdue,
+    periodDays,
+    status,
+  });
+  const periodLabel = period === "365" ? "Último ano" : `Últimos ${period} dias`;
+  const statusLabels: Record<string, string> = {
+    TODOS: "Todos os status",
+    ABERTO: "Em aberto",
+    PARCIAL: "Parcial",
+    ATRASADO: "Atrasado",
+    DEVOLVIDO: "Devolvido",
+  };
+
+  useEffect(() => {
+    const clearPrintMode = () => document.body.classList.remove("library-report-print-mode");
+    window.addEventListener("afterprint", clearPrintMode);
+    return () => {
+      window.removeEventListener("afterprint", clearPrintMode);
+      clearPrintMode();
+    };
+  }, []);
+
+  const exportCsv = () => {
+    const csv = buildLibraryCirculationCsv(report.filteredLoans, p.readerName);
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `relatorio-circulacao-${period}-dias-${status.toLowerCase()}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
+  const printReport = () => {
+    document.body.classList.add("library-report-print-mode");
+    window.requestAnimationFrame(() => window.print());
+  };
+
+  const maxBookCount = Math.max(1, ...report.topBooks.map((book) => book.count));
+
+  return (
+    <section className="library-panel library-report-panel">
+      <Header
+        title="Relatórios operacionais"
+        description="Acompanhe circulação, atrasos, devoluções e livros mais movimentados por período."
+        showSearch={false}
+      />
+      <div className="library-report-filters" role="group" aria-label="Filtros do relatório">
+        <label htmlFor="library-report-period">Período</label>
+        <select id="library-report-period" value={period} onChange={(event) => setPeriod(event.target.value)}>
+          <option value="7">Últimos 7 dias</option>
+          <option value="30">Últimos 30 dias</option>
+          <option value="90">Últimos 90 dias</option>
+          <option value="365">Último ano</option>
+        </select>
+        <label htmlFor="library-report-status">Status</label>
+        <select id="library-report-status" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="TODOS">Todos os status</option>
+          <option value="ABERTO">Em aberto</option>
+          <option value="PARCIAL">Parcial</option>
+          <option value="ATRASADO">Atrasado</option>
+          <option value="DEVOLVIDO">Devolvido</option>
+        </select>
+        <div className="library-report-actions">
+          <button className="library-primary" type="button" disabled={!report.filteredLoans.length} onClick={exportCsv} title={!report.filteredLoans.length ? "Não há empréstimos para exportar com estes filtros." : undefined}>
+            <FileText size={15} /> Exportar CSV
+          </button>
+          <button type="button" onClick={printReport}><Printer size={15} /> Imprimir relatório</button>
+        </div>
+      </div>
+      <div className="library-report-context" role="status" aria-live="polite">
+        <strong>{periodLabel}</strong><span aria-hidden="true">·</span><span>{statusLabels[status]}</span>
+      </div>
+      <p className="library-report-note"><Info size={15} /> Empréstimos são agrupados pela data de retirada; devoluções, pela data em que cada item foi devolvido. Cada retirada e devolução conta como uma movimentação, e o filtro de status é aplicado aos dois indicadores.</p>
+      <div className="library-shortcuts library-report-metrics" role="group" aria-label="Indicadores do período">
+        <Shortcut icon={BarChart3} title="Empréstimos" value={`${report.filteredLoans.length} no período`} />
+        <Shortcut icon={Check} title="Devoluções" value={`${report.returnedItems.length} itens`} />
+        <Shortcut icon={CircleAlert} title="Atrasados" value={`${report.delayedLoans.length} empréstimos`} />
+        <Shortcut icon={Users} title="Em circulação" value={`${report.activeLoans.length} empréstimos`} />
+      </div>
+      <div className="library-report-grid">
+        <section className="library-dashboard-card library-report-card" aria-labelledby="library-report-top-books">
+          <div className="library-card-heading"><div><span className="section-kicker">Demanda</span><h3 id="library-report-top-books">Livros mais movimentados</h3></div></div>
+          {report.topBooks.length ? (
+            <ol className="library-report-top-books">
+              {report.topBooks.map(({ bookId, count }, index) => (
+                <li className="library-report-top-book" key={bookId}>
+                  <span className="library-report-rank" aria-hidden="true">{index + 1}</span>
+                  <div className="library-report-book-copy"><strong>{p.bookTitle(Number(bookId))}</strong><small>{count} movimentação(ões) no período</small><span className="library-report-bar" role="img" aria-label={`${count} movimentações`}><i style={{ width: `${Math.round((count / maxBookCount) * 100)}%` }} /></span></div>
+                  <strong className="library-report-book-count">{count}</strong>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="library-report-empty"><BookOpen size={22} /><strong>Nenhuma movimentação encontrada</strong><p>Amplie o período ou altere o filtro de status para consultar outros registros.</p></div>
+          )}
+        </section>
+        <section className="library-dashboard-card library-report-card" aria-labelledby="library-report-collection">
+          <div className="library-card-heading"><div><span className="section-kicker">Acervo</span><h3 id="library-report-collection">Visão geral</h3></div></div>
+          <dl className="library-report-summary">
+            <div><dt>Obras cadastradas</dt><dd>{p.books.length}</dd></div>
+            <div><dt>Exemplares físicos</dt><dd>{p.copies.length}</dd></div>
+            <div><dt>Disponíveis agora</dt><dd>{p.available.length}</dd></div>
+            <div><dt>Reservas registradas</dt><dd>{p.reservations.length}</dd></div>
+          </dl>
+        </section>
+      </div>
+    </section>
+  );
+}
 function AuditPanel(p: any) { return <section className="library-panel"><Header title="Histórico e notificações" description="Histórico das operações e avisos da biblioteca." search={p.search} setSearch={p.setSearch} /><h3>Auditoria</h3><Table headers={["Data", "Ação", "Entidade", "Usuário", "Detalhes"]}>{p.audit.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.acao || x.operacao || "—"}</td><td>{x.entidade || x.tabela || "—"}</td><td>{x.usuario_id || "—"}</td><td>{x.detalhes ? JSON.stringify(x.detalhes) : "—"}</td></tr>)}</Table><h3>Notificações</h3><Table headers={["Data", "Título", "Mensagem", "Status"]}>{p.notifications.map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.titulo || "—"}</td><td>{x.mensagem || x.conteudo || "—"}</td><td>{x.lida ? "Lida" : "Não lida"}</td></tr>)}</Table></section>; }
 function Help() { return <section className="library-panel"><span className="section-kicker">Manual operacional</span><h2>Como operar a Biblioteca</h2><div className="library-help-grid"><article><h3>Catálogo e acervo</h3><p>Cadastre obras, autores, editoras e categorias. Depois registre cada exemplar com código, conservação e localização.</p></article><article><h3>Circulação</h3><p>Empréstimos respeitam leitor ativo, limite configurado e prazo máximo. Devoluções podem ser parciais e as renovações seguem as regras da biblioteca.</p></article><article><h3>Governança</h3><p>Reservas, bloqueios, inventário, documentos, notificações e histórico são protegidos e acessíveis apenas a usuários autorizados.</p></article></div></section>; }
 function LibraryModal({ children, onClose, labelledBy, ariaLabel }: { children: ReactNode; onClose: () => void; labelledBy?: string; ariaLabel?: string }) {

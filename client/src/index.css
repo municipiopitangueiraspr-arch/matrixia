@@ -1349,3 +1349,112 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   border-bottom-color: transparent;
   box-shadow: 0 4px 22px rgba(25, 70, 100, .025);
 }
+
+
+/* Biblioteca: relatórios e configurações com leitura guiada */
+.library-config-overview { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:14px; }
+.library-config-card { min-width:0; padding:17px; border:1px solid #e4e8f0; border-radius:14px; background:linear-gradient(180deg,#fff 0%,#fcfbfe 100%); }
+.library-config-card--identity { background:linear-gradient(145deg,#f8f5fc,#fff); border-color:#e4d9ef; }
+.library-config-card-heading { display:flex; align-items:center; gap:9px; margin-bottom:14px; }
+.library-config-card-heading > span { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; color:#73599a; background:#f0eafb; }
+.library-config-card-heading h3 { margin:0; color:#394a62; font-size:14px; }
+.library-config-library-name { display:block; color:#2d4058; font-size:18px; line-height:1.3; overflow-wrap:anywhere; }
+.library-config-card > p { margin:7px 0 0; color:#7d8ba1; font-size:11px; line-height:1.5; }
+.library-config-values,.library-report-summary { display:grid; gap:0; margin:0; border-top:1px solid #edf0f4; }
+.library-config-values > div,.library-report-summary > div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #edf0f4; }
+.library-config-values dt,.library-report-summary dt { color:#74819a; font-size:12px; }
+.library-config-values dd,.library-report-summary dd { margin:0; color:#2d4058; font-size:14px; font-weight:850; text-align:right; }
+.library-config-status { display:inline-flex; align-items:center; justify-content:center; padding:5px 8px; border-radius:99px; font-size:10px; font-weight:850; white-space:nowrap; }
+.library-config-status.is-enabled { color:#28775d; background:#eaf8f1; }
+.library-config-status.is-disabled { color:#69768a; background:#f0f2f5; }
+.library-config-note,.library-report-note { display:flex; align-items:flex-start; gap:8px; margin:15px 0 0; padding:10px 12px; border:1px solid #e4eaf1; border-radius:10px; color:#687990; background:#f8fafc; font-size:11px; line-height:1.55; }
+.library-config-note > svg,.library-report-note > svg { flex:0 0 auto; margin-top:1px; color:#73599a; }
+.library-config-form > .library-form-head { align-items:flex-start; }
+.library-config-form .library-form-head h3 { margin:4px 0 4px; }
+.library-config-form .library-form-head p { max-width:580px; margin:0; color:#7d8ba1; font-size:12px; line-height:1.5; }
+.library-config-form .library-form-head > button { flex:0 0 auto; }
+.library-config-form-grid { display:grid; gap:14px; }
+.library-config-form-group { padding:16px; border:1px solid #e8eaf0; border-radius:13px; background:#fff; }
+.library-config-group-heading { margin-bottom:13px; }
+.library-config-group-heading h4 { margin:0 0 4px; color:#354760; font-size:13px; }
+.library-config-group-heading p { margin:0; color:#8490a4; font-size:11px; line-height:1.45; }
+.library-config-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 15px; }
+.library-config-fields--compact { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; }
+.library-config-field { min-width:0; display:grid; gap:6px; color:#53647c; font-size:11px; font-weight:800; }
+.library-config-field > span { line-height:1.35; }
+.library-config-field > small,.library-config-reservations small { color:#8490a4; font-size:10px; font-weight:500; line-height:1.45; }
+.library-config-form .library-config-field input { min-width:0; }
+.library-config-form .library-config-field > input:focus-visible { border-color:#73599a; outline:3px solid #73599a; outline-offset:2px; }
+.library-config-input-unit { display:flex; align-items:center; overflow:hidden; border:1px solid #d8dfeb; border-radius:9px; background:#fff; }
+.library-config-input-unit:focus-within { border-color:#73599a; outline:3px solid #73599a; outline-offset:2px; }
+.library-config-form .library-config-input-unit input { min-width:0; border:0; border-radius:0; outline:0; box-shadow:none; }
+.library-config-input-unit > span { flex:0 0 auto; padding:0 10px; color:#8490a4; font-size:10px; font-weight:750; }
+.library-config-reservations { display:flex; align-items:flex-start; gap:10px; padding:12px; border:1px solid #e5e8ef; border-radius:10px; background:#fafbfc; cursor:pointer; }
+.library-config-form .library-config-reservations input { width:17px; height:17px; flex:0 0 auto; margin:2px 0 0; accent-color:#73599a; }
+.library-config-form .library-config-reservations input:focus-visible { outline:3px solid #73599a; outline-offset:2px; }
+.library-config-reservations > span { display:grid; gap:4px; }
+.library-config-reservations strong { color:#465a73; font-size:11px; }
+.library-config-form .library-form-actions { justify-content:space-between; }
+.library-config-form .library-form-actions > button:first-child { margin-right:auto; }
+
+.library-report-filters { display:grid; grid-template-columns:auto minmax(150px,190px) auto minmax(150px,190px) 1fr; align-items:end; gap:8px 10px; padding:13px; border:1px solid #e6e9f0; border-radius:13px; background:#fafbfc; }
+.library-report-filters > label { color:#52627a; font-size:11px; font-weight:800; }
+.library-report-filters select { width:100%; min-width:0; min-height:40px; border:1px solid #d8dfeb; border-radius:9px; padding:9px 11px; background:#fff; color:#354760; font:inherit; }
+.library-report-filters select:focus-visible { border-color:#73599a; outline:3px solid #73599a; outline-offset:2px; }
+.library-report-actions { display:flex; justify-content:flex-end; gap:8px; }
+.library-report-actions > button { min-height:40px; padding:9px 12px; border:1px solid #d9e0eb; border-radius:10px; color:#53657e; background:#fff; display:inline-flex; align-items:center; justify-content:center; gap:7px; font-size:11px; font-weight:800; cursor:pointer; }
+.library-report-actions > button:not(.library-primary):hover:not(:disabled) { border-color:#cdbce0; color:#654886; background:#f5f1fa; }
+.library-report-actions > button:focus-visible { outline:3px solid #c9b9df; outline-offset:2px; }
+.library-report-actions > button:disabled { opacity:.5; cursor:not-allowed; }
+.library-report-actions > .library-primary { color:#fff; background:#73599a; }
+.library-report-context { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 0; color:#64748b; font-size:11px; }
+.library-report-context strong { color:#354760; }
+.library-report-context > span[aria-hidden="true"] { color:#a1aaba; }
+.library-report-note { margin-top:9px; }
+.library-report-metrics { margin-top:14px; }
+.library-report-grid { align-items:stretch; margin-top:15px; }
+.library-report-card { min-width:0; }
+.library-report-card .library-card-heading { margin-bottom:10px; }
+.library-report-top-books { display:grid; gap:0; margin:0; padding:0; list-style:none; }
+.library-report-top-book { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid #edf0f4; }
+.library-report-rank { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; color:#73599a; background:#f0eafb; font-size:11px; font-weight:900; }
+.library-report-book-copy { min-width:0; display:grid; gap:4px; }
+.library-report-book-copy > strong { overflow:hidden; color:#354760; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.library-report-book-copy > small { color:#8490a4; font-size:10px; }
+.library-report-bar { display:block; height:5px; overflow:hidden; border-radius:99px; background:#f0edf5; }
+.library-report-bar i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#73599a,#a58abc); }
+.library-report-book-count { color:#354760; font-size:13px; }
+.library-report-empty { display:grid; justify-items:center; gap:7px; min-height:150px; padding:24px 16px; border:1px dashed #dfe4ed; border-radius:12px; color:#8490a4; text-align:center; background:#fbfcfe; }
+.library-report-empty > svg { color:#9b87b3; }
+.library-report-empty > strong { color:#53647c; font-size:12px; }
+.library-report-empty > p { max-width:300px; margin:0; font-size:11px; line-height:1.5; }
+
+@media (max-width:900px) {
+  .library-config-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .library-config-card--identity { grid-column:1 / -1; }
+  .library-report-filters { grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr); }
+  .library-report-actions { grid-column:1 / -1; justify-content:flex-start; }
+}
+@media (max-width:600px) {
+  .library-config-overview { grid-template-columns:1fr; }
+  .library-config-card--identity { grid-column:auto; }
+  .library-config-fields,.library-config-fields--compact { grid-template-columns:1fr; }
+  .library-config-form-group { padding:13px; }
+  .library-config-form .library-form-actions { flex-wrap:wrap; }
+  .library-config-form .library-form-actions > button { flex:1 1 140px; }
+  .library-report-filters { grid-template-columns:1fr; align-items:stretch; }
+  .library-report-filters > label { margin-top:4px; }
+  .library-report-actions { display:grid; grid-template-columns:1fr; }
+  .library-report-actions > button { width:100%; }
+  .library-report-context { line-height:1.5; }
+  .library-report-top-book { grid-template-columns:25px minmax(0,1fr) auto; gap:8px; }
+}
+@media print {
+  body.library-report-print-mode * { visibility:hidden !important; }
+  body.library-report-print-mode .library-report-panel,
+  body.library-report-print-mode .library-report-panel * { visibility:visible !important; }
+  body.library-report-print-mode .library-report-panel { position:absolute !important; inset:0 auto auto 0 !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+  body.library-report-print-mode .library-report-filters { display:none !important; }
+  body.library-report-print-mode .library-report-note { border:0 !important; padding-inline:0 !important; }
+  body.library-report-print-mode .library-dashboard-card { box-shadow:none !important; break-inside:avoid; }
+}
