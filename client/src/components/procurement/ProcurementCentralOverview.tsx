@@ -74,7 +74,7 @@ export function ProcurementCentralOverview({ data, onNavigate, onRefresh }: Prop
       <aside className="proc-central-panel proc-central-actions-panel">
         <header><div><span>Atalhos por tarefa</span><h2>Para onde você quer ir?</h2></div></header>
         <div className="proc-central-actions">{actions.map(({ title, text, icon: Icon, destination, count }) => <button type="button" key={title} onClick={() => onNavigate(destination)}><span className="proc-central-action-icon"><Icon size={18}/></span><span><strong>{title}{count !== undefined && <small>{count}</small>}</strong><em>{text}</em></span><ArrowRight size={15}/></button>)}</div>
-        <div className="proc-central-note"><AlertTriangle size={15}/><span>As transições oficiais são validadas pelo backend. Aprovar pedido hoje também registra consumo; o fluxo de reserva/recebimento está em adequação ao contrato técnico.</span></div>
+        <div className="proc-central-note"><AlertTriangle size={15}/><span>A aprovação reserva o saldo do pedido. O consumo só é registrado após o recebimento e a conciliação; o encerramento exige a execução integral e a resolução de pendências bloqueantes.</span></div>
         <button className="proc-central-secondary" type="button" onClick={() => onNavigate("consulta")}>Consultar atas e contratos <ArrowRight size={14}/></button>
         <button className="proc-central-secondary" type="button" onClick={() => onNavigate("relatorios")}>Abrir relatórios operacionais <ArrowRight size={14}/></button>
       </aside>

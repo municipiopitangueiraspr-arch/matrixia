@@ -37,7 +37,6 @@ import {
   formatMoney,
   formatNumber,
   isExpiring,
-  loadAtasWorkspace,
 } from "@/lib/atas";
 import {
   callAtaRpcWithRetry,
@@ -48,7 +47,12 @@ import { pedidoEstado } from "@/lib/procurementStates";
 import { ProcurementMinuteDetailPage } from "./ProcurementMinuteDetailPage";
 import "./ProcurementMinutesModule.css";
 
-type Props = { onBack: () => void; onLogout: () => void };
+type Props = {
+  onBack: () => void;
+  onLogout: () => void;
+  data: AtasWorkspaceData;
+  onRefresh: () => Promise<void>;
+};
 type StatusFilter =
   | "TODAS"
   | "ATIVA"
@@ -122,8 +126,12 @@ function itemSnapshot(item: AtasWorkspaceData["itens"][number]) {
   };
 }
 
-export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
-  const [data, setData] = useState<AtasWorkspaceData | null>(null);
+export function ProcurementMinutesModule({
+  onBack,
+  onLogout,
+  data,
+  onRefresh,
+}: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailMode, setDetailMode] = useState(false);
   const [detailTab, setDetailTab] = useState<
@@ -182,11 +190,11 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
   const [newOrderRows, setNewOrderRows] = useState<
     Array<{ itemAtaId: number; quantidade: number; lote: string }>
   >([]);
-  const load = async (keepSelection = true) => {
+  const load = async (refreshData = true) => {
     setLoading(true);
     setError("");
     try {
-      const next = await loadAtasWorkspace();
+      if (refreshData) await onRefresh();
       const { data: auth } = await supabase.auth.getUser();
       let nextFavoriteIds: number[] = [];
       if (auth.user?.id) {
@@ -212,13 +220,6 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
           .filter(Number.isFinite);
       }
       setFavoriteIds(nextFavoriteIds);
-      setData(next);
-      if (
-        !keepSelection ||
-        (selectedId && !next.atas.some(ata => ata.id === selectedId))
-      )
-        setSelectedId(next.atas[0]?.id ?? null);
-      else if (!selectedId) setSelectedId(next.atas[0]?.id ?? null);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -232,6 +233,10 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
   useEffect(() => {
     void load(false);
   }, []);
+  useEffect(() => {
+    if (!selectedId || !data.atas.some(ata => ata.id === selectedId))
+      setSelectedId(data.atas[0]?.id ?? null);
+  }, [data.atas, selectedId]);
   const fornecedores = data?.fornecedores || [],
     orgaos = data?.orgaos || [],
     atas = data?.atas || [];
@@ -277,7 +282,17 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
           matchesFavoriteView
         );
       }),
-    [atas, search, status, fornecedores, favoriteIds, favoriteView]
+    [
+      atas,
+      search,
+      status,
+      fornecedorFilter,
+      orgaoFilter,
+      fornecedores,
+      orgaos,
+      favoriteIds,
+      favoriteView,
+    ]
   );
   const selected =
     filtered.find(ata => ata.id === selectedId) || filtered[0] || null;

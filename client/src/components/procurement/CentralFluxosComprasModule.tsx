@@ -37,7 +37,7 @@ export function CentralFluxosComprasModule({ user, onBack, onLogout, initialScre
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
-  const refresh = () => { setBusy(true); void load().finally(() => setBusy(false)); };
+  const refresh = () => { setBusy(true); return load().finally(() => setBusy(false)); };
   const feedback = (message: string, isError = false) => { if (isError) { setError(message); setNotice(""); } else { setNotice(message); setError(""); } };
   const navigate = (next: ProcurementOperationsScreen) => { setDetailId(null); setScreen(next); };
   const openDetail = (id: number) => { setDetailId(id); setScreen("consulta"); };
@@ -49,7 +49,7 @@ export function CentralFluxosComprasModule({ user, onBack, onLogout, initialScre
   const workspaceProps = { data, busy, onRefresh: refresh, onFeedback: feedback };
   const content = selectedAta && screen === "consulta" && detailId ? <ProcurementMinuteDetailPage ata={selectedAta} data={data} onBack={() => setDetailId(null)} onLogout={onLogout} />
     : screen === "inicio" ? <OverviewWorkspace data={data} onNavigate={(destination) => navigate(destination as ProcurementOperationsScreen)} onRefresh={refresh} />
-    : screen === "consulta" ? <MinutesWorkspace onBack={() => navigate("inicio")} onLogout={onLogout} />
+    : screen === "consulta" ? <MinutesWorkspace data={data} onRefresh={refresh} onBack={() => navigate("inicio")} onLogout={onLogout} />
     : screen === "cadastro" ? <AdminWorkspace {...workspaceProps} mode="cadastro" />
     : screen === "saude" ? <ProcurementHealthPage data={data} busy={busy} onRefresh={refresh} onOpenAta={openDetail} onFeedback={feedback} />
     : screen === "saldos" ? <ExecutionWorkspace {...workspaceProps} />
