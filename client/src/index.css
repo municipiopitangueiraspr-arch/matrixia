@@ -936,6 +936,23 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-circulation-panel .library-flow-check input:focus-visible { outline:3px solid #73599a;outline-offset:2px; }
 .library-circulation-panel .library-flow-empty { margin:8px 0 0;color:#5f6f85;font-size:12px; }
 
+/* Correções visuais e acessibilidade de Reservas/Bloqueios */
+.library-reservations-panel .library-table { min-width:760px; }
+.library-blocks-panel .library-table { min-width:850px; }
+.library-reservations-panel .library-table th,.library-reservations-panel .library-table td small,.library-reservations-panel .library-toolbar p,.library-blocks-panel .library-table th,.library-blocks-panel .library-table td small,.library-blocks-panel .library-toolbar p { color:#5f6f85; }
+.library-reservations-panel .library-toolbar-actions label:focus-within,.library-blocks-panel .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-reservations-panel .library-reservations-note { margin:14px 0 0;color:#5f6f85; }
+.library-reservations-panel .library-list-empty,.library-blocks-panel .library-list-empty { color:#5f6f85; }
+.library-reservations-panel .library-list-empty strong,.library-blocks-panel .library-list-empty strong { color:#42536b; }
+.library-blocks-summary { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px; }
+.library-blocks-summary > div { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border:1px solid #e2e7ef;border-radius:11px;background:#fbfcfe; }
+.library-blocks-summary span { color:#5f6f85;font-size:12px;font-weight:700; }
+.library-blocks-summary strong { color:#354a63;font-size:19px; }
+.library-blocks-guidance { display:flex;align-items:flex-start;gap:9px;margin:0 0 16px;padding:11px 12px;border:1px solid #dcd3eb;border-radius:10px;color:#73599a;background:#faf8fd; }
+.library-blocks-guidance svg { flex:0 0 auto;margin-top:1px; }
+.library-blocks-guidance p { margin:0;color:#5f5570;font-size:12px;line-height:1.5; }
+@media (max-width:620px) { .library-blocks-summary { grid-template-columns:1fr; }.library-blocks-summary > div { padding:10px 12px; } }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }
