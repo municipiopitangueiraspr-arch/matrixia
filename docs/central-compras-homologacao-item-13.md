@@ -87,3 +87,20 @@ Decisão implementada e aplicada em `20261130093116_compras_item2_auditoria_idem
 A migration `20261130011030_compras_documentos_upload_seguro.sql` foi aplicada ao projeto de testes e registrada como `compras_documentos_upload_seguro`. O estado de desenho descrito em H13-06/H13-07 agora está implementado: pré-registro, upload imutável, finalização idempotente, compensação por ID/caminho, validação do vínculo pai/município para ATA/PEDIDO/ENTREGA/OCORRENCIA/ESTORNO, políticas Storage associadas aos metadados e limite de 25 MiB. A aceitação genérica de ADITIVO permanece no backend e fora desta homologação da Central.
 
 A inspeção somente de catálogo confirmou três policies Storage para `compras-documentos` (SELECT disponível, INSERT pendente do próprio autor, DELETE de pendente próprio), ausência das policies legadas inventariadas, bucket ainda privado com MIME inalterado e `file_size_limit=26.214.400`. A tabela `compras_documentos_modulo` continuava vazia e não houve alteração de registros de compras. Nenhum teste autenticado de RLS, upload, URL assinada, compensação ou isolamento municipal foi iniciado; H13-06 e H13-07 seguem pendentes até a rodada final com contas e arquivos de teste. O roteiro anterior de decidir/implementar pré-registro e validação de vínculo está concluído; o próximo passo é executar os cenários já definidos, não reaplicar a migration.
+
+
+## 6. Atualização de escopo e prontidão — 30/11/2026
+
+Esta atualização prevalece sobre a linha de base e as recomendações anteriores quando houver divergência. Aditivos estão fora do frontend e dos cenários da Central atual; tabelas, dados e RPCs do backend permanecem preservados para eventual módulo separado.
+
+Os itens de implementação 1 e 2 foram concluídos e publicados. A migration `20261130011030_compras_documentos_upload_seguro.sql` foi aplicada ao Supabase de testes; a migration `20261130093116_compras_item2_auditoria_idempotencia.sql` também foi aplicada e registrada como versão `20261130093116`. O frontend correspondente foi publicado pelo commit `1a66c4a`. As verificações locais mais recentes passaram: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check`.
+
+Implementado no item 1: pré-registro, validação de vínculo e município, upload imutável, finalização, compensação e policies Storage restritas. Implementado no item 2: auditoria canônica de mudanças de conteúdo da staging com distinção de mudanças somente de status, além de seis wrappers idempotentes escopadas por município/usuário/operação e payload. A conferência de catálogo não substitui a execução autenticada.
+
+A homologação H13-01 a H13-13 continua pendente conforme combinado. Não foram iniciados nesta rodada testes autenticados, upload operacional, chamadas de negócio, cenários concorrentes ou timeout pós-commit. A execução funcional deve permanecer para a rodada final e usar identidades e fixtures de teste. Antes dela, ainda é necessário concluir as decisões e implementações pendentes do item 13 e o FAQ/manual operacional conforme o checklist atualizado.
+
+## 7. Atualização após conclusão do FAQ/manual — 30/11/2026
+
+O FAQ/manual foi concluído na Central e em `docs/central-compras-faq-manual-operacional.md`; isso supera a referência à pendência de FAQ no último parágrafo da seção 6. Permanecem como trabalho de implementação/revisão os itens ainda abertos no checklist, e H13-01 a H13-13 seguem reservados para a rodada final. A entrega do manual não altera nem aprova cenários de homologação.
+
+Para a entrega do FAQ/manual, `pnpm check`, os 40 testes automatizados, `pnpm build:static` e `git diff --check` passaram. O build mantém o aviso de chunk acima de 500 kB. Não foram executados testes autenticados, migrations ou alterações no Supabase nesta atualização.

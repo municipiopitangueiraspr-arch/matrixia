@@ -1,8 +1,8 @@
+# Entrega integral — Gestão de Atas, Saldos, Pedidos e Entregas
 
+## Escopo atual da Central
 
-# Entrega integral — Gestão de Atas, Saldos e Pedidos
-
-- [ ] Catálogo de Administração e Finanças com um único módulo chamado Gestão de Saldos, Pedidos e Entregas; os fluxos de atas, saldos, consumo, carrinho, pedidos, aprovações, entregas, relatórios e FAQ ficam dentro dele; aditivos não aparecem neste frontend e permanecem preservados no backend para módulo separado; retorno correto entre catálogo, módulo e detalhe.
+- [x] Catálogo de Administração e Finanças abre um único módulo chamado Gestão de Saldos, Pedidos e Entregas, com retorno correto entre catálogo, módulo e detalhe. Aditivos não aparecem neste frontend; tabelas, dados e RPCs permanecem preservados no backend para eventual módulo separado.
 - [x] Consulta de Atas com cards, favoritos por usuário, favoritas padrão, alternância favoritas/todas, busca, filtros, alertas de vencimento e visualização existente.
 - [x] Detalhe dedicado com itens/saldos, consumo, consumidores, pedidos/reservas/entregas, timeline, documentos e histórico, sem painel lateral na consulta.
 - [x] Cadastro de Ata com listagem, novo cadastro, edição transacional, dados completos, itens, cálculos, importação assistida, validação, revisão, publicação com confirmação de conflitos e auditoria no Supabase.
@@ -12,20 +12,44 @@
 - [x] Pedidos e Aprovações com próprios/pendentes, filtros, itens, reservas, envio, aprovação, rejeição, devolução, ajustes, entregas, estorno, encerramento, timeline e justificativas.
 - [x] Recebimentos, divergências e pendências como filas de trabalho: recebimento atualiza estado canônico no backend; ocorrências persistem severidade, bloqueio e resolução; a fila permite abrir e resolver pendências por RPC, com auditoria e isolamento municipal.
 - [x] Consumo conciliado por pedido/entrega: lançamentos vinculam pedido, item e entrega; reservas são marcadas como consumidas somente após a conciliação; encerramento exige entrega integral, consumo integral e ausência de pendência bloqueante.
-- [x] Relatórios com índice/favoritos, vencimentos, execução, projeção, saldos, consumos, riscos, pedidos, aprovações, fornecedores, aditivos, histórico, divergências, auditoria e exportação CSV/PDF.
+- [x] Relatórios com índice/favoritos, vencimentos, execução, projeção, saldos, consumos, riscos, pedidos, aprovações, fornecedores, histórico, divergências, auditoria e exportação CSV/PDF. Relatórios de aditivos não integram o escopo funcional da Central atual.
+
+## Arquitetura e segurança concluídas
+
 - [x] Item 12 — shell `CentralFluxosComprasModule` separado em cabeçalho, sidebar, layout, alertas e painel de pendências; páginas existentes preservadas como workspaces/adaptadores e abertura conectada ao Home.
 - [x] Item 12 — workspaces explícitos para visão geral, solicitações, aprovações, recebimentos, atas, execução, pendências, relatórios e administração, conectados às filas e páginas operacionais existentes sem duplicar regras de negócio.
 - [x] Item 12 — fluxos `RequestFlow`, `ApprovalFlow` e `ReceiptFlow` separados sob `flows/`, com contratos próprios e filas transacionais preservadas sem duplicação das RPCs.
 - [x] Item 12 — fluxos `MinuteRegistrationFlow` e `IssueResolutionFlow` separados sob `flows/`, conectados ao cadastro/importação de atas e à fila de resolução de pendências.
 - [x] Item 13 — matriz técnica consolidada versionada em `docs/central-compras-matriz-tecnica-item-13.md`, cobrindo tabelas, RPCs/funções, views, triggers, policies/RLS, bucket, imports e referências do frontend; inventário inicial somente leitura.
-- [x] Item 13 — primeira tranche implementada: `20261129193000_compras_item13_importacoes_rls.sql` restringiu as policies de `compras_atas_importacoes` a `authenticated`, preservando escopo municipal e papéis autorizados.
-- [x] Item 13 — tranche de auditoria/documentos implementada: `20261129203000_compras_item13_auditoria_documentos.sql` escolheu `auditoria_eventos` como trilha canônica, adicionou auditoria a `compras_documentos_modulo`, tornou as trilhas append-only para DML direto e endureceu MIME, path, tamanho e vínculo municipal da RPC `compras_registrar_documento`; históricos e tabelas foram preservados.
+- [x] Item 13 — primeira tranche: `20261129193000_compras_item13_importacoes_rls.sql` restringiu as policies de `compras_atas_importacoes` a `authenticated`, preservando escopo municipal e papéis autorizados.
+- [x] Item 13 — tranche de auditoria/documentos: `20261129203000_compras_item13_auditoria_documentos.sql` escolheu `auditoria_eventos` como trilha canônica, adicionou auditoria a `compras_documentos_modulo`, tornou as trilhas append-only para DML direto e endureceu MIME, path, tamanho e vínculo municipal da RPC `compras_registrar_documento`; históricos e tabelas foram preservados.
 - [x] Item 13 — ACL da staging endurecida em `20261129231903_compras_item13_importacoes_acl.sql`: revogados privilégios diretos de `anon` e de escrita/truncamento de `authenticated`; mantido somente `SELECT` autenticado sob RLS municipal, com mutações via RPC.
-- [x] Item 13 — migration forward `20261129234617_compras_item13_auditoria_unificada_reconcile.sql` commitada/pushada (commit `8b9d019`) e aplicada no Supabase; histórico remoto registra a versão `20261129234617` e a inspeção confirmou os 22 triggers canônicos habilitados. Não é cópia do SQL remoto ausente; homologação ampla do item 13 continua pendente.
-- [x] Item 1 das pendências — upload documental seguro implementado nos dois pontos da Central; migration forward `20261130011030_compras_documentos_upload_seguro.sql` aplicada no Supabase de testes (versão remota `20261130011030`), registrada no repositório e inspecionada. Bucket privado limitado a 25 MiB, policies restritas a metadados/estado/autor, validação do vínculo e município para ATA/PEDIDO/ENTREGA/OCORRENCIA/ESTORNO, compensação por ID/caminho e leitura somente de documentos disponíveis; backend de ADITIVO preservado. `pnpm check`, 37 testes, `pnpm build:static` e `git diff --check` passaram. Homologações autenticadas com contas permanecem pendentes para a rodada final.
-- [x] Item 2 das pendências — auditoria de criação/edição da staging e idempotência de retry: eventos canônicos registram INSERT/DELETE e mudanças reais de conteúdo/relacionamento em `compras_atas_importacoes`; transições somente de status permanecem em `atas_historico`; mudança de conteúdo junto com status gera somente o evento canônico, sem repetição no histórico legado. Criação/revisão/publicação de importações, recebimento, conciliação e encerramento reutilizam resultado para a mesma chave UUID/payload (escopados por município/usuário/operação) e rejeitam chave reutilizada com payload diferente; o cliente reaproveita a chave em retry. Migration `20261130093116_compras_item2_auditoria_idempotencia.sql` aplicada e registrada no projeto de testes como `20261130093116`; catálogo confirmou triggers ativos, seis wrappers autorizadas a `authenticated`, RPCs-base revogadas e ledger privado protegido. `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` passaram. Homologação autenticada, concorrência, timeout pós-commit e verificação funcional de auditoria seguem pendentes para a rodada final.
-- [ ] Item 13 — revisar estruturas classificadas como `Alterar`/`Investigar`, fechar contrato final de estados, auditoria, documentos e pendências e somente então criar migrations, constraints, índices, RLS e RPCs.
-- [ ] Aditivos com seleção, formulário, resumo, itens, salvar, listar, filtrar, visualizar e aplicar.
-- [ ] FAQ/manual operacional com respostas dos fluxos reais e permissões.
-- [x] `pnpm check`, `pnpm build`, `pnpm build:static`, testes e `git diff --check` aprovados para os fluxos publicados até o item 4.
-- [ ] Validação publicada de cada tela e fluxo antes de commit/push final.
+- [x] Item 13 — migration forward `20261129234617_compras_item13_auditoria_unificada_reconcile.sql` aplicada no Supabase; histórico remoto registra a versão `20261129234617` e a inspeção confirmou os 22 triggers canônicos habilitados. Não é cópia do SQL remoto ausente.
+- [x] Item 1 das pendências — upload documental seguro nos pontos da Central; migration `20261130011030_compras_documentos_upload_seguro.sql` aplicada no Supabase de testes (versão `20261130011030`). Pré-registro, upload imutável, finalização, compensação, validação de vínculo/município para ATA/PEDIDO/ENTREGA/OCORRENCIA/ESTORNO e policies Storage associadas a metadados; bucket privado limitado a 25 MiB. Backend de ADITIVO preservado.
+- [x] Item 2 das pendências — auditoria de conteúdo da staging e idempotência: mudanças reais em `compras_atas_importacoes` emitem evento canônico; mudanças somente de status ficam em `atas_historico`; mudança mista não duplica. Seis operações transacionais usam wrappers idempotentes por chave/payload. Migration `20261130093116_compras_item2_auditoria_idempotencia.sql` aplicada e registrada no projeto de testes como `20261130093116`; wrappers, grants, funções-base e ledger foram verificados no catálogo.
+
+## Decisões do item 13 fechadas em 30/11/2026
+
+- [x] Manter `estado_fluxo` como estado canônico da Central e preservar `status`/`status_aprovacao` e a sincronização legada; não redesenhar nem remover transições/campos antes da validação final.
+- [x] Manter ocorrências como eventos operacionais de pedidos/entregas, distintas de tarefas e obrigações vinculadas a processos/contratos; sem consolidação ou conversão automática.
+- [x] Manter devolução como retorno administrativo para ajuste e estorno como fluxo separado. O estorno aprovado pode recompor saldo/valor da ata nos casos aceitos pela RPC; não presumir efeito em estoque físico ou contabilidade.
+- [x] Preservar `entregas_fracionadas` como programação prevista, separada de `pedidos_entregas`/itens, que representam recebimentos realizados.
+- [x] Manter classificações e configurações no escopo municipal, conforme `municipio_id` no modelo remoto.
+- [x] Preservar as relações existentes ata-processo-contrato sem impor novas cardinalidades nem tornar processo/contrato pré-requisito dos fluxos atuais, que seguem centrados em atas.
+- [x] Manter `compras_documentos_modulo` e os adaptadores/rotas legados enquanto consumidores atuais não forem migrados e comprovados; não substituir nem excluir tabelas, rotas ou histórico por suposição.
+- [x] Exigir registro das exportações CSV/PDF da Central em `auditoria_exportacoes`; o writer ainda precisa ser implementado/verificado.
+
+## Implementação ainda pendente antes da rodada final de homologação
+
+- [ ] Item 13 — implementar e verificar o registro das exportações CSV/PDF da Central em `auditoria_exportacoes`, incluindo metadados do tipo/período/filtros/quantidade/usuário/correlação conforme o contrato disponível. O catálogo não comprovou writer ativo; não incluir conteúdo exportado nem alterar tabelas sem necessidade demonstrada.
+- [ ] Item 13 — revisar o caminho de transições entre `estado_fluxo` e os campos legados antes da rodada final. A inspeção estática identificou que o mapeador contempla `EM_ANALISE`, enquanto o guard de `status_aprovacao` não lista esse valor; não declarar a transição validada sem resolver/verificar esse contrato.
+- [x] FAQ/manual operacional concluído na Central e em `docs/central-compras-faq-manual-operacional.md`, com procedimentos, diferenças entre comportamento observado e autorização não confirmada, limites e cenários ainda reservados à homologação. Não incluir aditivos como fluxo ativo da Central.
+
+> **Preservado/adiado:** reconciliação do SQL original remoto ausente; eventual migração documental para `compras_documentos`/versões; remoção do adaptador/rotas legadas; e ampliação futura do domínio de processos/contratos ficam condicionadas a fonte autoritativa, mapa completo de dependências e escopo próprio. Não bloqueiam a decisão atual nem autorizam DDL destrutiva.
+
+## Homologação — executar somente após fechar a implementação acima
+
+- [ ] Executar e registrar H13-01 a H13-13 em `docs/central-compras-homologacao-item-13.md`: autorização e isolamento por papel/município; escrita/RPCs de importação; documentos/Storage; auditoria; estados de pedido/ocorrência; saldos; concorrência; retries e timeout pós-commit. Usar identidades e fixtures de teste; a homologação autenticada permanece reservada para a rodada final.
+- [x] FAQ/manual: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` aprovados. O build mantém o aviso de chunk acima de 500 kB; nenhuma homologação autenticada foi executada.
+- [x] Validações locais da publicação do item 2: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` aprovados. O build ainda informa um chunk acima de 500 kB.
+- [x] Frontend publicado no GitHub Pages pelo workflow do commit `1a66c4a`; URL: https://municipiopitangueiraspr-arch.github.io/matrixia/ .
