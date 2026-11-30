@@ -928,6 +928,14 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-readers-panel .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 .library-reader-form input:focus-visible,.library-reader-form select:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
 
+/* Correções visuais e acessibilidade de Empréstimos/Devoluções */
+.library-circulation-panel .library-table { min-width:940px; }
+.library-circulation-panel .library-table th,.library-circulation-panel .library-table td small,.library-circulation-panel .library-toolbar p { color:#5f6f85; }
+.library-circulation-panel .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-circulation-panel .library-flow-label select:focus-visible,.library-circulation-panel .library-flow-content input:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-circulation-panel .library-flow-check input:focus-visible { outline:3px solid #73599a;outline-offset:2px; }
+.library-circulation-panel .library-flow-empty { margin:8px 0 0;color:#5f6f85;font-size:12px; }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }
