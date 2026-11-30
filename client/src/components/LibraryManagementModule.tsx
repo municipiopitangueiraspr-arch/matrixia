@@ -126,9 +126,128 @@ function BooksPanel(p: any) {
   );
 }
 function BookForm(p: any) { const x = p.editing || {}; return <form className="library-form" onSubmit={p.submitBook}><div className="library-form-head"><div><span className="section-kicker">Catálogo completo</span><h3>{p.editing ? "Editar livro" : "Novo livro"}</h3></div><button type="button" onClick={() => p.setForm(null)}><X size={16} /></button></div><div className="library-form-grid"><label>Título *<input required name="titulo" defaultValue={x.titulo || ""} /></label><label>Subtítulo<input name="subtitulo" defaultValue={x.subtitulo || ""} /></label><label>ISBN<input name="isbn" defaultValue={x.isbn || ""} /></label><label>Editora<select name="editora_id" defaultValue={x.editora_id || ""}><option value="">Não informada</option>{p.publishers.map((v: Row) => <option key={v.id} value={v.id}>{v.nome}</option>)}</select></label><label>Ano<input name="ano" type="number" min="0" defaultValue={x.ano_publicacao || ""} /></label><label>Edição<input name="edicao" defaultValue={x.edicao || ""} /></label><label>Idioma<input name="idioma" defaultValue={x.idioma || "Português"} /></label><label>Páginas<input name="paginas" type="number" min="0" defaultValue={x.numero_paginas || ""} /></label><label className="library-form-wide">Sinopse<textarea name="sinopse" defaultValue={x.sinopse || ""} /></label><label>Autores *<select multiple required name="autor_id" defaultValue={p.bookAuthors.filter((v: Row) => v.livro_id === x.id).map((v: Row) => String(v.autor_id))} size={4}>{p.authors.filter((v: Row) => v.ativo !== false).map((v: Row) => <option key={v.id} value={v.id}>{v.nome}</option>)}</select></label><label>Categorias<select multiple name="categoria_id" defaultValue={p.bookCategories.filter((v: Row) => v.livro_id === x.id).map((v: Row) => String(v.categoria_id))} size={4}>{p.categories.filter((v: Row) => v.ativo !== false).map((v: Row) => <option key={v.id} value={v.id}>{v.nome}</option>)}</select></label></div>{x.id && <AttachmentPanel {...p} entity="LIVRO" entityId={x.id} />}<div className="library-form-actions"><button type="button" onClick={() => p.setForm(null)}>Cancelar</button><button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar livro</button></div></form>; }
-function ReadersPanel(p: any) { const [selectedReader, setSelectedReader] = useState<Row | null>(null); const [page, setPage] = useState(1); const filtered = p.readers.filter((x: Row) => `${x.nome} ${x.cpf || ""} ${x.email || ""}`.toLowerCase().includes(p.search.toLowerCase())); const rows = filtered.slice((page - 1) * 25, page * 25); return <section className="library-panel"><Header title="Leitores e atendimento" description="Cadastro completo, status de circulação e identificação dos leitores." search={p.search} setSearch={p.setSearch} action={p.openNew} actionLabel="Novo leitor" />{p.form === "leitores" && <LibraryModal onClose={() => p.setForm(null)}><ReaderForm {...p} /></LibraryModal>}{selectedReader && <LibraryModal onClose={() => setSelectedReader(null)}><Reader360 reader={selectedReader} {...p} close={() => setSelectedReader(null)} /></LibraryModal>}{rows.length ? <Table headers={["Leitor", "Tipo", "Contato", "Situação", "Ações"]}>{rows.map((x: Row) => <tr key={x.id}><td><strong>{x.nome}</strong><small>{x.cpf || x.codigo_carteirinha || "Sem documento informado"}</small></td><td><span className="library-pill library-pill--blue">{x.tipo_leitor || "—"}</span></td><td>{x.email || x.telefone || "—"}</td><td><span className={`library-pill ${x.status === "ATIVO" ? "library-pill--green" : x.status === "SUSPENSO" ? "library-pill--red" : "library-pill--gray"}`}>{statusLabel(x.status)}</span></td><td className="table-actions"><button type="button" className="library-attendance-button" onClick={() => { setSelectedReader(x); p.setInitialReaderId(x.id); }}><UserRound size={14} /> Atendimento 360°</button><button type="button" onClick={() => { p.setEditing(x); p.setForm("leitores"); }}><Edit3 size={14} /></button><button type="button" onClick={() => void p.toggle("bib_leitores", x, "status")}>{x.status === "ATIVO" ? "Inativar" : "Reativar"}</button></td></tr>)}</Table> : <Empty label="Nenhum leitor encontrado" action={p.openNew} />}<Pagination page={page} total={filtered.length} onChange={setPage} /></section>; }
+function ReadersPanel(p: any) {
+  const [selectedReader, setSelectedReader] = useState<Row | null>(null);
+  const [page, setPage] = useState(1);
+  const query = String(p.search ?? "").trim().toLowerCase();
+  const filtered = p.readers.filter((x: Row) =>
+    `${x.nome ?? ""} ${x.cpf ?? ""} ${x.email ?? ""}`.toLowerCase().includes(query)
+  );
+
+  useEffect(() => setPage(1), [query]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
+  const currentPage = Math.min(page, pageCount);
+  const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+
+  return (
+    <section className="library-panel library-readers-panel">
+      <Header
+        title="Leitores e atendimento"
+        description="Cadastro completo, status de circulação e identificação dos leitores."
+        search={p.search}
+        setSearch={p.setSearch}
+        searchLabel="Buscar leitores por nome, CPF ou e-mail"
+        action={p.openNew}
+        actionLabel="Novo leitor"
+      />
+      {p.form === "leitores" && (
+        <LibraryModal labelledBy="reader-form-title" onClose={() => p.setForm(null)}>
+          <ReaderForm {...p} />
+        </LibraryModal>
+      )}
+      {selectedReader && (
+        <LibraryModal
+          ariaLabel={`Atendimento 360° para ${selectedReader.nome}`}
+          onClose={() => setSelectedReader(null)}
+        >
+          <Reader360 reader={selectedReader} {...p} close={() => setSelectedReader(null)} />
+        </LibraryModal>
+      )}
+      {rows.length ? (
+        <Table headers={["Leitor", "Tipo", "Contato", "Situação", "Ações"]}>
+          {rows.map((x: Row) => (
+            <tr key={x.id}>
+              <td><strong>{x.nome}</strong><small>{x.cpf || x.codigo_carteirinha || "Sem documento informado"}</small></td>
+              <td><span className="library-pill library-pill--blue">{x.tipo_leitor || "—"}</span></td>
+              <td>{x.email || x.telefone || "—"}</td>
+              <td>
+                <span className={`library-pill ${x.status === "ATIVO" ? "library-pill--green" : x.status === "SUSPENSO" ? "library-pill--red" : "library-pill--gray"}`}>
+                  {statusLabel(x.status)}
+                </span>
+              </td>
+              <td className="table-actions">
+                <button type="button" className="library-attendance-button" onClick={() => { setSelectedReader(x); p.setInitialReaderId(x.id); }}>
+                  <UserRound size={14} /> Atendimento 360°
+                </button>
+                <button type="button" aria-label={`Editar leitor ${x.nome}`} onClick={() => { p.setEditing(x); p.setForm("leitores"); }}>
+                  <Edit3 size={14} /> Editar
+                </button>
+                <button type="button" onClick={() => void p.toggle("bib_leitores", x, "status")}>
+                  {x.status === "ATIVO" ? "Inativar" : "Reativar"}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      ) : query ? (
+        <div className="library-empty">
+          <BookOpen size={30} aria-hidden="true" />
+          <strong>Nenhum leitor corresponde à busca.</strong>
+          <button className="library-primary" type="button" onClick={() => p.setSearch("")}>
+            <X size={15} /> Limpar busca
+          </button>
+        </div>
+      ) : (
+        <Empty
+          label={p.readers.length ? "Nenhum leitor encontrado." : "Nenhum leitor cadastrado."}
+          action={p.openNew}
+        />
+      )}
+      <Pagination page={currentPage} total={filtered.length} onChange={setPage} />
+    </section>
+  );
+}
 function Reader360(p: any) { const reader = p.reader; const loans = p.loans.filter((x: Row) => x.leitor_id === reader.id); const active = loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const overdue = loans.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const reservations = p.reservations.filter((x: Row) => x.leitor_id === reader.id); const blocks = p.blocks.filter((x: Row) => x.leitor_id === reader.id && x.ativo); const returns = p.loanItems.filter((item: Row) => loans.some((loan: Row) => loan.id === item.emprestimo_id) && item.data_devolucao).slice(-5).reverse(); const go = (tab: Tab, form?: Tab) => { p.close(); if (form) p.setInitialReaderId(reader.id); p.setTab(tab); if (form) { p.setEditing(null); p.setForm(form); } }; return <div className="library-reader360"><div className="library-reader360-head"><div className="library-reader-avatar"><UserRound size={24} /></div><div><span className="section-kicker">Atendimento 360°</span><h2>{reader.nome}</h2><p>{reader.codigo_carteirinha || reader.cpf || "Leitor sem documento informado"} · {reader.tipo_leitor || "Comunidade"}</p></div><span className={`library-pill ${reader.status === "ATIVO" ? "library-pill--green" : "library-pill--red"}`}>{statusLabel(reader.status)}</span></div><div className="library-reader360-actions"><button type="button" className="library-primary" onClick={() => go("emprestimos", "emprestimos")}><BookOpen size={15} /> Novo empréstimo</button><button type="button" onClick={() => go("devolucoes")}><Check size={15} /> Registrar devolução</button><button type="button" onClick={() => go("reservas")}><RefreshCw size={15} /> Ver reservas</button><button type="button" onClick={() => go("leitores")}><Edit3 size={15} /> Editar leitor</button></div><div className="library-reader360-metrics"><Metric icon={BookOpen} value={active.length} label="Em circulação" tone="purple" /><Metric icon={CircleAlert} value={overdue.length} label="Em atraso" tone="orange" /><Metric icon={RefreshCw} value={reservations.length} label="Reservas" tone="blue" /><Metric icon={Shield} value={blocks.length} label="Bloqueios ativos" tone="red" /></div><div className="library-reader360-grid"><section><div className="library-card-heading"><div><span className="section-kicker">Circulação</span><h3>Empréstimos do leitor</h3></div></div>{loans.length ? loans.slice(0, 6).map((loan: Row) => <div className="library-reader360-row" key={loan.id}><span className={`library-live-dot ${overdue.some((x: Row) => x.id === loan.id) ? "library-live-dot--red" : "library-live-dot--blue"}`} /><span><strong>{loan.codigo || `Empréstimo #${loan.id}`}</strong><small>{date(loan.data_retirada)} · prazo {date(loan.prazo_devolucao)}</small></span><span className="library-pill library-pill--blue">{statusLabel(overdue.some((x: Row) => x.id === loan.id) ? "ATRASADO" : loan.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</section><section><div className="library-card-heading"><div><span className="section-kicker">Histórico</span><h3>Últimas devoluções</h3></div></div>{returns.length ? returns.map((item: Row) => <div className="library-reader360-row" key={item.id}><span className="library-live-dot library-live-dot--green" /><span><strong>Exemplar #{item.exemplar_id}</strong><small>Devolvido em {date(item.data_devolucao)}</small></span><Check size={15} color="#3eae82" /></div>) : <p className="library-muted">Nenhuma devolução registrada.</p>}</section></div>{blocks.length > 0 && <div className="library-reader-alert"><CircleAlert size={18} /><span><strong>Leitor com bloqueio ativo.</strong><small>{blocks[0].motivo || "Regularize o bloqueio antes de uma nova circulação."}</small></span><button type="button" onClick={() => go("bloqueios")}>Ver bloqueio</button></div>}</div>; }
-function ReaderForm(p: any) { const x = p.editing || {}; return <form className="library-form" onSubmit={p.submitReader}><div className="library-form-head"><div><span className="section-kicker">Atendimento</span><h3>{p.editing ? "Editar leitor" : "Novo leitor"}</h3></div><button type="button" onClick={() => p.setForm(null)}><X size={16} /></button></div><div className="library-form-grid"><label>Nome completo *<input required name="nome" defaultValue={x.nome || ""} /></label><label>CPF<input name="cpf" defaultValue={x.cpf || ""} /></label><label>Carteirinha<input name="carteirinha" defaultValue={x.codigo_carteirinha || ""} /></label><label>E-mail<input name="email" type="email" defaultValue={x.email || ""} /></label><label>Telefone<input name="telefone" defaultValue={x.telefone || ""} /></label><label>Tipo<select name="tipo" defaultValue={x.tipo_leitor || "COMUNIDADE"}><option>COMUNIDADE</option><option>ESTUDANTE</option><option>SERVIDOR</option><option>PROFESSOR</option></select></label><label>Situação<select name="status" defaultValue={x.status || "ATIVO"}><option>ATIVO</option><option>SUSPENSO</option><option>INATIVO</option></select></label></div>{x.id && <AttachmentPanel {...p} entity="LEITOR" entityId={x.id} />}<div className="library-form-actions"><button type="button" onClick={() => p.setForm(null)}>Cancelar</button><button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar leitor</button></div></form>; }
+function ReaderForm(p: any) {
+  const x = p.editing || {};
+  return (
+    <form className="library-form library-reader-form" onSubmit={p.submitReader}>
+      <div className="library-form-head">
+        <div>
+          <span className="section-kicker">Atendimento</span>
+          <h3 id="reader-form-title">{p.editing ? "Editar leitor" : "Novo leitor"}</h3>
+        </div>
+        <button type="button" aria-label="Fechar formulário" title="Fechar formulário" onClick={() => p.setForm(null)}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="library-form-grid">
+        <label>Nome completo *<input required name="nome" autoComplete="name" defaultValue={x.nome || ""} /></label>
+        <label>CPF<input name="cpf" defaultValue={x.cpf || ""} /></label>
+        <label>Carteirinha<input name="carteirinha" defaultValue={x.codigo_carteirinha || ""} /></label>
+        <label>E-mail<input name="email" type="email" autoComplete="email" defaultValue={x.email || ""} /></label>
+        <label>Telefone<input name="telefone" type="tel" autoComplete="tel" defaultValue={x.telefone || ""} /></label>
+        <label>Tipo de leitor<select name="tipo" defaultValue={x.tipo_leitor || "COMUNIDADE"}>
+          <option value="COMUNIDADE">Comunidade</option>
+          <option value="ESTUDANTE">Estudante</option>
+          <option value="SERVIDOR">Servidor</option>
+          <option value="PROFESSOR">Professor</option>
+        </select></label>
+        <label>Situação<select name="status" defaultValue={x.status || "ATIVO"}>
+          <option value="ATIVO">Ativo</option>
+          <option value="SUSPENSO">Suspenso</option>
+          <option value="INATIVO">Inativo</option>
+        </select></label>
+      </div>
+      {x.id && <AttachmentPanel {...p} entity="LEITOR" entityId={x.id} />}
+      <div className="library-form-actions">
+        <button type="button" onClick={() => p.setForm(null)}>Cancelar</button>
+        <button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar leitor</button>
+      </div>
+    </form>
+  );
+}
 function EntityPanel(p: any) {
   const map: any = {
     autores: ["Autores", "bib_autores", p.authors, "nome", "nacionalidade"],
@@ -427,7 +546,69 @@ function ConfigPanel(p: any) { const x = p.config; return <section className="li
 function ReportsPanel(p: any) { const [period, setPeriod] = useState("30"); const [status, setStatus] = useState("TODOS"); const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - Number(period)); const filtered = p.loans.filter((x: Row) => (!x.data_retirada || new Date(x.data_retirada) >= cutoff) && (status === "TODOS" || x.status === status)); const returned = p.loanItems.filter((x: Row) => x.data_devolucao && new Date(x.data_devolucao) >= cutoff); const delayed = filtered.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const active = filtered.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const bookCounts: Row = {}; returned.forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); filtered.forEach((loan: Row) => { p.loanItems.filter((item: Row) => item.emprestimo_id === loan.id).forEach((item: Row) => { const copy = p.copies.find((x: Row) => x.id === item.exemplar_id); if (copy) bookCounts[copy.livro_id] = (bookCounts[copy.livro_id] || 0) + 1; }); }); const topBooks = Object.entries(bookCounts).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 5); const exportCsv = () => { const lines = [["codigo", "leitor", "retirada", "prazo", "status"], ...filtered.map((x: Row) => [x.codigo || x.id, p.readerName(x.leitor_id), x.data_retirada, x.prazo_devolucao, x.status])].map((x) => x.map((v: any) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines], { type: "text/csv;charset=utf-8" })); a.download = `relatorio-circulacao-${period}-dias.csv`; a.click(); URL.revokeObjectURL(a.href); }; return <section className="library-panel"><Header title="Relatórios operacionais" description="Acompanhe circulação, atrasos, devoluções e livros mais movimentados por período." search={p.search} setSearch={p.setSearch} /><div className="library-report-filters"><label>Período<select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option></select></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value)}><option>TODOS</option><option>ABERTO</option><option>PARCIAL</option><option>ATRASADO</option><option>DEVOLVIDO</option></select></label><button className="library-primary" type="button" onClick={exportCsv}><FileText size={15} /> Exportar CSV</button><button type="button" onClick={() => window.print()}>Imprimir relatório</button></div><div className="library-shortcuts"><Shortcut icon={BarChart3} title="Empréstimos" value={`${filtered.length} no período`} /><Shortcut icon={Check} title="Devoluções" value={`${returned.length} itens`} /><Shortcut icon={CircleAlert} title="Atrasados" value={`${delayed.length} empréstimos`} /><Shortcut icon={Users} title="Em circulação" value={`${active.length} empréstimos`} /></div><div className="library-report-grid"><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Demanda</span><h3>Livros mais movimentados</h3></div></div>{topBooks.length ? topBooks.map(([id, count]) => <div className="library-activity" key={id}><span className="activity-dot" /><div><strong>{p.bookTitle(Number(id))}</strong><small>{count} movimentação(ões) no período</small></div></div>) : <p className="library-muted">Sem movimentações no período selecionado.</p>}</section><section className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo</span><h3>Visão geral</h3></div></div><div className="library-report-summary"><span><strong>{p.books.length}</strong> obras cadastradas</span><span><strong>{p.copies.length}</strong> exemplares físicos</span><span><strong>{p.available.length}</strong> disponíveis agora</span><span><strong>{p.reservations.length}</strong> reservas registradas</span></div></section></div></section>; }
 function AuditPanel(p: any) { return <section className="library-panel"><Header title="Histórico e notificações" description="Histórico das operações e avisos da biblioteca." search={p.search} setSearch={p.setSearch} /><h3>Auditoria</h3><Table headers={["Data", "Ação", "Entidade", "Usuário", "Detalhes"]}>{p.audit.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.acao || x.operacao || "—"}</td><td>{x.entidade || x.tabela || "—"}</td><td>{x.usuario_id || "—"}</td><td>{x.detalhes ? JSON.stringify(x.detalhes) : "—"}</td></tr>)}</Table><h3>Notificações</h3><Table headers={["Data", "Título", "Mensagem", "Status"]}>{p.notifications.map((x: Row) => <tr key={x.id}><td>{date(x.created_at)}</td><td>{x.titulo || "—"}</td><td>{x.mensagem || x.conteudo || "—"}</td><td>{x.lida ? "Lida" : "Não lida"}</td></tr>)}</Table></section>; }
 function Help() { return <section className="library-panel"><span className="section-kicker">Manual operacional</span><h2>Como operar a Biblioteca</h2><div className="library-help-grid"><article><h3>Catálogo e acervo</h3><p>Cadastre obras, autores, editoras e categorias. Depois registre cada exemplar com código, conservação e localização.</p></article><article><h3>Circulação</h3><p>Empréstimos respeitam leitor ativo, limite configurado e prazo máximo. Devoluções podem ser parciais e as renovações seguem as regras da biblioteca.</p></article><article><h3>Governança</h3><p>Reservas, bloqueios, inventário, documentos, notificações e histórico são protegidos e acessíveis apenas a usuários autorizados.</p></article></div></section>; }
-function LibraryModal({ children, onClose }: { children: ReactNode; onClose: () => void }) { useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", onKeyDown); return () => document.removeEventListener("keydown", onKeyDown); }, [onClose]); return <div className="library-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className="library-modal" role="dialog" aria-modal="true">{children}</div></div>; }
+function LibraryModal({ children, onClose, labelledBy, ariaLabel }: { children: ReactNode; onClose: () => void; labelledBy?: string; ariaLabel?: string }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog?.focus();
+
+    const focusableElements = () => Array.from(
+      dialog?.querySelectorAll<HTMLElement>(
+        'a[href]:not([hidden]),button:not([disabled]):not([hidden]),input:not([disabled]):not([hidden]):not([type="hidden"]),select:not([disabled]):not([hidden]),textarea:not([disabled]):not([hidden]),[tabindex]:not([tabindex="-1"]):not([hidden])'
+      ) ?? []
+    );
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialog) return;
+
+      const focusable = focusableElements();
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === dialog || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, []);
+
+  return (
+    <div className="library-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div
+        ref={dialogRef}
+        className="library-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-label={ariaLabel}
+        tabIndex={-1}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 function FeedbackModal({ notice, onClose }: any) { useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; document.addEventListener("keydown", onKeyDown); return () => document.removeEventListener("keydown", onKeyDown); }, [onClose]); return <div className="library-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}><div className={`library-modal library-feedback library-feedback--${notice.kind}`} role="dialog" aria-modal="true"><div className="library-feedback-icon">{notice.kind === "ok" ? <Check size={24} /> : <CircleAlert size={24} />}</div><h3>{notice.kind === "ok" ? "Operação concluída" : "Não foi possível concluir"}</h3><p>{notice.text}</p><button className="library-primary" type="button" onClick={onClose}>Entendi</button></div></div>; }
 function ConfirmModal({ confirm, busy, onCancel, onConfirm }: any) { return <div className="library-modal-backdrop" role="presentation"><div className="library-modal library-feedback" role="dialog" aria-modal="true"><div className="library-feedback-icon library-feedback-icon--warning"><CircleAlert size={24} /></div><h3>{confirm.title}</h3><p>{confirm.message}</p><div className="library-form-actions"><button type="button" onClick={onCancel}>Cancelar</button><button className="library-primary" type="button" disabled={busy} onClick={onConfirm}>Confirmar</button></div></div></div>; }
 function Table({ headers, children }: any) { return <div className="library-table-wrap"><table className="library-table"><thead><tr>{headers.map((x: string) => <th key={x}>{x}</th>)}</tr></thead><tbody>{children}</tbody></table></div>; }

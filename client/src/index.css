@@ -922,6 +922,12 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-location-empty { color:#5f6f85 !important;text-align:center;padding-block:24px !important; }
 @media (max-width:900px) { .library-location-panel .library-dashboard-grid { grid-template-columns:1fr; } }
 
+/* Correções visuais e acessibilidade de Leitores */
+.library-readers-panel .library-table { min-width:880px; }
+.library-readers-panel .library-table th,.library-readers-panel .library-table td small,.library-readers-panel .library-toolbar p { color:#5f6f85; }
+.library-readers-panel .library-toolbar-actions label:focus-within { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+.library-reader-form input:focus-visible,.library-reader-form select:focus-visible { border-color:#73599a;outline:3px solid #73599a;outline-offset:2px; }
+
 /* Módulo de Governança municipal */
 .governance-shell { min-height: 100vh; background: #f4f8fb; color: #193b52; }
 .governance-main { width: min(100%, 1440px); margin: 0 auto; padding: 104px clamp(18px, 4.6vw, 68px) 28px; }
