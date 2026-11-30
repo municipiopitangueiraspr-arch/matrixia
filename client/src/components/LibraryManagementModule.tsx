@@ -159,7 +159,14 @@ function EntityPanel(p: any) {
           sectionLabel: "Cadastro de editoras",
           labels: { nome: "Nome da editora *", cidade: "Cidade", uf: "UF" },
         }
-      : null;
+      : p.kind === "categorias"
+        ? {
+            createTitle: "Nova categoria",
+            editTitle: "Editar categoria",
+            sectionLabel: "Cadastro de categorias",
+            labels: { nome: "Nome da categoria *", descricao: "Descrição", cor: "Cor" },
+          }
+        : null;
 
   return (
     <section className={`library-panel library-entity-panel library-entity-panel--${p.kind}`}>
@@ -169,7 +176,7 @@ function EntityPanel(p: any) {
         search={p.search}
         setSearch={p.setSearch}
         action={p.openNew}
-        actionLabel={p.kind === "autores" ? "Novo autor" : p.kind === "editoras" ? "Nova editora" : `Novo ${title.slice(0, -1).toLowerCase()}`}
+        actionLabel={p.kind === "autores" ? "Novo autor" : p.kind === "editoras" ? "Nova editora" : p.kind === "categorias" ? "Nova categoria" : `Novo ${title.slice(0, -1).toLowerCase()}`}
       />
       {p.form === p.kind && (
         <LibraryModal onClose={() => p.setForm(null)}>
@@ -215,13 +222,14 @@ function EntityPanel(p: any) {
 function SimpleForm(p: any) {
   const x = p.editing || {};
   const labels = p.formCopy?.labels || {};
+  const books = p.kind === "exemplares" && Array.isArray(p.books) ? p.books : [];
   const title = p.editing
     ? p.formCopy?.editTitle || "Editar cadastro"
     : p.formCopy?.createTitle || "Novo cadastro";
 
   return (
     <form
-      className={`library-form${p.kind === "autores" ? " library-author-form" : p.kind === "editoras" ? " library-publisher-form" : ""}`}
+      className={`library-form${p.kind === "autores" ? " library-author-form" : p.kind === "editoras" ? " library-publisher-form" : p.kind === "categorias" ? " library-category-form" : p.kind === "exemplares" ? " library-copy-form" : ""}`}
       onSubmit={(e: any) => {
         e.preventDefault();
         const d = new FormData(e.currentTarget);
@@ -243,11 +251,26 @@ function SimpleForm(p: any) {
         {p.fields.map((f: string) => {
           const label = labels[f] || f.replace("_", " ");
           const value = x[f] || "";
+          const isBiography = p.kind === "autores" && f === "biografia";
+          const isObservations = p.kind === "exemplares" && f === "observacoes";
+          const isBookReference = p.kind === "exemplares" && f === "livro_id";
           return (
-            <label className={f === "biografia" && p.kind === "autores" ? "library-form-wide" : undefined} key={f}>
+            <label className={isBiography || isObservations ? "library-form-wide" : undefined} key={f}>
               {label}
-              {f === "biografia" && p.kind === "autores" ? (
+              {isBiography || isObservations ? (
                 <textarea name={f} rows={5} defaultValue={value} />
+              ) : isBookReference ? (
+                <select name={f} defaultValue={value === "" ? "" : String(value)}>
+                  <option value="">Selecione uma obra</option>
+                  {value !== "" && !books.some((book: Row) => String(book.id) === String(value)) && (
+                    <option value={String(value)}>Obra #{value} (não encontrada na lista)</option>
+                  )}
+                  {books.map((book: Row) => (
+                    <option key={book.id} value={String(book.id)}>
+                      {book.titulo || `Obra #${book.id}`}
+                    </option>
+                  ))}
+                </select>
               ) : (
                 <input name={f} required={f === "nome"} defaultValue={value} />
               )}
@@ -264,7 +287,75 @@ function SimpleForm(p: any) {
     </form>
   );
 }
-function CopiesPanel(p: any) { const [page, setPage] = useState(1); const filtered = p.copies.filter((x: Row) => `${x.codigo} ${p.bookTitle(x.livro_id)} ${x.situacao || ""}`.toLowerCase().includes(p.search.toLowerCase())); const rows = filtered.slice((page - 1) * 25, page * 25); return <section className="library-panel"><Header title="Exemplares físicos" description="Código patrimonial, conservação, situação, aquisição e localização." search={p.search} setSearch={p.setSearch} action={p.openNew} actionLabel="Novo exemplar" />{p.form === "exemplares" && <LibraryModal onClose={() => p.setForm(null)}><SimpleForm {...p} table="bib_exemplares" kind="exemplares" fields={["codigo", "livro_id", "estado_conservacao", "situacao", "observacoes"]} /></LibraryModal>}{rows.length ? <Table headers={["Código", "Obra", "Conservação", "Situação", "Ações"]}>{rows.map((x: Row) => <tr key={x.id}><td><strong>{x.codigo}</strong><small>Exemplar #{x.id}</small></td><td>{p.bookTitle(x.livro_id)}</td><td>{x.estado_conservacao || "—"}</td><td><span className={`library-pill ${x.situacao === "DISPONIVEL" ? "library-pill--green" : "library-pill--orange"}`}>{x.situacao || "—"}</span></td><td><button type="button" onClick={() => { p.setEditing(x); p.setForm("exemplares"); }}><Edit3 size={14} /> Editar</button></td></tr>)}</Table> : <Empty label="Nenhum exemplar encontrado" action={p.openNew} />}<Pagination page={page} total={filtered.length} onChange={setPage} /></section>; }
+function CopiesPanel(p: any) {
+  const [page, setPage] = useState(1);
+  const filtered = p.copies.filter((x: Row) =>
+    `${x.codigo} ${p.bookTitle(x.livro_id)} ${x.situacao || ""}`
+      .toLowerCase()
+      .includes(p.search.toLowerCase())
+  );
+  const rows = filtered.slice((page - 1) * 25, page * 25);
+  const formCopy = {
+    createTitle: "Novo exemplar",
+    editTitle: "Editar exemplar",
+    sectionLabel: "Cadastro de exemplares",
+    labels: {
+      codigo: "Código do exemplar",
+      livro_id: "Obra vinculada",
+      estado_conservacao: "Estado de conservação",
+      situacao: "Situação",
+      observacoes: "Observações",
+    },
+  };
+
+  return (
+    <section className="library-panel library-copies-panel">
+      <Header
+        title="Exemplares físicos"
+        description="Código patrimonial, conservação, situação, aquisição e localização."
+        search={p.search}
+        setSearch={p.setSearch}
+        action={p.openNew}
+        actionLabel="Novo exemplar"
+      />
+      {p.form === "exemplares" && (
+        <LibraryModal onClose={() => p.setForm(null)}>
+          <SimpleForm
+            {...p}
+            table="bib_exemplares"
+            kind="exemplares"
+            formCopy={formCopy}
+            fields={["codigo", "livro_id", "estado_conservacao", "situacao", "observacoes"]}
+          />
+        </LibraryModal>
+      )}
+      {rows.length ? (
+        <Table headers={["Código", "Obra", "Conservação", "Situação", "Ações"]}>
+          {rows.map((x: Row) => (
+            <tr key={x.id}>
+              <td><strong>{x.codigo}</strong><small>Exemplar #{x.id}</small></td>
+              <td>{p.bookTitle(x.livro_id)}</td>
+              <td>{x.estado_conservacao || "—"}</td>
+              <td>
+                <span className={`library-pill ${x.situacao === "DISPONIVEL" ? "library-pill--green" : "library-pill--orange"}`}>
+                  {x.situacao || "—"}
+                </span>
+              </td>
+              <td className="table-actions">
+                <button type="button" onClick={() => { p.setEditing(x); p.setForm("exemplares"); }}>
+                  <Edit3 size={14} /> Editar
+                </button>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <Empty label="Nenhum exemplar encontrado" action={p.openNew} />
+      )}
+      <Pagination page={page} total={filtered.length} onChange={setPage} />
+    </section>
+  );
+}
 function LocationPanel(p: any) { return <section className="library-panel"><Header title="Estantes e prateleiras" description="Organização hierárquica da localização física do acervo." search={p.search} setSearch={p.setSearch} /><div className="library-dashboard-grid"><div><h3>Estantes</h3><Table headers={["Código", "Setor", "Status"]}>{p.racks.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td><strong>{x.codigo || x.nome || `#${x.id}`}</strong></td><td>{x.setor || x.descricao || "—"}</td><td><span className="library-pill library-pill--green">{x.ativo === false ? "INATIVA" : "ATIVA"}</span></td></tr>)}</Table></div><div><h3>Prateleiras</h3><Table headers={["Número", "Estante", "Posição"]}>{p.shelves.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td><strong>{x.numero || x.codigo || `#${x.id}`}</strong></td><td>{x.estante_id || "—"}</td><td>{x.posicao_inicial || "—"} – {x.posicao_final || "—"}</td></tr>)}</Table></div></div></section>; }
 function LoansPanel(p: any) {
   const [page, setPage] = useState(1); const filtered = p.loans.filter((x: Row) => `${x.codigo} ${p.readerName(x.leitor_id)} ${x.status}`.toLowerCase().includes(p.search.toLowerCase())); const rows = filtered.slice((page - 1) * 25, page * 25);
