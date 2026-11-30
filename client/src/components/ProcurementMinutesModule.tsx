@@ -39,6 +39,10 @@ import {
   isExpiring,
   loadAtasWorkspace,
 } from "@/lib/atas";
+import {
+  callAtaRpcWithRetry,
+  uploadPurchaseDocument,
+} from "@/lib/atasOperations";
 import { supabase } from "@/lib/supabase";
 import { pedidoEstado } from "@/lib/procurementStates";
 import { ProcurementMinuteDetailPage } from "./ProcurementMinuteDetailPage";
@@ -352,9 +356,7 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
     }
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    const { data: result, error: rpcError } = await supabase.rpc(name, args);
-    if (rpcError) throw rpcError;
-    return result;
+    return callAtaRpcWithRetry(name, args);
   };
   const pedidoAction = async (
     pedidoId: number,
@@ -850,47 +852,15 @@ export function ProcurementMinutesModule({ onBack, onLogout }: Props) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !selected) return;
-    const allowed = [
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "image/png",
-      "image/jpeg",
-    ];
-    if (file.size <= 0 || file.size > 25 * 1024 * 1024)
-      return setError("O arquivo deve ter até 25 MB.");
-    if (file.type && !allowed.includes(file.type))
-      return setError(
-        "Formato não permitido. Use PDF, Word, Excel, PNG ou JPEG."
-      );
-    const safeName = file.name.replace(/[^\w.\-]+/g, "_");
-    const path = `${selected.municipio_id}/ATA/${selected.id}/${crypto.randomUUID()}-${safeName}`;
     await operation(
       "Arquivo original preservado; revisão humana pendente.",
-      async () => {
-        const upload = await supabase.storage
-          .from("compras-documentos")
-          .upload(path, file, {
-            upsert: false,
-            contentType: file.type || "application/octet-stream",
-          });
-        if (upload.error) throw upload.error;
-        try {
-          await rpc("compras_registrar_documento", {
-            p_entidade: "ATA",
-            p_entidade_id: String(selected.id),
-            p_nome_arquivo: file.name,
-            p_storage_path: path,
-            p_mime_type: file.type || "application/octet-stream",
-            p_tamanho_bytes: file.size,
-          });
-        } catch (reason) {
-          await supabase.storage.from("compras-documentos").remove([path]);
-          throw reason;
-        }
-      }
+      () =>
+        uploadPurchaseDocument({
+          entity: "ATA",
+          entityId: String(selected.id),
+          municipioId: selected.municipio_id,
+          file,
+        })
     );
   };
   const openAtaDocument = async (path: string) => {

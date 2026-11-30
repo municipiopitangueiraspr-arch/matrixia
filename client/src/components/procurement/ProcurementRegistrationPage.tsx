@@ -21,8 +21,12 @@ import type {
   ItemAta,
 } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
-import { callAtaRpc, createAtaWithItems } from "@/lib/atasOperations";
-import { supabase } from "@/lib/supabase";
+import {
+  callAtaRpc,
+  callAtaRpcWithRetry,
+  createAtaWithItems,
+  uploadPurchaseDocument,
+} from "@/lib/atasOperations";
 
 type ItemRow = {
   item_numero: string;
@@ -287,7 +291,7 @@ export function ProcurementRegistrationPage({
     if (!row) throw new Error("Revisão de importação não encontrada.");
     const ata = editing ? data.atas.find(value => value.id === editing) : null;
     const base = row.dados._base_ata || (ata ? ataSnapshot(ata) : {});
-    await callAtaRpc("compras_salvar_rascunho_ata_importacao", {
+    await callAtaRpcWithRetry("compras_salvar_rascunho_ata_importacao", {
       p_importacao_id: row.id,
       p_dados: { ...ataPayload(), _base_ata: base },
       p_itens: items.map(item => ({
@@ -358,52 +362,20 @@ export function ProcurementRegistrationPage({
         "Para iniciar uma importação assistida, selecione ou salve primeiro a ata que receberá o documento original.",
         true
       );
-    const allowed = [
-      "application/pdf",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "image/png",
-      "image/jpeg",
-    ];
-    if (file.size <= 0 || file.size > 25 * 1024 * 1024)
-      return onFeedback("O arquivo deve ter entre 1 byte e 25 MB.", true);
-    if (file.type && !allowed.includes(file.type))
-      return onFeedback(
-        "Formato não permitido. Use PDF, Word, Excel, PNG ou JPEG.",
-        true
-      );
-    setReviewBusy(true);
     const ata = data.atas.find(value => value.id === editing);
-    const path = `${ata?.municipio_id}/ATA/${editing}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
+    if (!ata)
+      return onFeedback("A ata selecionada não foi encontrada no município atual.", true);
+    setReviewBusy(true);
     try {
-      const upload = await supabase.storage
-        .from("compras-documentos")
-        .upload(path, file, {
-          upsert: false,
-          contentType: file.type || "application/octet-stream",
-        });
-      if (upload.error) throw upload.error;
+      const documentoId = await uploadPurchaseDocument({
+        entity: "ATA",
+        entityId: String(editing),
+        municipioId: ata.municipio_id,
+        file,
+      });
+      const baseAta = ataSnapshot(ata);
       try {
-        const registered = await callAtaRpc<Record<string, unknown>>(
-          "compras_registrar_documento",
-          {
-            p_entidade: "ATA",
-            p_entidade_id: String(editing),
-            p_nome_arquivo: file.name,
-            p_storage_path: path,
-            p_mime_type: file.type || "application/octet-stream",
-            p_tamanho_bytes: file.size,
-          }
-        );
-        const documentoId = String(registered?.id || "");
-        if (!documentoId)
-          throw new Error(
-            "O Supabase não retornou o identificador do documento."
-          );
-        const baseAta = ata ? ataSnapshot(ata) : {};
-        const draft = await callAtaRpc<string>(
+        const draft = await callAtaRpcWithRetry<string>(
           "compras_criar_rascunho_ata_importacao",
           {
             p_documento_id: documentoId,
@@ -425,8 +397,10 @@ export function ProcurementRegistrationPage({
           "Documento original preservado e revisão criada. Revise os campos, salve e valide antes de publicar."
         );
       } catch (reason) {
-        await supabase.storage.from("compras-documentos").remove([path]);
-        throw reason;
+        const message = reason instanceof Error ? reason.message : String(reason);
+        throw new Error(
+          `O documento foi enviado e está disponível, mas a revisão não foi criada. Tente criar a revisão novamente. ${message}`
+        );
       }
       onRefresh();
     } catch (error) {
@@ -454,7 +428,7 @@ export function ProcurementRegistrationPage({
       );
     setReviewBusy(true);
     try {
-      await callAtaRpc("compras_salvar_rascunho_ata_importacao", {
+      await callAtaRpcWithRetry("compras_salvar_rascunho_ata_importacao", {
         p_importacao_id: row.id,
         p_dados: row.dados,
         p_itens: row.itens,
@@ -491,7 +465,7 @@ export function ProcurementRegistrationPage({
         ? `Foram detectados ${conflicts.length} conflito(s) desde a revisão. A publicação confirmará os valores revisados.\n\n${conflicts.map(item => `${String(item.campo)}: atual=${String(item.atual ?? "vazio")} → proposto=${String(item.proposto ?? "vazio")}`).join("\n")}`
         : "Publicar os dados revisados na ata e nos itens vinculados? Esta ação é transacional, auditada e não altera saldos consumidos ou reservados.";
       if (!window.confirm(summary)) return;
-      await callAtaRpc("compras_publicar_ata_importacao", {
+      await callAtaRpcWithRetry("compras_publicar_ata_importacao", {
         p_importacao_id: row.id,
         p_confirmar: true,
         p_conflitos_confirmados: conflicts,

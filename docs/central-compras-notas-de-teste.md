@@ -49,3 +49,14 @@ Validado no catálogo remoto após a migration: `anon` sem SELECT/DML/TRUNCATE; 
 ## Próximo incremento
 
 Produzir snapshot de execução consistente e reconciliar a árvore de migrations remotas com a fonte versionada.
+
+
+## Item 2 — auditoria da staging e idempotência (30/11/2026)
+
+Implementada em `supabase/migrations/20261130093116_compras_item2_auditoria_idempotencia.sql` e aplicada ao projeto de testes, com registro remoto `20261130093116 / compras_item2_auditoria_idempotencia`. A política da staging é: INSERT/DELETE e mudanças reais de conteúdo ou relacionamento entram na trilha canônica; mudança apenas de `status` permanece em `atas_historico`; quando conteúdo e status mudam juntos, o histórico legado não repete o evento canônico.
+
+As seis mutações previstas (criar/revisar/publicar importação, receber entrega, conciliar consumo e encerrar pedido) agora expõem wrappers idempotentes. A chave UUID é escopada por município/usuário/operação, guarda hash do payload e resultado na mesma transação, devolve o resultado em retry idêntico e recusa payload divergente com a mesma chave. O cliente mantém uma chave por payload durante a sessão e tenta no máximo uma vez novamente, somente para status 0/5xx ou falha de transporte reconhecida; erros de validação/programação não são repetidos automaticamente.
+
+A inspeção somente de catálogo confirmou os dois triggers canônicos da staging ativos; wrappers `SECURITY DEFINER` com `EXECUTE` para `authenticated` e sem `EXECUTE` para `anon`; RPCs-base revogadas de `authenticated`/`anon`; ledger privado com RLS ativo, nenhuma policy e nenhum privilégio direto para `authenticated`/`anon`. Os seis contratos-base remotos (argumentos e retornos) foram conferidos antes da aplicação. Nenhuma RPC operacional foi chamada e nenhum registro de compras foi criado ou alterado.
+
+Validação local após os ajustes: `pnpm check`, `pnpm test` (40 testes), `pnpm build:static` e `git diff --check` passaram. O build mantém o aviso existente de chunk acima de 500 kB. Homologação com contas, chamadas concorrentes, timeout pós-commit e verificação funcional de auditoria permanecem pendentes para a rodada final. Sem commit, push ou publicação nesta etapa.

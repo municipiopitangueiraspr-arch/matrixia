@@ -1,10 +1,212 @@
 import { supabase } from "@/lib/supabase";
 import type { Ata, AtasWorkspaceData, ItemAta } from "@/lib/atas";
 
+const PURCHASE_DOCUMENT_BUCKET = "compras-documentos";
+const PURCHASE_DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
+const PURCHASE_DOCUMENT_MIME_TYPES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "image/png",
+  "image/jpeg",
+]);
+
 export async function callAtaRpc<T = unknown>(name: string, args: Record<string, unknown> = {}) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw error;
   return data as T;
+}
+
+const IDEMPOTENT_RPC_NAMES = new Set([
+  "compras_criar_rascunho_ata_importacao",
+  "compras_salvar_rascunho_ata_importacao",
+  "compras_publicar_ata_importacao",
+  "compras_registrar_entrega",
+  "compras_conciliar_consumo_pedido",
+  "compras_encerrar_pedido",
+]);
+const pendingIdempotencyRequests = new Map<string, string>();
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object")
+    return JSON.stringify(value) ?? String(value);
+  if (Array.isArray(value))
+    return `[${value.map(stableSerialize).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, entry]) => entry !== undefined)
+    .sort(([left], [right]) => left.localeCompare(right));
+  return `{${entries
+    .map(([key, entry]) => `${JSON.stringify(key)}:${stableSerialize(entry)}`)
+    .join(",")}}`;
+}
+
+function isRetryableRpcFailure(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const failure = error as { status?: unknown; message?: unknown };
+  if (
+    typeof failure.status === "number"
+  ) return failure.status === 0 || failure.status >= 500;
+  return (
+    typeof failure.message === "string" &&
+    /failed to fetch|fetch failed|network request failed|networkerror when attempting to fetch|load failed|socket hang up|econnreset|econnrefused|etimedout|request timed out|connection reset|connection refused/i.test(failure.message)
+  );
+}
+
+export async function callAtaRpcWithRetry<T = unknown>(
+  name: string,
+  args: Record<string, unknown> = {}
+): Promise<T> {
+  if (!IDEMPOTENT_RPC_NAMES.has(name)) return callAtaRpc<T>(name, args);
+  const requestKey = `${name}:${stableSerialize(args)}`;
+  const requestId = pendingIdempotencyRequests.get(requestKey) ||
+    crypto.randomUUID();
+  pendingIdempotencyRequests.set(requestKey, requestId);
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data, error } = await supabase.rpc(`${name}_idempotente`, {
+        ...args,
+        p_request_id: requestId,
+      });
+      if (error) throw error;
+      pendingIdempotencyRequests.delete(requestKey);
+      return data as T;
+    } catch (error) {
+      if (isRetryableRpcFailure(error)) {
+        if (attempt === 0) continue;
+      } else {
+        pendingIdempotencyRequests.delete(requestKey);
+      }
+      throw error;
+    }
+  }
+  throw new Error("A RPC idempotente não retornou resultado.");
+}
+
+export type PurchaseDocumentEntity =
+  | "ATA"
+  | "ADITIVO"
+  | "PEDIDO"
+  | "ENTREGA"
+  | "OCORRENCIA"
+  | "ESTORNO";
+
+export async function uploadPurchaseDocument(input: {
+  entity: PurchaseDocumentEntity;
+  entityId: string;
+  municipioId: string;
+  file: File;
+}) {
+  const { entity, entityId, municipioId, file } = input;
+  if (!municipioId || !entityId) {
+    throw new Error("Município e entidade são obrigatórios para anexar o documento.");
+  }
+  if (file.size <= 0 || file.size > PURCHASE_DOCUMENT_MAX_BYTES) {
+    throw new Error("O arquivo deve ter entre 1 byte e 25 MiB.");
+  }
+  if (!PURCHASE_DOCUMENT_MIME_TYPES.has(file.type)) {
+    throw new Error("Formato não permitido. Use PDF, Word, Excel, PNG ou JPEG.");
+  }
+
+  const safeName = file.name.replace(/[^\w.\-]+/g, "_") || "documento";
+  const path = `${municipioId}/${entity}/${entityId}/${crypto.randomUUID()}-${safeName}`;
+  let registered: { id?: string };
+  try {
+    registered = await callAtaRpc<{ id?: string }>("compras_registrar_documento", {
+      p_entidade: entity,
+      p_entidade_id: entityId,
+      p_nome_arquivo: file.name,
+      p_storage_path: path,
+      p_mime_type: file.type,
+      p_tamanho_bytes: file.size,
+    });
+  } catch (registrationError) {
+    try {
+      await callAtaRpc("compras_cancelar_upload_documento_por_caminho", {
+        p_storage_path: path,
+      });
+    } catch (cleanupError) {
+      const originalMessage =
+        registrationError instanceof Error
+          ? registrationError.message
+          : String(registrationError);
+      const cleanupMessage =
+        cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(
+        `O pré-registro falhou e sua compensação não pôde ser confirmada. O caminho pendente ${path} deve ser limpo com segurança. Falha original: ${originalMessage}. Falha de limpeza: ${cleanupMessage}`,
+      );
+    }
+    throw registrationError;
+  }
+  const documentId = String(registered?.id || "");
+  if (!documentId) {
+    try {
+      await callAtaRpc("compras_cancelar_upload_documento_por_caminho", {
+        p_storage_path: path,
+      });
+    } catch (cleanupError) {
+      const cleanupMessage =
+        cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(
+        `O Supabase não retornou o ID do pré-registro e a compensação falhou: ${cleanupMessage}`,
+      );
+    }
+    throw new Error("O Supabase não retornou o identificador do pré-registro documental.");
+  }
+
+  try {
+    const upload = await supabase.storage
+      .from(PURCHASE_DOCUMENT_BUCKET)
+      .upload(path, file, { upsert: false, contentType: file.type });
+    if (upload.error) throw upload.error;
+
+    try {
+      await callAtaRpc("compras_confirmar_upload_documento", {
+        p_documento_id: documentId,
+      });
+    } catch (firstError) {
+      // A primeira resposta pode se perder depois do commit remoto; a RPC é idempotente.
+      try {
+        await callAtaRpc("compras_confirmar_upload_documento", {
+          p_documento_id: documentId,
+        });
+      } catch {
+        throw firstError;
+      }
+    }
+    return documentId;
+  } catch (uploadError) {
+    // Tenta remover mesmo quando a chamada de upload falhou: o servidor pode ter
+    // persistido o objeto antes de a conexão retornar erro.
+    let removalErrorMessage: string | null = null;
+    try {
+      const removal = await supabase.storage
+        .from(PURCHASE_DOCUMENT_BUCKET)
+        .remove([path]);
+      if (removal.error) removalErrorMessage = removal.error.message;
+    } catch (error) {
+      removalErrorMessage = error instanceof Error ? error.message : String(error);
+    }
+    try {
+      await callAtaRpc("compras_cancelar_upload_documento", {
+        p_documento_id: documentId,
+      });
+    } catch (cleanupError) {
+      const originalMessage =
+        uploadError instanceof Error ? uploadError.message : String(uploadError);
+      const cleanupMessage =
+        cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      const removalMessage = removalErrorMessage
+        ? `Falha ao remover o objeto: ${removalErrorMessage}. `
+        : "";
+      throw new Error(
+        `O upload ou sua confirmação falhou, e não foi possível confirmar a compensação. Verifique o documento ${documentId} no caminho ${path}; seu estado pode exigir reconciliação. ${removalMessage}Falha original: ${originalMessage}. Falha de limpeza: ${cleanupMessage}`,
+      );
+    }
+    throw uploadError;
+  }
 }
 
 export async function createAtaWithItems(ata: Record<string, unknown>, itens: Array<Record<string, unknown>>) {

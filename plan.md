@@ -3,7 +3,7 @@
 # Reconstrução integral do módulo de Atas, Saldos e Pedidos
 
 ## Objetivo
-Transformar Administração e Finanças em um catálogo real de módulos, preservando Consulta e Detalhe e adicionando Cadastro, Saúde, Saldos/Consumo, Carrinho, Pedidos/Aprovações, Relatórios, Aditivos e FAQ, sempre usando o Supabase ativo como único backend.
+Transformar Administração e Finanças em um catálogo real de módulos, preservando Consulta e Detalhe e adicionando Cadastro, Saúde, Saldos/Consumo, Carrinho, Pedidos/Aprovações, Relatórios e FAQ, sempre usando o Supabase ativo como único backend. Aditivos ficam fora do frontend desta Central e seguem preservados no backend para avaliação em módulo separado.
 
 ## Arquitetura nova
 `Home.tsx` encaminhará para `AdministrationModules`, que apresenta entradas independentes. `ProcurementOperationsModule` será o shell autenticado do domínio, carregando `loadAtasWorkspace()` uma vez e encaminhando a navegação para páginas em `client/src/components/procurement/`. O domínio reutilizará tipos/helpers de `lib/atas.ts` e uma camada de ações em `lib/atasOperations.ts`, usando exclusivamente RPCs e RLS do Supabase.
@@ -24,3 +24,12 @@ Escolha: **Caderno de conformidade**. Branco e azul-petróleo servem à leitura 
 - `client/src/lib/atas.ts`: tipos/carregamento compartilhados.
 - `client/src/lib/atasOperations.ts`: RPCs, CSV e operações do domínio.
 - `supabase/migrations/*compras_atas_cadastro.sql`: autorização, auditoria e criação transacional de ata/itens.
+
+## Segurança do upload documental — item 1 das pendências
+O fluxo de documentos da Central usa um ciclo explícito em três fases: pré-registrar metadados como `PENDENTE_UPLOAD`, enviar o objeto ao bucket privado e finalizar como `DISPONIVEL` somente depois de confirmar que o objeto existe. Em falhas, o cliente tenta remover o objeto enquanto a linha pendente ainda autoriza essa compensação e cancela a linha apenas quando o objeto não existe; pendências não aparecem nas consultas nem podem ser baixadas. O caminho inclui município, tipo e identificador da entidade. A RPC valida que atas, pedidos, entregas, ocorrências e estornos pai existem e pertencem ao município do usuário, sem retirar do backend a aceitação já existente de aditivos. Policies permissivas legadas do bucket são substituídas por regras que consultam o metadado documental e o estado do upload; tamanho máximo fica alinhado a 25 MiB. Os dois pontos de upload da interface usam o helper compartilhado em `client/src/lib/atasOperations.ts`; a leitura continua no contrato `compras_documentos_modulo` com filtro de estado.
+
+
+## Item 2 — auditoria da importação e retry idempotente
+`compras_atas_importacoes` deve emitir um evento na trilha canônica em inserções e alterações reais de conteúdo/relacionamentos (`documento_id`, `ata_id`, `dados`, `itens`, `pendencias` e autor de criação). Transições que alterem somente `status` permanecem no legado `atas_historico`; se uma mesma gravação mudar conteúdo e status, a trilha canônica registra o estado completo e o trigger legado não repete o evento. Isso preserva a consulta histórica existente sem duplicar a mesma gravação em dois históricos.
+
+As operações de criação/revisão/publicação de importações, recebimento, conciliação de consumo e encerramento recebem wrappers transacionais com chave UUID de requisição. A chave é escopada por município, usuário e operação; a mesma chave e payload retorna exatamente a resposta original sem novo efeito; reutilizar a chave com payload diferente é recusado. A interface reutiliza a chave em retry automático de falha de transporte/servidor e mantém a mesma chave enquanto o usuário repetir a mesma solicitação na sessão atual. A aprovação conserva seu contrato idempotente já existente. Homologações autenticadas seguem reservadas para a rodada final.

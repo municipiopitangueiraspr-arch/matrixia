@@ -14,7 +14,10 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { AtasWorkspaceData, Pedido } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
-import { callAtaRpc } from "@/lib/atasOperations";
+import {
+  callAtaRpc,
+  callAtaRpcWithRetry,
+} from "@/lib/atasOperations";
 import {
   PEDIDO_ESTADOS,
   pedidoEstado,
@@ -235,7 +238,7 @@ export function ProcurementOrdersPage({
     message: string
   ) => {
     try {
-      await callAtaRpc(rpc, { p_pedido_id: id, ...args });
+      await callAtaRpcWithRetry(rpc, { p_pedido_id: id, ...args });
       onFeedback(message);
       onRefresh();
     } catch (error) {

@@ -70,3 +70,12 @@ A consulta do catálogo encontrou ainda outras RPCs públicas de administração
 ## 4. Limites
 
 A verificação consultou o catálogo `pg_proc` do projeto remoto e comparou os usos estáticos encontrados no frontend e nas migrations presentes no clone. Não executou chamadas RPC, DML, DDL, migrações, build, commit nem push. Catálogo e assinatura provam que o nome/tipos estão implantados, mas não homologam autorização por papel/município, transições, resultados funcionais ou comportamento concorrente. O conjunto local de migrations é incompleto em relação ao estado remoto, portanto divergências do clone devem ser reconciliadas com a fonte autoritativa antes de inferir o histórico de implantação.
+
+
+## 5. Atualização — wrappers idempotentes do item 2 (30/11/2026)
+
+A migration local `20261130093116_compras_item2_auditoria_idempotencia.sql` foi aplicada ao projeto de testes e registrada no remoto como versão `20261130093116`, nome `compras_item2_auditoria_idempotencia`. Antes da aplicação, o catálogo confirmou as assinaturas/retornos das seis RPCs-base usadas pelos wrappers: criação de rascunho (`uuid`), salvar rascunho, publicar, registrar entrega, conciliar consumo e encerrar (`jsonb` para as cinco últimas). Os nomes e argumentos repassados pelos wrappers correspondem ao catálogo remoto.
+
+Após a aplicação, a consulta somente de catálogo confirmou as seis funções `_idempotente` como `SECURITY DEFINER`, executáveis por `authenticated` e não por `anon`; as seis funções-base ficaram sem `EXECUTE` para `authenticated` e `anon`. Também foram encontrados ativos os dois triggers da staging e o ledger privado com RLS ativo, sem policies ou grants diretos para `authenticated`/`anon`. Nenhuma chamada funcional de RPC ou operação DML foi feita nesta atualização.
+
+O resultado estabelece o contrato técnico, não homologação: retry concorrente, timeout pós-commit, auditoria em mutações autenticadas, isolamento por papéis/municípios e transições do fluxo seguem pendentes para a rodada final indicada no roteiro de homologação. A análise de aditivos acima permanece histórica e fora do frontend atual da Central.
