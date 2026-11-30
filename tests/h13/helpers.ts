@@ -21,6 +21,8 @@ export type H13Alias =
   | "requester-a"
   | "reader-a"
   | "manager-b"
+  | "linked-no-action"
+  | "compras-reader-a"
   | "unbound";
 
 interface PrivateCredential {
@@ -34,6 +36,24 @@ interface PrivateCredential {
 
 interface CredentialFile {
   users: PrivateCredential[];
+}
+
+/** Checks only whether a non-secret test alias is configured; never returns credentials. */
+export function hasH13Credential(alias: H13Alias): boolean {
+  const credentialPath = process.env.H13_CREDENTIALS_FILE?.trim();
+  if (!credentialPath) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(credentialPath, "utf8")) as CredentialFile;
+    return Array.isArray(parsed.users) && parsed.users.some((row) =>
+      row?.alias === alias &&
+      typeof row.email === "string" &&
+      row.email.endsWith("@example.org") &&
+      typeof row.password === "string" &&
+      row.password.length > 0
+    );
+  } catch {
+    return false;
+  }
 }
 
 export interface H13Context {
@@ -97,6 +117,7 @@ export function loadH13Context(): H13Context {
     "manager-b",
     "unbound",
   ];
+  const acceptedAliases: H13Alias[] = [...requiredAliases, "admin-a", "linked-no-action", "compras-reader-a"];
   const credentials = new Map<H13Alias, PrivateCredential>();
   for (const row of parsed.users) {
     if (
@@ -104,7 +125,7 @@ export function loadH13Context(): H13Context {
       typeof row.email === "string" &&
       typeof row.password === "string" &&
       row.email.endsWith("@example.org") &&
-      requiredAliases.includes(row.alias as H13Alias)
+      acceptedAliases.includes(row.alias as H13Alias)
     ) {
       credentials.set(row.alias as H13Alias, row);
     }

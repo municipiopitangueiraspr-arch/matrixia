@@ -4,6 +4,7 @@ import {
   H13_FIXTURES,
   anonymousClient,
   closeH13Sessions,
+  hasH13Credential,
   isSqlError,
   loadH13Context,
   mutationProbesEnabled,
@@ -69,26 +70,69 @@ async function assertNoImportForDocument(documentId: string): Promise<void> {
   expect(data ?? []).toEqual([]);
 }
 
-describe.sequential("H13-01 · leitura autenticada e isolamento municipal", () => {
-  it.each([
-    { alias: "manager-a" as const, ataIds: [H13_FIXTURES.ataA], itemIds: [H13_FIXTURES.itemA] },
-    { alias: "manager-b" as const, ataIds: [H13_FIXTURES.ataB], itemIds: [H13_FIXTURES.itemB] },
-    { alias: "requester-a" as const, ataIds: [H13_FIXTURES.ataA], itemIds: [H13_FIXTURES.itemA] },
-    { alias: "reader-a" as const, ataIds: [H13_FIXTURES.ataA], itemIds: [H13_FIXTURES.itemA] },
-    { alias: "unbound" as const, ataIds: [], itemIds: [] },
-  ])("$alias vê apenas as fixtures permitidas", async ({ alias, ataIds, itemIds }) => {
-    const visibleAtaIds = await scopedIds(alias, "atas", [H13_FIXTURES.ataA, H13_FIXTURES.ataB]);
-    const visibleItemIds = await scopedIds(alias, "itens_ata", [H13_FIXTURES.itemA, H13_FIXTURES.itemB]);
-    expect(visibleAtaIds).toEqual(ataIds);
-    expect(visibleItemIds).toEqual(itemIds);
-  });
+async function assertLocalPersona(
+  alias: H13Alias,
+  expectedProfile: string,
+  expectedMunicipalLink: boolean
+): Promise<void> {
+  const client = await signedInClient(requiredContext(), alias);
+  const session = await client.auth.getUser();
+  if (session.error || !session.data.user) {
+    throw new Error(`H13-01 sessão inválida para ${alias}; nenhum dado de credencial foi exibido.`);
+  }
 
-  it.skip(
-    "H13-01 tenant_admin municipal: bloqueado porque admin-a tem perfil legado ADMIN global, não tenant_admin isolado"
-  );
-  it.skip(
-    "H13-01 usuário vinculado sem papel municipal: não há uma persona sintética sem role e com vínculo neste conjunto de fixtures"
-  );
+  const identity = await client
+    .from("usuarios")
+    .select("id,perfil")
+    .eq("uuid", session.data.user.id)
+    .maybeSingle();
+  if (identity.error || !identity.data) {
+    throw new Error(`H13-01 identidade pública ausente para ${alias} (${identity.error?.code ?? "sem linha"}).`);
+  }
+  expect(identity.data.perfil).toBe(expectedProfile);
+
+  const links = await client
+    .from("vinculos_acesso_municipais")
+    .select("id")
+    .eq("user_id", identity.data.id)
+    .eq("municipio_id", H13_FIXTURES.municipioA)
+    .eq("ativo", true)
+    .limit(2);
+  if (links.error) {
+    throw new Error(`H13-01 leitura do vínculo próprio falhou para ${alias} (${links.error.code}).`);
+  }
+  expect(Boolean(links.data?.length)).toBe(expectedMunicipalLink);
+}
+
+describe.sequential("H13-01 · matriz local de leitura da prefeitura", () => {
+  // O cenário funcional usa somente a prefeitura A. As fixtures B continuam
+  // reservadas aos testes de regressão de escopo H13-03/H13-06, não a uma
+  // persona SaaS tenant_admin neste checklist local.
+  const personas = [
+    { label: "administrador local", alias: "admin-a", profile: "ADMIN", linked: true, canReadAta: true, canReadItem: true, optional: true },
+    { label: "gestor de compras", alias: "manager-a", profile: "SECRETARIO", linked: true, canReadAta: true, canReadItem: true },
+    { label: "solicitante com leitura de Atas", alias: "requester-a", profile: "SOLICITANTE", linked: true, canReadAta: true, canReadItem: true },
+    { label: "leitor com leitura de Atas", alias: "reader-a", profile: "ESTAGIARIO", linked: true, canReadAta: true, canReadItem: true },
+    { label: "vinculado sem ações atas.visualizar/compras.visualizar", alias: "linked-no-action", profile: "SOLICITANTE", linked: true, canReadAta: false, canReadItem: false, optional: true },
+    { label: "leitor somente de Compras", alias: "compras-reader-a", profile: "SOLICITANTE", linked: true, canReadAta: false, canReadItem: true, optional: true },
+    { label: "usuário sem vínculo", alias: "unbound", profile: "ESTAGIARIO", linked: false, canReadAta: false, canReadItem: false },
+  ] as const;
+
+  for (const persona of personas) {
+    const title = `${persona.label}: acesso à ATA/item sintético da prefeitura A conforme ação do módulo`;
+    if (persona.optional && !hasH13Credential(persona.alias)) {
+      it.skip(`${title} (alias ainda não consta no arquivo privado de credenciais)`, () => undefined);
+      continue;
+    }
+
+    it(title, async () => {
+      await assertLocalPersona(persona.alias, persona.profile, persona.linked);
+      const expectedAtaIds = persona.canReadAta ? [H13_FIXTURES.ataA] : [];
+      const expectedItemIds = persona.canReadItem ? [H13_FIXTURES.itemA] : [];
+      expect(await scopedIds(persona.alias, "atas", [H13_FIXTURES.ataA])).toEqual(expectedAtaIds);
+      expect(await scopedIds(persona.alias, "itens_ata", [H13_FIXTURES.itemA])).toEqual(expectedItemIds);
+    });
+  }
 });
 
 describe.sequential("H13-02 · escrita direta bloqueada em compras_atas_importacoes", () => {
