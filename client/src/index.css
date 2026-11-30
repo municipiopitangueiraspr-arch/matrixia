@@ -1517,3 +1517,159 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .library-help-hero { align-items:flex-start; padding:14px; }
   .library-help-card { padding:14px; }
 }
+
+
+/* Biblioteca: cabeçalho e hierarquia de tela alinhados à Central Operacional. */
+.library-shell {
+  color: #102a43;
+  background: #f4f8fc;
+}
+.library-header-context {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  margin-right: auto;
+  margin-left: 18px;
+}
+.library-header-context > span {
+  overflow: hidden;
+  color: #71899a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.library-header-context > strong {
+  overflow: hidden;
+  color: #173a53;
+  font-family: Manrope, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-header-back {
+  flex: 0 0 auto;
+  gap: 7px;
+  color: #28718f;
+  font-size: 11px;
+  font-weight: 800;
+}
+.library-header-back:hover { color: #0c5574; }
+.library-shell .library-panel {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.library-shell .library-access-denied {
+  width: auto;
+  max-width: 680px;
+  margin: 40px auto;
+  padding: 32px;
+  border: 1px solid #dce7ee;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(32, 79, 104, .035);
+}
+.library-toolbar,
+.library-dashboard-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 22px;
+}
+.library-toolbar > div:first-child,
+.library-dashboard-heading > div:first-child { min-width: 0; }
+.library-toolbar h1,
+.library-dashboard-heading h1 {
+  margin: 0;
+  color: #173a53;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(25px, 2.6vw, 34px);
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1.12;
+}
+.library-page-kicker {
+  display: block;
+  margin-bottom: 5px;
+  color: #34768e;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.library-screen-description {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.library-toolbar-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+.library-toolbar-actions label { min-height: 40px; }
+.library-metrics { margin-top: 0; }
+.library-dashboard { gap: 16px; }
+.library-routine-heading h2,
+.library-live-heading h2,
+.library-dashboard-grid .library-card-heading h2 {
+  margin: 0;
+  color: #315d72;
+  font-family: Manrope, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.library-live-heading { align-items: center; }
+.library-dashboard-grid .library-dashboard-card {
+  padding: 18px;
+  border-color: #dce7ee;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(32, 79, 104, .035);
+}
+.library-audit-section-heading h2 {
+  margin: 0;
+  color: #315d72;
+  font-family: Manrope, sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.library-help-grid { margin-top: 0; }
+
+@media (max-width: 900px) {
+  .library-toolbar,
+  .library-dashboard-heading { align-items: stretch; flex-direction: column; }
+  .library-toolbar-actions { width: 100%; margin-left: 0; justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  .library-operations-body { margin-top: 68px; }
+  .library-app-header { height: 68px; }
+  .library-main { padding: 22px 16px 28px; }
+  .library-dashboard-heading { align-items: flex-start; }
+}
+@media (max-width: 480px) {
+  .library-app-header { gap: 0; padding-inline: 12px; }
+  .library-header-context { max-width: 38vw; margin-left: 9px; }
+  .library-header-context > span { font-size: 7px; letter-spacing: .08em; }
+  .library-header-context > strong { font-size: 11px; }
+  .library-app-header .user-menu { gap: 5px; }
+  .library-app-header .user-avatar { width: 32px; height: 32px; }
+  .library-app-header .user-menu-button { width: 24px; }
+}

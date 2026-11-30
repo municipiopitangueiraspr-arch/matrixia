@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, BarChart3, Bell, BookOpen, Check, ChevronRight, CircleAlert, ClipboardList, Clock3, Edit3, FileText, Info, Library, Plus, Printer, RefreshCw, Search, Settings2, Shield, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, BarChart3, Bell, BookOpen, Check, ChevronDown, ChevronRight, CircleAlert, ClipboardList, Clock3, Edit3, FileText, Info, Library, Plus, Printer, RefreshCw, Search, Settings2, Shield, UserRound, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
@@ -40,7 +40,54 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
   const submitBook = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); const payload = { titulo: String(d.get("titulo") || "").trim(), subtitulo: String(d.get("subtitulo") || "").trim() || null, isbn: String(d.get("isbn") || "").trim() || null, editora_id: d.get("editora_id") ? Number(d.get("editora_id")) : null, ano_publicacao: Number(d.get("ano") || 0) || null, edicao: String(d.get("edicao") || "").trim() || null, idioma: String(d.get("idioma") || "Português"), numero_paginas: Number(d.get("paginas") || 0) || null, sinopse: String(d.get("sinopse") || "").trim() || null, ativo: editing?.ativo !== false }; setBusy(true); const result = editing ? await supabase.from("bib_livros").update(payload).eq("id", editing.id).select("id").single() : await supabase.from("bib_livros").insert(payload).select("id").single(); if (result.error) { setBusy(false); return setError(result.error); } const livroId = result.data.id; const authorIds = d.getAll("autor_id").map(Number).filter(Boolean); const categoryIds = d.getAll("categoria_id").map(Number).filter(Boolean); const oldA = await supabase.from("bib_livro_autores").delete().eq("livro_id", livroId); const oldC = await supabase.from("bib_livro_categorias").delete().eq("livro_id", livroId); if (oldA.error || oldC.error) { setBusy(false); return setError(oldA.error || oldC.error); } if (authorIds.length) { const r = await supabase.from("bib_livro_autores").insert(authorIds.map((autor_id, ordem) => ({ livro_id: livroId, autor_id, ordem: ordem + 1 }))); if (r.error) { setBusy(false); return setError(r.error); } } if (categoryIds.length) { const r = await supabase.from("bib_livro_categorias").insert(categoryIds.map((categoria_id) => ({ livro_id: livroId, categoria_id }))); if (r.error) { setBusy(false); return setError(r.error); } } setBusy(false); setNotice({ kind: "ok", text: editing ? "Livro e associações atualizados." : "Livro e associações cadastrados." }); setForm(null); setEditing(null); await load(); };
   const submitReader = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); void save("bib_leitores", { nome: String(d.get("nome")).trim(), cpf: String(d.get("cpf") || "").trim() || null, codigo_carteirinha: String(d.get("carteirinha") || "").trim() || null, email: String(d.get("email") || "").trim() || null, telefone: String(d.get("telefone") || "").trim() || null, tipo_leitor: String(d.get("tipo") || "COMUNIDADE"), status: String(d.get("status") || "ATIVO") }, editing?.id); };
   const openNew = () => { setEditing(null); setForm(tab); }; const initials = nameOf(user).split(" ").slice(0, 2).map((x: string) => x[0]).join("").toUpperCase();
-  return <div className="dashboard-shell library-shell"><header className="app-header"><button className="header-back-button" type="button" onClick={onBack}><ArrowLeft size={16} /> Voltar às secretarias</button><div className="user-menu"><div className="user-copy"><strong>{nameOf(user)}</strong><span>{user.email}</span></div><div className="user-avatar user-avatar--initials">{initials}</div><button className="user-menu-button" type="button" onClick={onLogout}>×</button></div></header><div className="library-operations-body"><LibrarySidebar tab={tab} setTab={setTab} /><main className="library-main"><div className="library-main-content"><div className="library-kicker"><span><Library size={15} /> Secretaria de Cultura e Turismo</span><span className="library-secure"><i /> Ambiente protegido</span></div><div className="library-heading"><div><p className="eyebrow">Gestão de Biblioteca Municipal</p><h1>Acervo, circulação e atendimento em um só lugar</h1><p>Controle completo do acervo, atendimento aos leitores, circulação e inventário em um só lugar.</p></div><button className="library-refresh" type="button" onClick={() => void load()}><RefreshCw size={15} /> Atualizar</button></div><div className="library-metrics"><Metric icon={BookOpen} value={activeBooks.length} label="Livros ativos" tone="purple" /><Metric icon={Users} value={activeReaders.length} label="Leitores ativos" tone="blue" /><Metric icon={Check} value={available.length} label="Exemplares disponíveis" tone="green" /><Metric icon={CircleAlert} value={overdue.length} label="Em atraso" tone="orange" /></div>{notice && <FeedbackModal notice={notice} onClose={() => setNotice(null)} />} {confirm && <ConfirmModal confirm={confirm} busy={busy} onCancel={() => setConfirm(null)} onConfirm={async () => { const action = confirm.action; setConfirm(null); await action(); }} />}{loading ? <div className="library-empty"><RefreshCw className="spin" size={22} /> Carregando dados da Biblioteca...</div> : !authorized ? <LibraryAccessDenied onBack={onBack} /> : <Content user={user} tab={tab} setTab={setTab} search={search} setSearch={setSearch} busy={busy} openNew={openNew} form={form} editing={editing} setEditing={setEditing} setForm={setForm} books={books} readers={readers} copies={copies} loans={loans} loanItems={loanItems} authors={authors} publishers={publishers} categories={categories} racks={racks} shelves={shelves} reservations={reservations} inventories={inventories} inventoryItems={inventoryItems} audit={audit} notifications={notifications} documents={documents} blocks={blocks} bookAuthors={bookAuthors} bookCategories={bookCategories} profile={profile} canManage={canManage} config={config} activeBooks={activeBooks} setConfirm={setConfirm} initialReaderId={initialReaderId} setInitialReaderId={setInitialReaderId} activeReaders={activeReaders} available={available} overdue={overdue} bookTitle={bookTitle} readerName={readerName} save={save} toggle={toggle} submitBook={submitBook} submitReader={submitReader} setNotice={setNotice} load={load} />}<footer className="library-footer"><span><Settings2 size={14} /> Operações registradas com segurança e histórico completo</span><button type="button" onClick={onLogout}>Sair da conta</button></footer></div></main></div></div>;
+  const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || user?.user_metadata?.picture_url || user?.user_metadata?.photoURL || user?.identities?.[0]?.identity_data?.avatar_url || "";
+  return <div className="dashboard-shell library-shell">
+      <header className="app-header library-app-header">
+        <button className="header-back-button library-header-back" type="button" onClick={onBack}>
+          <ArrowLeft size={15} aria-hidden="true" /> Voltar aos módulos
+        </button>
+        <div className="library-header-context">
+          <span>Secretaria de Cultura e Turismo</span>
+          <strong>Biblioteca Municipal</strong>
+        </div>
+        <div className="user-menu">
+          <div className="user-copy">
+            <strong>{nameOf(user)}</strong>
+            <span>{user?.email}</span>
+          </div>
+          {avatarUrl ? (
+            <img className="user-avatar" src={avatarUrl} alt={`Foto de ${nameOf(user)}`} />
+          ) : (
+            <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${nameOf(user)}`}>
+              {initials}
+            </div>
+          )}
+          <button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}>
+            <ChevronDown size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+      <div className="library-operations-body"><LibrarySidebar tab={tab} setTab={setTab} /><main className="library-main"><div className="library-main-content">
+        {tab === "painel" && authorized && (
+          <div className="library-dashboard-heading">
+            <div>
+              <span className="library-page-kicker">Central operacional</span>
+              <h1>Visão geral</h1>
+            </div>
+            <button className="library-refresh" type="button" onClick={() => void load()}>
+              <RefreshCw size={15} aria-hidden="true" /> Atualizar painel
+            </button>
+          </div>
+        )}
+        {tab === "painel" && authorized && (
+          <div className="library-metrics" aria-label="Indicadores da Biblioteca">
+            <Metric icon={BookOpen} value={activeBooks.length} label="Livros ativos" tone="purple" />
+            <Metric icon={Users} value={activeReaders.length} label="Leitores ativos" tone="blue" />
+            <Metric icon={Check} value={available.length} label="Exemplares disponíveis" tone="green" />
+            <Metric icon={CircleAlert} value={overdue.length} label="Em atraso" tone="orange" />
+          </div>
+        )}
+        {notice && <FeedbackModal notice={notice} onClose={() => setNotice(null)} />} {confirm && <ConfirmModal confirm={confirm} busy={busy} onCancel={() => setConfirm(null)} onConfirm={async () => { const action = confirm.action; setConfirm(null); await action(); }} />}{loading ? <div className="library-empty"><RefreshCw className="spin" size={22} /> Carregando dados da Biblioteca...</div> : !authorized ? <LibraryAccessDenied onBack={onBack} /> : <Content user={user} tab={tab} setTab={setTab} search={search} setSearch={setSearch} busy={busy} openNew={openNew} form={form} editing={editing} setEditing={setEditing} setForm={setForm} books={books} readers={readers} copies={copies} loans={loans} loanItems={loanItems} authors={authors} publishers={publishers} categories={categories} racks={racks} shelves={shelves} reservations={reservations} inventories={inventories} inventoryItems={inventoryItems} audit={audit} notifications={notifications} documents={documents} blocks={blocks} bookAuthors={bookAuthors} bookCategories={bookCategories} profile={profile} canManage={canManage} config={config} activeBooks={activeBooks} setConfirm={setConfirm} initialReaderId={initialReaderId} setInitialReaderId={setInitialReaderId} activeReaders={activeReaders} available={available} overdue={overdue} bookTitle={bookTitle} readerName={readerName} save={save} toggle={toggle} submitBook={submitBook} submitReader={submitReader} setNotice={setNotice} load={load} />}<footer className="library-footer"><span><Settings2 size={14} /> Operações registradas com segurança e histórico completo</span><button type="button" onClick={onLogout}>Sair da conta</button></footer></div></main></div></div>;
 }
 function LibraryAccessDenied(p: { onBack: () => void }) { return <section className="library-panel library-access-denied"><Shield size={28} /><span className="section-kicker">Acesso institucional</span><h2>Acesso restrito à Biblioteca Municipal</h2><p>Este módulo está disponível apenas para usuários autorizados da Secretaria de Cultura e Turismo.</p><button type="button" onClick={p.onBack}>Voltar às secretarias</button></section>; }
 
@@ -84,9 +131,74 @@ function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void 
     </aside>
   );
 }
-function Header({ title, description, search, setSearch, action, actionLabel, actionIcon: ActionIcon = Plus, searchLabel, actionDisabled, showSearch = true }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions">{showSearch && <label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>}{action && <button type="button" className="library-primary" disabled={actionDisabled} onClick={action}><ActionIcon size={15} /> {actionLabel}</button>}</div></div>; }
+function Header({ title, description, search, setSearch, action, actionLabel, actionIcon: ActionIcon = Plus, searchLabel, actionDisabled, showSearch = true }: any) {
+  return (
+    <header className="library-toolbar">
+      <div>
+        <h1 aria-describedby={description ? "library-screen-description" : undefined}>{title}</h1>
+        {description && <p className="library-screen-description" id="library-screen-description">{description}</p>}
+      </div>
+      {(showSearch || action) && (
+        <div className="library-toolbar-actions">
+          {showSearch && <label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>}
+          {action && <button type="button" className="library-primary" disabled={actionDisabled} onClick={action}><ActionIcon size={15} /> {actionLabel}</button>}
+        </div>
+      )}
+    </header>
+  );
+}
 function Metric({ icon: Icon, value, label, tone }: any) { return <div className={`library-metric library-metric--${tone}`}><span><Icon size={19} /></span><strong>{value}</strong><small>{label}</small></div>; }
-function Dashboard(p: any) { const recent = p.loans.slice(0, 6); const today = dayKey(new Date()); const loansToday = p.loans.filter((x: Row) => dayKey(x.data_retirada) === today); const returnsToday = p.loanItems.filter((x: Row) => dayKey(x.data_devolucao) === today); const activeLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const liveRows = [...loansToday.map((x: Row) => ({ key: `loan-${x.id}`, label: "Empréstimo registrado", detail: `${p.readerName(x.leitor_id)} · ${time(x.data_retirada)}`, tone: "blue" })), ...returnsToday.map((x: Row) => ({ key: `return-${x.id}`, label: "Devolução registrada", detail: `Exemplar #${x.exemplar_id} · ${time(x.data_devolucao)}`, tone: "green" }))].sort((a, b) => b.detail.localeCompare(a.detail)).slice(0, 5); return <section className="library-dashboard"><div className="library-dashboard-card library-dashboard-card--hero"><span className="library-hero-icon"><Library size={28} /></span><div><span className="section-kicker">Visão operacional</span><h2>Biblioteca Municipal</h2><p>Catálogo, atendimento, circulação, inventário e governança em um único módulo.</p></div><ChevronRight size={22} /></div><div className="library-routine-actions"><div><span className="section-kicker">Comece por aqui</span><h3>O que você precisa fazer?</h3></div><div className="library-routine-action-list"><button type="button" onClick={() => p.setTab("emprestimos")}><Users size={16} /><span><strong>Novo atendimento</strong><small>Empréstimo ou consulta de leitor</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("devolucoes")}><Check size={16} /><span><strong>Registrar devolução</strong><small>Encerrar ou atualizar circulação</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("livros")}><BookOpen size={16} /><span><strong>Gerenciar acervo</strong><small>Obras, exemplares e catálogo</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("inventario")}><ClipboardList size={16} /><span><strong>Iniciar inventário</strong><small>Conferir o acervo físico</small></span><ChevronRight size={15} /></button></div></div><div className="library-live-panel"><div className="library-live-heading"><div><span className="section-kicker">Monitoramento do dia</span><h3>Circulação em tempo real</h3><p>Atualização automática quando há uma nova retirada ou devolução.</p></div><span className="library-live-status"><i /> Ao vivo</span></div><div className="library-live-grid"><LiveMetric icon={ChevronRight} value={loansToday.length} label="Empréstimos hoje" tone="blue" /><LiveMetric icon={Check} value={returnsToday.length} label="Devoluções hoje" tone="green" /><LiveMetric icon={BookOpen} value={activeLoans.length} label="Em circulação" tone="purple" /></div><div className="library-live-activity">{liveRows.length ? liveRows.map((row) => <div className="library-live-row" key={row.key}><span className={`library-live-dot library-live-dot--${row.tone}`} /><span><strong>{row.label}</strong><small>{row.detail}</small></span></div>) : <span className="library-muted">Nenhuma movimentação registrada hoje.</span>}</div></div><div className="library-shortcuts"><Shortcut icon={BookOpen} title="Catálogo" value={`${p.activeBooks.length} obras ativas`} /><Shortcut icon={Users} title="Atendimento" value={`${p.activeReaders.length} leitores ativos`} /><Shortcut icon={BarChart3} title="Circulação" value={`${p.loans.length} empréstimos`} /><Shortcut icon={CircleAlert} title="Atenção" value={`${p.overdue.length} atrasados`} /></div><div className="library-dashboard-grid"><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Movimentações</span><h3>Empréstimos recentes</h3></div></div>{recent.length ? recent.map((x: Row) => <div className="library-activity" key={x.id}><span className="activity-dot" /><div><strong>{p.readerName(x.leitor_id)}</strong><small>{x.codigo || `#${x.id}`} · prazo {date(x.prazo_devolucao)}</small></div><span className="library-pill library-pill--blue">{statusLabel(x.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</div><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo físico</span><h3>Disponibilidade</h3></div><BookOpen size={19} /></div><div className="library-progress-row"><span>Exemplares disponíveis</span><strong>{p.available.length} / {p.copies.length}</strong></div><div className="library-progress"><i style={{ width: `${p.copies.length ? Math.round(p.available.length / p.copies.length * 100) : 0}%` }} /></div><p className="library-muted">O inventário e a localização física podem ser acessados nas abas específicas.</p></div></div></section>; }
+function Dashboard(p: any) {
+  const recent = p.loans.slice(0, 6);
+  const today = dayKey(new Date());
+  const loansToday = p.loans.filter((x: Row) => dayKey(x.data_retirada) === today);
+  const returnsToday = p.loanItems.filter((x: Row) => dayKey(x.data_devolucao) === today);
+  const activeLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status));
+  const liveRows = [
+    ...loansToday.map((x: Row) => ({ key: `loan-${x.id}`, label: "Empréstimo registrado", detail: `${p.readerName(x.leitor_id)} · ${time(x.data_retirada)}`, tone: "blue" })),
+    ...returnsToday.map((x: Row) => ({ key: `return-${x.id}`, label: "Devolução registrada", detail: `Exemplar #${x.exemplar_id} · ${time(x.data_devolucao)}`, tone: "green" })),
+  ].sort((a, b) => b.detail.localeCompare(a.detail)).slice(0, 5);
+
+  return (
+    <section className="library-dashboard">
+      <div className="library-routine-actions">
+        <div className="library-routine-heading"><h2>Atalhos operacionais</h2></div>
+        <div className="library-routine-action-list">
+          <button type="button" onClick={() => p.setTab("emprestimos")}><Users size={16} /><span><strong>Novo atendimento</strong><small>Empréstimo ou consulta de leitor</small></span><ChevronRight size={15} /></button>
+          <button type="button" onClick={() => p.setTab("devolucoes")}><Check size={16} /><span><strong>Registrar devolução</strong><small>Encerrar ou atualizar circulação</small></span><ChevronRight size={15} /></button>
+          <button type="button" onClick={() => p.setTab("livros")}><BookOpen size={16} /><span><strong>Gerenciar acervo</strong><small>Obras, exemplares e catálogo</small></span><ChevronRight size={15} /></button>
+          <button type="button" onClick={() => p.setTab("inventario")}><ClipboardList size={16} /><span><strong>Iniciar inventário</strong><small>Conferir o acervo físico</small></span><ChevronRight size={15} /></button>
+        </div>
+      </div>
+      <div className="library-live-panel">
+        <div className="library-live-heading">
+          <div><h2>Circulação em tempo real</h2></div>
+          <span className="library-live-status"><i /> Ao vivo</span>
+        </div>
+        <div className="library-live-grid">
+          <LiveMetric icon={ChevronRight} value={loansToday.length} label="Empréstimos hoje" tone="blue" />
+          <LiveMetric icon={Check} value={returnsToday.length} label="Devoluções hoje" tone="green" />
+          <LiveMetric icon={BookOpen} value={activeLoans.length} label="Em circulação" tone="purple" />
+        </div>
+        <div className="library-live-activity">
+          {liveRows.length ? liveRows.map((row) => <div className="library-live-row" key={row.key}><span className={`library-live-dot library-live-dot--${row.tone}`} /><span><strong>{row.label}</strong><small>{row.detail}</small></span></div>) : <span className="library-muted">Nenhuma movimentação registrada hoje.</span>}
+        </div>
+      </div>
+      <div className="library-dashboard-grid">
+        <div className="library-dashboard-card">
+          <div className="library-card-heading"><h2>Empréstimos recentes</h2></div>
+          {recent.length ? recent.map((x: Row) => <div className="library-activity" key={x.id}><span className="activity-dot" /><div><strong>{p.readerName(x.leitor_id)}</strong><small>{x.codigo || `#${x.id}`} · prazo {date(x.prazo_devolucao)}</small></div><span className="library-pill library-pill--blue">{statusLabel(x.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}
+        </div>
+        <div className="library-dashboard-card">
+          <div className="library-card-heading"><h2>Disponibilidade do acervo</h2><BookOpen size={19} aria-hidden="true" /></div>
+          <div className="library-progress-row"><span>Exemplares disponíveis</span><strong>{p.available.length} / {p.copies.length}</strong></div>
+          <div className="library-progress"><i style={{ width: `${p.copies.length ? Math.round(p.available.length / p.copies.length * 100) : 0}%` }} /></div>
+          <p className="library-muted">O inventário e a localização física podem ser acessados nas abas específicas.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
 function LiveMetric(p: any) { const Icon = p.icon; return <div className={`library-live-metric library-live-metric--${p.tone}`}><span><Icon size={17} /></span><strong>{p.value}</strong><small>{p.label}</small></div>; }
 function Shortcut({ icon: Icon, title, value }: any) { return <div className="library-shortcut"><span><Icon size={18} /></span><div><strong>{title}</strong><small>{value}</small></div></div>; }
 function Pagination({ page, total, onChange, pageSize = 25 }: { page: number; total: number; onChange: (page: number) => void; pageSize?: number }) { const pages = Math.max(1, Math.ceil(total / pageSize)); if (total <= pageSize) return null; return <div className="library-pagination"><span>Mostrando {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} de {total}</span><div><button type="button" disabled={page === 1} onClick={() => onChange(page - 1)}>Anterior</button><strong>Página {page} de {pages}</strong><button type="button" disabled={page === pages} onClick={() => onChange(page + 1)}>Próxima</button></div></div>; }
@@ -1338,7 +1450,7 @@ function AuditPanel(p: any) {
 
       <section className="library-audit-section" aria-labelledby="library-audit-history-title">
         <div className="library-audit-section-heading">
-          <div><span className="section-kicker">Rastreabilidade</span><h3 id="library-audit-history-title">Histórico de operações</h3><p>Eventos registrados durante as rotinas da Biblioteca.</p></div>
+          <div><h2 id="library-audit-history-title">Histórico de operações</h2></div>
           <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditRows.length} registros</span>
         </div>
         {visibleAudit.length ? (
@@ -1371,7 +1483,7 @@ function AuditPanel(p: any) {
 
       <section className="library-audit-section library-audit-notifications" aria-labelledby="library-notifications-title">
         <div className="library-audit-section-heading">
-          <div><span className="section-kicker">Avisos do sistema</span><h3 id="library-notifications-title">Notificações</h3><p>O estado de leitura é obtido do registro da notificação.</p></div>
+          <div><h2 id="library-notifications-title">Notificações</h2></div>
           <span className="library-audit-unread-count">{unreadCount} não {unreadCount === 1 ? "lida" : "lidas"}</span>
         </div>
         <div className="library-audit-notification-toolbar">
@@ -1454,11 +1566,7 @@ function Help(p: any) {
 
   return (
     <section className="library-panel library-help-panel">
-      <header className="library-help-hero">
-        <span className="library-help-hero-icon"><BookOpen size={24} aria-hidden="true" /></span>
-        <div><span className="section-kicker">Manual operacional</span><h2>Central de ajuda</h2><p>Orientações rápidas para as rotinas da Biblioteca Municipal.</p></div>
-      </header>
-      <div className="library-help-note"><Info size={16} /><span>Escolha um tema para consultar os passos recomendados ou abra diretamente a tela correspondente.</span></div>
+      <Header title="Ajuda" description="Orientações para as rotinas da Biblioteca Municipal." search={p.search} setSearch={p.setSearch} showSearch={false} />
       <div className="library-help-grid">
         {topics.map((topic) => {
           const Icon = topic.icon;
