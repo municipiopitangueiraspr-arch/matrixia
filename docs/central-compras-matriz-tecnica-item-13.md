@@ -339,3 +339,10 @@ A inspeção não encontrou operação autenticada existente que faça a entrada
 
 
 **Verificações desta revisão:** `pnpm check` passou; `pnpm test` passou com 42 testes em 7 arquivos; `pnpm build:static` passou com o aviso conhecido de chunk acima de 500 kB; `git diff --check` passou. `pglast` aceitou as duas instruções SQL externas da migration; a aplicação no Supabase confirmou a definição da função e a permanência do trigger. A fotografia dos pedidos continua com dois registros nos mesmos estados anteriores. Isso não substitui a homologação autenticada H13.
+
+
+## 23. Publicação e estado da homologação de EM_ANALISE — 30/11/2026
+
+A migration forward `20261130121500_compras_em_analise_compatibilidade.sql` permanece aplicada no Supabase de testes como versão `20261130122122`, sem DML; as verificações de função, trigger e projeção estão documentadas na seção 22. O frontend foi publicado em `main` pelo commit `894078a`; o workflow [GitHub Pages 46418180427](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/46418180427) concluiu com sucesso (build e deploy). URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+As verificações locais nesta entrega passaram: `pnpm check`, 42 testes em 7 arquivos, `pnpm build:static` e `git diff --check`; o build manteve o aviso conhecido de chunk acima de 500 kB. O preflight remoto encontrou 1 usuário autenticado, 1 município e 2 pedidos em 1 município. Não foram criadas contas/fixtures nem executados testes H13 autenticados; H13-01 a H13-13 permanecem pendentes e nenhuma transição foi homologada.

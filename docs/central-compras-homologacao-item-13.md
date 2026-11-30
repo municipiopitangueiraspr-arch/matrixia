@@ -120,3 +120,10 @@ A migration foi aplicada ao Supabase de testes e registrada como versão remota 
 A migration `20261130121500_compras_em_analise_compatibilidade.sql` foi aplicada ao projeto de teste `qgkjnzcqjhhqdgxmvtew` e registrada remotamente como `20261130122122`. A verificação pós-aplicação confirmou que o sincronizador projeta `EM_ANALISE` para `PEDIDO_REALIZADO`/`AGUARDANDO_APROVACAO` e que o trigger `pedidos_sincronizar_estado_canonico` permanece instalado. A agregação de `public.pedidos` continua mostrando os mesmos dois registros anteriores; não houve DML nesta aplicação.
 
 O preflight para a rodada autenticada encontrou 1 usuário em `auth.users`, 1 município cadastrado, pedidos em 1 município e 2 pedidos no total. Isso não atende a H13-01 (isolamento entre municípios/papéis) nem fornece identidades suficientes para testar os cenários autorizados/negados, concorrência e Storage. Nenhum teste H13 autenticado, convite de conta ou criação de fixture foi realizado nesta etapa; H13-01 a H13-13 permanecem pendentes até haver identidades de menor privilégio e escopos/fixtures de teste disponíveis. A verificação de catálogo e a aplicação de DDL não são homologação funcional.
+
+
+## 10. Publicação do frontend da revisão EM_ANALISE — 30/11/2026
+
+O frontend e os documentos relacionados foram enviados a `main` no commit `894078a`. O workflow [GitHub Pages 46418180427](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/46418180427) concluiu com sucesso: build e deploy aprovados. URL publicada: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+A publicação não altera o resultado do preflight nem comprova fluxo autenticado. H13-01 a H13-13 seguem pendentes; em particular, H13-09 não foi homologado por inspeção da migration, e a rodada necessita de usuários de teste e escopos/fixtures adicionais. Nenhuma conta ou fixture foi criada nesta etapa.
