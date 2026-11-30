@@ -1250,3 +1250,13 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .library-sidebar-label,
   .library-sidebar nav > button > span { transition: none; }
 }
+
+
+/* Biblioteca: contraste do card principal e cabeçalho contínuo com a navegação. */
+.library-dashboard-card--hero .section-kicker {
+  color: rgba(255, 255, 255, .84);
+}
+.library-shell > .app-header {
+  border-bottom-color: transparent;
+  box-shadow: 0 4px 22px rgba(25, 70, 100, .025);
+}
