@@ -17,7 +17,7 @@ import { ReportsWorkspace } from "./workspaces/ReportsWorkspace";
 import { RequestsWorkspace } from "./workspaces/RequestsWorkspace";
 import "../ProcurementOperationsModule.css";
 
-export type ProcurementOperationsScreen = "inicio" | "consulta" | "cadastro" | "saude" | "saldos" | "carrinho" | "solicitacoes" | "aprovacoes" | "recebimentos" | "pendencias" | "pedidos" | "relatorios" | "aditivos" | "faq";
+export type ProcurementOperationsScreen = "inicio" | "consulta" | "cadastro" | "saude" | "saldos" | "carrinho" | "solicitacoes" | "aprovacoes" | "recebimentos" | "pendencias" | "pedidos" | "relatorios" | "faq";
 type Props = { user: User; onBack: () => void; onLogout: () => void; initialScreen?: ProcurementOperationsScreen };
 
 export function CentralFluxosComprasModule({ user, onBack, onLogout, initialScreen = "inicio" }: Props) {
@@ -60,7 +60,6 @@ export function CentralFluxosComprasModule({ user, onBack, onLogout, initialScre
     : screen === "pendencias" ? <IssuesWorkspace {...workspaceProps} />
     : screen === "pedidos" ? <RequestsWorkspace {...workspaceProps} />
     : screen === "relatorios" ? <ReportsWorkspace data={data} />
-    : screen === "aditivos" ? <AdminWorkspace {...workspaceProps} mode="aditivos" />
     : <AdminWorkspace {...workspaceProps} mode="faq" />;
 
   return <CentralWorkspaceLayout user={user} screen={screen} data={data} error={error} notice={notice} busy={busy} onNavigate={navigate} onBack={onBack} onLogout={onLogout} onRefresh={refresh} onDismiss={() => { setError(""); setNotice(""); }}>{content}</CentralWorkspaceLayout>;

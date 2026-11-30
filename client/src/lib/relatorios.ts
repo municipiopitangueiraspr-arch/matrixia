@@ -301,6 +301,11 @@ export function exportFileName(model: Pick<ExportModel, "relatorio" | "geradoEmI
 // --------------------------------------------------------------------------------------------
 export type RelatorioGrupo = { nome: string; relatorios: RelatorioMeta[] };
 
+/** A Central não exibe relatórios de aditivos; o catálogo e os dados backend permanecem preservados. */
+export function filterAditivoReports(relatorios: RelatorioMeta[]): RelatorioMeta[] {
+  return relatorios.filter((relatorio) => !/aditiv/i.test(`${relatorio.id} ${relatorio.titulo}`));
+}
+
 export function groupRelatorios(relatorios: RelatorioMeta[]): RelatorioGrupo[] {
   const grupos: RelatorioGrupo[] = [];
   relatorios.forEach((relatorio) => {

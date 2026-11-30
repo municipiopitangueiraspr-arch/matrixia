@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildCsv, buildExportModel, buildRelatorioArgs, codeLabel, codeTone, csvCell, describeFilters, exportFileName, formatCell, formatCellForCsv, formatDateOnly, formatDateTime,
+  buildCsv, buildExportModel, buildRelatorioArgs, codeLabel, codeTone, csvCell, describeFilters, exportFileName, filterAditivoReports, formatCell, formatCellForCsv, formatDateOnly, formatDateTime,
   groupRelatorios, neutralizeFormula, plainSpaces, validateFiltros, FILTROS_VAZIOS, type RelatorioResultado,
 } from "./relatorios";
 
@@ -83,7 +83,6 @@ describe("filtros e argumentos da RPC", () => {
   it("envia somente os filtros suportados pelo relatório", () => {
     const filtros = { periodoInicio: "2026-01-01", periodoFim: "2026-02-01", ataId: "7", orgaoId: "3" };
     expect(buildRelatorioArgs("CONSUMO", filtros, ["periodo", "ata", "orgao"])).toEqual({ p_relatorio: "CONSUMO", p_periodo_inicio: "2026-01-01", p_periodo_fim: "2026-02-01", p_ata_id: 7, p_orgao_id: 3, p_limite: 2000 });
-    expect(buildRelatorioArgs("ADITIVOS", filtros, ["periodo", "ata"])).toMatchObject({ p_ata_id: 7, p_orgao_id: null });
     expect(buildRelatorioArgs("EXECUCAO", filtros, ["ata", "orgao"])).toMatchObject({ p_periodo_inicio: null, p_periodo_fim: null });
     expect(buildRelatorioArgs("EXECUCAO", { ...FILTROS_VAZIOS, ataId: "abc" }, ["ata"])).toMatchObject({ p_ata_id: null });
   });
@@ -142,6 +141,15 @@ describe("exportação CSV", () => {
 });
 
 describe("catálogo", () => {
+  it("não expõe relatórios de aditivos na Central", () => {
+    const result = filterAditivoReports([
+      { id: "EXECUCAO", titulo: "Execução", grupo: "Geral", descricao: "", filtros: [] },
+      { id: "ADITIVOS", titulo: "Aditivos", grupo: "Contratos", descricao: "", filtros: ["ata"] },
+      { id: "alteracoes", titulo: "Aditivos por ata", grupo: "Contratos", descricao: "", filtros: ["ata"] },
+    ]);
+    expect(result.map((item) => item.id)).toEqual(["EXECUCAO"]);
+  });
+
   it("agrupa preservando a ordem do backend", () => {
     const grupos = groupRelatorios([
       { id: "A", titulo: "A", grupo: "G1", descricao: "", filtros: [] }, { id: "B", titulo: "B", grupo: "G2", descricao: "", filtros: [] }, { id: "C", titulo: "C", grupo: "G1", descricao: "", filtros: [] },

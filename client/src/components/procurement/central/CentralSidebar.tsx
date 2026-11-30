@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, BarChart3, BookOpen, ClipboardList, FilePlus2, Heart, LayoutDashboard, PackageCheck, RefreshCw, ShoppingCart, SlidersHorizontal, Truck, WalletCards, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, BookOpen, ClipboardList, FilePlus2, Heart, LayoutDashboard, PackageCheck, RefreshCw, ShoppingCart, Truck, WalletCards, type LucideIcon } from "lucide-react";
 import type { ProcurementOperationsScreen } from "../CentralFluxosComprasModule";
 
 export type { ProcurementOperationsScreen };
@@ -16,7 +16,6 @@ export const procurementNav: Array<{ id: ProcurementOperationsScreen; label: str
   { id: "pendencias", label: "Pendências", description: "Divergências e resoluções", icon: AlertTriangle },
   { id: "pedidos", label: "Todos os pedidos", description: "Visão completa do fluxo", icon: PackageCheck },
   { id: "relatorios", label: "Relatórios", description: "Índices e exportação", icon: BarChart3 },
-  { id: "aditivos", label: "Aditivos", description: "Alterações contratuais", icon: SlidersHorizontal },
   { id: "faq", label: "FAQ e manual", description: "Orientação operacional", icon: BookOpen },
 ];
 

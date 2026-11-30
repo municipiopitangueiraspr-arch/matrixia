@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AtasWorkspaceData } from "@/lib/atas";
 import { downloadBlob, downloadCsvText } from "@/lib/download";
 import {
-  FILTROS_VAZIOS, buildCsv, buildExportModel, codeTone, describeFilters, exportFileName, formatCell, groupRelatorios, summaryValue, validateFiltros,
+  FILTROS_VAZIOS, buildCsv, buildExportModel, codeTone, describeFilters, exportFileName, filterAditivoReports, formatCell, groupRelatorios, summaryValue, validateFiltros,
   type RelatorioColuna, type RelatorioFiltro, type RelatorioFiltrosForm, type RelatorioMeta, type RelatorioResultado,
 } from "@/lib/relatorios";
 import { alternarRelatorioFavorito, gerarRelatorio, loadRelatoriosCatalogo } from "@/lib/relatoriosApi";
@@ -85,8 +85,11 @@ export function ProcurementReportsPage({ data }: Props) {
     try {
       const result = await loadRelatoriosCatalogo();
       if (!mounted.current) return;
-      setCatalog({ status: "ready", relatorios: result.relatorios, favoritos: result.favoritos });
-      const first = result.relatorios.find((item) => result.favoritos.includes(item.id)) ?? result.relatorios[0];
+      const visibleReports = filterAditivoReports(result.relatorios);
+      const visibleIds = new Set(visibleReports.map((item) => item.id));
+      const visibleFavorites = result.favoritos.filter((id) => visibleIds.has(id));
+      setCatalog({ status: "ready", relatorios: visibleReports, favoritos: visibleFavorites });
+      const first = visibleReports.find((item) => visibleFavorites.includes(item.id)) ?? visibleReports[0];
       if (first) { setSelectedId(first.id); void run(first, FILTROS_VAZIOS); }
     } catch (error) {
       if (mounted.current) setCatalog({ status: "error", error: describeRpcError(error, "Não foi possível carregar o índice de relatórios.") });
