@@ -1,0 +1,82 @@
+# Homologação ampla — item 13 (linha de base)
+
+**Módulo:** Gestão de Saldos, Pedidos e Entregas
+**Repositório:** `municipiopitangueiraspr-arch/matrixia`, branch `main` (clone local em `/tmp/matrixia`)
+**Projeto Supabase verificado:** `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`) — `ACTIVE_HEALTHY`
+**Escopo desta rodada:** revisão estática, catálogo somente leitura e verificações locais. O usuário confirmou que o projeto Supabase acessível é exclusivamente de teste e autorizou manipulação para homologação; ainda não foi executado DML nesta etapa.
+
+> **Limite de escopo:** o fluxo de aditivos foi removido do frontend da Central e não faz parte desta homologação ampla. O backend (tabelas, dados e RPCs) foi preservado e não foi alterado nesta retirada. A validação funcional de aditivos fica para eventual módulo separado; referências a `ADITIVO` nesta linha de base registram capacidades/contratos documentais do backend, não uma tela ativa da Central.
+
+## 1. Resultado da linha de base
+
+Com dependências instaladas por `pnpm install --frozen-lockfile`, as verificações locais concluíram:
+
+| Verificação | Resultado |
+|---|---|
+| `pnpm test` | **36 testes passaram**, em 6 arquivos. A suíte existente concentra-se em estados/utilitários, relatórios, PDF, erros de RPC e plataforma/autenticação; não contém testes de integração de RLS, documentos/Storage ou RPCs de compras. |
+| `pnpm check` | **Passou** (`tsc --noEmit`). |
+| `pnpm build:static` | **Passou**. Vite reportou um chunk de aproximadamente 2,03 MB (minificado), acima do aviso de 500 kB; é alerta de performance, não falha de build. |
+| Repositório | `git diff --check` passou e o branch permaneceu sem alterações nesta rodada. |
+| Catálogo Supabase da reconciliação | **22/22 triggers** canônicos habilitados e ligados à função `app_private.registrar_auditoria_canonica()`. |
+| Ambiente de teste | Há somente o projeto ativo acima; o usuário esclareceu que ele é integralmente de teste, autorizou os testes e informou que a base original da prefeitura está em outro sistema. Não há staging separado. |
+
+As revisões estáticas foram feitas sem executar DML. A autorização recebida permite avançar no projeto atual, mas os testes locais ainda não provam isolamento real por usuário/município, autorização de Storage ou comportamento transacional concorrente.
+
+## 2. Pontos que bloqueiam uma homologação ampla
+
+### 2.1 Storage de documentos — política efetiva mais ampla
+
+O bucket `compras-documentos` é privado. Contudo, o catálogo mostra políticas antigas e novas marcadas como `PERMISSIVE`; no PostgreSQL, políticas permissivas aplicáveis se combinam por `OR`. As políticas legadas `compras_documentos_storage_select`, `..._insert` e `..._delete` verificam bucket e prefixo do município corrente, mas não exigem a associação ao registro de metadados que as políticas `compras_bucket_*` novas verificam. Assim, elas podem ampliar leitura, upload e exclusão dentro do escopo municipal em relação ao contrato mais restrito baseado em metadados.
+
+**Implicação para a homologação:** testar no projeto autorizado, preferindo fixtures descartáveis, usuário sem papel de gestão, objeto sem metadados e objetos de outra entidade/município. Não remover as regras agora: o frontend faz upload antes de registrar metadados, de modo que a remoção isolada pode quebrar o fluxo. É necessário primeiro decidir entre pré-registro/autorização do upload e um endpoint transacional/compensável.
+
+### 2.2 RPC documental
+
+A migration `20261129203000_compras_item13_auditoria_documentos.sql` aceita mais de um tipo de entidade e valida o vínculo municipal da entidade **ATA**; a revisão estática não encontrou verificação equivalente de existência/vínculo para `PEDIDO`, `ENTREGA`, `OCORRENCIA`, `ADITIVO` e `ESTORNO` no corpo dessa função.
+
+**Implicação:** antes de aprovar o contrato, testar IDs inexistentes e IDs pertencentes a outro município para cada tipo aceito. Confirmar também se o objeto existe no bucket e se o tamanho/MIME declarado nos metadados corresponde ao arquivo. Tratar como risco potencial de autorização/consistência até validação ou correção.
+
+### 2.3 Retry e idempotência
+
+A leitura estática encontrou chamadas transacionais com locks, mas nem todas têm chave ou resposta idempotente para repetição após timeout. A aprovação tem tratamento de repetição positiva; criação/revisão e publicação de importação, recebimento, conciliação de consumo e encerramento precisam de cenários explícitos de retry/concorrência. A revisão indica que uma repetição de recebimento/consumo pode produzir novo efeito se ainda houver quantidade permitida, enquanto publicação/encerramento podem retornar erro em vez do resultado anterior.
+
+**Implicação:** usar fixtures descartáveis no projeto de teste e definir previamente qual operação deve ser idempotente e qual erro é esperado. A autorização do usuário cobre o projeto acessível; priorizar dados sintéticos e evitar alterações irreversíveis em registros preexistentes.
+
+### 2.4 Máquina de estados e governança de pendências
+
+A revisão estática apontou que a RPC de criação de ocorrência deve ser confrontada com os estados permitidos no backend, não apenas com o bloqueio visual da UI. Também há campos de responsável/prazo/instrução/evidência que a tela examinada não parece preencher no fluxo de pendências. Esses pontos são riscos a verificar contra o contrato completo, não testes aprovados nem afirmações sobre outros caminhos da aplicação.
+
+### 2.5 Cobertura de auditoria
+
+A reconciliação aplicada protege 22 tabelas, mas `compras_atas_importacoes` não está nessa lista; o clone contém um trigger de revisão/histórico associado à importação. Confirmar se criação/edição de payload e pendências da staging precisam emitir evento na trilha canônica, além de mudanças de status em `atas_historico`. A resposta deve ser deliberada para evitar duplicar eventos.
+
+## 3. Matriz de homologação no projeto de teste autorizado
+
+**Pré-condição comum:** usar o projeto confirmado como teste, migrations revisadas em ordem, fixtures descartáveis sempre que possível e identidades de teste de menor privilégio. Para provar isolamento entre municípios, são necessárias duas identidades/escopos municipais distintos; se o ambiente não os tiver, o cenário deve permanecer inconclusivo, não aprovado. Contas pessoais não devem ser usadas como identidades de teste.
+
+| ID | Área/cenário | Resultado esperado | Situação |
+|---|---|---|---|
+| H13-01 | Leitura por município e papel: município A/B, tenant admin/gestor, usuário sem papel e usuário sem vínculo | Cada sessão vê somente o escopo permitido; cruzamento de município retorna vazio/negação | Pendente: faltam contas de teste; confirmar segundo escopo municipal |
+| H13-02 | Escrita direta em `compras_atas_importacoes` por `anon` e `authenticated`; testar INSERT/UPDATE/DELETE/TRUNCATE | Negada; mutações somente pelas RPCs autorizadas | Pendente: requer sessão de teste e verificação de privilégios |
+| H13-03 | RPCs de importação com usuário autorizado, papel insuficiente, município divergente e IDs inexistentes | Autorizações consistentes; nenhuma mudança parcial em caso de negação | Pendente: requer identidades e fixtures |
+| H13-04 | Duas criações concorrentes da revisão para o mesmo documento e retry após timeout | No máximo uma revisão ativa; retry retorna resultado anterior ou erro contratualmente definido sem duplicar efeitos | Pendente: requer escrita concorrente controlada |
+| H13-05 | Publicação `VALIDADO`, repetição pós-sucesso, chamada concorrente, item ausente/alterado entre análise e publicação | Atomicidade; estado/itens coerentes; sem publicação ou auditoria duplicada; comportamento de retry definido | Pendente: requer fixture e escrita controlada |
+| H13-06 | Upload/leitura/download assinado/exclusão: próprio município, outro município, perfil sem gestão, objeto sem metadados e caminho fora do escopo | Bucket permanece privado; decisões de acesso seguem contrato explícito; URL assinada tem duração/expiração verificadas | Pendente: requer contas e arquivos descartáveis |
+| H13-07 | Registro documental para entidades no escopo atual da Central, com ID inexistente/de outro município, path incompatível, MIME inválido e limites de tamanho | Rejeição antes de criar vínculo inválido; sem metadado ou objeto órfão após falha | Pendente: requer fixtures e escrita controlada; `ADITIVO` excluído desta rodada e reservado ao módulo futuro |
+| H13-08 | Auditoria canônica em operações controladas e tentativa de UPDATE/DELETE direto nas trilhas | Um evento canônico esperado por operação; trilha append-only não mutável por papéis comuns; revisar cobertura da staging de importação | Parcial: catálogo dos 22 triggers verificado; comportamento DML não testado |
+| H13-09 | Aprovação com saldo suficiente/insuficiente e duas chamadas simultâneas | Reserva só após aprovação; quantidades/invariantes preservadas; retry não duplica reserva/evento | Pendente: requer pedidos/atas sintéticos |
+| H13-10 | Recebimento parcial/final e duplo envio idêntico pós-commit | Quantidades limitadas ao pedido; uma evidência por operação/retry conforme contrato | Pendente: requer fixture e escrita controlada |
+| H13-11 | Conciliação de consumo repetida/concorrente e encerramento repetido | Soma de consumo limitada; bloqueios e eventos consistentes; resposta de retry documentada | Pendente: requer fixture e escrita controlada |
+| H13-12 | Ocorrência em estados permitidos e proibidos; resolução, pendência bloqueante, responsável/prazo/evidência | Backend recusa transição incompatível; pendência bloqueante impede conciliação/encerramento até resolução válida | Pendente: requer fixture e escrita controlada |
+| H13-13 | Saldo armazenado divergente do saldo derivado e ajuste sem papel/justificativa | Divergência visível e inequívoca; ajuste não autorizado é negado e invariantes permanecem | Pendente: requer fixture e escrita controlada |
+
+## 4. Próxima etapa recomendada
+
+1. Usar `qgkjnzcqjhhqdgxmvtew`, autorizado pelo usuário como projeto de teste; começar por identidade, permissões e isolamento em leituras, sem alterar registros preexistentes desnecessariamente.
+2. O usuário informou que criará as contas de teste e executará a homologação posteriormente. O fluxo Governança usa convites por e-mail e não aceita senha inicial definida pelo administrador; destinatários definem sua senha pelo link. Nenhum convite foi enviado nesta rodada.
+3. Confirmar o mapeamento dos papéis organizacionais para as permissões `tenant_admin`/`compras_manager` e se há dois escopos municipais distintos; não presumir equivalência entre rótulos da UI e roles das RPCs.
+4. Revisar e decidir as questões de desenho antes dos testes documentais: política de Storage compatível com upload-antes-registro e validação de pai/tenant por tipo de entidade em `compras_registrar_documento`. Restringir os cenários aos tipos usados pela Central atual; `ADITIVO` fica fora da homologação e será reavaliado para o módulo separado.
+5. Executar H13-01 a H13-13 com fixtures sintéticas e registrar evidência, resultado real, versão da migration e critério de aprovação. Testes de concorrência e retry ficam por último, depois de comprovado o isolamento básico.
+6. Só então classificar o item 13 como homologado, parcialmente homologado ou bloqueado, corrigir falhas encontradas e repetir regressões.
+
+**Estado ao encerrar esta etapa:** linha de base local aprovada; usuário autorizou o projeto Supabase acessível para testes e informou que criará as contas e executará os testes posteriormente. Os cenários funcionais ainda não foram executados. Login admin validado e sessão encerrada; nenhum convite foi enviado, nenhuma conta foi criada e nenhum dado Supabase foi alterado. O fluxo de convite não permite ao administrador definir senha inicial. Este relatório permanece apenas no clone local e não foi commitado nem enviado ao GitHub.
