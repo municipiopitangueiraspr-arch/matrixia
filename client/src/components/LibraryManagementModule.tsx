@@ -56,7 +56,7 @@ function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void 
     </aside>
   );
 }
-function Header({ title, description, search, setSearch, action, actionLabel }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions"><label><Search size={15} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>{action && <button type="button" className="library-primary" onClick={action}><Plus size={15} /> {actionLabel}</button>}</div></div>; }
+function Header({ title, description, search, setSearch, action, actionLabel, searchLabel }: any) { return <div className="library-toolbar"><div><h2>{title}</h2><p>{description}</p></div><div className="library-toolbar-actions"><label><Search size={15} aria-hidden="true" /><input aria-label={searchLabel || `Buscar ${String(title || "registros").toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar..." /></label>{action && <button type="button" className="library-primary" onClick={action}><Plus size={15} /> {actionLabel}</button>}</div></div>; }
 function Metric({ icon: Icon, value, label, tone }: any) { return <div className={`library-metric library-metric--${tone}`}><span><Icon size={19} /></span><strong>{value}</strong><small>{label}</small></div>; }
 function Dashboard(p: any) { const recent = p.loans.slice(0, 6); const today = dayKey(new Date()); const loansToday = p.loans.filter((x: Row) => dayKey(x.data_retirada) === today); const returnsToday = p.loanItems.filter((x: Row) => dayKey(x.data_devolucao) === today); const activeLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const liveRows = [...loansToday.map((x: Row) => ({ key: `loan-${x.id}`, label: "Empréstimo registrado", detail: `${p.readerName(x.leitor_id)} · ${time(x.data_retirada)}`, tone: "blue" })), ...returnsToday.map((x: Row) => ({ key: `return-${x.id}`, label: "Devolução registrada", detail: `Exemplar #${x.exemplar_id} · ${time(x.data_devolucao)}`, tone: "green" }))].sort((a, b) => b.detail.localeCompare(a.detail)).slice(0, 5); return <section className="library-dashboard"><div className="library-dashboard-card library-dashboard-card--hero"><span className="library-hero-icon"><Library size={28} /></span><div><span className="section-kicker">Visão operacional</span><h2>Biblioteca Municipal</h2><p>Catálogo, atendimento, circulação, inventário e governança em um único módulo.</p></div><ChevronRight size={22} /></div><div className="library-routine-actions"><div><span className="section-kicker">Comece por aqui</span><h3>O que você precisa fazer?</h3></div><div className="library-routine-action-list"><button type="button" onClick={() => p.setTab("emprestimos")}><Users size={16} /><span><strong>Novo atendimento</strong><small>Empréstimo ou consulta de leitor</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("devolucoes")}><Check size={16} /><span><strong>Registrar devolução</strong><small>Encerrar ou atualizar circulação</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("livros")}><BookOpen size={16} /><span><strong>Gerenciar acervo</strong><small>Obras, exemplares e catálogo</small></span><ChevronRight size={15} /></button><button type="button" onClick={() => p.setTab("inventario")}><ClipboardList size={16} /><span><strong>Iniciar inventário</strong><small>Conferir o acervo físico</small></span><ChevronRight size={15} /></button></div></div><div className="library-live-panel"><div className="library-live-heading"><div><span className="section-kicker">Monitoramento do dia</span><h3>Circulação em tempo real</h3><p>Atualização automática quando há uma nova retirada ou devolução.</p></div><span className="library-live-status"><i /> Ao vivo</span></div><div className="library-live-grid"><LiveMetric icon={ChevronRight} value={loansToday.length} label="Empréstimos hoje" tone="blue" /><LiveMetric icon={Check} value={returnsToday.length} label="Devoluções hoje" tone="green" /><LiveMetric icon={BookOpen} value={activeLoans.length} label="Em circulação" tone="purple" /></div><div className="library-live-activity">{liveRows.length ? liveRows.map((row) => <div className="library-live-row" key={row.key}><span className={`library-live-dot library-live-dot--${row.tone}`} /><span><strong>{row.label}</strong><small>{row.detail}</small></span></div>) : <span className="library-muted">Nenhuma movimentação registrada hoje.</span>}</div></div><div className="library-shortcuts"><Shortcut icon={BookOpen} title="Catálogo" value={`${p.activeBooks.length} obras ativas`} /><Shortcut icon={Users} title="Atendimento" value={`${p.activeReaders.length} leitores ativos`} /><Shortcut icon={BarChart3} title="Circulação" value={`${p.loans.length} empréstimos`} /><Shortcut icon={CircleAlert} title="Atenção" value={`${p.overdue.length} atrasados`} /></div><div className="library-dashboard-grid"><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Movimentações</span><h3>Empréstimos recentes</h3></div></div>{recent.length ? recent.map((x: Row) => <div className="library-activity" key={x.id}><span className="activity-dot" /><div><strong>{p.readerName(x.leitor_id)}</strong><small>{x.codigo || `#${x.id}`} · prazo {date(x.prazo_devolucao)}</small></div><span className="library-pill library-pill--blue">{statusLabel(x.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</div><div className="library-dashboard-card"><div className="library-card-heading"><div><span className="section-kicker">Acervo físico</span><h3>Disponibilidade</h3></div><BookOpen size={19} /></div><div className="library-progress-row"><span>Exemplares disponíveis</span><strong>{p.available.length} / {p.copies.length}</strong></div><div className="library-progress"><i style={{ width: `${p.copies.length ? Math.round(p.available.length / p.copies.length * 100) : 0}%` }} /></div><p className="library-muted">O inventário e a localização física podem ser acessados nas abas específicas.</p></div></div></section>; }
 function LiveMetric(p: any) { const Icon = p.icon; return <div className={`library-live-metric library-live-metric--${p.tone}`}><span><Icon size={17} /></span><strong>{p.value}</strong><small>{p.label}</small></div>; }
@@ -356,7 +356,62 @@ function CopiesPanel(p: any) {
     </section>
   );
 }
-function LocationPanel(p: any) { return <section className="library-panel"><Header title="Estantes e prateleiras" description="Organização hierárquica da localização física do acervo." search={p.search} setSearch={p.setSearch} /><div className="library-dashboard-grid"><div><h3>Estantes</h3><Table headers={["Código", "Setor", "Status"]}>{p.racks.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td><strong>{x.codigo || x.nome || `#${x.id}`}</strong></td><td>{x.setor || x.descricao || "—"}</td><td><span className="library-pill library-pill--green">{x.ativo === false ? "INATIVA" : "ATIVA"}</span></td></tr>)}</Table></div><div><h3>Prateleiras</h3><Table headers={["Número", "Estante", "Posição"]}>{p.shelves.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(p.search.toLowerCase())).map((x: Row) => <tr key={x.id}><td><strong>{x.numero || x.codigo || `#${x.id}`}</strong></td><td>{x.estante_id || "—"}</td><td>{x.posicao_inicial || "—"} – {x.posicao_final || "—"}</td></tr>)}</Table></div></div></section>; }
+function LocationPanel(p: any) {
+  const query = String(p.search ?? "").trim().toLowerCase();
+  const racks = p.racks.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(query));
+  const shelves = p.shelves.filter((x: Row) => JSON.stringify(x).toLowerCase().includes(query));
+  const rackName = (id: any) => {
+    if (!id) return "—";
+    const rack = p.racks.find((x: Row) => String(x.id) === String(id));
+    return rack?.codigo || rack?.nome || `Estante #${id}`;
+  };
+
+  return (
+    <section className="library-panel library-location-panel">
+      <Header
+        title="Estantes e prateleiras"
+        description="Organização hierárquica da localização física do acervo."
+        search={p.search}
+        setSearch={p.setSearch}
+        searchLabel="Buscar estantes e prateleiras"
+      />
+      <div className="library-dashboard-grid">
+        <div>
+          <h3>Estantes</h3>
+          <Table headers={["Código", "Setor", "Status"]}>
+            {racks.length ? racks.map((x: Row) => (
+              <tr key={x.id}>
+                <td><strong>{x.codigo || x.nome || `#${x.id}`}</strong></td>
+                <td>{x.setor || x.descricao || "—"}</td>
+                <td>
+                  <span className={`library-pill ${x.ativo === false ? "library-pill--gray" : "library-pill--green"}`}>
+                    {x.ativo === false ? "INATIVA" : "ATIVA"}
+                  </span>
+                </td>
+              </tr>
+            )) : (
+              <tr><td className="library-location-empty" colSpan={3}>{query ? "Nenhuma estante corresponde à busca." : "Nenhuma estante cadastrada."}</td></tr>
+            )}
+          </Table>
+        </div>
+        <div>
+          <h3>Prateleiras</h3>
+          <Table headers={["Número", "Estante", "Posição"]}>
+            {shelves.length ? shelves.map((x: Row) => (
+              <tr key={x.id}>
+                <td><strong>{x.numero || x.codigo || `#${x.id}`}</strong></td>
+                <td>{rackName(x.estante_id)}</td>
+                <td>{x.posicao_inicial || "—"} – {x.posicao_final || "—"}</td>
+              </tr>
+            )) : (
+              <tr><td className="library-location-empty" colSpan={3}>{query ? "Nenhuma prateleira corresponde à busca." : "Nenhuma prateleira cadastrada."}</td></tr>
+            )}
+          </Table>
+        </div>
+      </div>
+    </section>
+  );
+}
 function LoansPanel(p: any) {
   const [page, setPage] = useState(1); const filtered = p.loans.filter((x: Row) => `${x.codigo} ${p.readerName(x.leitor_id)} ${x.status}`.toLowerCase().includes(p.search.toLowerCase())); const rows = filtered.slice((page - 1) * 25, page * 25);
   const registerReturn = async (loan: Row) => { const items = await supabase.from("bib_emprestimo_itens").select("id").eq("emprestimo_id", loan.id).is("data_devolucao", null); if (items.error) return p.setNotice({ kind: "error", text: text(items.error) }); for (const item of items.data || []) { const r = await supabase.from("bib_emprestimo_itens").update({ data_devolucao: new Date().toISOString(), estado_devolucao: "BOM" }).eq("id", item.id); if (r.error) return p.setNotice({ kind: "error", text: text(r.error) }); } p.setNotice({ kind: "ok", text: "Devolução registrada; a situação dos itens foi atualizada." }); await p.load(); };
