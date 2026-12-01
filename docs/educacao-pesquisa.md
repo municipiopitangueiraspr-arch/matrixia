@@ -1,6 +1,6 @@
 # Secretaria de Educação — catálogo de módulos
 
-> **Status:** catálogo aprovado em 01/12/2026 e tela implementada para publicação. Os cards condicionais são entradas de catálogo, não integrações ativas.
+> **Status:** catálogo aprovado e tela publicada no GitHub Pages em 01/12/2026 (commit `156304a`; workflow `46676962772`; HTTP 200). Os cards condicionais são entradas de catálogo, não integrações ativas.
 
 ## Critério de organização
 
