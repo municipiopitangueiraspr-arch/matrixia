@@ -1696,3 +1696,18 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .library-person-new-head strong { color:#3c3350; font-size:13px; }
 .library-form textarea { width:100%; box-sizing:border-box; border:1px solid #d8dfeb; border-radius:9px; background:#fff; padding:10px; color:#2e4057; outline:0; min-height:70px; font-family:inherit; }
 @media (max-width:600px) { .library-person-card { flex-direction:column; align-items:flex-start; } .library-person-card button { width:100%; } }
+
+
+/* Cultura e Turismo: mesma identidade de grupos e cards da Secretaria de Saúde */
+.culture-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.culture-shell .health-module-card { min-height: 150px; padding: 12px 12px 10px; }
+.culture-shell .health-module-card strong { max-width: 225px; font-size: 11px; }
+.culture-shell .health-module-card small { max-width: 225px; font-size: 9px; }
+.culture-shell .health-module-action { font-size: 9px; }
+.culture-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #d7e8f0; border-radius: 999px; color: #266b89; background: #eaf5fa; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.culture-module-card--shortcut { border-color: #c7dce8; background: linear-gradient(160deg, #fcfeff, #edf6fb); }
+.culture-shell .health-module-card:focus-visible { outline: 3px solid #55a9c6; outline-offset: 2px; }
+@media (max-width: 520px) {
+  .culture-shell .health-module-grid { grid-template-columns: 1fr; }
+  .culture-shell .health-module-card { min-height: 138px; }
+}
