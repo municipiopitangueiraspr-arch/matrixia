@@ -1760,3 +1760,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .economic-shell .health-module-grid { grid-template-columns: 1fr; }
   .economic-shell .health-module-card { min-height: 145px; }
 }
+
+/* Educação: catálogo condicionado no padrão de cards das secretarias */
+.education-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.education-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
+.education-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
+.education-shell .health-module-card small { max-width: 225px; font-size: 9px; }
+.education-shell .health-module-action { font-size: 9px; }
+.education-shell .health-module-icon { color: #4d6595; }
+.education-shell .health-module-card:focus-visible { outline: 3px solid #8b9fc8; outline-offset: 2px; }
+.education-context-note { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 18px; padding: 11px 13px; border: 1px solid #d7deec; border-radius: 10px; color: #4a5875; background: #f6f8fd; font-size: 10px; line-height: 1.5; }
+.education-context-note svg { flex: 0 0 auto; margin-top: 1px; color: #4d6595; }
+.education-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #d7deec; border-radius: 999px; color: #4d6595; background: #f1f4fb; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 520px) {
+  .education-shell .health-module-grid { grid-template-columns: 1fr; }
+  .education-shell .health-module-card { min-height: 145px; }
+}
