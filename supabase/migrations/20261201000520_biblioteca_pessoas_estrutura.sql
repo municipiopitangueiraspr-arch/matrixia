@@ -1,15 +1,8 @@
 -- Integração da Biblioteca Municipal ao cadastro compartilhado de Pessoas.
 -- Modelo final: pessoas (identidade) -> bib_leitores (inscrição bibliotecária) -> circulação.
--- A instalação é municipal única; os dados existentes são fixtures sintéticas e podem ser descartados.
--- Migration forward: não altera o histórico já aplicado.
 
 begin;
 
--- ---------------------------------------------------------------------------
--- 1. Funções auxiliares de identidade, município e privacidade
--- ---------------------------------------------------------------------------
-
--- Normalização simples de texto para busca (sem dependência de extensão).
 create or replace function app_private.bib_normalizar_busca(p_value text)
 returns text
 language sql
@@ -23,9 +16,6 @@ as $$
   );
 $$;
 
--- Mapeia o município operacional da Biblioteca (public.municipios) para o
--- município canônico do cadastro compartilhado (public.municipalities).
--- A correspondência é feita pelo slug/código estável, sem criar estrutura paralela.
 create or replace function app_private.bib_municipality_id(p_municipio_id uuid)
 returns uuid
 language sql
@@ -87,10 +77,6 @@ begin
 end;
 $$;
 
--- Garante que a inscrição bibliotecária só aceite pessoa do mesmo município.
--- A FK simples não consegue expressar isso porque pessoas.municipio_id referencia
--- municipalities(id) e bib_leitores.municipio_id referencia municipios(id);
--- a validação explícita documenta e cobre essa diferença de cadastros.
 create or replace function app_private.bib_validar_pessoa_leitor()
 returns trigger
 language plpgsql
@@ -111,33 +97,25 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------------------
--- 2. Limpeza das fixtures sintéticas de leitores (não há backfill de negócio)
--- ---------------------------------------------------------------------------
-
 delete from public.bib_emprestimo_itens
  where emprestimo_id in (
    select e.id
      from public.bib_emprestimos e
-    where e.leitor_id in (select l.id from public.bib_leitores l)
+    where e.leitor_id in (select id from public.bib_leitores)
  );
 
 delete from public.bib_emprestimos
- where leitor_id in (select l.id from public.bib_leitores);
+ where leitor_id in (select id from public.bib_leitores);
 
 delete from public.bib_reservas
- where leitor_id in (select l.id from public.bib_leitores);
+ where leitor_id in (select id from public.bib_leitores);
 
 delete from public.bib_bloqueios
- where leitor_id in (select l.id from public.bib_leitores);
+ where leitor_id in (select id from public.bib_leitores);
 
 delete from public.bib_documentos where entidade = 'LEITOR';
 delete from public.bib_notificacoes where entidade = 'LEITOR';
 delete from public.bib_leitores;
-
--- ---------------------------------------------------------------------------
--- 3. Nova estrutura de bib_leitores: inscrição bibliotecária ligada a Pessoas
--- ---------------------------------------------------------------------------
 
 alter table public.bib_leitores
   add column if not exists pessoa_id uuid;
@@ -160,9 +138,6 @@ create trigger trg_bib_validar_pessoa_leitor
 before insert or update of pessoa_id, municipio_id on public.bib_leitores
 for each row execute function app_private.bib_validar_pessoa_leitor();
 
--- Dados de identidade passam a existir somente no cadastro compartilhado.
--- Contato e endereço permanecem na inscrição porque não há entidade compartilhada
--- de contato aprovada no esquema atual; são dados operacionais do atendimento.
 alter table public.bib_leitores
   drop constraint if exists bib_leitores_cpf_key,
   drop constraint if exists bib_leitores_sexo_check;
@@ -186,10 +161,6 @@ revoke all on public.bib_leitores from anon;
 
 comment on column public.bib_leitores.pessoa_id is
   'Pessoa do cadastro compartilhado (public.pessoas). A inscrição bibliotecária mantém apenas dados do serviço.';
-
--- ---------------------------------------------------------------------------
--- 4. Views de circulação passam a resolver o nome na Pessoa
--- ---------------------------------------------------------------------------
 
 drop view if exists public.vw_bib_circulacao_resumo;
 drop view if exists public.vw_bib_circulacao_operacional;
@@ -374,5 +345,14 @@ join public.bib_livros l
 join public.bib_leitores le
   on le.id = r.leitor_id and le.municipio_id = r.municipio_id
 join public.pessoas p on p.id = le.pessoa_id;
+
+grant select on public.vw_bib_bloqueios_ativos,
+                public.vw_bib_circulacao_operacional,
+                public.vw_bib_circulacao_resumo,
+                public.vw_bib_emprestimos_detalhados,
+                public.vw_bib_reservas_operacionais
+  to authenticated;
+
+drop table if exists public.bib_configuracoes_municipais;
 
 commit;

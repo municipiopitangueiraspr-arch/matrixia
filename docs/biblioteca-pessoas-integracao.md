@@ -29,48 +29,65 @@ public.pessoa_identificadores (pessoa_id, tipo='CPF', valor, valor_hash, situaca
 
 | Versão | Arquivo | Conteúdo |
 | --- | --- | --- |
-| `20261201000000` | `supabase/migrations/20261201000000_biblioteca_pessoas_estrutura.sql` | Funções auxiliares (`bib_normalizar_busca`, `bib_municipality_id`, `bib_mascarar_cpf`, `bib_cpf_valido`, `bib_validar_pessoa_leitor`), limpeza das fixtures de leitores, `pessoa_id` com FK/UNIQUE/trigger de município, remoção das colunas pessoais, recriação das views `vw_bib_*` resolvendo o nome via `pessoas` (nome social preferencial) e remoção de `bib_configuracoes_municipais`. |
-| `20261201000100` | `supabase/migrations/20261201000100_biblioteca_pessoas_rotinas.sql` | RPCs `SECURITY DEFINER` com checagem explícita de módulo e município, grants apenas para `authenticated`. |
+| `20261201000454` | `supabase/migrations/20261201000454_biblioteca_pessoas_views_drop.sql` | Remoção preparatória das cinco views de circulação antes da recriação no migration seguinte. |
+| `20261201000520` | `supabase/migrations/20261201000520_biblioteca_pessoas_estrutura.sql` | Funções auxiliares, limpeza de fixtures da Biblioteca, vínculo obrigatório `pessoa_id`, remoção das colunas pessoais, recriação das views com nome resolvido via `pessoas` e remoção de `bib_configuracoes_municipais`. |
+| `20261201000602` | `supabase/migrations/20261201000602_biblioteca_pessoas_rotinas.sql` | RPCs `SECURITY DEFINER` de busca/criação/listagem, inscrição, empréstimo e devolução, com grants para `authenticated`. |
+| `20261201005123` | `supabase/migrations/20261201005123_biblioteca_views_security_and_truncate_privileges.sql` | Views com `security_invoker`, ACL somente leitura para `authenticated` e revogação de `TRUNCATE` das roles da API nas tabelas de Pessoas e circulação. |
+| `20261201010621` | `supabase/migrations/20261201010621_biblioteca_limite_concorrencia_validacao.sql` | Limite por itens ainda não devolvidos; locks determinísticos por leitor/exemplar; revalidação de município, disponibilidade e reservas; trigger condicional e índice único parcial para exemplar em circulação; validação cadastral nas RPCs. |
+| `20261201011116` | `supabase/migrations/20261201011116_biblioteca_circulacao_rpc_only_cadastro_trigger.sql` | Estende a validação trigger de Pessoa/leitor para impedir inscrição ativa incompatível e remove DML direto/policies de escrita dos cabeçalhos e itens; mantém leitura e acesso service-role. |
+| `20261201011224` | `supabase/migrations/20261201011224_biblioteca_renovacao_acl_wrapper.sql` | Mantém renovação autenticada pelo wrapper autorizado e remove execução pública/anônima e chamada direta da rotina legada. |
+| `20261201013447` | `supabase/migrations/20261201013447_20261201012600_biblioteca_leitores_paginacao_rpc_only.sql` | Introduz listagem paginada, resolução de nomes, detalhe sob demanda e atualização de inscrição por RPC; revoga DML/TRUNCATE direto e remove a policy ampla de escrita. |
+| `20261201014338` | `supabase/migrations/20261201014338_20261201014120_biblioteca_guards_municipio_status_leitor_listagem_minima.sql` | Move implementações privilegiadas de criação para `app_private`, expõe wrappers com guarda municipal, minimiza o retorno da listagem e adiciona alteração exclusiva de status. |
 
-Migrations históricas não foram alteradas; não há backfill, dual-write nem tabelas de compatibilidade.
+Os SQLs históricos `20261201000454`, `20261201000520`, `20261201000602` e `20261201005123` foram recuperados do ledger e conferidos; os três arquivos forward também correspondem aos statements armazenados no ledger por MD5. A reconciliação do histórico não executou replay, e migrations aplicadas não devem ser reaplicadas. Não houve backfill, dual-write nem criação de tabelas de compatibilidade.
+
+As nove versões listadas acima estão registradas como aplicadas no único projeto Supabase ativo confirmado (`qgkjnzcqjhhqdgxmvtew`, “Inteligência Municipal”). A migration mais recente foi aplicada pelo Supabase como versão remota `20261201014338`; o arquivo local usa esse prefixo e preserva o DDL aplicado, sem reaplicar migrations anteriores. As correções alteram rotinas e ACLs; não inserem, removem ou importam dados de negócio.
 
 ## RPCs
 
 | RPC | Uso | Regras principais |
 | --- | --- | --- |
-| `bib_listar_leitores()` | carga da aba Leitores | junta pessoa + identificador CPF e devolve `cpf` já mascarado |
-| `bib_buscar_pessoas(p_termo, p_limite, p_offset)` | busca do formulário de leitor e do empréstimo | nome (normalizado) ou 6+ dígitos do CPF (hash); devolve se a pessoa já é leitora, situação, empréstimos ativos, atrasos e bloqueio |
-| `bib_criar_pessoa(...)` | cadastro de pessoa inexistente | valida CPF, reaproveita pessoa existente pelo hash e retorna `existente=true` |
-| `bib_criar_leitor(...)` | inscrição | valida pessoa ativa, município e unicidade; gera carteirinha quando não informada |
+| `bib_listar_leitores(p_termo, p_status, p_limite, p_offset)` | carga paginada da aba Leitores | até 50 por página; retorna somente ID, nome de exibição, CPF mascarado, carteirinha, tipo, status, telefone, email e total; não retorna situação cadastral, circulação, bloqueios ou limites; CPF só é pesquisável quando informado completo (11 dígitos) |
+| `bib_buscar_pessoas(p_termo, p_limite, p_offset)` | busca do formulário de leitor e do empréstimo | nome normalizado ou CPF completo de 11 dígitos (hash); devolve se a pessoa já é leitora, situação, empréstimos ativos, atrasos e bloqueio |
+| `bib_resolver_nomes_leitores(p_leitor_ids)` | nomes em empréstimos, reservas e bloqueios | resolve nomes apenas para IDs do município autorizado; lotes limitados |
+| `bib_detalhar_leitor(p_leitor_id)` | edição e fluxos que necessitam de dados completos da inscrição | detalhe sob demanda; CPF continua mascarado e escopo municipal é validado |
+| `bib_atualizar_leitor(...)` | editar inscrição | mutação autorizada por RPC; reativação exige cadastro da pessoa compatível |
+| `bib_alterar_status_leitor(p_leitor_id, p_status)` | ativar, inativar ou suspender uma inscrição | altera somente `status` e `updated_at`, valida perfil, município e situação da pessoa, mantém lock da inscrição e registra auditoria |
+| `bib_criar_pessoa(...)` | cadastro de pessoa inexistente | wrapper valida acesso ao município; implementação fica em `app_private`; valida CPF, reaproveita pessoa existente pelo hash e retorna `existente=true` |
+| `bib_criar_leitor(...)` | inscrição | wrapper valida acesso ao município; implementação fica em `app_private`; valida pessoa ativa, município e unicidade; gera carteirinha quando não informada |
 | `bib_registrar_emprestimo(p_leitor_id, p_exemplares[], p_dias)` | empréstimo | leitor ativo, pessoa ativa, bloqueio, atraso, limite, exemplar disponível e reserva de terceiros; atualiza exemplares na mesma transação |
 | `bib_registrar_devolucao(p_emprestimo_id, p_itens[])` | devolução total/parcial | baixa itens, recalcula situação do empréstimo e libera exemplares |
 
 ## Telas e fluxos alterados (`client/src/components/LibraryManagementModule.tsx`)
 
-- **Carga**: `bib_leitores` deixou de ser lida com `select("*")`; os leitores vêm de `bib_listar_leitores()`.
-- **Novo leitor**: o formulário começa pela busca de Pessoas (debounce de 350 ms, páginas de 12, nome ou 6 primeiros dígitos do CPF). É possível selecionar uma pessoa existente ou cadastrar uma nova pessoa (nome completo, nome social, nascimento, sexo, nome da mãe e CPF). A inscrição só é enviada com uma pessoa selecionada; o botão de salvar fica desabilitado sem ela.
+- **Carga**: `bib_leitores` deixou de ser lida com `select("*")`; `ReadersPanel` busca páginas de 25 via `bib_listar_leitores(...)`, com total no servidor. A listagem devolve apenas os campos visíveis na tabela; detalhes são buscados somente ao abrir edição ou fluxo que precise deles.
+- **Novo leitor**: o formulário começa pela busca de Pessoas (debounce de 350 ms, páginas de 12, nome ou CPF completo). É possível selecionar uma pessoa existente ou cadastrar uma nova pessoa (nome completo, nome social, nascimento, sexo, nome da mãe e CPF). A inscrição só é enviada com uma pessoa selecionada; o botão de salvar fica desabilitado sem ela.
 - **Editar leitor**: mostra a pessoa vinculada (nome e CPF mascarado) como somente leitura e edita apenas carteirinha, contato, tipo, situação e observações.
 - **Empréstimo**: o passo 1 busca no cadastro compartilhado. Pessoas sem inscrição aparecem como “sem inscrição na Biblioteca”; ao selecioná-las, a RPC `bib_criar_leitor` habilita a pessoa como leitora e o fluxo continua. Inscrições inativas exigem regularização prévia. A confirmação chama `bib_registrar_emprestimo`.
 - **Devolução**: o fluxo e o botão “Devolver” da lista chamam `bib_registrar_devolucao`.
-- **Listagens**: ReadersPanel, Reader360, empréstimos, bloqueios, reservas e relatórios usam `readerName()` a partir dos nomes resolvidos; nenhuma tela lê `nome`/`cpf` de `bib_leitores`.
+- **Listagens**: ReadersPanel, Reader360, empréstimos, bloqueios, reservas e relatórios usam `bib_resolver_nomes_leitores` a partir dos nomes de `pessoas`; foram removidos fallbacks inventados como “Leitor #...” e “Leitor não identificado”. Nenhuma tela lê `nome`/`cpf` de `bib_leitores`.
+- **Gravações**: edição usa `bib_atualizar_leitor`; o toggle usa somente `bib_alterar_status_leitor`, sem reenviar campos obtidos por leitura anterior; cadastro usa `bib_criar_leitor`; circulação usa RPCs autorizadas. Não há caminho de DML direto no frontend para `bib_leitores`, empréstimos, itens, bloqueios ou reservas.
 - **Estilo**: novos componentes `library-person-picker`, `library-person-results`, `library-person-card` e `library-person-new` em `client/src/index.css`.
 
 ## Testes
 
-- `pnpm check` (TypeScript) e `pnpm test` (75 testes, incluindo `client/src/lib/libraryReaderForm.test.ts`) passam.
-- Testes HTTP com a chave publicável e JWT real de um usuário ADMIN: criar pessoa (CPF `***.***.***-35`), buscar por CPF e por nome, criar inscrição (`LEI-00001`), bloquear duplicidade (`23505`), registrar empréstimo (`EMP-000001`) e devolver 1 item.
-- Testes negativos no banco (transação revertida): `anon` recebe `42501` em `bib_buscar_pessoas`, `bib_listar_leitores` e `bib_criar_pessoa`, e não tem grant em `bib_leitores`, `pessoas` ou `pessoa_identificadores`; SOLICITANTE do município vê zero linhas e recebe `42501` nas RPCs; SECRETARIO de outro município não lista leitores e vê zero linhas; nenhuma view `vw_bib_*` expõe `cpf`, `nome_completo` ou `data_nascimento`; `bib_leitores` não tem colunas pessoais.
-- Fixture normalizada: o exemplar `TESTE-QA-EXEMPLAR-001` voltou para `DISPONIVEL` (estava `EMPRESTADO` sem empréstimo aberto).
+- `pnpm check` (TypeScript), `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` passaram após as últimas mudanças locais. O build mantém aviso de chunk JavaScript de cerca de 2 MB, acima de 500 kB.
+- Testes HTTP anteriores com a chave publicável e JWT real de um usuário ADMIN registraram criar pessoa (CPF `***.***.***-35`), buscar por CPF e nome, criar inscrição (`LEI-00001`), rejeitar duplicidade (`23505`), registrar empréstimo (`EMP-000001`) e devolver 1 item. Esses testes são evidência de rodada anterior e não validam a nova migration autenticada.
+- Testes negativos anteriores no banco registraram `42501` para `anon` nas RPCs e ausência de grants em tabelas de Pessoas/inscrições/identificadores; SOLICITANTE e SECRETARIO de outro município não listaram leitores. As views `vw_bib_*` não expõem CPF integral, nome completo ou data de nascimento; `bib_leitores` não tem colunas pessoais.
+- Após a migration `20261201014338`, o catálogo remoto confirmou RLS ligada, policy ampla de escrita ausente e policy de SELECT autenticado com guardas de município/perfil. Em `bib_leitores`, `authenticated` não tem `INSERT/UPDATE/DELETE/TRUNCATE` e `anon` não tem `SELECT` nem DML. Em `bib_emprestimos` e `bib_emprestimo_itens`, as roles da API não têm DML/TRUNCATE; `anon` mantém o privilégio SQL `SELECT`, mas as policies `*_deny_anon` usam `USING false` e RLS está ativa. As quatro RPCs públicas verificadas (`bib_criar_pessoa`, `bib_criar_leitor`, `bib_listar_leitores` e `bib_alterar_status_leitor`) são executáveis por `authenticated`/`service_role`, não por `anon`. As duas implementações movidas para `app_private` não são executáveis por `anon`, `authenticated` ou `service_role`. Os corpos dos wrappers e das RPCs de listagem/status incluem `has_municipio_access`.
+- O retorno remoto de `bib_listar_leitores` foi confirmado com nove colunas: ID, nome de exibição, CPF mascarado, carteirinha, tipo, status, telefone, email e total. `pg_depend` não encontrou dependentes do contrato substituído. `public.bib_leitores` permanece com zero linhas; não foi criada fixture nesta rodada.
+- Duas consultas de sleep foram executadas por PIDs distintos (`1087059` e `1087060`), mas os intervalos foram sequenciais (a segunda começou após a primeira terminar). O endpoint não disponibilizou sobreposição simultânea; isso não comprova concorrência e não é um teste de disputa de locks da Biblioteca. Teste funcional de concorrência/limite com duas sessões autenticadas e fixtures sintéticas permanece pendente.
+- `pnpm test:h13` não foi executado: `H13_ENABLE_REMOTE_TESTS`, `H13_ALLOW_MUTATION_PROBES`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `H13_CREDENTIALS_FILE` e `H13_SCENARIO_FIXTURES_FILE` não estão configurados; nenhum arquivo privado de credenciais foi encontrado. Não houve nova publicação do frontend; publicar o frontend não é evidência de homologação do banco.
 
 ## Operação
 
 - O município precisa existir em `municipios` (slug `pitangueiras-pr`) e em `municipalities` (code `pitangueiras-pr`); sem esse par as RPCs retornam `P0002`.
 - Perfis com acesso: `ADMIN` ou `OPERADOR`/`SECRETARIO` vinculados à Secretaria de Cultura (`orgao_id = 13` ou `municipal_user_secretariats.secretariat_id = 'culture'`), sempre com vínculo municipal ativo.
-- Dados de QA criados durante a homologação (`qa.biblioteca@pitangueiras.pr.gov.br`, pessoa/inscrição/empréstimo de teste) são removidos ao final da validação.
+- Dados de QA criados em homologações anteriores foram removidos ao final; o estado atual voltou a zero leitores.
 
 ## Homologação na interface publicada
 
-Validação feita no GitHub Pages (`https://municipiopitangueiraspr-arch.github.io/matrixia/`) com um usuário ADMIN temporário, depois removido:
+Validação de uma rodada anterior feita no GitHub Pages (`https://municipiopitangueiraspr-arch.github.io/matrixia/`) com um usuário ADMIN temporário, depois removido:
 
 - login e abertura de Cultura e Turismo → Biblioteca Municipal;
 - lista de leitores carregada por `bib_listar_leitores`, com CPF mascarado;
@@ -78,6 +95,6 @@ Validação feita no GitHub Pages (`https://municipiopitangueiraspr-arch.github.
 - “Novo empréstimo”: busca de pessoa no fluxo, seleção de exemplar, revisão e confirmação (`EMP-000002`), com atualização imediata da lista;
 - “Devolver” na lista de devoluções baixando o empréstimo e liberando o exemplar.
 
-Os dados de QA (pessoas, inscrições, empréstimos, usuário de autenticação e vínculo municipal) foram apagados ao final; o exemplar voltou para `DISPONIVEL` e o banco ficou novamente sem pessoas/leitores/empréstimos.
+Os dados de QA daquela rodada (pessoas, inscrições, empréstimos, usuário de autenticação e vínculo municipal) foram apagados ao final; o exemplar voltou para `DISPONIVEL` e o banco ficou novamente sem pessoas/leitores/empréstimos.
 
-Publicação final: commit `881ca28b4ab22cb87977063d2dc19e31b87c8ded`, workflow “Deploy MatrixIA to GitHub Pages” concluído com sucesso e HTTP 200 na URL do Pages.
+Publicação anterior: commit `881ca28b4ab22cb87977063d2dc19e31b87c8ded`, workflow “Deploy MatrixIA to GitHub Pages” concluído com sucesso e HTTP 200 na URL do Pages. Essa publicação anterior não valida as migrations `20261201013447` nem `20261201014338`.

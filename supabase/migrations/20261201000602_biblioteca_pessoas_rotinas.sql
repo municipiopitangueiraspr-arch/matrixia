@@ -1,9 +1,5 @@
 begin;
 
--- ---------------------------------------------------------------------------
--- 5. Rotinas seguras da Biblioteca (SECURITY DEFINER com checagem explícita)
--- ---------------------------------------------------------------------------
-
 create or replace function public.bib_listar_leitores()
 returns table (
   id integer,
@@ -578,10 +574,6 @@ begin
 end;
 $$;
 
--- ---------------------------------------------------------------------------
--- 6. Permissões das novas rotinas
--- ---------------------------------------------------------------------------
-
 revoke all on function public.bib_listar_leitores() from public, anon;
 revoke all on function public.bib_buscar_pessoas(text, integer, integer) from public, anon;
 revoke all on function public.bib_criar_pessoa(text, date, text, text, text, text, text) from public, anon;
@@ -595,22 +587,5 @@ grant execute on function public.bib_criar_pessoa(text, date, text, text, text, 
 grant execute on function public.bib_criar_leitor(uuid, text, text, text, integer, text, text, text) to authenticated;
 grant execute on function public.bib_registrar_emprestimo(integer, integer[], integer) to authenticated;
 grant execute on function public.bib_registrar_devolucao(integer, integer[]) to authenticated;
-
-grant select on public.vw_bib_bloqueios_ativos,
-                public.vw_bib_circulacao_operacional,
-                public.vw_bib_circulacao_resumo,
-                public.vw_bib_emprestimos_detalhados,
-                public.vw_bib_reservas_operacionais
-  to authenticated;
-
--- ---------------------------------------------------------------------------
--- 7. Limpeza de estrutura duplicada comprovadamente sem consumidores
--- ---------------------------------------------------------------------------
-
--- A configuração canônica é public.bib_configuracoes (id=1 + municipio_id),
--- usada pelas funções bib_obter_configuracao/bib_salvar_configuracao e pelo
--- frontend. public.bib_configuracoes_municipais não é referenciada por views,
--- funções ou código e foi substituída por bib_configuracoes na evolução municipal.
-drop table if exists public.bib_configuracoes_municipais;
 
 commit;
