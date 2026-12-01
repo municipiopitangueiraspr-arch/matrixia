@@ -1673,3 +1673,26 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .library-app-header .user-avatar { width: 32px; height: 32px; }
   .library-app-header .user-menu-button { width: 24px; }
 }
+
+/* Biblioteca — seletor de Pessoas do cadastro compartilhado */
+.library-person-picker { display:grid; gap:10px; margin:0 0 16px; padding:14px; border:1px dashed #cdbfe3; border-radius:12px; background:#fff; }
+.library-person-picker legend { padding:0 6px; color:#5d4a7d; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+.library-person-picker > label { display:grid; gap:6px; color:#56657c; font-size:12px; font-weight:750; }
+.library-person-picker input { width:100%; box-sizing:border-box; border:1px solid #d8dfeb; border-radius:9px; background:#fff; padding:10px; color:#2e4057; outline:0; }
+.library-person-picker input:focus-visible { border-color:#73599a; outline:3px solid #73599a; outline-offset:2px; }
+.library-person-results { list-style:none; margin:0; padding:0; display:grid; gap:6px; max-height:260px; overflow:auto; }
+.library-person-results button { width:100%; display:grid; gap:3px; padding:10px 12px; border:1px solid #e1d9ee; border-radius:10px; background:#fbf9fe; text-align:left; cursor:pointer; }
+.library-person-results button:hover, .library-person-results button:focus-visible { border-color:#73599a; background:#f4eefc; outline:0; }
+.library-person-results strong { color:#3c3350; font-size:13px; }
+.library-person-results span { color:#7a6d90; font-size:11px; }
+.library-person-card { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; padding:14px; border:1px solid #d9cceb; border-radius:12px; background:linear-gradient(120deg,#f7f2fe,#fdfbff); }
+.library-person-card > div { display:grid; gap:3px; }
+.library-person-card strong { color:#3c3350; font-size:15px; }
+.library-person-card small { color:#7a6d90; font-size:11px; }
+.library-person-card button, .library-person-new-head button { border:1px solid #d6c7ea; border-radius:8px; background:#fff; color:#5d4a7d; padding:7px 11px; font-size:11px; font-weight:800; cursor:pointer; }
+.library-person-card button:disabled { opacity:.5; cursor:not-allowed; }
+.library-person-new { display:grid; gap:12px; margin-top:12px; padding:14px; border:1px solid #e1d9ee; border-radius:12px; background:#fbf9fe; }
+.library-person-new-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.library-person-new-head strong { color:#3c3350; font-size:13px; }
+.library-form textarea { width:100%; box-sizing:border-box; border:1px solid #d8dfeb; border-radius:9px; background:#fff; padding:10px; color:#2e4057; outline:0; min-height:70px; font-family:inherit; }
+@media (max-width:600px) { .library-person-card { flex-direction:column; align-items:flex-start; } .library-person-card button { width:100%; } }

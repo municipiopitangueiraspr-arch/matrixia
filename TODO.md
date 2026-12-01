@@ -61,3 +61,11 @@
 - [x] Validações locais da publicação do item 2: `pnpm check`, 40 testes, `pnpm build:static` e `git diff --check` aprovados. O build ainda informa um chunk acima de 500 kB.
 - [x] Frontend publicado no GitHub Pages pelo workflow do commit `1a66c4a`; URL: https://municipiopitangueiraspr-arch.github.io/matrixia/ .
 - [x] Revisão `EM_ANALISE`: migration remota `20261130122122`, frontend publicado pelo commit `894078a`, workflow `46418180427` concluído com sucesso. A publicação não representa homologação funcional; H13-01 a H13-13 continuam pendentes.
+
+## Biblioteca Municipal — cadastro compartilhado de Pessoas (01/12/2026)
+- [x] Modelo: `bib_leitores.pessoa_id` (uuid, NOT NULL, UNIQUE, FK ON DELETE RESTRICT) e remoção de `nome`/`cpf`/`data_nascimento`/`sexo` da inscrição; identidade e CPF passam a existir apenas em `pessoas`/`pessoa_identificadores`.
+- [x] Migration `20261201000000_biblioteca_pessoas_estrutura.sql` aplicada: funções auxiliares, limpeza de fixtures, trigger de município, recriação das views `vw_bib_*` com nome via pessoa e remoção de `bib_configuracoes_municipais`.
+- [x] Migration `20261201000100_biblioteca_pessoas_rotinas.sql` aplicada: `bib_listar_leitores`, `bib_buscar_pessoas`, `bib_criar_pessoa`, `bib_criar_leitor`, `bib_registrar_emprestimo` e `bib_registrar_devolucao`, todas SECURITY DEFINER com grants apenas para `authenticated`.
+- [x] Front-end: formulário de leitor começa pela busca/cadastro de Pessoas; fluxo de empréstimo busca no cadastro compartilhado e habilita a pessoa como leitor quando necessário; empréstimo e devolução usam as novas RPCs; listagens e relatórios usam os nomes resolvidos e CPF mascarado.
+- [x] Testes: `pnpm check`, 75 testes unitários (incluindo `libraryReaderForm`), testes HTTP com JWT real e bateria negativa de RLS/permissão no Supabase; fixture de exemplar normalizada.
+- [x] Documentação em `docs/biblioteca-pessoas-integracao.md`.

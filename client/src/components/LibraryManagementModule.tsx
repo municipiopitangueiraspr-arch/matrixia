@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
 import { filterAuditRows, filterNotificationRows, getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
+import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
 
 type Row = Record<string, any>;
 type Tab = "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -29,17 +30,42 @@ const time = (v: any) => v ? new Date(v).toLocaleTimeString("pt-BR", { hour: "2-
 export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
   const [tab, setTab] = useState<Tab>("painel"); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null); const [search, setSearch] = useState("");
   const [books, setBooks] = useState<Row[]>([]); const [readers, setReaders] = useState<Row[]>([]); const [copies, setCopies] = useState<Row[]>([]); const [loans, setLoans] = useState<Row[]>([]); const [loanItems, setLoanItems] = useState<Row[]>([]); const [authors, setAuthors] = useState<Row[]>([]); const [publishers, setPublishers] = useState<Row[]>([]); const [categories, setCategories] = useState<Row[]>([]); const [shelves, setShelves] = useState<Row[]>([]); const [racks, setRacks] = useState<Row[]>([]); const [reservations, setReservations] = useState<Row[]>([]); const [inventories, setInventories] = useState<Row[]>([]); const [inventoryItems, setInventoryItems] = useState<Row[]>([]); const [audit, setAudit] = useState<Row[]>([]); const [notifications, setNotifications] = useState<Row[]>([]); const [config, setConfig] = useState<Row>({});
-  const [editing, setEditing] = useState<Row | null>(null); const [form, setForm] = useState<string | null>(null); const [initialReaderId, setInitialReaderId] = useState<number | null>(null); const [confirm, setConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null); const [bookAuthors, setBookAuthors] = useState<Row[]>([]); const [bookCategories, setBookCategories] = useState<Row[]>([]); const [documents, setDocuments] = useState<Row[]>([]); const [blocks, setBlocks] = useState<Row[]>([]); const [profile, setProfile] = useState<Row | null>(null); const [authorized, setAuthorized] = useState<boolean | null>(null); const setError = (e: any) => setNotice({ kind: "error", text: text(e) });
+  const [editing, setEditing] = useState<Row | null>(null); const [form, setForm] = useState<string | null>(null); const [initialReaderId, setInitialReaderId] = useState<number | null>(null); const [pendingPessoa, setPendingPessoa] = useState<Row | null>(null); const [confirm, setConfirm] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null); const [bookAuthors, setBookAuthors] = useState<Row[]>([]); const [bookCategories, setBookCategories] = useState<Row[]>([]); const [documents, setDocuments] = useState<Row[]>([]); const [blocks, setBlocks] = useState<Row[]>([]); const [profile, setProfile] = useState<Row | null>(null); const [authorized, setAuthorized] = useState<boolean | null>(null); const setError = (e: any) => setNotice({ kind: "error", text: text(e) });
   const activeTabRef = useRef(tab);
   activeTabRef.current = tab;
-  const load = async (options?: { background?: boolean }) => { if (!options?.background && activeTabRef.current !== "inventario") setLoading(true); const q = async (table: string) => supabase.from(table).select("*").limit(1000); const [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf] = await Promise.all([q("bib_livros"), q("bib_leitores"), q("bib_exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), q("bib_autores"), q("bib_editoras"), q("bib_categorias"), q("bib_estantes"), q("bib_prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), q("bib_livro_autores"), q("bib_livro_categorias"), q("bib_configuracoes")]); const me = await supabase.from("usuarios").select("id,uuid,perfil,ativo,orgao_id").eq("uuid", user?.id).maybeSingle(); const access = await supabase.rpc("bib_pode_acessar"); setAuthorized(access.data === true); setBooks(b.data || []); setReaders(r.data || []); setCopies(c.data || []); setLoans(l.data || []); setLoanItems(li.data || []); setAuthors(a.data || []); setPublishers(p.data || []); setCategories(g.data || []); setRacks(es.data || []); setShelves(pr.data || []); setReservations(rs.data || []); setBlocks(bl.data || []); setInventories(inv.data || []); setInventoryItems(invItems.data || []); setAudit(au.data || []); setNotifications(nt.data || []); setDocuments(docs.data || []); setBookAuthors(la.data || []); setBookCategories(lc.data || []); setConfig(cf.data?.[0] || {}); setProfile(me.data || null); const first = [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf, access].find((x) => x.error); if (first?.error) setError(first.error); setLoading(false); };
+  const load = async (options?: { background?: boolean }) => { if (!options?.background && activeTabRef.current !== "inventario") setLoading(true); const q = async (table: string) => supabase.from(table).select("*").limit(1000); const [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf] = await Promise.all([q("bib_livros"), supabase.rpc("bib_listar_leitores"), q("bib_exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), q("bib_autores"), q("bib_editoras"), q("bib_categorias"), q("bib_estantes"), q("bib_prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), q("bib_livro_autores"), q("bib_livro_categorias"), q("bib_configuracoes")]); const me = await supabase.from("usuarios").select("id,uuid,perfil,ativo,orgao_id").eq("uuid", user?.id).maybeSingle(); const access = await supabase.rpc("bib_pode_acessar"); setAuthorized(access.data === true); setBooks(b.data || []); setReaders(r.data || []); setCopies(c.data || []); setLoans(l.data || []); setLoanItems(li.data || []); setAuthors(a.data || []); setPublishers(p.data || []); setCategories(g.data || []); setRacks(es.data || []); setShelves(pr.data || []); setReservations(rs.data || []); setBlocks(bl.data || []); setInventories(inv.data || []); setInventoryItems(invItems.data || []); setAudit(au.data || []); setNotifications(nt.data || []); setDocuments(docs.data || []); setBookAuthors(la.data || []); setBookCategories(lc.data || []); setConfig(cf.data?.[0] || {}); setProfile(me.data || null); const first = [b, r, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf, access].find((x) => x.error); if (first?.error) setError(first.error); setLoading(false); };
   useEffect(() => { void load(); }, []); useEffect(() => { setSearch(""); setEditing(null); setForm(null); setInitialReaderId(null); setNotice(null); setConfirm(null); }, [tab]); useEffect(() => { const channel = supabase.channel(`biblioteca-circulacao-${user?.id || "session"}`).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimos" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimo_itens" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_exemplares" }, () => void load()).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [user?.id]);
   const canManage = authorized === true; const activeBooks = books.filter((x) => x.ativo !== false); const activeReaders = readers.filter((x) => x.status === "ATIVO"); const available = copies.filter((x) => x.situacao === "DISPONIVEL" && x.ativo !== false); const overdue = loans.filter((x) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status) && x.prazo_devolucao && new Date(x.prazo_devolucao) < new Date()); const bookTitle = (id: any) => books.find((x) => x.id === id)?.titulo || `Livro #${id}`; const readerName = (id: any) => readers.find((x) => x.id === id)?.nome || `Leitor #${id}`;
   const save = async (table: string, payload: Row, id?: any) => { setBusy(true); const r = id ? await supabase.from(table).update(payload).eq("id", id) : await supabase.from(table).insert(payload); setBusy(false); if (r.error) setError(r.error); else { setNotice({ kind: "ok", text: id ? "Cadastro atualizado." : "Cadastro criado." }); setForm(null); setEditing(null); await load(); } };
   const toggle = (table: string, row: Row, field = "ativo") => { const next = field === "status" ? (row.status === "ATIVO" ? "INATIVO" : "ATIVO") : (row[field] === false); setConfirm({ title: next === "INATIVO" || next === false ? "Confirmar inativação" : "Confirmar alteração", message: "Deseja realmente alterar o status deste cadastro?", action: async () => { setBusy(true); const payload = field === "status" ? { status: next } : { [field]: next }; const r = await supabase.from(table).update(payload).eq("id", row.id); setBusy(false); if (r.error) setError(r.error); else { setNotice({ kind: "ok", text: "Cadastro alterado com sucesso." }); await load(); } } }); };
   const submitBook = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); const payload = { titulo: String(d.get("titulo") || "").trim(), subtitulo: String(d.get("subtitulo") || "").trim() || null, isbn: String(d.get("isbn") || "").trim() || null, editora_id: d.get("editora_id") ? Number(d.get("editora_id")) : null, ano_publicacao: Number(d.get("ano") || 0) || null, edicao: String(d.get("edicao") || "").trim() || null, idioma: String(d.get("idioma") || "Português"), numero_paginas: Number(d.get("paginas") || 0) || null, sinopse: String(d.get("sinopse") || "").trim() || null, ativo: editing?.ativo !== false }; setBusy(true); const result = editing ? await supabase.from("bib_livros").update(payload).eq("id", editing.id).select("id").single() : await supabase.from("bib_livros").insert(payload).select("id").single(); if (result.error) { setBusy(false); return setError(result.error); } const livroId = result.data.id; const authorIds = d.getAll("autor_id").map(Number).filter(Boolean); const categoryIds = d.getAll("categoria_id").map(Number).filter(Boolean); const oldA = await supabase.from("bib_livro_autores").delete().eq("livro_id", livroId); const oldC = await supabase.from("bib_livro_categorias").delete().eq("livro_id", livroId); if (oldA.error || oldC.error) { setBusy(false); return setError(oldA.error || oldC.error); } if (authorIds.length) { const r = await supabase.from("bib_livro_autores").insert(authorIds.map((autor_id, ordem) => ({ livro_id: livroId, autor_id, ordem: ordem + 1 }))); if (r.error) { setBusy(false); return setError(r.error); } } if (categoryIds.length) { const r = await supabase.from("bib_livro_categorias").insert(categoryIds.map((categoria_id) => ({ livro_id: livroId, categoria_id }))); if (r.error) { setBusy(false); return setError(r.error); } } setBusy(false); setNotice({ kind: "ok", text: editing ? "Livro e associações atualizados." : "Livro e associações cadastrados." }); setForm(null); setEditing(null); await load(); };
-  const submitReader = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); void save("bib_leitores", { nome: String(d.get("nome")).trim(), cpf: String(d.get("cpf") || "").trim() || null, codigo_carteirinha: String(d.get("carteirinha") || "").trim() || null, email: String(d.get("email") || "").trim() || null, telefone: String(d.get("telefone") || "").trim() || null, tipo_leitor: String(d.get("tipo") || "COMUNIDADE"), status: String(d.get("status") || "ATIVO") }, editing?.id); };
-  const openNew = () => { setEditing(null); setForm(tab); }; const initials = nameOf(user).split(" ").slice(0, 2).map((x: string) => x[0]).join("").toUpperCase();
+  const submitReader = async (d: FormData) => {
+    const pessoaId = String(d.get("pessoa_id") || "").trim();
+    const payload = buildLeitorPayload(d);
+    if (editing?.id) return save("bib_leitores", payload, editing.id);
+    if (!pessoaId) {
+      setNotice({ kind: "error", text: "Selecione uma pessoa do cadastro compartilhado antes de criar a inscrição." });
+      return;
+    }
+    setBusy(true);
+    const result = await supabase.rpc("bib_criar_leitor", {
+      p_pessoa_id: pessoaId,
+      p_codigo_carteirinha: payload.codigo_carteirinha,
+      p_tipo_leitor: payload.tipo_leitor,
+      p_status: payload.status,
+      p_observacoes: payload.observacoes,
+      p_telefone: payload.telefone,
+      p_email: payload.email,
+    });
+    setBusy(false);
+    if (result.error) return setError(result.error);
+    setNotice({ kind: "ok", text: `Inscrição ${result.data?.codigo_carteirinha || `#${result.data?.id}`} criada para ${result.data?.nome || "a pessoa selecionada"}.` });
+    setForm(null);
+    setEditing(null);
+    setPendingPessoa(null);
+    await load();
+  };
+  const openNew = () => { setEditing(null); setPendingPessoa(null); setForm(tab); }; const initials = nameOf(user).split(" ").slice(0, 2).map((x: string) => x[0]).join("").toUpperCase();
   const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || user?.user_metadata?.picture_url || user?.user_metadata?.photoURL || user?.identities?.[0]?.identity_data?.avatar_url || "";
   return <div className="dashboard-shell library-shell">
       <header className="app-header library-app-header">
@@ -87,7 +113,7 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
             <Metric icon={CircleAlert} value={overdue.length} label="Em atraso" tone="orange" />
           </div>
         )}
-        {notice && <FeedbackModal notice={notice} onClose={() => setNotice(null)} />} {confirm && <ConfirmModal confirm={confirm} busy={busy} onCancel={() => setConfirm(null)} onConfirm={async () => { const action = confirm.action; setConfirm(null); await action(); }} />}{loading ? <div className="library-empty"><RefreshCw className="spin" size={22} /> Carregando dados da Biblioteca...</div> : !authorized ? <LibraryAccessDenied onBack={onBack} /> : <Content user={user} tab={tab} setTab={setTab} search={search} setSearch={setSearch} busy={busy} openNew={openNew} form={form} editing={editing} setEditing={setEditing} setForm={setForm} books={books} readers={readers} copies={copies} loans={loans} loanItems={loanItems} authors={authors} publishers={publishers} categories={categories} racks={racks} shelves={shelves} reservations={reservations} inventories={inventories} inventoryItems={inventoryItems} audit={audit} notifications={notifications} documents={documents} blocks={blocks} bookAuthors={bookAuthors} bookCategories={bookCategories} profile={profile} canManage={canManage} config={config} activeBooks={activeBooks} setConfirm={setConfirm} initialReaderId={initialReaderId} setInitialReaderId={setInitialReaderId} activeReaders={activeReaders} available={available} overdue={overdue} bookTitle={bookTitle} readerName={readerName} save={save} toggle={toggle} submitBook={submitBook} submitReader={submitReader} setNotice={setNotice} load={load} />}<footer className="library-footer"><span><Settings2 size={14} /> Operações registradas com segurança e histórico completo</span><button type="button" onClick={onLogout}>Sair da conta</button></footer></div></main></div></div>;
+        {notice && <FeedbackModal notice={notice} onClose={() => setNotice(null)} />} {confirm && <ConfirmModal confirm={confirm} busy={busy} onCancel={() => setConfirm(null)} onConfirm={async () => { const action = confirm.action; setConfirm(null); await action(); }} />}{loading ? <div className="library-empty"><RefreshCw className="spin" size={22} /> Carregando dados da Biblioteca...</div> : !authorized ? <LibraryAccessDenied onBack={onBack} /> : <Content user={user} tab={tab} setTab={setTab} search={search} setSearch={setSearch} busy={busy} openNew={openNew} form={form} editing={editing} setEditing={setEditing} setForm={setForm} books={books} readers={readers} copies={copies} loans={loans} loanItems={loanItems} authors={authors} publishers={publishers} categories={categories} racks={racks} shelves={shelves} reservations={reservations} inventories={inventories} inventoryItems={inventoryItems} audit={audit} notifications={notifications} documents={documents} blocks={blocks} bookAuthors={bookAuthors} bookCategories={bookCategories} profile={profile} canManage={canManage} config={config} activeBooks={activeBooks} setConfirm={setConfirm} initialReaderId={initialReaderId} pendingPessoa={pendingPessoa} setPendingPessoa={setPendingPessoa} setInitialReaderId={setInitialReaderId} activeReaders={activeReaders} available={available} overdue={overdue} bookTitle={bookTitle} readerName={readerName} save={save} toggle={toggle} submitBook={submitBook} submitReader={submitReader} setNotice={setNotice} load={load} />}<footer className="library-footer"><span><Settings2 size={14} /> Operações registradas com segurança e histórico completo</span><button type="button" onClick={onLogout}>Sair da conta</button></footer></div></main></div></div>;
 }
 function LibraryAccessDenied(p: { onBack: () => void }) { return <section className="library-panel library-access-denied"><Shield size={28} /><span className="section-kicker">Acesso institucional</span><h2>Acesso restrito à Biblioteca Municipal</h2><p>Este módulo está disponível apenas para usuários autorizados da Secretaria de Cultura e Turismo.</p><button type="button" onClick={p.onBack}>Voltar às secretarias</button></section>; }
 
@@ -349,45 +375,235 @@ function ReadersPanel(p: any) {
   );
 }
 function Reader360(p: any) { const reader = p.reader; const loans = p.loans.filter((x: Row) => x.leitor_id === reader.id); const active = loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const overdue = loans.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const reservations = p.reservations.filter((x: Row) => x.leitor_id === reader.id); const blocks = p.blocks.filter((x: Row) => x.leitor_id === reader.id && x.ativo); const returns = p.loanItems.filter((item: Row) => loans.some((loan: Row) => loan.id === item.emprestimo_id) && item.data_devolucao).slice(-5).reverse(); const go = (tab: Tab, form?: Tab) => { p.close(); if (form) p.setInitialReaderId(reader.id); p.setTab(tab); if (form) { p.setEditing(null); p.setForm(form); } }; return <div className="library-reader360"><div className="library-reader360-head"><div className="library-reader-avatar"><UserRound size={24} /></div><div><span className="section-kicker">Atendimento 360°</span><h2>{reader.nome}</h2><p>{reader.codigo_carteirinha || reader.cpf || "Leitor sem documento informado"} · {reader.tipo_leitor || "Comunidade"}</p></div><span className={`library-pill ${reader.status === "ATIVO" ? "library-pill--green" : "library-pill--red"}`}>{statusLabel(reader.status)}</span></div><div className="library-reader360-actions"><button type="button" className="library-primary" onClick={() => go("emprestimos", "emprestimos")}><BookOpen size={15} /> Novo empréstimo</button><button type="button" onClick={() => go("devolucoes")}><Check size={15} /> Registrar devolução</button><button type="button" onClick={() => go("reservas")}><RefreshCw size={15} /> Ver reservas</button><button type="button" onClick={() => go("leitores")}><Edit3 size={15} /> Editar leitor</button></div><div className="library-reader360-metrics"><Metric icon={BookOpen} value={active.length} label="Em circulação" tone="purple" /><Metric icon={CircleAlert} value={overdue.length} label="Em atraso" tone="orange" /><Metric icon={RefreshCw} value={reservations.length} label="Reservas" tone="blue" /><Metric icon={Shield} value={blocks.length} label="Bloqueios ativos" tone="red" /></div><div className="library-reader360-grid"><section><div className="library-card-heading"><div><span className="section-kicker">Circulação</span><h3>Empréstimos do leitor</h3></div></div>{loans.length ? loans.slice(0, 6).map((loan: Row) => <div className="library-reader360-row" key={loan.id}><span className={`library-live-dot ${overdue.some((x: Row) => x.id === loan.id) ? "library-live-dot--red" : "library-live-dot--blue"}`} /><span><strong>{loan.codigo || `Empréstimo #${loan.id}`}</strong><small>{date(loan.data_retirada)} · prazo {date(loan.prazo_devolucao)}</small></span><span className="library-pill library-pill--blue">{statusLabel(overdue.some((x: Row) => x.id === loan.id) ? "ATRASADO" : loan.status)}</span></div>) : <p className="library-muted">Nenhum empréstimo registrado.</p>}</section><section><div className="library-card-heading"><div><span className="section-kicker">Histórico</span><h3>Últimas devoluções</h3></div></div>{returns.length ? returns.map((item: Row) => <div className="library-reader360-row" key={item.id}><span className="library-live-dot library-live-dot--green" /><span><strong>Exemplar #{item.exemplar_id}</strong><small>Devolvido em {date(item.data_devolucao)}</small></span><Check size={15} color="#3eae82" /></div>) : <p className="library-muted">Nenhuma devolução registrada.</p>}</section></div>{blocks.length > 0 && <div className="library-reader-alert"><CircleAlert size={18} /><span><strong>Leitor com bloqueio ativo.</strong><small>{blocks[0].motivo || "Regularize o bloqueio antes de uma nova circulação."}</small></span><button type="button" onClick={() => go("bloqueios")}>Ver bloqueio</button></div>}</div>; }
+const PESSOA_PAGE_SIZE = 12;
+function usePessoaBusca(enabled: boolean) {
+  const [term, setTermState] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [results, setResults] = useState<Row[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const setTerm = (value: string) => {
+    setTermState(value);
+    setOffset(0);
+    setResults([]);
+    setHasMore(false);
+    setSearchError(null);
+  };
+  const loadMore = () => setOffset((value) => value + PESSOA_PAGE_SIZE);
+  useEffect(() => {
+    if (!enabled) {
+      setResults([]);
+      setHasMore(false);
+      return;
+    }
+    const query = term.trim();
+    if (query.length < 3) {
+      setResults([]);
+      setHasMore(false);
+      setSearchError(null);
+      setSearching(false);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      void supabase
+        .rpc("bib_buscar_pessoas", { p_termo: query, p_limite: PESSOA_PAGE_SIZE, p_offset: offset })
+        .then(({ data, error }) => {
+          if (!active) return;
+          const rows = error ? [] : ((data || []) as Row[]);
+          setSearching(false);
+          setSearchError(error ? text(error) : null);
+          setHasMore(!error && rows.length === PESSOA_PAGE_SIZE);
+          setResults((current) => (offset > 0 ? [...current, ...rows] : rows));
+        });
+    }, 350);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [enabled, term, offset]);
+  return { term, setTerm, results, searching, searchError, hasMore, loadMore };
+}
+
+function collectNamedFields(root: HTMLElement | null) {
+  const data = new FormData();
+  root?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input[name],select[name],textarea[name]").forEach((field) => {
+    if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio") && !field.checked) return;
+    if (field instanceof HTMLInputElement && field.type === "file") return;
+    data.append(field.name, field.value);
+  });
+  return data;
+}
+
+function PessoaResultados(p: any) {
+  const { busca, onSelect, emptyText } = p;
+  if (busca.searchError) return <p className="library-flow-empty">{busca.searchError}</p>;
+  if (busca.term.trim().length < 3) return <p className="library-muted">Digite ao menos 3 letras do nome ou os 6 primeiros dígitos do CPF para buscar no cadastro compartilhado de Pessoas.</p>;
+  if (busca.searching) return <p className="library-muted">Buscando pessoas no cadastro compartilhado…</p>;
+  if (!busca.results.length) return <p className="library-flow-empty">{emptyText || "Nenhuma pessoa encontrada."}</p>;
+  return (
+    <>
+    <ul className="library-person-results">
+      {busca.results.map((row: Row) => (
+        <li key={row.pessoa_id}>
+          <button type="button" onClick={() => onSelect(row)}>
+            <strong>{row.nome_exibicao}</strong>
+            <span>
+              {row.cpf_mascarado || "CPF não informado"}
+              {row.data_nascimento ? ` · nascimento ${date(row.data_nascimento)}` : ""}
+              {row.leitor_id ? ` · inscrição ${row.codigo_carteirinha || `#${row.leitor_id}`} (${statusLabel(row.leitor_status)})` : " · sem inscrição na Biblioteca"}
+              {row.bloqueio_ativo ? " · bloqueio ativo" : ""}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+    {busca.hasMore && <button type="button" className="library-flow-link" onClick={busca.loadMore} disabled={busca.searching}>Carregar mais resultados</button>}
+    </>
+  );
+}
+
 function ReaderForm(p: any) {
   const x = p.editing || {};
+  const editing = Boolean(x.id);
+  const selected: Row | null = editing
+    ? { pessoa_id: x.pessoa_id, nome_exibicao: x.nome, cpf_mascarado: x.cpf, data_nascimento: x.data_nascimento }
+    : p.pendingPessoa;
+  const busca = usePessoaBusca(!editing && !selected);
+  const formRef = useRef<HTMLDivElement>(null);
+  const [showNew, setShowNew] = useState(false);
+  const [personBusy, setPersonBusy] = useState(false);
+  const [personError, setPersonError] = useState<string | null>(null);
+  const [personNotice, setPersonNotice] = useState<string | null>(null);
+  const createPerson = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setPersonBusy(true);
+    setPersonError(null);
+    const { data, error } = await supabase.rpc("bib_criar_pessoa", buildPessoaPayload(d));
+    setPersonBusy(false);
+    if (error) return setPersonError(text(error));
+    const person = (data || {}) as Row;
+    p.setPendingPessoa({
+      pessoa_id: person.pessoa_id,
+      nome_exibicao: person.nome,
+      cpf_mascarado: person.cpf_mascarado,
+      data_nascimento: String(d.get("data_nascimento") || "") || null,
+    });
+    setPersonNotice(person.existente ? "CPF já cadastrado: a pessoa existente foi selecionada para a inscrição." : "Pessoa cadastrada e selecionada para a inscrição.");
+    setShowNew(false);
+  };
   return (
-    <form className="library-form library-reader-form" onSubmit={p.submitReader}>
+    <div className="library-form library-reader-form" ref={formRef}>
       <div className="library-form-head">
         <div>
           <span className="section-kicker">Atendimento</span>
-          <h3 id="reader-form-title">{p.editing ? "Editar leitor" : "Novo leitor"}</h3>
+          <h3 id="reader-form-title">{editing ? "Editar inscrição do leitor" : "Nova inscrição de leitor"}</h3>
         </div>
         <button type="button" aria-label="Fechar formulário" title="Fechar formulário" onClick={() => p.setForm(null)}>
           <X size={16} />
         </button>
       </div>
+      {selected ? (
+        <div className="library-person-card">
+          <div>
+            <span className="section-kicker">{editing ? "Pessoa vinculada" : "Pessoa selecionada"}</span>
+            <strong>{selected.nome_exibicao}</strong>
+            <small>
+              {selected.cpf_mascarado || "CPF não informado"}
+              {selected.data_nascimento ? ` · nascimento ${date(selected.data_nascimento)}` : ""}
+              {editing ? " · a identidade é editada no cadastro compartilhado de Pessoas" : ""}
+            </small>
+          </div>
+          {!editing && (
+            <button type="button" onClick={() => { p.setPendingPessoa(null); setPersonNotice(null); setShowNew(false); }}>
+              Trocar pessoa
+            </button>
+          )}
+        </div>
+      ) : (
+        <fieldset className="library-person-picker">
+          <legend>Pessoa do cadastro compartilhado *</legend>
+          {personNotice && <p className="library-muted">{personNotice}</p>}
+          <label>
+            Buscar por nome ou CPF
+            <input value={busca.term} onChange={(e) => busca.setTerm(e.target.value)} placeholder="Nome ou 6 primeiros dígitos do CPF" autoComplete="off" />
+          </label>
+          <PessoaResultados busca={busca} onSelect={(row: Row) => { p.setPendingPessoa(row); setPersonError(null); }} />
+          {personError && <p className="library-flow-empty">{personError}</p>}
+          {!showNew ? (
+            <button type="button" className="library-flow-link" onClick={() => setShowNew(true)}>
+              Pessoa não encontrada? Cadastrar nova pessoa
+            </button>
+          ) : (
+            <form className="library-person-new" onSubmit={createPerson}>
+              <div className="library-person-new-head">
+                <strong>Nova pessoa</strong>
+                <button type="button" onClick={() => setShowNew(false)}>Cancelar</button>
+              </div>
+              <div className="library-form-grid">
+                <label>Nome completo *<input required name="nome_completo" autoComplete="name" /></label>
+                <label>Nome social<input name="nome_social" /></label>
+                <label>Data de nascimento *<input required name="data_nascimento" type="date" max={new Date().toISOString().slice(0, 10)} /></label>
+                <label>
+                  Sexo *
+                  <select required name="sexo" defaultValue="">
+                    <option value="" disabled>Selecione</option>
+                    <option value="F">Feminino</option>
+                    <option value="M">Masculino</option>
+                    <option value="O">Outro</option>
+                  </select>
+                </label>
+                <label>Nome da mãe<input name="nome_mae" /></label>
+                <label>CPF<input name="cpf" inputMode="numeric" placeholder="000.000.000-00" /></label>
+              </div>
+              <p className="library-muted">O CPF é validado e armazenado de forma protegida; as listagens mostram apenas a versão mascarada.</p>
+              <div className="library-form-actions">
+                <button className="library-primary" type="submit" disabled={personBusy}>
+                  <Check size={15} /> Cadastrar pessoa
+                </button>
+              </div>
+            </form>
+          )}
+        </fieldset>
+      )}
+      <input type="hidden" name="pessoa_id" value={selected?.pessoa_id || ""} />
       <div className="library-form-grid">
-        <label>Nome completo *<input required name="nome" autoComplete="name" defaultValue={x.nome || ""} /></label>
-        <label>CPF<input name="cpf" defaultValue={x.cpf || ""} /></label>
         <label>Carteirinha<input name="carteirinha" defaultValue={x.codigo_carteirinha || ""} /></label>
         <label>E-mail<input name="email" type="email" autoComplete="email" defaultValue={x.email || ""} /></label>
         <label>Telefone<input name="telefone" type="tel" autoComplete="tel" defaultValue={x.telefone || ""} /></label>
-        <label>Tipo de leitor<select name="tipo" defaultValue={x.tipo_leitor || "COMUNIDADE"}>
-          <option value="COMUNIDADE">Comunidade</option>
-          <option value="ESTUDANTE">Estudante</option>
-          <option value="SERVIDOR">Servidor</option>
-          <option value="PROFESSOR">Professor</option>
-        </select></label>
-        <label>Situação<select name="status" defaultValue={x.status || "ATIVO"}>
-          <option value="ATIVO">Ativo</option>
-          <option value="SUSPENSO">Suspenso</option>
-          <option value="INATIVO">Inativo</option>
-        </select></label>
+        <label>
+          Tipo de leitor
+          <select name="tipo" defaultValue={x.tipo_leitor || "COMUNIDADE"}>
+            <option value="COMUNIDADE">Comunidade</option>
+            <option value="ESTUDANTE">Estudante</option>
+            <option value="SERVIDOR">Servidor</option>
+            <option value="PROFESSOR">Professor</option>
+          </select>
+        </label>
+        <label>
+          Situação
+          <select name="status" defaultValue={x.status || "ATIVO"}>
+            <option value="ATIVO">Ativo</option>
+            <option value="SUSPENSO">Suspenso</option>
+            <option value="INATIVO">Inativo</option>
+          </select>
+        </label>
+        <label className="library-form-wide">Observações<textarea name="observacoes" defaultValue={x.observacoes || ""} /></label>
       </div>
       {x.id && <AttachmentPanel {...p} entity="LEITOR" entityId={x.id} />}
       <div className="library-form-actions">
         <button type="button" onClick={() => p.setForm(null)}>Cancelar</button>
-        <button className="library-primary" disabled={p.busy} type="submit"><Check size={15} /> Salvar leitor</button>
+        <button className="library-primary" type="button" disabled={p.busy || !canSubmitReader(editing ? x.id : null, selected?.pessoa_id)} onClick={() => void p.submitReader(collectNamedFields(formRef.current))}>
+          <Check size={15} /> {editing ? "Salvar inscrição" : "Criar inscrição"}
+        </button>
       </div>
-    </form>
+    </div>
   );
 }
+
 function EntityPanel(p: any) {
   const map: any = {
     autores: ["Autores", "bib_autores", p.authors, "nome", "nacionalidade"],
@@ -684,8 +900,12 @@ function LoansPanel(p: any) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
   const currentPage = Math.min(page, pageCount);
   const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
-  const registerReturn = async (loan: Row) => { const items = await supabase.from("bib_emprestimo_itens").select("id").eq("emprestimo_id", loan.id).is("data_devolucao", null); if (items.error) return p.setNotice({ kind: "error", text: text(items.error) }); for (const item of items.data || []) { const r = await supabase.from("bib_emprestimo_itens").update({ data_devolucao: new Date().toISOString(), estado_devolucao: "BOM" }).eq("id", item.id); if (r.error) return p.setNotice({ kind: "error", text: text(r.error) }); } p.setNotice({ kind: "ok", text: "Devolução registrada; a situação dos itens foi atualizada." }); await p.load(); };
-  const registerLoan = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); const leitorId = Number(d.get("leitor_id")); const selected = Array.from(d.getAll("exemplar_id")).map(Number).filter(Boolean); const days = Number(d.get("dias") || p.config?.prazo_padrao_dias || 14); const usuarioId = Number(p.profile?.id); if (!leitorId || !selected.length) return p.setNotice({ kind: "error", text: "Selecione o leitor e ao menos um exemplar disponível." }); if (!Number.isInteger(usuarioId) || usuarioId <= 0) return p.setNotice({ kind: "error", text: "Não foi possível identificar o usuário municipal responsável pela operação." }); if (!Number.isInteger(days) || days < 1 || days > Number(p.config?.prazo_maximo_dias || 30)) return p.setNotice({ kind: "error", text: `O prazo deve estar entre 1 e ${p.config?.prazo_maximo_dias || 30} dias.` }); const prazo = new Date(); prazo.setDate(prazo.getDate() + days); const created = await supabase.from("bib_emprestimos").insert({ leitor_id: leitorId, usuario_id: usuarioId, data_retirada: new Date().toISOString(), prazo_devolucao: prazo.toISOString().slice(0, 10), status: "ABERTO", renovacoes: 0 }).select("id,codigo").single(); if (created.error) return p.setNotice({ kind: "error", text: text(created.error) }); const items = await supabase.from("bib_emprestimo_itens").insert(selected.map((exemplar_id) => ({ emprestimo_id: created.data.id, exemplar_id }))); if (items.error) { await supabase.from("bib_emprestimos").delete().eq("id", created.data.id); return p.setNotice({ kind: "error", text: `Não foi possível registrar os exemplares; a operação foi desfeita. ${text(items.error)}` }); } p.setNotice({ kind: "ok", text: `Empréstimo ${created.data.codigo || created.data.id} registrado.` }); p.setForm(null); await p.load(); };
+  const registerReturn = async (loan: Row) => {
+    const { data, error } = await supabase.rpc("bib_registrar_devolucao", { p_emprestimo_id: loan.id, p_itens: null });
+    if (error) return p.setNotice({ kind: "error", text: text(error) });
+    p.setNotice({ kind: "ok", text: `${data?.itens ?? 0} item(ns) devolvido(s) com sucesso.` });
+    await p.load();
+  };
   return (
     <section className="library-panel library-circulation-panel">
       <Header
@@ -749,7 +969,216 @@ function LoansPanel(p: any) {
     </section>
   );
   }
-function CirculationFlow(p: any) { const isLoan = p.mode === "emprestimos"; const initialLoan = !isLoan && p.initialReaderId ? p.loans.find((x: Row) => x.leitor_id === p.initialReaderId && ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)) : null; const [step, setStep] = useState(1); const [readerId, setReaderId] = useState<number | null>(p.initialReaderId || null); const [copyIds, setCopyIds] = useState<number[]>([]); const [loanId, setLoanId] = useState<number | null>(initialLoan?.id || null); const [itemIds, setItemIds] = useState<number[]>([]); const [days, setDays] = useState(Number(p.config?.prazo_padrao_dias || 14)); const reader = p.readers.find((x: Row) => x.id === readerId); const readerLoans = p.loans.filter((x: Row) => x.leitor_id === readerId); const activeLoans = readerLoans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const blocked = p.blocks.some((x: Row) => x.leitor_id === readerId && x.ativo && (!x.fim || new Date(x.fim) >= new Date())); const overdue = readerLoans.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id)); const selectedLoan = p.loans.find((x: Row) => x.id === loanId); const pendingItems = p.loanItems.filter((x: Row) => x.emprestimo_id === loanId && !x.data_devolucao); const openLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)); const eligibleCopies = p.available.filter((x: Row) => !p.reservations.some((r: Row) => r.exemplar_id === x.id && ["ATIVA", "PENDENTE"].includes(r.status))); const next = () => { if (isLoan && step === 1 && (!readerId || blocked || overdue.length || activeLoans.length >= Number(p.config?.limite_livros_por_leitor || 3))) return; if (isLoan && step === 2 && !copyIds.length) return; if (!isLoan && step === 1 && !loanId) return; setStep((value) => value + 1); }; const finishLoan = async () => { const prazo = new Date(); prazo.setDate(prazo.getDate() + days); const created = await supabase.from("bib_emprestimos").insert({ leitor_id: readerId, usuario_id: Number(p.profile?.id), data_retirada: new Date().toISOString(), prazo_devolucao: prazo.toISOString().slice(0, 10), status: "ABERTO", renovacoes: 0 }).select("id,codigo").single(); if (created.error) return p.setNotice({ kind: "error", text: text(created.error) }); const items = await supabase.from("bib_emprestimo_itens").insert(copyIds.map((exemplar_id) => ({ emprestimo_id: created.data.id, exemplar_id }))); if (items.error) { await supabase.from("bib_emprestimos").delete().eq("id", created.data.id); return p.setNotice({ kind: "error", text: `Operação desfeita: ${text(items.error)}` }); } p.close(); p.setNotice({ kind: "ok", text: `Empréstimo ${created.data.codigo || created.data.id} registrado com sucesso.` }); await p.load(); }; const finishReturn = async () => { const ids = itemIds.length ? itemIds : pendingItems.map((x: Row) => x.id); for (const id of ids) { const result = await supabase.from("bib_emprestimo_itens").update({ data_devolucao: new Date().toISOString(), estado_devolucao: "BOM" }).eq("id", id); if (result.error) return p.setNotice({ kind: "error", text: text(result.error) }); } p.close(); p.setNotice({ kind: "ok", text: `${ids.length} item(ns) devolvido(s) com sucesso.` }); await p.load(); }; const canAdvance = isLoan ? (step === 1 ? Boolean(readerId && !blocked && !overdue.length && activeLoans.length < Number(p.config?.limite_livros_por_leitor || 3)) : step === 2 ? copyIds.length > 0 : days >= 1 && days <= Number(p.config?.prazo_maximo_dias || 30)) : (step === 1 ? Boolean(loanId) : step === 2 ? itemIds.length > 0 : true); return <div className="library-flow"><div className="library-form-head"><div><span className="section-kicker">Atendimento · {isLoan ? "Novo empréstimo" : "Registrar devolução"}</span><h3 id={isLoan ? "loan-flow-title" : "return-flow-title"}>{isLoan ? "Fluxo guiado de empréstimo" : "Fluxo guiado de devolução"}</h3></div><button type="button" aria-label={isLoan ? "Fechar fluxo de empréstimo" : "Fechar fluxo de devolução"} title={isLoan ? "Fechar fluxo de empréstimo" : "Fechar fluxo de devolução"} onClick={p.close}><X size={16} /></button></div><div className="library-flow-steps"><span className={step >= 1 ? "is-active" : ""}>1. {isLoan ? "Leitor" : "Empréstimo"}</span><span className={step >= 2 ? "is-active" : ""}>2. {isLoan ? "Exemplares" : "Itens"}</span><span className={step >= 3 ? "is-active" : ""}>3. Confirmar</span></div>{step === 1 && isLoan && <div className="library-flow-content"><label className="library-flow-label">Selecione o leitor<select value={readerId || ""} disabled={Boolean(p.initialReaderId)} onChange={(e) => setReaderId(Number(e.target.value) || null)}><option value="">Escolha um leitor ativo</option>{p.activeReaders.map((x: Row) => <option key={x.id} value={x.id}>{x.nome} · {x.codigo_carteirinha || x.cpf || `#${x.id}`}</option>)}</select></label>{p.activeReaders.length === 0 && <p className="library-flow-empty">Nenhum leitor ativo disponível para iniciar um empréstimo.</p>}{reader && <div className="library-flow-reader-summary"><strong>{reader.nome}</strong><span>{activeLoans.length} empréstimo(s) ativo(s) · {overdue.length} atraso(s) · limite {p.config?.limite_livros_por_leitor || 3}</span></div>}{reader && (blocked || overdue.length || activeLoans.length >= Number(p.config?.limite_livros_por_leitor || 3)) && <div className="library-flow-warning"><CircleAlert size={17} /><span><strong>Operação não pode avançar</strong><small>{blocked ? "O leitor possui bloqueio ativo." : overdue.length ? "Regularize os empréstimos em atraso." : "O limite de empréstimos foi atingido."}</small></span></div>}</div>}{step === 1 && !isLoan && <div className="library-flow-content"><label className="library-flow-label">Selecione o empréstimo<select value={loanId || ""} onChange={(e) => { setLoanId(Number(e.target.value) || null); setItemIds([]); }}><option value="">Escolha um empréstimo em aberto</option>{openLoans.map((x: Row) => <option key={x.id} value={x.id}>{x.codigo || `#${x.id}`} · {p.readerName(x.leitor_id)} · {statusLabel(x.status)}</option>)}</select></label>{openLoans.length === 0 && <p className="library-flow-empty">Nenhum empréstimo em aberto está disponível para devolução.</p>}{selectedLoan && <div className="library-flow-reader-summary"><strong>{p.readerName(selectedLoan.leitor_id)}</strong><span>Prazo: {date(selectedLoan.prazo_devolucao)} · {pendingItems.length} item(ns) pendente(s)</span></div>}</div>}{step === 2 && isLoan && <div className="library-flow-content"><label className="library-flow-label">Escolha os exemplares disponíveis<select multiple value={copyIds.map(String)} onChange={(e) => setCopyIds(Array.from(e.target.selectedOptions).map((option) => Number(option.value)))} size={Math.min(8, Math.max(4, eligibleCopies.length))}>{eligibleCopies.map((x: Row) => <option key={x.id} value={x.id}>{x.codigo} · {p.bookTitle(x.livro_id)}</option>)}</select></label>{eligibleCopies.length === 0 && <p className="library-flow-empty">Nenhum exemplar elegível está disponível para empréstimo.</p>}<p className="library-muted">Somente exemplares disponíveis e não reservados aparecem nesta lista.</p></div>}{step === 2 && !isLoan && <div className="library-flow-content"><p className="library-flow-label">Selecione os itens que serão devolvidos</p>{pendingItems.map((item: Row) => <label className="library-flow-check" key={item.id}><input type="checkbox" checked={itemIds.includes(item.id)} onChange={(e) => setItemIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /> Exemplar #{item.exemplar_id}</label>)}{pendingItems.length === 0 && <p className="library-flow-empty">O empréstimo selecionado não tem itens pendentes para devolver.</p>}{pendingItems.length > 0 && <button type="button" className="library-flow-link" onClick={() => setItemIds(pendingItems.map((x: Row) => x.id))}>Selecionar todos</button>}</div>}{step === 3 && <div className="library-flow-content"><div className="library-flow-review"><span><strong>{isLoan ? "Leitor" : "Empréstimo"}</strong>{isLoan ? reader?.nome : `${p.readerName(selectedLoan?.leitor_id)} · ${selectedLoan?.codigo || `#${selectedLoan?.id}`}`}</span><span><strong>{isLoan ? "Itens" : "Devolução"}</strong>{isLoan ? `${copyIds.length} exemplar(es)` : `${itemIds.length} item(ns) · estado: bom`}</span>{isLoan && <label><strong>Prazo</strong><input type="number" min="1" max={p.config?.prazo_maximo_dias || 30} value={days} onChange={(e) => setDays(Number(e.target.value))} /> dias</label>}</div><p className="library-muted">Revise os dados antes de confirmar. A operação será registrada com histórico e atualizará a situação da circulação.</p></div>}<div className="library-form-actions">{step > 1 && <button type="button" onClick={() => setStep((value) => value - 1)}>Voltar</button>}<button type="button" onClick={step === 3 ? (isLoan ? finishLoan : finishReturn) : next} className="library-primary" disabled={!canAdvance}>{step === 3 ? <><Check size={15} /> Confirmar operação</> : <>Continuar <ChevronRight size={15} /></>}</button></div></div>; }
+function CirculationFlow(p: any) {
+  const isLoan = p.mode === "emprestimos";
+  const initialLoan = !isLoan && p.initialReaderId ? p.loans.find((x: Row) => x.leitor_id === p.initialReaderId && ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status)) : null;
+  const [step, setStep] = useState(1);
+  const [readerId, setReaderId] = useState<number | null>(p.initialReaderId || null);
+  const [copyIds, setCopyIds] = useState<number[]>([]);
+  const [loanId, setLoanId] = useState<number | null>(initialLoan?.id || null);
+  const [itemIds, setItemIds] = useState<number[]>([]);
+  const [days, setDays] = useState(Number(p.config?.prazo_padrao_dias || 14));
+  const [saving, setSaving] = useState(false);
+  const [enabling, setEnabling] = useState<string | null>(null);
+  const busca = usePessoaBusca(isLoan && !readerId);
+  const reader = p.readers.find((x: Row) => x.id === readerId);
+  const readerLoans = p.loans.filter((x: Row) => x.leitor_id === readerId);
+  const activeLoans = readerLoans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status));
+  const blocked = p.blocks.some((x: Row) => x.leitor_id === readerId && x.ativo && (!x.fim || new Date(x.fim) >= new Date()));
+  const overdue = readerLoans.filter((x: Row) => p.overdue.some((o: Row) => o.id === x.id));
+  const selectedLoan = p.loans.find((x: Row) => x.id === loanId);
+  const pendingItems = p.loanItems.filter((x: Row) => x.emprestimo_id === loanId && !x.data_devolucao);
+  const openLoans = p.loans.filter((x: Row) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status));
+  const eligibleCopies = p.available.filter((x: Row) => !p.reservations.some((r: Row) => r.exemplar_id === x.id && ["ATIVA", "PENDENTE"].includes(r.status)));
+  const limit = Number(p.config?.limite_livros_por_leitor || 3);
+  const canAdvance = isLoan
+    ? step === 1
+      ? Boolean(reader && !blocked && !overdue.length && activeLoans.length < limit)
+      : step === 2
+        ? copyIds.length > 0
+        : days >= 1 && days <= Number(p.config?.prazo_maximo_dias || 30)
+    : step === 1
+      ? Boolean(loanId)
+      : step === 2
+        ? itemIds.length > 0
+        : true;
+  const next = () => {
+    if (!canAdvance) return;
+    setStep((value) => value + 1);
+  };
+  const selectPessoa = async (row: Row) => {
+    if (row.leitor_id && String(row.leitor_status || "").toUpperCase() === "ATIVO") {
+      setReaderId(Number(row.leitor_id));
+      return;
+    }
+    if (row.leitor_id) {
+      p.setNotice({ kind: "error", text: "A inscrição dessa pessoa não está ativa. Regularize o cadastro do leitor antes do empréstimo." });
+      return;
+    }
+    setEnabling(row.pessoa_id);
+    const { data, error } = await supabase.rpc("bib_criar_leitor", { p_pessoa_id: row.pessoa_id });
+    setEnabling(null);
+    if (error) return p.setNotice({ kind: "error", text: text(error) });
+    p.setNotice({ kind: "ok", text: `${row.nome_exibicao} foi habilitado como leitor (${data?.codigo_carteirinha || `#${data?.id}`}).` });
+    await p.load();
+    setReaderId(Number(data?.id));
+  };
+  const finishLoan = async () => {
+    if (!readerId || !copyIds.length) return;
+    setSaving(true);
+    const { data, error } = await supabase.rpc("bib_registrar_emprestimo", { p_leitor_id: readerId, p_exemplares: copyIds, p_dias: days });
+    setSaving(false);
+    if (error) return p.setNotice({ kind: "error", text: text(error) });
+    p.close();
+    p.setNotice({ kind: "ok", text: `Empréstimo ${data?.codigo || `#${data?.id}`} registrado com sucesso.` });
+    await p.load();
+  };
+  const finishReturn = async () => {
+    if (!loanId) return;
+    const ids = itemIds.length ? itemIds : pendingItems.map((x: Row) => x.id);
+    setSaving(true);
+    const { data, error } = await supabase.rpc("bib_registrar_devolucao", { p_emprestimo_id: loanId, p_itens: ids });
+    setSaving(false);
+    if (error) return p.setNotice({ kind: "error", text: text(error) });
+    p.close();
+    p.setNotice({ kind: "ok", text: `${data?.itens ?? ids.length} item(ns) devolvido(s) com sucesso.` });
+    await p.load();
+  };
+  return (
+    <div className="library-flow">
+      <div className="library-form-head">
+        <div>
+          <span className="section-kicker">Atendimento · {isLoan ? "Novo empréstimo" : "Registrar devolução"}</span>
+          <h3 id={isLoan ? "loan-flow-title" : "return-flow-title"}>{isLoan ? "Fluxo guiado de empréstimo" : "Fluxo guiado de devolução"}</h3>
+        </div>
+        <button type="button" aria-label={isLoan ? "Fechar fluxo de empréstimo" : "Fechar fluxo de devolução"} title={isLoan ? "Fechar fluxo de empréstimo" : "Fechar fluxo de devolução"} onClick={p.close}>
+          <X size={16} />
+        </button>
+      </div>
+      <div className="library-flow-steps">
+        <span className={step >= 1 ? "is-active" : ""}>1. {isLoan ? "Leitor" : "Empréstimo"}</span>
+        <span className={step >= 2 ? "is-active" : ""}>2. {isLoan ? "Exemplares" : "Itens"}</span>
+        <span className={step >= 3 ? "is-active" : ""}>3. Confirmar</span>
+      </div>
+      {step === 1 && isLoan && (
+        <div className="library-flow-content">
+          {reader ? (
+            <div className="library-person-card">
+              <div>
+                <span className="section-kicker">Leitor selecionado</span>
+                <strong>{reader.nome}</strong>
+                <small>{reader.cpf || "CPF não informado"} · {reader.codigo_carteirinha || `#${reader.id}`} · {reader.tipo_leitor || "Comunidade"}</small>
+              </div>
+              <button type="button" disabled={Boolean(p.initialReaderId)} onClick={() => setReaderId(null)}>Trocar leitor</button>
+            </div>
+          ) : (
+            <fieldset className="library-person-picker">
+              <legend>Buscar pessoa no cadastro compartilhado</legend>
+              <label>
+                Nome ou CPF
+                <input value={busca.term} onChange={(e) => busca.setTerm(e.target.value)} placeholder="Nome ou 6 primeiros dígitos do CPF" autoComplete="off" />
+              </label>
+              <PessoaResultados
+                busca={busca}
+                onSelect={(row: Row) => void selectPessoa(row)}
+                emptyText="Nenhuma pessoa encontrada. Cadastre a pessoa na aba Leitores para habilitá-la."
+              />
+              {busca.term.trim().length >= 3 && !busca.searching && !busca.searchError && busca.results.length === 0 && (
+                <p className="library-muted">A pessoa ainda não está no cadastro compartilhado? Cadastre-a em Leitores → Novo leitor.</p>
+              )}
+              {enabling && <p className="library-muted">Habilitando a pessoa como leitor…</p>}
+            </fieldset>
+          )}
+          {reader && (
+            <div className="library-flow-reader-summary">
+              <strong>{reader.nome}</strong>
+              <span>{activeLoans.length} empréstimo(s) ativo(s) · {overdue.length} atraso(s) · limite {limit}</span>
+            </div>
+          )}
+          {reader && (blocked || overdue.length || activeLoans.length >= limit) && (
+            <div className="library-flow-warning">
+              <CircleAlert size={17} />
+              <span>
+                <strong>Operação não pode avançar</strong>
+                <small>{blocked ? "O leitor possui bloqueio ativo." : overdue.length ? "Regularize os empréstimos em atraso." : "O limite de empréstimos foi atingido."}</small>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      {step === 1 && !isLoan && (
+        <div className="library-flow-content">
+          <label className="library-flow-label">
+            Selecione o empréstimo
+            <select value={loanId || ""} onChange={(e) => { setLoanId(Number(e.target.value) || null); setItemIds([]); }}>
+              <option value="">Escolha um empréstimo em aberto</option>
+              {openLoans.map((x: Row) => <option key={x.id} value={x.id}>{x.codigo || `#${x.id}`} · {p.readerName(x.leitor_id)} · {statusLabel(x.status)}</option>)}
+            </select>
+          </label>
+          {openLoans.length === 0 && <p className="library-flow-empty">Nenhum empréstimo em aberto está disponível para devolução.</p>}
+          {selectedLoan && (
+            <div className="library-flow-reader-summary">
+              <strong>{p.readerName(selectedLoan.leitor_id)}</strong>
+              <span>Prazo: {date(selectedLoan.prazo_devolucao)} · {pendingItems.length} item(ns) pendente(s)</span>
+            </div>
+          )}
+        </div>
+      )}
+      {step === 2 && isLoan && (
+        <div className="library-flow-content">
+          <label className="library-flow-label">
+            Escolha os exemplares disponíveis
+            <select multiple value={copyIds.map(String)} onChange={(e) => setCopyIds(Array.from(e.target.selectedOptions).map((option) => Number(option.value)))} size={Math.min(8, Math.max(4, eligibleCopies.length))}>
+              {eligibleCopies.map((x: Row) => <option key={x.id} value={x.id}>{x.codigo} · {p.bookTitle(x.livro_id)}</option>)}
+            </select>
+          </label>
+          {eligibleCopies.length === 0 && <p className="library-flow-empty">Nenhum exemplar elegível está disponível para empréstimo.</p>}
+          <p className="library-muted">Somente exemplares disponíveis e não reservados aparecem nesta lista.</p>
+        </div>
+      )}
+      {step === 2 && !isLoan && (
+        <div className="library-flow-content">
+          <p className="library-flow-label">Selecione os itens que serão devolvidos</p>
+          {pendingItems.map((item: Row) => (
+            <label className="library-flow-check" key={item.id}>
+              <input type="checkbox" checked={itemIds.includes(item.id)} onChange={(e) => setItemIds((current) => e.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /> Exemplar #{item.exemplar_id}
+            </label>
+          ))}
+          {pendingItems.length === 0 && <p className="library-flow-empty">O empréstimo selecionado não tem itens pendentes para devolver.</p>}
+          {pendingItems.length > 0 && <button type="button" className="library-flow-link" onClick={() => setItemIds(pendingItems.map((x: Row) => x.id))}>Selecionar todos</button>}
+        </div>
+      )}
+      {step === 3 && (
+        <div className="library-flow-content">
+          <div className="library-flow-review">
+            <span>
+              <strong>{isLoan ? "Leitor" : "Empréstimo"}</strong>
+              {isLoan ? reader?.nome : `${p.readerName(selectedLoan?.leitor_id)} · ${selectedLoan?.codigo || `#${selectedLoan?.id}`}`}
+            </span>
+            <span>
+              <strong>{isLoan ? "Itens" : "Devolução"}</strong>
+              {isLoan ? `${copyIds.length} exemplar(es)` : `${itemIds.length} item(ns) · estado: bom`}
+            </span>
+            {isLoan && (
+              <label>
+                <strong>Prazo</strong>
+                <input type="number" min="1" max={p.config?.prazo_maximo_dias || 30} value={days} onChange={(e) => setDays(Number(e.target.value))} /> dias
+              </label>
+            )}
+          </div>
+          <p className="library-muted">Revise os dados antes de confirmar. A operação será registrada com histórico e atualizará a situação da circulação.</p>
+        </div>
+      )}
+      <div className="library-form-actions">
+        {step > 1 && <button type="button" onClick={() => setStep((value) => value - 1)}>Voltar</button>}
+        <button type="button" onClick={step === 3 ? (isLoan ? finishLoan : finishReturn) : next} className="library-primary" disabled={!canAdvance || saving}>
+          {step === 3 ? <><Check size={15} /> Confirmar operação</> : <>Continuar <ChevronRight size={15} /></>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AttachmentPanel(p: any) { const rows = p.documents.filter((x: Row) => x.entidade === p.entity && String(x.entidade_id) === String(p.entityId)); const upload = async (e: any) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (!file) return; if (!p.canManage) return p.setNotice({ kind: "error", text: "Seu perfil não pode anexar documentos." }); if (file.size > 26214400) return p.setNotice({ kind: "error", text: "O limite de anexos é 25 MB." }); const allowed = ["application/pdf", "image/png", "image/jpeg", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text"]; if (!allowed.includes(file.type)) return p.setNotice({ kind: "error", text: "Tipo de arquivo não permitido." }); const safe = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"); const path = `${p.entity.toLowerCase()}/${p.entityId}/${crypto.randomUUID()}-${safe}`; const up = await supabase.storage.from("biblioteca-documentos").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return p.setNotice({ kind: "error", text: text(up.error) }); const reg = await supabase.rpc("bib_registrar_documento", { p_entidade: p.entity, p_entidade_id: String(p.entityId), p_nome_arquivo: file.name, p_storage_path: path, p_mime_type: file.type, p_tamanho_bytes: file.size }); if (reg.error) { await supabase.storage.from("biblioteca-documentos").remove([path]); return p.setNotice({ kind: "error", text: text(reg.error) }); } p.setNotice({ kind: "ok", text: "Documento anexado e auditado." }); await p.load(); }; return <div className="library-attachments"><div className="library-card-heading"><div><span className="section-kicker">Documentos e anexos</span><h4>Anexos desta entidade</h4></div><label className="library-primary library-upload"><Plus size={14} /> Anexar<input type="file" hidden onChange={upload} /></label></div>{rows.length ? rows.map((x: Row) => <div className="library-attachment" key={x.id}><FileText size={15} /><span><strong>{x.nome_arquivo}</strong><small>{Math.round((x.tamanho_bytes || 0) / 1024)} KB · {date(x.created_at)}</small></span><button type="button" onClick={async () => { const r = await supabase.storage.from("biblioteca-documentos").createSignedUrl(x.storage_path, 300); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else window.open(r.data.signedUrl, "_blank", "noopener,noreferrer"); }}>Abrir</button></div>) : <p className="library-muted">Nenhum documento anexado.</p>}</div>; }
 function BlocksPanel(p: any) {
   const [page, setPage] = useState(1);
