@@ -1776,3 +1776,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .education-shell .health-module-grid { grid-template-columns: 1fr; }
   .education-shell .health-module-card { min-height: 145px; }
 }
+
+/* Esporte e Lazer: catálogo próprio com condicionantes e acento verde. */
+.sports-leisure-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sports-leisure-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
+.sports-leisure-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
+.sports-leisure-shell .health-module-card small { max-width: 225px; font-size: 9px; }
+.sports-leisure-shell .health-module-action { font-size: 9px; }
+.sports-leisure-shell .health-module-icon { color: #4b8a55; }
+.sports-leisure-shell .health-module-card:focus-visible { outline: 3px solid #93bd83; outline-offset: 2px; }
+.sports-leisure-context-note { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 18px; padding: 11px 13px; border: 1px solid #d6e7d1; border-radius: 10px; color: #456245; background: #f5faf3; font-size: 10px; line-height: 1.5; }
+.sports-leisure-context-note svg { flex: 0 0 auto; margin-top: 1px; color: #4b8a55; }
+.sports-leisure-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #d6e7d1; border-radius: 999px; color: #4b8a55; background: #f1f8ed; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 520px) {
+  .sports-leisure-shell .health-module-grid { grid-template-columns: 1fr; }
+  .sports-leisure-shell .health-module-card { min-height: 145px; }
+}
