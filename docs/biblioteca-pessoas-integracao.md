@@ -71,13 +71,13 @@ As nove versões listadas acima estão registradas como aplicadas no único proj
 
 ## Testes
 
-- `pnpm check` (TypeScript), `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` passaram após as últimas mudanças locais. O build mantém aviso de chunk JavaScript de cerca de 2 MB, acima de 500 kB.
+- `pnpm check` (TypeScript), `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` foram executados novamente após a correção do atalho Atendimento 360° → Novo empréstimo e passaram antes do commit `87ef0fe`. O build mantém aviso de chunk JavaScript de cerca de 2 MB, acima de 500 kB.
 - Testes HTTP anteriores com a chave publicável e JWT real de um usuário ADMIN registraram criar pessoa (CPF `***.***.***-35`), buscar por CPF e nome, criar inscrição (`LEI-00001`), rejeitar duplicidade (`23505`), registrar empréstimo (`EMP-000001`) e devolver 1 item. Esses testes são evidência de rodada anterior e não validam a nova migration autenticada.
 - Testes negativos anteriores no banco registraram `42501` para `anon` nas RPCs e ausência de grants em tabelas de Pessoas/inscrições/identificadores; SOLICITANTE e SECRETARIO de outro município não listaram leitores. As views `vw_bib_*` não expõem CPF integral, nome completo ou data de nascimento; `bib_leitores` não tem colunas pessoais.
 - Após a migration `20261201014338`, o catálogo remoto confirmou RLS ligada, policy ampla de escrita ausente e policy de SELECT autenticado com guardas de município/perfil. Em `bib_leitores`, `authenticated` não tem `INSERT/UPDATE/DELETE/TRUNCATE` e `anon` não tem `SELECT` nem DML. Em `bib_emprestimos` e `bib_emprestimo_itens`, as roles da API não têm DML/TRUNCATE; `anon` mantém o privilégio SQL `SELECT`, mas as policies `*_deny_anon` usam `USING false` e RLS está ativa. As quatro RPCs públicas verificadas (`bib_criar_pessoa`, `bib_criar_leitor`, `bib_listar_leitores` e `bib_alterar_status_leitor`) são executáveis por `authenticated`/`service_role`, não por `anon`. As duas implementações movidas para `app_private` não são executáveis por `anon`, `authenticated` ou `service_role`. Os corpos dos wrappers e das RPCs de listagem/status incluem `has_municipio_access`.
 - O retorno remoto de `bib_listar_leitores` foi confirmado com nove colunas: ID, nome de exibição, CPF mascarado, carteirinha, tipo, status, telefone, email e total. `pg_depend` não encontrou dependentes do contrato substituído. `public.bib_leitores` permanece com zero linhas; não foi criada fixture nesta rodada.
 - Duas consultas de sleep foram executadas por PIDs distintos (`1087059` e `1087060`), mas os intervalos foram sequenciais (a segunda começou após a primeira terminar). O endpoint não disponibilizou sobreposição simultânea; isso não comprova concorrência e não é um teste de disputa de locks da Biblioteca. Teste funcional de concorrência/limite com duas sessões autenticadas e fixtures sintéticas permanece pendente.
-- `pnpm test:h13` não foi executado: `H13_ENABLE_REMOTE_TESTS`, `H13_ALLOW_MUTATION_PROBES`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `H13_CREDENTIALS_FILE` e `H13_SCENARIO_FIXTURES_FILE` não estão configurados; nenhum arquivo privado de credenciais foi encontrado. Não houve nova publicação do frontend; publicar o frontend não é evidência de homologação do banco.
+- `pnpm test:h13` foi tentado, mas a suíte parou no preflight porque `H13_ENABLE_REMOTE_TESTS` não está habilitado; também faltam `H13_ALLOW_MUTATION_PROBES`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `H13_CREDENTIALS_FILE` e `H13_SCENARIO_FIXTURES_FILE`, e nenhum arquivo privado de credenciais foi encontrado. A credencial administrativa isolada não substitui as personas H13. O teste funcional de limites/concorrência e a validação H13 permanecem pendentes; deploy de frontend não é prova desses controles.
 
 ## Operação
 
@@ -97,4 +97,11 @@ Validação de uma rodada anterior feita no GitHub Pages (`https://municipiopita
 
 Os dados de QA daquela rodada (pessoas, inscrições, empréstimos, usuário de autenticação e vínculo municipal) foram apagados ao final; o exemplar voltou para `DISPONIVEL` e o banco ficou novamente sem pessoas/leitores/empréstimos.
 
-Publicação anterior: commit `881ca28b4ab22cb87977063d2dc19e31b87c8ded`, workflow “Deploy MatrixIA to GitHub Pages” concluído com sucesso e HTTP 200 na URL do Pages. Essa publicação anterior não valida as migrations `20261201013447` nem `20261201014338`.
+Publicação anterior: commit `881ca28b4ab22cb87977063d2dc19e31b87c8ded`, workflow “Deploy MatrixIA to GitHub Pages” concluído com sucesso. Essa publicação não validava as migrations `20261201013447` nem `20261201014338`.
+
+### Verificação após a publicação corrigida
+
+- Commit `87ef0fe463e6cec405e8fe8eafbc4062ff383698` foi enviado a `main`; o workflow “Deploy MatrixIA to GitHub Pages” (`46557644903`) concluiu com sucesso e a URL pública respondeu HTTP 200.
+- Login administrativo repetido após o deploy; o painel da Biblioteca carregou (1 livro ativo, 0 leitores ativos, 1 exemplar disponível e 0 em atraso) e a aba Leitores retornou “Nenhum leitor cadastrado”, sem erro de RPC. Nenhum registro foi criado ou alterado; a sessão foi encerrada ao final.
+- O bundle servido contém a chamada `bib_detalhar_leitor` e a indicação de carregamento do resumo introduzidas para o atalho Atendimento 360° → Novo empréstimo. Como a base continua sem leitores, esse atalho não pôde ser exercitado ponta a ponta; nenhum fixture sintético foi criado nesta validação.
+- A publicação e a leitura confirmam apenas o comportamento da interface publicada. Não comprovam concorrência funcional, testes H13 ou homologação completa das migrations no banco.
