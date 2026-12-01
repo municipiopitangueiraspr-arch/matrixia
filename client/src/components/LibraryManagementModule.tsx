@@ -903,7 +903,7 @@ function LoansPanel(p: any) {
   const registerReturn = async (loan: Row) => {
     const { data, error } = await supabase.rpc("bib_registrar_devolucao", { p_emprestimo_id: loan.id, p_itens: null });
     if (error) return p.setNotice({ kind: "error", text: text(error) });
-    p.setNotice({ kind: "ok", text: `${data?.itens ?? 0} item(ns) devolvido(s) com sucesso.` });
+    p.setNotice({ kind: "ok", text: `${data?.itens_devolvidos ?? 0} item(ns) devolvido(s) com sucesso.` });
     await p.load();
   };
   return (
@@ -1041,7 +1041,7 @@ function CirculationFlow(p: any) {
     setSaving(false);
     if (error) return p.setNotice({ kind: "error", text: text(error) });
     p.close();
-    p.setNotice({ kind: "ok", text: `${data?.itens ?? ids.length} item(ns) devolvido(s) com sucesso.` });
+    p.setNotice({ kind: "ok", text: `${data?.itens_devolvidos ?? ids.length} item(ns) devolvido(s) com sucesso.` });
     await p.load();
   };
   return (
