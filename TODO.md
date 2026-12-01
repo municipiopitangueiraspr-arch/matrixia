@@ -110,3 +110,13 @@
 - [x] Integrar o card Obras e Serviços Públicos do dashboard à nova tela; o botão de retorno volta ao dashboard; o atalho compartilhado abre a Central e, ao retornar, volta ao catálogo de Obras.
 - [x] Validar: `pnpm check` passou; `pnpm test` passou (75 testes em 12 arquivos); `pnpm build:static` passou (com aviso de chunk acima de 500 kB); `git diff --check` passou.
 - [ ] Publicar as alterações solicitadas no GitHub Pages após commit em `main`; confirmar conclusão do workflow e resposta HTTP 200 da página e do bundle com o catálogo de Obras.
+
+
+## Secretaria de Segurança Pública e Trânsito — catálogo visual inicial
+- [x] Criar tela no padrão visual dos demais catálogos, com oito módulos próprios agrupados em quatro áreas — **Segurança cidadã e prevenção**; **Proteção e Defesa Civil**; **Trânsito e segurança viária**; **Articulação institucional** — e o atalho compartilhado **Gestão de Saldos, Pedidos e Entregas**.
+- [x] Marcar cada card próprio com “Não ativado” e “Catálogo inicial · disponibilidade futura”; clicar nele não deve abrir nem simular operação. A tela não deve afirmar que existem Guarda Municipal, COMPDEC/COMDEC, JARI, integração ao SNT, autoridade de trânsito, convênios, câmeras, canais ou serviços ativos em Pitangueiras.
+- [x] Explicitar que a atuação de trânsito depende de confirmação da integração ao SNT, circunscrição, autoridade, estrutura e instrumentos; JARI depende de instituição formal; Guarda Municipal depende de instituição e atribuições formalizadas. Separar polícia judiciária/competências estaduais e federais, coordenar educação viária com Educação e manter Defesa Civil sem substituir Saúde, Educação, Obras ou Planejamento e Urbanismo.
+- [x] Manter os cards restritos ao catálogo: sem formulários, persistência, registros, fixtures, importação, integração, schema, migrations ou escrita/leitura operacional no Supabase. Não propor captura de imagens, placas, biometria, localização, dados de estudantes, vítimas ou saúde. Se fluxos futuros cadastrarem pessoas, usar a tabela compartilhada **Pessoa**.
+- [x] Documentar pesquisa, fontes oficiais, evidências locais e pendências de confirmação em `docs/seguranca-publica-transito-pesquisa.md`; informar que a MatrixIA começa com zero dados e não terá importação histórica nesta entrega.
+- [x] Integrar o card da Secretaria à nova tela; voltar ao dashboard; atalho compartilhado abre a Central e seu retorno restaura o catálogo de Segurança Pública e Trânsito.
+- [x] Validar com `pnpm check`, `pnpm test`, `pnpm build:static` e `git diff --check`. Não publicar no GitHub Pages nem fazer push nesta etapa sem pedido explícito.
