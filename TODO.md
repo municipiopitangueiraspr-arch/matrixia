@@ -131,4 +131,4 @@
 - [x] Preservar a MatrixIA iniciada com zero dados e sem importação histórica; não alterar o Supabase nem inserir dados nesta entrega. Documentar evidências, conflitos legislativos, condicionantes e desenho em `docs/planejamento-urbanismo-pesquisa.md`.
 - [x] Integrar o card Planejamento e Urbanismo no dashboard; o botão de voltar deve retornar às secretarias e o atalho compartilhado deve abrir a Central e restaurar o catálogo de Planejamento e Urbanismo ao retornar.
 - [x] Validar com `pnpm check`, `pnpm test`, `pnpm build:static` e `git diff --check`.
-- [ ] Publicar as alterações solicitadas no GitHub Pages após commit e push a `main`; confirmar conclusão do workflow e resposta HTTP 200 da página e do bundle com o catálogo.
+- [x] Publicar as alterações no GitHub Pages após push a `main` no commit `927c497`; o workflow [Deploy MatrixIA to GitHub Pages #46753648871](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/46753648871) concluiu com sucesso, e a página e o bundle responderam HTTP 200. O bundle publicado contém os módulos do catálogo e as ressalvas legislativas. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
