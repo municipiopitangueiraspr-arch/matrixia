@@ -1711,3 +1711,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .culture-shell .health-module-grid { grid-template-columns: 1fr; }
   .culture-shell .health-module-card { min-height: 138px; }
 }
+
+/* Assistência Social: catálogo agrupado no padrão visual aprovado em Cultura */
+.social-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.social-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
+.social-shell .health-module-card strong { max-width: 225px; font-size: 11px; }
+.social-shell .health-module-card small { max-width: 225px; font-size: 9px; }
+.social-shell .health-module-action { font-size: 9px; }
+.social-shell .health-module-icon { color: #a84f69; }
+.social-shell .health-module-card:focus-visible { outline: 3px solid #d98aa0; outline-offset: 2px; }
+.social-context-note { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 18px; padding: 11px 13px; border: 1px solid #efd6de; border-radius: 10px; color: #6e4653; background: #fff7f9; font-size: 10px; line-height: 1.5; }
+.social-context-note svg { flex: 0 0 auto; margin-top: 1px; color: #a84f69; }
+.social-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #efd1dc; border-radius: 999px; color: #9c4e65; background: #fff1f5; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 520px) {
+  .social-shell .health-module-grid { grid-template-columns: 1fr; }
+  .social-shell .health-module-card { min-height: 145px; }
+}

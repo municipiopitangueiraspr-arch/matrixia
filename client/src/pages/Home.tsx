@@ -69,6 +69,28 @@ const cultureGroups: CultureGroup[] = [
   ] },
 ];
 
+type SocialModule = HealthModule & { badge?: string };
+type SocialGroup = Omit<HealthGroup, "modules"> & { modules: SocialModule[] };
+
+const socialGroups: SocialGroup[] = [
+  { name: "Gestão do SUAS", count: 2, icon: UsersRound, tone: "blue", modules: [
+    { name: "Rede Socioassistencial", description: "Unidades, equipes e entidades; CadSUAS e CNEAS conforme a estrutura local.", icon: UsersRound },
+    { name: "Vigilância Socioassistencial", description: "RMA, Censo SUAS, indicadores agregados e acompanhamento de prazos.", icon: ChartNoAxesCombined },
+  ] },
+  { name: "Proteção Social Básica", count: 2, icon: HandHeart, tone: "green", modules: [
+    { name: "PAIF e Acompanhamento Familiar", description: "Atendimentos, planos e encaminhamentos com acesso restrito por perfil.", icon: HandHeart },
+    { name: "SCFV e Grupos de Convivência", description: "Grupos, participantes e atividades; aplicável se o serviço for ofertado.", icon: CalendarDays, badge: "Conforme oferta" },
+  ] },
+  { name: "Proteção Especial e Benefícios", count: 2, icon: ShieldCheck, tone: "purple", modules: [
+    { name: "PAEFI e Atendimento Especializado", description: "Acompanhamento especializado e articulação da rede, quando houver oferta local.", icon: ShieldCheck, badge: "Conforme estrutura" },
+    { name: "Benefícios Eventuais", description: "Solicitações, avaliação e concessões conforme legislação municipal.", icon: HeartPulse },
+  ] },
+  { name: "Programas e Recursos", count: 2, icon: BriefcaseBusiness, tone: "orange", modules: [
+    { name: "Cadastro Único e Condicionalidades", description: "Apoio aos fluxos municipais de CadÚnico, PBF e SICON; programas estaduais somente com adesão.", icon: ClipboardList, badge: "Conforme atribuição" },
+    { name: "Cofinanciamento e Prestação de Contas", description: "AgilizaSUAS, SIFF e SIT somente quando houver recurso ou instrumento aplicável.", icon: ClipboardCheck, badge: "Por repasse/instrumento" },
+  ] },
+];
+
 const healthGroups: HealthGroup[] = [
   { name: "Gestão e Administração", count: 6, icon: BarChart3, tone: "blue", modules: [
     { name: "Obrigações e Prazos", description: "Catálogo, competências, status e prazos da Saúde.", icon: ClipboardCheck },
@@ -188,6 +210,71 @@ function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNo
         <footer className="health-footer">
           <span><MapPin size={14} /> Pitangueiras, Paraná</span>
           <span>Secretaria de Cultura e Turismo</span>
+          <button type="button" onClick={onLogout}>Sair da conta</button>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function SocialAssistanceModules({ user, onBack, onModuleNotice, onLogout }: {
+  user: User;
+  onBack: () => void;
+  onModuleNotice: (moduleName: string) => void;
+  onLogout: () => void;
+}) {
+  const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
+  const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
+  const totalModules = socialGroups.reduce((total, group) => total + group.count, 0);
+
+  return (
+    <div className="dashboard-shell health-shell social-shell">
+      <header className="app-header">
+        <button className="header-back-button" type="button" onClick={onBack}>
+          <ArrowRight size={16} className="header-back-icon" /> Voltar às secretarias
+        </button>
+        <div className="user-menu">
+          <div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>
+          {avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}
+          <button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button>
+        </div>
+      </header>
+      <main className="health-main">
+        <div className="health-heading">
+          <div>
+            <p className="eyebrow">Catálogo operacional</p>
+            <h1>Módulos e serviços da Secretaria de Assistência Social</h1>
+            <p>Organize a rede, os atendimentos e os fluxos de gestão socioassistencial.</p>
+          </div>
+          <span className="health-access-count">{totalModules} módulos</span>
+        </div>
+        <p className="social-context-note"><ShieldCheck size={16} /> Estrutura inicial: os cadastros começarão vazios, sem importação histórica. Serviços e integrações externas dependem de confirmação local, atribuição e acesso autorizado.</p>
+        <section className="health-groups" aria-label="Módulos da Secretaria de Assistência Social">
+          {socialGroups.map((group) => (
+            <article className={`health-group health-group--${group.tone}`} key={group.name}>
+              <header className="health-group-header">
+                <div className="health-group-title">
+                  <span className="health-group-icon"><group.icon size={21} /></span>
+                  <div><h2>{group.name}</h2><span>{group.count} módulos disponíveis</span></div>
+                </div>
+              </header>
+              <div className="health-module-grid">
+                {group.modules.map((module) => (
+                  <button className="health-module-card social-module-card" type="button" key={module.name} onClick={() => onModuleNotice(module.name)} aria-label={`Abrir ${module.name}`}>
+                    <span className="health-module-icon"><module.icon size={24} /></span>
+                    <strong>{module.name}</strong>
+                    {module.badge && <span className="social-module-badge">{module.badge}</span>}
+                    <small>{module.description}</small>
+                    <span className="health-module-action">Abrir módulo <ArrowRight size={14} /></span>
+                  </button>
+                ))}
+              </div>
+            </article>
+          ))}
+        </section>
+        <footer className="health-footer">
+          <span><MapPin size={14} /> Pitangueiras, Paraná</span>
+          <span>Secretaria de Assistência Social</span>
           <button type="button" onClick={onLogout}>Sair da conta</button>
         </footer>
       </main>
@@ -351,6 +438,7 @@ export default function Home() {
   const [territoryScreen, setTerritoryScreen] = useState(false);
   const [integratedTerritoryScreen, setIntegratedTerritoryScreen] = useState(false);
   const [cultureScreen, setCultureScreen] = useState(false);
+  const [socialAssistanceScreen, setSocialAssistanceScreen] = useState(false);
   const [libraryScreen, setLibraryScreen] = useState(false);
   const [minutesScreen, setMinutesScreen] = useState<ProcurementOperationsScreen | false>(false);
   const [returnToCultureAfterMinutes, setReturnToCultureAfterMinutes] = useState(false);
@@ -367,8 +455,8 @@ export default function Home() {
   const submitLogin = async (event: FormEvent) => { event.preventDefault(); setLoading(true); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setLoading(false); if (error) await alert("E-mail ou senha inválidos. Confira seus dados e tente novamente.", { kind: "error", title: "Não foi possível entrar" }); };
   const submitForgot = async (event: FormEvent) => { event.preventDefault(); setLoading(true); const redirectTo = `${window.location.origin}${window.location.pathname}`; const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo }); setLoading(false); if (error) await alert("Não foi possível enviar o e-mail agora. Verifique o endereço e tente novamente.", { kind: "error", title: "Falha na recuperação" }); else await alert("Se este e-mail estiver cadastrado, você receberá as instruções de redefinição em instantes.", { kind: "success", title: "E-mail enviado" }); };
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
-  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { await supabase.auth.signOut(); setUser(null); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReturnToCultureAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
+  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { await supabase.auth.signOut(); setUser(null); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReturnToCultureAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
 
-  if (user && view === "login") return governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "inicio"} onBack={() => { setMinutesScreen(false); if (returnToCultureAfterMinutes) { setReturnToCultureAfterMinutes(false); setCultureScreen(true); } else setAdministrationScreen(true); }} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "inicio"); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => { setReturnToCultureAfterMinutes(true); setMinutesScreen("inicio"); }} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onLogout={logout} /> : <Dashboard user={user} onLogout={logout} onOpen={(item) => item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Território Integrado" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : alert(`O módulo de ${item.name} será disponibilizado nesta área.`, { kind: "info", title: item.name })} />;
+  if (user && view === "login") return socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "inicio"} onBack={() => { setMinutesScreen(false); if (returnToCultureAfterMinutes) { setReturnToCultureAfterMinutes(false); setCultureScreen(true); } else setAdministrationScreen(true); }} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "inicio"); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => { setReturnToCultureAfterMinutes(true); setMinutesScreen("inicio"); }} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onLogout={logout} /> : <Dashboard user={user} onLogout={logout} onOpen={(item) => item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.name === "Território Integrado" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : alert(`O módulo de ${item.name} será disponibilizado nesta área.`, { kind: "info", title: item.name })} />;
   return <main className="app-shell"><section className="brand-panel"><div className="panel-glow" /><div className="panel-content"><BrandMark /><div className="panel-copy"><p className="eyebrow">Gestão pública orientada por evidências</p><h1>Clareza para decidir.<br /><span>Inteligência para cuidar.</span></h1><p>Uma nova forma de organizar indicadores municipais, conectar informações e transformar dados em melhores decisões.</p></div><div className="panel-footer"><span><ShieldCheck size={16} /> Ambiente protegido</span><span>Saúde · Gestão · Resultados</span></div></div></section><section className="login-panel"><div className="login-wrap"><div className="mobile-brand"><BrandMark compact /></div><div className="login-heading"><p className="eyebrow">MatrixIA / acesso restrito</p><h2>{title}</h2><p>{view === "login" ? "Entre com suas credenciais institucionais para continuar." : view === "forgot" ? "Informe seu e-mail cadastrado e enviaremos um link seguro." : "Defina uma senha nova para proteger seu acesso."}</p></div>{view === "login" && <form onSubmit={submitLogin} className="auth-form"><Field label="E-mail institucional" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="seu.nome@municipio.pr.gov.br" autoComplete="email" disabled={loading} /><Field label="Senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={password} onChange={(e: any) => setPassword(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>} /><div className="form-meta"><label className="remember"><input type="checkbox" /> <span>Manter conectado</span></label><button type="button" className="link-button" onClick={() => setView("forgot")}>Esqueci minha senha</button></div><button className="primary-button" disabled={loading}>{loading ? "Entrando..." : <>Entrar na plataforma <ArrowRight size={18} /></>}</button></form>}{view === "forgot" && <div className="recovery-screen"><div className="recovery-intro"><div className="recovery-icon"><Mail size={23} /></div><p>Digite o e-mail associado à sua conta. Enviaremos um link seguro para criar uma nova senha.</p></div><form onSubmit={submitForgot} className="auth-form"><Field label="E-mail cadastrado" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="seu.nome@municipio.pr.gov.br" autoComplete="email" disabled={loading} /><button className="primary-button" disabled={loading}>{loading ? "Enviando..." : <>Enviar link de recuperação <ArrowRight size={18} /></>}</button><button type="button" className="back-button" onClick={() => setView("login")}>Voltar para o login</button></form><div className="recovery-steps"><span>1</span><p>Confira sua caixa de entrada e a pasta de spam.</p><span>2</span><p>Abra o link e defina uma nova senha.</p></div></div>}{view === "reset" && <form onSubmit={submitReset} className="auth-form"><Field label="Nova senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={newPassword} onChange={(e: any) => setNewPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" autoComplete="new-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label="Mostrar senha"><Eye size={18} /></button>} /><button className="primary-button" disabled={loading}>{loading ? "Salvando..." : <>Salvar nova senha <ArrowRight size={18} /></>}</button></form>}<p className="security-note"><ShieldCheck size={15} /> Seus dados de autenticação são protegidos pelo Supabase.</p><p className="login-legal">Ao entrar, você concorda com as políticas de uso e segurança da plataforma.</p></div></section></main>;
 }
