@@ -1,6 +1,6 @@
 # Secretaria de Esporte e Lazer — catálogo de módulos
 
-> **Status:** pesquisa e implementação concluídas; publicação no GitHub Pages pendente. A tela separa Esporte e Lazer de Cultura e Turismo. Os cards são um catálogo inicial, não indicam módulos operacionais, integrações ou adesões já ativas.
+> **Status:** pesquisa, implementação e publicação concluídas. O commit `248bab0` foi publicado no workflow Pages `46683506413`; a página e o bundle responderam HTTP 200, com o catálogo presente no bundle. A tela separa Esporte e Lazer de Cultura e Turismo. Os cards são um catálogo inicial, não indicam módulos operacionais, integrações ou adesões já ativas.
 
 ## Base e condicionantes
 

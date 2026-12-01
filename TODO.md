@@ -100,4 +100,4 @@
 - [x] Preservar o início com zero dados e sem importação histórica; não inserir dados, criar fixtures ou alterar o Supabase nesta entrega. Se módulos esportivos vierem a cadastrar atletas, participantes ou profissionais, referenciar a tabela compartilhada Pessoa, sem duplicar identidade em tabelas da secretaria.
 - [x] Fazer o card Esporte e Lazer abrir sua tela; retornar ao dashboard pelo botão voltar; fazer o atalho de Gestão de Saldos, Pedidos e Entregas abrir a Central e retornar ao catálogo esportivo.
 - [x] Validar com `pnpm check` (passou), `pnpm test` (75 testes em 12 arquivos passaram), `pnpm build:static` (passou; aviso existente de chunk acima de 500 kB) e `git diff --check` (passou).
-- [ ] Publicar no GitHub Pages conforme solicitado e confirmar sucesso do workflow e resposta HTTP da página para teste da equipe.
+- [x] Publicar no GitHub Pages conforme solicitado e confirmar sucesso do workflow e resposta HTTP da página para teste da equipe. Commit `248bab0`; workflow `46683506413` concluído com sucesso; a página e o bundle responderam HTTP 200 e o bundle contém o catálogo.
