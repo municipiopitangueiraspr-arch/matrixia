@@ -67,3 +67,17 @@ Migrations históricas não foram alteradas; não há backfill, dual-write nem t
 - O município precisa existir em `municipios` (slug `pitangueiras-pr`) e em `municipalities` (code `pitangueiras-pr`); sem esse par as RPCs retornam `P0002`.
 - Perfis com acesso: `ADMIN` ou `OPERADOR`/`SECRETARIO` vinculados à Secretaria de Cultura (`orgao_id = 13` ou `municipal_user_secretariats.secretariat_id = 'culture'`), sempre com vínculo municipal ativo.
 - Dados de QA criados durante a homologação (`qa.biblioteca@pitangueiras.pr.gov.br`, pessoa/inscrição/empréstimo de teste) são removidos ao final da validação.
+
+## Homologação na interface publicada
+
+Validação feita no GitHub Pages (`https://municipiopitangueiraspr-arch.github.io/matrixia/`) com um usuário ADMIN temporário, depois removido:
+
+- login e abertura de Cultura e Turismo → Biblioteca Municipal;
+- lista de leitores carregada por `bib_listar_leitores`, com CPF mascarado;
+- “Novo leitor”: busca por nome no cadastro compartilhado retornando nome, CPF mascarado, nascimento e inscrição existente; cadastro de pessoa inline e criação da inscrição (`LEI-00002`);
+- “Novo empréstimo”: busca de pessoa no fluxo, seleção de exemplar, revisão e confirmação (`EMP-000002`), com atualização imediata da lista;
+- “Devolver” na lista de devoluções baixando o empréstimo e liberando o exemplar.
+
+Os dados de QA (pessoas, inscrições, empréstimos, usuário de autenticação e vínculo municipal) foram apagados ao final; o exemplar voltou para `DISPONIVEL` e o banco ficou novamente sem pessoas/leitores/empréstimos.
+
+Publicação final: commit `881ca28b4ab22cb87977063d2dc19e31b87c8ded`, workflow “Deploy MatrixIA to GitHub Pages” concluído com sucesso e HTTP 200 na URL do Pages.

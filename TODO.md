@@ -69,3 +69,4 @@
 - [x] Front-end: formulário de leitor começa pela busca/cadastro de Pessoas; fluxo de empréstimo busca no cadastro compartilhado e habilita a pessoa como leitor quando necessário; empréstimo e devolução usam as novas RPCs; listagens e relatórios usam os nomes resolvidos e CPF mascarado.
 - [x] Testes: `pnpm check`, 75 testes unitários (incluindo `libraryReaderForm`), testes HTTP com JWT real e bateria negativa de RLS/permissão no Supabase; fixture de exemplar normalizada.
 - [x] Documentação em `docs/biblioteca-pessoas-integracao.md`.
+- [x] Homologação na interface publicada (login, busca de Pessoas, cadastro de pessoa/inscrição, empréstimo e devolução) e limpeza dos dados de QA; publicação final no commit `881ca28`.
