@@ -1743,3 +1743,20 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .social-shell .health-module-grid { grid-template-columns: 1fr; }
   .social-shell .health-module-card { min-height: 145px; }
 }
+
+
+/* Desenvolvimento Econômico: catálogo inicial com identidade laranja e ressalvas de aplicabilidade */
+.economic-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.economic-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
+.economic-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
+.economic-shell .health-module-card small { max-width: 225px; font-size: 9px; }
+.economic-shell .health-module-action { font-size: 9px; }
+.economic-shell .health-module-icon { color: #b06a38; }
+.economic-shell .health-module-card:focus-visible { outline: 3px solid #dfa766; outline-offset: 2px; }
+.economic-context-note { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 18px; padding: 11px 13px; border: 1px solid #f0ddc5; border-radius: 10px; color: #74513a; background: #fff9f0; font-size: 10px; line-height: 1.5; }
+.economic-context-note svg { flex: 0 0 auto; margin-top: 1px; color: #b06a38; }
+.economic-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #f1d8ba; border-radius: 999px; color: #9a5e30; background: #fff4e7; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 520px) {
+  .economic-shell .health-module-grid { grid-template-columns: 1fr; }
+  .economic-shell .health-module-card { min-height: 145px; }
+}
