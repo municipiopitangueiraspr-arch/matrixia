@@ -166,6 +166,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .health-module-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; padding: 7px; }
 .health-module-card { display: flex; min-height: 143px; flex-direction: column; align-items: center; padding: 13px 8px 10px; border: 1px solid #dce7ee; border-radius: 12px; color: #244a62; background: linear-gradient(160deg, #fcfeff, #f1f7fb); box-shadow: 0 2px 5px rgba(41, 81, 105, .025); text-align: center; transition: transform .18s, border-color .18s, box-shadow .18s; }
 .health-module-card:hover { transform: translateY(-2px); border-color: #9fc9dc; box-shadow: 0 7px 14px rgba(40, 100, 131, .09); }
+.health-module-card--static { cursor: default; }
+.health-module-card--static:hover { transform: none; border-color: #dce7ee; box-shadow: 0 2px 5px rgba(41, 81, 105, .025); }
 .health-module-icon { display: grid; place-items: center; width: 39px; height: 39px; margin-bottom: 11px; border-radius: 10px; color: #1c6791; background: rgba(255,255,255,.78); box-shadow: 0 4px 10px rgba(47, 104, 133, .08); }
 .health-module-card strong { max-width: 145px; font-size: 10px; line-height: 1.28; }
 .health-module-card small { display: block; max-width: 145px; margin-top: 6px; color: #82939f; font-size: 8px; line-height: 1.35; }
@@ -199,7 +201,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-tabs button:hover { color: #1d6f94; }
 .territory-tabs button.active { border-bottom-color: #1680a9; color: #166c8d; background: #f8fcfe; }
 .territory-tabs b { min-width: 19px; padding: 2px 5px; border-radius: 9px; color: #397993; background: #e4f2f7; font-size: 9px; }
-.territory-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 15px; margin-top: 16px; }
+.territory-map-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; margin-top: 16px; }
 .territory-map-card, .territory-map-side, .territory-list-panel { border: 1px solid #dbe7ed; border-radius: 13px; background: #fff; box-shadow: 0 3px 12px rgba(32, 79, 104, .035); }
 .territory-map-card { overflow: hidden; }
 .territory-map-card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 17px; border-bottom: 1px solid #e2edf1; }
@@ -208,6 +210,10 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-map-card-head strong { color: #31566a; font-size: 13px; }
 .territory-map-zoom { padding: 5px 8px; border-radius: 5px; color: #52778a !important; background: #eef6f9; font-size: 10px !important; }
 .territory-map-svg { display: block; width: 100%; min-height: 340px; }
+.territory-map-empty { display: flex; min-height: 340px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px; color: #7e929f; background: #edf4f1; text-align: center; }
+.territory-map-empty svg { color: #43809a; }
+.territory-map-empty strong { color: #456b7c; font-size: 13px; }
+.territory-map-empty span { max-width: 420px; font-size: 11px; line-height: 1.5; }
 .territory-map-note { display: grid; gap: 4px; margin: 0; padding: 12px 17px 15px; border-top: 1px solid #e2edf1; color: #7e929f; font-size: 10px; line-height: 1.45; }
 .territory-map-note strong { color: #456b7c; font-size: 11px; }
 .territory-map-side { display: flex; height: fit-content; flex-direction: column; gap: 5px; padding: 15px; }
@@ -1712,7 +1718,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .culture-shell .health-module-card { min-height: 138px; }
 }
 
-/* Agricultura e Meio Ambiente: catálogo inicial no padrão visual aprovado */
+/* Agricultura e Meio Ambiente */
 .agriculture-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .agriculture-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
 .agriculture-shell .health-module-card strong { max-width: 225px; font-size: 11px; }
@@ -1745,7 +1751,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 
 
-/* Desenvolvimento Econômico: catálogo inicial com identidade laranja e ressalvas de aplicabilidade */
+/* Desenvolvimento Econômico */
 .economic-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .economic-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
 .economic-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
@@ -1793,7 +1799,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .sports-leisure-shell .health-module-card { min-height: 145px; }
 }
 
-/* Obras e Serviços Públicos: catálogo inicial de infraestrutura e serviços. */
+/* Obras e Serviços Públicos */
 .obras-servicos-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .obras-servicos-shell .health-module-card { min-height: 166px; padding: 12px 12px 10px; }
 .obras-servicos-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
@@ -1807,7 +1813,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .obras-servicos-shortcut-wrap { margin-top: 18px; }
 
 
-/* Segurança Pública e Trânsito: catálogo visual futuro, sem fluxos ativados. */
+/* Segurança Pública e Trânsito */
 .security-transit-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .security-transit-shell .health-module-card { min-height: 172px; padding: 12px 12px 10px; }
 .security-transit-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
@@ -1824,7 +1830,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .security-transit-shortcut-wrap { margin-top: 18px; }
 
 
-/* Planejamento e Urbanismo: catálogo futuro com condicionantes locais explícitas. */
+/* Planejamento e Urbanismo */
 .planning-urbanism-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .planning-urbanism-shell .health-module-card { min-height: 180px; padding: 12px 12px 10px; }
 .planning-urbanism-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }
@@ -1841,7 +1847,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .planning-urbanism-shortcut-wrap { margin-top: 18px; }
 
 
-/* Administração e Finanças: catálogo futuro, separado da Central compartilhada. */
+/* Administração e Finanças */
 .admin-finance-shell .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .admin-finance-shell .health-module-card { min-height: 180px; padding: 12px 12px 10px; }
 .admin-finance-shell .health-module-card strong { max-width: 225px; font-size: 11px; overflow-wrap: anywhere; }

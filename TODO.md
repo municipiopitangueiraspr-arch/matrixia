@@ -149,3 +149,11 @@
 - [x] O atalho abre a Central existente e, ao voltar, restaura o catálogo de origem; voltar ao dashboard e logout permanecem funcionais. Nenhuma operação da Central foi duplicada e não houve alteração de Supabase, tabelas, migrations, dados ou integrações.
 - [x] Validação final: `pnpm check`, `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` passaram; revisão estática independente confirmou os onze catálogos e breakpoints responsivos. O build mantém o aviso não bloqueante de chunk acima de 500 kB.
 - [x] Publicação: commit `099dbc0d5c127dccb1ad5354a78c34bffd878d80` enviado a `main`; workflow GitHub Pages `46777688484` concluiu com sucesso (build e deploy). Página, JavaScript e CSS responderam HTTP 200; o bundle contém os textos do grupo/atalho e “18 acessos”, e o CSS contém o grupo compartilhado e breakpoints responsivos. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+
+## Mensagens visíveis de desenvolvimento nas secretarias — 01/12/2026
+- [x] Remover dos onze catálogos e das mensagens acionadas por seus cards referências a catálogo inicial, disponibilidade futura, módulos não ativados, protótipo, teste, homologação ou cenário simulado/fictício, mantendo a apresentação profissional dos módulos e os atalhos que já funcionam. Itens sem navegação funcional passaram a ser cards informativos, não botões sem ação.
+- [x] Remover as explicações de ambiente de desenvolvimento do FAQ e das confirmações da Central compartilhada, preservando orientações operacionais úteis e corretas.
+- [x] Na tela Território da Saúde, não exibir registros sintéticos como unidades/equipes reais: iniciar vazia e somente leitura, sem formulários voláteis ou controles que aparentem persistência/filtro de dados reais; não alterar Supabase, migrations, RPCs ou dados remotos.
+- [x] Validar `pnpm check`, `pnpm test` (75 testes em 12 arquivos), `pnpm build:static`, busca final no frontend e `git diff --check`. Não houve alteração no Supabase.
+- [ ] Publicar no Pages se autorizado no fluxo de entrega do projeto; essa publicação não foi iniciada nesta rodada.

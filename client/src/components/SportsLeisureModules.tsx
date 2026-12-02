@@ -39,18 +39,16 @@ const sportsGroups: SportsGroup[] = [
     tone: "green",
     modules: [
       {
-        name: "Atividades e programas esportivos",
+        name: "Atividades esportivas",
         description:
-          "Organização de atividades e atendimento conforme oferta e responsabilidade municipal.",
+          "Organização e acompanhamento de atividades esportivas.",
         icon: Dumbbell,
-        badge: "Conforme oferta",
       },
       {
         name: "Lazer comunitário e esporte inclusivo",
         description:
-          "Ações recreativas e inclusivas conforme público, estrutura e programação local.",
+          "Ações recreativas e inclusivas para diferentes públicos.",
         icon: HeartHandshake,
-        badge: "Conforme programação",
       },
     ],
   },
@@ -65,14 +63,12 @@ const sportsGroups: SportsGroup[] = [
         description:
           "Registros esportivos municipais; pessoas devem usar o cadastro compartilhado Pessoa.",
         icon: UsersRound,
-        badge: "Pessoa compartilhada",
       },
       {
         name: "Eventos e competições municipais",
         description:
-          "Calendário, inscrições e resultados de eventos sob organização ou apoio local.",
+          "Calendário, inscrições, resultados e registros de eventos esportivos.",
         icon: Trophy,
-        badge: "Conforme organização",
       },
     ],
   },
@@ -85,16 +81,14 @@ const sportsGroups: SportsGroup[] = [
       {
         name: "Espaços, quadras e equipamentos",
         description:
-          "Inventário e manutenção limitados aos bens e espaços sob responsabilidade municipal.",
+          "Cadastro, inventário e manutenção de espaços, quadras e equipamentos.",
         icon: MapPin,
-        badge: "Responsabilidade municipal",
       },
       {
         name: "Planejamento e indicadores esportivos",
         description:
-          "Planos e indicadores locais; Sinesp, SNIIE e GEEM somente após confirmação de adesão formal.",
+          "Planos, metas e indicadores esportivos.",
         icon: ChartNoAxesCombined,
-        badge: "Adesão formal, se aplicável",
       },
     ],
   },
@@ -107,9 +101,8 @@ const sportsGroups: SportsGroup[] = [
       {
         name: "Projetos, recursos e prestação de contas",
         description:
-          "PROESPORTE depende de edital e projeto; SIT se aplica a transferências voluntárias e ao instrumento correspondente.",
+          "Projetos, recursos e prestações de contas relacionados ao esporte e ao lazer.",
         icon: ClipboardCheck,
-        badge: "Por edital ou instrumento",
       },
     ],
   },
@@ -124,7 +117,6 @@ const sportsGroups: SportsGroup[] = [
         description:
           "Atalho para o módulo integrado de Administração e Finanças, compartilhado entre as secretarias.",
         icon: CalendarDays,
-        badge: "Atalho compartilhado",
         action: "minutes",
       },
     ],
@@ -150,13 +142,11 @@ export function SportsLeisureModules({
   user,
   onBack,
   onMinutesShortcut,
-  onModuleNotice,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutesShortcut: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -209,25 +199,12 @@ export function SportsLeisureModules({
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Esporte e Lazer</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Esporte e Lazer</h1>
             <p>Organize programas, participação, estrutura e fomento esportivo.</p>
           </div>
-          <span className="health-access-count">{totalAccesses} acessos</span>
+          <span className="health-access-count">{totalAccesses} áreas</span>
         </div>
-
-        <p className="sports-leisure-context-note">
-          <ShieldCheck size={16} />
-          <span>
-            Catálogo inicial, sem dados históricos ou importação. Os módulos
-            próprios ainda não operacionais serão disponibilizados futuramente;
-            este catálogo não indica integrações, adesões, editais, repasses ou
-            recursos ativos. Sinesp/SNIIE/GEEM dependem de adesão municipal formal;
-            PROESPORTE depende de edital e projeto; SIT se aplica a transferência
-            voluntária e instrumento correspondente. Pessoas são compartilhadas
-            entre as secretarias pelo cadastro Pessoa.
-          </span>
-        </p>
 
         <section
           className="health-groups"
@@ -246,42 +223,50 @@ export function SportsLeisureModules({
                   <div>
                     <h2>{group.name}</h2>
                     <span>
-                      {group.count} {group.count === 1 ? "módulo" : "módulos"} disponíveis
+                      {group.count} {group.count === 1 ? "módulo" : "módulos"}
                     </span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button
-                    className={`health-module-card sports-leisure-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`}
-                    type="button"
-                    key={module.name}
-                    onClick={() =>
-                      module.action === "minutes"
-                        ? onMinutesShortcut()
-                        : onModuleNotice(module.name)
-                    }
-                    aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}
-                  >
-                    <span className="health-module-icon">
-                      <module.icon size={24} />
-                    </span>
-                    <strong>{module.name}</strong>
-                    {module.badge && (
-                      <span className="sports-leisure-module-badge">
-                        {module.badge}
+                {group.modules.map((module) => {
+                  const cardContent = (
+                    <>
+                      <span className="health-module-icon">
+                        <module.icon size={24} />
                       </span>
-                    )}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">
-                      {module.action === "minutes"
-                        ? "Abrir módulo compartilhado"
-                        : "Disponível futuramente"}
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
-                ))}
+                      <strong>{module.name}</strong>
+                      {module.badge && (
+                        <span className="sports-leisure-module-badge">
+                          {module.badge}
+                        </span>
+                      )}
+                      <small>{module.description}</small>
+                    </>
+                  );
+
+                  return module.action === "minutes" ? (
+                    <button
+                      className="health-module-card sports-leisure-module-card culture-module-card--shortcut"
+                      type="button"
+                      key={module.name}
+                      onClick={onMinutesShortcut}
+                      aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado"
+                    >
+                      {cardContent}
+                      <span className="health-module-action">
+                        Abrir módulo compartilhado <ArrowRight size={14} />
+                      </span>
+                    </button>
+                  ) : (
+                    <article
+                      className="health-module-card health-module-card--static sports-leisure-module-card"
+                      key={module.name}
+                    >
+                      {cardContent}
+                    </article>
+                  );
+                })}
               </div>
             </article>
           ))}

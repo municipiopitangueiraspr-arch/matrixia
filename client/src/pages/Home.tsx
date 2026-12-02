@@ -57,6 +57,59 @@ type HealthModule = { name: string; description: string; icon: LucideIcon };
 type HealthGroup = { name: string; count: number; icon: LucideIcon; tone: "blue" | "green" | "purple" | "orange"; modules: HealthModule[] };
 type CultureModule = HealthModule & { action?: "library" | "minutes"; badge?: string };
 type CultureGroup = Omit<HealthGroup, "modules"> & { modules: CultureModule[] };
+type CatalogCardModule = { name: string; description: string; icon: LucideIcon; action?: "library" | "minutes"; badge?: string };
+
+function CatalogModuleCards({ modules, cardClass, badgeClass, onLibrary, onMinutesShortcut }: {
+  modules: CatalogCardModule[];
+  cardClass: string;
+  badgeClass?: string;
+  onLibrary?: () => void;
+  onMinutesShortcut?: () => void;
+}) {
+  return (
+    <>
+      {modules.map((module) => {
+        const onOpen = module.action === "library"
+          ? onLibrary
+          : module.action === "minutes"
+            ? onMinutesShortcut
+            : undefined;
+        const cardContent = (
+          <>
+            <span className="health-module-icon"><module.icon size={24} /></span>
+            <strong>{module.name}</strong>
+            {module.badge && badgeClass && <span className={badgeClass}>{module.badge}</span>}
+            <small>{module.description}</small>
+          </>
+        );
+
+        if (onOpen) {
+          return (
+            <button
+              className={`health-module-card ${cardClass}${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`}
+              type="button"
+              key={module.name}
+              onClick={onOpen}
+              aria-label={module.action === "minutes" ? "Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado" : `Abrir ${module.name}`}
+            >
+              {cardContent}
+              <span className="health-module-action">
+                {module.action === "minutes" ? "Abrir módulo compartilhado" : "Abrir módulo"}
+                <ArrowRight size={14} />
+              </span>
+            </button>
+          );
+        }
+
+        return (
+          <article className={`health-module-card health-module-card--static ${cardClass}`} key={module.name}>
+            {cardContent}
+          </article>
+        );
+      })}
+    </>
+  );
+}
 
 const cultureGroups: CultureGroup[] = [
   { name: "Gestão Cultural", count: 2, icon: Library, tone: "purple", modules: [
@@ -73,7 +126,7 @@ const cultureGroups: CultureGroup[] = [
   ] },
   { name: "Gestão e Integração", count: 2, icon: BriefcaseBusiness, tone: "blue", modules: [
     { name: "Obrigações e Prestação de Contas", description: "Organização de exigências, sistemas e prestações de contas.", icon: ClipboardCheck },
-    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes", badge: "Atalho" },
+    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes" },
   ] },
 ];
 
@@ -82,23 +135,23 @@ type SocialGroup = Omit<HealthGroup, "modules"> & { modules: SocialModule[] };
 
 const socialGroups: SocialGroup[] = [
   { name: "Gestão do SUAS", count: 2, icon: UsersRound, tone: "blue", modules: [
-    { name: "Rede Socioassistencial", description: "Unidades, equipes e entidades; CadSUAS e CNEAS conforme a estrutura local.", icon: UsersRound },
-    { name: "Vigilância Socioassistencial", description: "RMA, Censo SUAS, indicadores agregados e acompanhamento de prazos.", icon: ChartNoAxesCombined },
+    { name: "Rede Socioassistencial", description: "Cadastros de unidades, equipes e entidades da rede socioassistencial.", icon: UsersRound },
+    { name: "Vigilância Socioassistencial", description: "Indicadores socioassistenciais e acompanhamento de informações e prazos.", icon: ChartNoAxesCombined },
   ] },
   { name: "Proteção Social Básica", count: 2, icon: HandHeart, tone: "green", modules: [
-    { name: "PAIF e Acompanhamento Familiar", description: "Atendimentos, planos e encaminhamentos com acesso restrito por perfil.", icon: HandHeart },
-    { name: "SCFV e Grupos de Convivência", description: "Grupos, participantes e atividades; aplicável se o serviço for ofertado.", icon: CalendarDays, badge: "Conforme oferta" },
+    { name: "Acompanhamento familiar", description: "Registros de atendimentos, planos de acompanhamento e encaminhamentos.", icon: HandHeart },
+    { name: "Grupos e atividades socioassistenciais", description: "Organização de grupos, participantes e atividades socioassistenciais.", icon: CalendarDays },
   ] },
   { name: "Proteção Especial e Benefícios", count: 2, icon: ShieldCheck, tone: "purple", modules: [
-    { name: "PAEFI e Atendimento Especializado", description: "Acompanhamento especializado e articulação da rede, quando houver oferta local.", icon: ShieldCheck, badge: "Conforme estrutura" },
-    { name: "Benefícios Eventuais", description: "Solicitações, avaliação e concessões conforme legislação municipal.", icon: HeartPulse },
+    { name: "Acompanhamento especializado", description: "Registros de atendimentos especializados e articulação de encaminhamentos.", icon: ShieldCheck },
+    { name: "Benefícios Eventuais", description: "Registro e acompanhamento de solicitações e concessões.", icon: HeartPulse },
   ] },
   { name: "Programas e Recursos", count: 2, icon: BriefcaseBusiness, tone: "orange", modules: [
-    { name: "Cadastro Único e Condicionalidades", description: "Apoio aos fluxos municipais de CadÚnico, PBF e SICON; programas estaduais somente com adesão.", icon: ClipboardList, badge: "Conforme atribuição" },
-    { name: "Cofinanciamento e Prestação de Contas", description: "AgilizaSUAS, SIFF e SIT somente quando houver recurso ou instrumento aplicável.", icon: ClipboardCheck, badge: "Por repasse/instrumento" },
+    { name: "Cadastros e programas sociais", description: "Acompanhamento de cadastros, condicionalidades e encaminhamentos relacionados a programas sociais.", icon: ClipboardList },
+    { name: "Cofinanciamento e Prestação de Contas", description: "Organização de recursos, instrumentos e prestações de contas.", icon: ClipboardCheck },
   ] },
   { name: "Gestão e Integração", count: 1, icon: BriefcaseBusiness, tone: "blue", modules: [
-    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes", badge: "Atalho" },
+    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes" },
   ] },
 ];
 
@@ -107,23 +160,23 @@ type AgricultureGroup = Omit<HealthGroup, "modules"> & { modules: AgricultureMod
 
 const agricultureGroups: AgricultureGroup[] = [
   { name: "Desenvolvimento Rural", count: 2, icon: Sprout, tone: "green", modules: [
-    { name: "Produtores e Serviços Rurais", description: "Atendimentos, propriedades, demandas e serviços na zona rural.", icon: Sprout },
-    { name: "Agricultura Familiar e Programas", description: "CAF, PAA, PNAE e compras públicas conforme credenciamento e execução.", icon: ShoppingCart, badge: "Conforme adesão" },
+    { name: "Produtores e atividade rural", description: "Registros de produtores, propriedades e demandas relacionadas à atividade rural.", icon: Sprout },
+    { name: "Agricultura familiar e compras públicas", description: "Organização de cadastros e acompanhamento de compras de alimentos.", icon: ShoppingCart },
   ] },
   { name: "Inspeção e Sanidade Agroalimentar", count: 2, icon: ShieldCheck, tone: "orange", modules: [
-    { name: "Inspeção Municipal e Agroindústrias", description: "Estabelecimentos, produtos, inspeções e equivalência estadual/federal.", icon: ShieldCheck, badge: "Se houver SIM" },
-    { name: "Sanidade e Defesa Agropecuária", description: "Registro de ocorrências e encaminhamentos ao serviço veterinário oficial.", icon: Activity, badge: "Conforme atribuição" },
+    { name: "Inspeção e agroindústrias", description: "Cadastros de estabelecimentos, produtos e atividades de inspeção.", icon: ShieldCheck },
+    { name: "Sanidade agropecuária", description: "Registro de ocorrências e encaminhamentos de sanidade animal e vegetal.", icon: Activity },
   ] },
   { name: "Gestão Ambiental e Recursos Naturais", count: 2, icon: Map, tone: "purple", modules: [
-    { name: "Licenciamento e Fiscalização Ambiental", description: "Processos locais apenas nos casos sob competência ou delegação municipal.", icon: ClipboardCheck, badge: "Se habilitado" },
-    { name: "Áreas Protegidas e Recursos Hídricos", description: "Unidades, atos e usos de água; CNUC, CEUC e outorgas quando aplicáveis.", icon: Map, badge: "Conforme elegibilidade" },
+    { name: "Processos ambientais", description: "Registro de solicitações, análises e acompanhamentos ambientais.", icon: ClipboardCheck },
+    { name: "Áreas Protegidas e Recursos Hídricos", description: "Cadastros de áreas, atos e informações sobre recursos hídricos.", icon: Map },
   ] },
   { name: "Resíduos e Saneamento", count: 2, icon: Recycle, tone: "blue", modules: [
-    { name: "Gestão de Resíduos Sólidos", description: "SINIR e planos municipais; MTR, SGA-MR e inventários por operação/perfil.", icon: Recycle, badge: "Declaração + operação" },
-  { name: "Saneamento e Drenagem", description: "SINISA separa dados do titular/gestor e do prestador, conforme o arranjo local.", icon: Droplets, badge: "Conforme serviço" },
+    { name: "Gestão de resíduos", description: "Registros e acompanhamento de resíduos sólidos.", icon: Recycle },
+  { name: "Saneamento e Drenagem", description: "Informações de saneamento, drenagem e infraestrutura relacionada.", icon: Droplets },
   ] },
   { name: "Gestão e Integração", count: 1, icon: BriefcaseBusiness, tone: "blue", modules: [
-    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes", badge: "Atalho" },
+    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes" },
   ] },
 ];
 
@@ -132,22 +185,22 @@ type EconomicGroup = Omit<HealthGroup, "modules"> & { modules: EconomicModule[] 
 
 const economicGroups: EconomicGroup[] = [
   { name: "Formalização e Apoio Empresarial", count: 2, icon: BriefcaseBusiness, tone: "orange", modules: [
-    { name: "Viabilidade de Empresas — Empresa Fácil/REDESIM", description: "Consulta de atividade e endereço; a resposta municipal depende da competência e da integração local ativa.", icon: MapPin, badge: "Conforme integração local" },
-    { name: "Orientação para MEI e MPE", description: "Formalização, simplificação e tratamento favorecido; atendimento local depende da oferta e da atribuição municipal.", icon: UsersRound, badge: "Conforme atribuição" },
+    { name: "Viabilidade e formalização de empresas", description: "Consulta de atividade e endereço e acompanhamento de solicitações.", icon: MapPin },
+    { name: "Orientação a empreendedores", description: "Informações sobre formalização, simplificação e pequenos negócios.", icon: UsersRound },
   ] },
   { name: "Trabalho e Qualificação", count: 2, icon: GraduationCap, tone: "green", modules: [
-    { name: "Intermediação de Mão de Obra — SINE", description: "Vagas e encaminhamentos somente quando houver adesão e execução municipal confirmadas.", icon: BriefcaseBusiness, badge: "Se houver adesão" },
-    { name: "Qualificação e Inclusão Produtiva", description: "Cursos e programas conforme oferta vigente, público elegível, edital ou instrumento aplicável.", icon: GraduationCap, badge: "Conforme programa/edital" },
+    { name: "Intermediação de mão de obra", description: "Acompanhamento de oportunidades, candidaturas e encaminhamentos de trabalho.", icon: BriefcaseBusiness },
+    { name: "Qualificação e Inclusão Produtiva", description: "Planejamento e acompanhamento de ações de qualificação profissional.", icon: GraduationCap },
   ] },
   { name: "Inteligência e Desenvolvimento Local", count: 2, icon: BarChart3, tone: "purple", modules: [
-    { name: "Inteligência Econômica", description: "Consulta a estatísticas oficiais do IBGE e do Ministério do Trabalho para apoiar o diagnóstico local; consulta não é remessa municipal.", icon: ChartNoAxesCombined, badge: "Consulta pública" },
-    { name: "Investimentos e Incentivos", description: "Iniciativas locais condicionadas à legislação municipal, planejamento, orçamento e requisitos fiscais aplicáveis.", icon: Landmark, badge: "Conforme lei e orçamento" },
+    { name: "Inteligência Econômica", description: "Indicadores socioeconômicos para apoiar análises e diagnósticos locais.", icon: ChartNoAxesCombined },
+    { name: "Investimentos e Incentivos", description: "Organização de propostas, investimentos e incentivos econômicos.", icon: Landmark },
   ] },
   { name: "Compras Públicas e Pequenos Negócios", count: 1, icon: ShoppingCart, tone: "blue", modules: [
-    { name: "Acesso de ME/EPP às Compras Públicas", description: "Tratamento favorecido quando o Município contrata, conforme a legislação, o objeto, os limites e as exceções vigentes.", icon: ShoppingCart, badge: "Quando o Município contratar" },
+    { name: "Participação de ME/EPP em compras públicas", description: "Informações sobre oportunidades e regras aplicáveis às compras públicas.", icon: ShoppingCart },
   ] },
   { name: "Gestão e Integração", count: 1, icon: BriefcaseBusiness, tone: "blue", modules: [
-    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes", badge: "Atalho" },
+    { name: "Gestão de Saldos, Pedidos e Entregas", description: "Atalho para o módulo integrado de Administração e Finanças.", icon: ChartNoAxesCombined, action: "minutes" },
   ] },
 ];
 
@@ -171,7 +224,7 @@ const healthGroups: HealthGroup[] = [
   { name: "Vigilância em Saúde", count: 3, icon: ShieldCheck, tone: "purple", modules: [
     { name: "Vigilância Sanitária", description: "Estabelecimentos, licenças e inspeções.", icon: ShieldCheck },
     { name: "Vigilância Epidemiológica", description: "Acompanhamento administrativo de agravos.", icon: Dna },
-    { name: "Imunização e Vacinação", description: "Esquemas e doses demonstrativas.", icon: Syringe },
+    { name: "Imunização e Vacinação", description: "Esquemas vacinais, doses e acompanhamentos.", icon: Syringe },
   ] },
   { name: "Saúde Especializada", count: 2, icon: UserRound, tone: "orange", modules: [
     { name: "Saúde da Mulher", description: "Pré-natal, puerpério e acompanhamentos.", icon: UserRound },
@@ -182,37 +235,98 @@ const healthGroups: HealthGroup[] = [
 function HealthModules({ user, onBack, onLogout, onTerritory, onObligations, onQuestionnaires, onMinutesShortcut }: { user: User; onBack: () => void; onLogout: () => void; onTerritory: () => void; onObligations: () => void; onQuestionnaires: () => void; onMinutesShortcut: () => void }) {
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
-  return <div className="dashboard-shell health-shell"><header className="app-header"><button className="header-back-button" type="button" onClick={onBack}><ArrowRight size={16} className="header-back-icon" /> Voltar às secretarias</button><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="health-main"><div className="health-heading"><div><p className="eyebrow">Catálogo operacional</p><h1>Módulos e serviços da Secretaria de Saúde</h1></div><span className="health-access-count">18 acessos</span></div><section className="health-groups" aria-label="Módulos da Secretaria de Saúde">{healthGroups.map((group) => <article className={`health-group health-group--${group.tone}`} key={group.name}><header className="health-group-header"><div className="health-group-title"><span className="health-group-icon"><group.icon size={21} /></span><div><h2>{group.name}</h2><span>{group.count} {group.count === 1 ? "módulo" : "módulos"}</span></div></div><button type="button" onClick={() => {}}>Ver todos <ArrowRight size={15} /></button></header><div className="health-module-grid">{group.modules.map((module) => <button className="health-module-card" type="button" key={module.name} onClick={module.name === "Território, Unidades e Equipes" ? onTerritory : module.name === "Obrigações e Prazos" ? onObligations : module.name === "Questionários" ? onQuestionnaires : () => {}}><span className="health-module-icon"><module.icon size={24} /></span><strong>{module.name}</strong><small>{module.description}</small><span className="health-module-action">Abrir <ArrowRight size={14} /></span></button>)}</div></article>)}<SharedCentralGroup><button className="health-module-card culture-module-card--shortcut" type="button" onClick={onMinutesShortcut} aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado"><span className="health-module-icon"><ChartNoAxesCombined size={24} /></span><strong>Gestão de Saldos, Pedidos e Entregas</strong><span className="shared-module-badge">Atalho compartilhado</span><small>Atalho para a Central integrada de Administração e Finanças, compartilhada entre as secretarias.</small><span className="health-module-action">Abrir módulo compartilhado <ArrowRight size={14} /></span></button></SharedCentralGroup></section><footer className="health-footer"><span><MapPin size={14} /> Pitangueiras, Paraná</span><span>Visão de secretário · cenário simulado</span><button type="button" onClick={onLogout}>Sair da conta</button></footer></main></div>;
+
+  return (
+    <div className="dashboard-shell health-shell">
+      <header className="app-header">
+        <button className="header-back-button" type="button" onClick={onBack}>
+          <ArrowRight size={16} className="header-back-icon" /> Voltar às secretarias
+        </button>
+        <div className="user-menu">
+          <div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>
+          {avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}
+          <button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button>
+        </div>
+      </header>
+      <main className="health-main">
+        <div className="health-heading">
+          <div><p className="eyebrow">Áreas de gestão</p><h1>Áreas de gestão da Secretaria de Saúde</h1></div>
+          <span className="health-access-count">18 áreas</span>
+        </div>
+        <section className="health-groups" aria-label="Módulos da Secretaria de Saúde">
+          {healthGroups.map((group) => (
+            <article className={`health-group health-group--${group.tone}`} key={group.name}>
+              <header className="health-group-header">
+                <div className="health-group-title">
+                  <span className="health-group-icon"><group.icon size={21} /></span>
+                  <div><h2>{group.name}</h2><span>{group.count} {group.count === 1 ? "módulo" : "módulos"}</span></div>
+                </div>
+              </header>
+              <div className="health-module-grid">
+                {group.modules.map((module) => {
+                  const onOpen = module.name === "Território, Unidades e Equipes"
+                    ? onTerritory
+                    : module.name === "Obrigações e Prazos"
+                      ? onObligations
+                      : module.name === "Questionários"
+                        ? onQuestionnaires
+                        : undefined;
+                  const cardContent = (
+                    <>
+                      <span className="health-module-icon"><module.icon size={24} /></span>
+                      <strong>{module.name}</strong>
+                      <small>{module.description}</small>
+                    </>
+                  );
+
+                  return onOpen ? (
+                    <button className="health-module-card" type="button" key={module.name} onClick={onOpen} aria-label={`Abrir ${module.name}`}>
+                      {cardContent}
+                      <span className="health-module-action">Abrir <ArrowRight size={14} /></span>
+                    </button>
+                  ) : (
+                    <article className="health-module-card health-module-card--static" key={module.name}>
+                      {cardContent}
+                    </article>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+          <SharedCentralGroup>
+            <button className="health-module-card culture-module-card--shortcut" type="button" onClick={onMinutesShortcut} aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado">
+              <span className="health-module-icon"><ChartNoAxesCombined size={24} /></span>
+              <strong>Gestão de Saldos, Pedidos e Entregas</strong>
+              <span className="shared-module-badge">Atalho compartilhado</span>
+              <small>Atalho para a Central integrada de Administração e Finanças, compartilhada entre as secretarias.</small>
+              <span className="health-module-action">Abrir módulo compartilhado <ArrowRight size={14} /></span>
+            </button>
+          </SharedCentralGroup>
+        </section>
+        <footer className="health-footer">
+          <span><MapPin size={14} /> Pitangueiras, Paraná</span>
+          <span>Saúde e Vigilância Sanitária</span>
+          <button type="button" onClick={onLogout}>Sair da conta</button>
+        </footer>
+      </main>
+    </div>
+  );
 }
 
 function AdministrationModules({ user, onBack, onMinutes, onLogout }: { user: User; onBack: () => void; onMinutes: (screen?: ProcurementOperationsScreen) => void; onLogout: () => void }) {
-  const { alert } = useDialog();
-  return <AdministrationFinanceModules user={user} onBack={onBack} onMinutes={() => onMinutes("inicio")} onModuleNotice={(moduleName) => alert(`${moduleName} ainda não está ativado nesta entrega.`, { kind: "info", title: "Disponibilidade futura" })} onLogout={onLogout} />;
+  return <AdministrationFinanceModules user={user} onBack={onBack} onMinutes={() => onMinutes("inicio")} onLogout={onLogout} />;
 }
 
-function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNotice, onLogout }: {
+function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onLogout }: {
   user: User;
   onBack: () => void;
   onLibrary: () => void;
   onMinutesShortcut: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
   const totalModules = cultureGroups.reduce((total, group) => total + group.count, 0);
-
-  const openModule = (module: CultureModule) => {
-    if (module.action === "library") {
-      onLibrary();
-      return;
-    }
-    if (module.action === "minutes") {
-      onMinutesShortcut();
-      return;
-    }
-    onModuleNotice(module.name);
-  };
 
   return (
     <div className="dashboard-shell health-shell culture-shell">
@@ -229,8 +343,8 @@ function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNo
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Cultura e Turismo</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Cultura e Turismo</h1>
             <p>Escolha um módulo para iniciar a gestão da área.</p>
           </div>
           <span className="health-access-count">{totalModules} módulos</span>
@@ -243,26 +357,12 @@ function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNo
                   <span className="health-group-icon"><group.icon size={21} /></span>
                   <div>
                     <h2>{group.name}</h2>
-                    <span>{group.count} módulos disponíveis</span>
+                    <span>{group.count} módulos</span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button
-                    className={`health-module-card culture-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`}
-                    type="button"
-                    key={module.name}
-                    onClick={() => openModule(module)}
-                    aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}
-                  >
-                    <span className="health-module-icon"><module.icon size={24} /></span>
-                    <strong>{module.name}</strong>
-                    {module.badge && <span className="culture-module-badge">{module.badge}</span>}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">Abrir módulo <ArrowRight size={14} /></span>
-                  </button>
-                ))}
+                <CatalogModuleCards modules={group.modules} cardClass="culture-module-card" badgeClass="culture-module-badge" onLibrary={onLibrary} onMinutesShortcut={onMinutesShortcut} />
               </div>
             </article>
           ))}
@@ -277,10 +377,9 @@ function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNo
   );
 }
 
-function SocialAssistanceModules({ user, onBack, onModuleNotice, onMinutesShortcut, onLogout }: {
+function SocialAssistanceModules({ user, onBack, onMinutesShortcut, onLogout }: {
   user: User;
   onBack: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onMinutesShortcut: () => void;
   onLogout: () => void;
 }) {
@@ -303,32 +402,23 @@ function SocialAssistanceModules({ user, onBack, onModuleNotice, onMinutesShortc
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Assistência Social</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Assistência Social</h1>
             <p>Organize a rede, os atendimentos e os fluxos de gestão socioassistencial.</p>
           </div>
           <span className="health-access-count">{totalModules} módulos</span>
         </div>
-        <p className="social-context-note"><ShieldCheck size={16} /> Estrutura inicial: os cadastros começarão vazios, sem importação histórica. Serviços e integrações externas dependem de confirmação local, atribuição e acesso autorizado.</p>
         <section className="health-groups" aria-label="Módulos da Secretaria de Assistência Social">
           {socialGroups.map((group) => (
             <article className={`health-group health-group--${group.tone}`} key={group.name}>
               <header className="health-group-header">
                 <div className="health-group-title">
                   <span className="health-group-icon"><group.icon size={21} /></span>
-                  <div><h2>{group.name}</h2><span>{group.count} módulos disponíveis</span></div>
+                  <div><h2>{group.name}</h2><span>{group.count} módulos</span></div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button className={`health-module-card social-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`} type="button" key={module.name} onClick={() => module.action === "minutes" ? onMinutesShortcut() : onModuleNotice(module.name)} aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}>
-                    <span className="health-module-icon"><module.icon size={24} /></span>
-                    <strong>{module.name}</strong>
-                    {module.badge && <span className="social-module-badge">{module.badge}</span>}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">Abrir módulo <ArrowRight size={14} /></span>
-                  </button>
-                ))}
+                <CatalogModuleCards modules={group.modules} cardClass="social-module-card" badgeClass="social-module-badge" onMinutesShortcut={onMinutesShortcut} />
               </div>
             </article>
           ))}
@@ -343,10 +433,9 @@ function SocialAssistanceModules({ user, onBack, onModuleNotice, onMinutesShortc
   );
 }
 
-function AgricultureEnvironmentModules({ user, onBack, onModuleNotice, onMinutesShortcut, onLogout }: {
+function AgricultureEnvironmentModules({ user, onBack, onMinutesShortcut, onLogout }: {
   user: User;
   onBack: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onMinutesShortcut: () => void;
   onLogout: () => void;
 }) {
@@ -369,32 +458,23 @@ function AgricultureEnvironmentModules({ user, onBack, onModuleNotice, onMinutes
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Agricultura e Meio Ambiente</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Agricultura e Meio Ambiente</h1>
             <p>Organize o atendimento rural e os fluxos ambientais da Prefeitura.</p>
           </div>
           <span className="health-access-count">{totalModules} módulos</span>
         </div>
-        <p className="agriculture-context-note"><ShieldCheck size={16} /> A estrutura começa vazia, sem importação histórica. Sistemas externos dependem de competência, serviço, habilitação, adesão ou instrumento aplicável.</p>
         <section className="health-groups" aria-label="Módulos da Secretaria de Agricultura e Meio Ambiente">
           {agricultureGroups.map((group) => (
             <article className={`health-group health-group--${group.tone}`} key={group.name}>
               <header className="health-group-header">
                 <div className="health-group-title">
                   <span className="health-group-icon"><group.icon size={21} /></span>
-                  <div><h2>{group.name}</h2><span>{group.count} módulos disponíveis</span></div>
+                  <div><h2>{group.name}</h2><span>{group.count} módulos</span></div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button className={`health-module-card agriculture-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`} type="button" key={module.name} onClick={() => module.action === "minutes" ? onMinutesShortcut() : onModuleNotice(module.name)} aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}>
-                    <span className="health-module-icon"><module.icon size={24} /></span>
-                    <strong>{module.name}</strong>
-                    {module.badge && <span className="agriculture-module-badge">{module.badge}</span>}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">Abrir módulo <ArrowRight size={14} /></span>
-                  </button>
-                ))}
+                <CatalogModuleCards modules={group.modules} cardClass="agriculture-module-card" badgeClass="agriculture-module-badge" onMinutesShortcut={onMinutesShortcut} />
               </div>
             </article>
           ))}
@@ -409,10 +489,9 @@ function AgricultureEnvironmentModules({ user, onBack, onModuleNotice, onMinutes
   );
 }
 
-function EconomicDevelopmentModules({ user, onBack, onModuleNotice, onMinutesShortcut, onLogout }: {
+function EconomicDevelopmentModules({ user, onBack, onMinutesShortcut, onLogout }: {
   user: User;
   onBack: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onMinutesShortcut: () => void;
   onLogout: () => void;
 }) {
@@ -435,32 +514,23 @@ function EconomicDevelopmentModules({ user, onBack, onModuleNotice, onMinutesSho
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Desenvolvimento Econômico</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Desenvolvimento Econômico</h1>
             <p>Organize o apoio empresarial, o trabalho e as iniciativas de desenvolvimento local.</p>
           </div>
           <span className="health-access-count">{totalModules} módulos</span>
         </div>
-        <p className="economic-context-note"><ShieldCheck size={16} /> Catálogo inicial, sem dados históricos. REDESIM, SINE e programas dependem de integração, adesão ou instrumento local; incentivos dependem de lei, planejamento e orçamento. Consultas a bases oficiais não equivalem a remessas municipais.</p>
         <section className="health-groups" aria-label="Módulos da Secretaria de Desenvolvimento Econômico">
           {economicGroups.map((group) => (
             <article className={`health-group health-group--${group.tone}`} key={group.name}>
               <header className="health-group-header">
                 <div className="health-group-title">
                   <span className="health-group-icon"><group.icon size={21} /></span>
-                  <div><h2>{group.name}</h2><span>{group.count} módulos disponíveis</span></div>
+                  <div><h2>{group.name}</h2><span>{group.count} módulos</span></div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button className={`health-module-card economic-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`} type="button" key={module.name} onClick={() => module.action === "minutes" ? onMinutesShortcut() : onModuleNotice(module.name)} aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}>
-                    <span className="health-module-icon"><module.icon size={24} /></span>
-                    <strong>{module.name}</strong>
-                    {module.badge && <span className="economic-module-badge">{module.badge}</span>}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">Abrir módulo <ArrowRight size={14} /></span>
-                  </button>
-                ))}
+                <CatalogModuleCards modules={group.modules} cardClass="economic-module-card" badgeClass="economic-module-badge" onMinutesShortcut={onMinutesShortcut} />
               </div>
             </article>
           ))}
@@ -476,52 +546,68 @@ function EconomicDevelopmentModules({ user, onBack, onModuleNotice, onMinutesSho
 }
 
 type TerritoryTab = "map" | "units" | "teams" | "professionals" | "areas" | "catalogs";
-type TerritoryRecord = { id: string; name: string; code?: string; status: "Ativa" | "Inativa"; detail: string };
-
-const territorySeed: Record<Exclude<TerritoryTab, "map">, TerritoryRecord[]> = {
-  units: [
-    { id: "SIM-UBS-001", name: "UBS Vila Nova", code: "UBS-01", status: "Ativa", detail: "Rua Paraná, 120 · Centro" },
-    { id: "SIM-UBS-002", name: "UBS Jardim União", code: "UBS-02", status: "Ativa", detail: "Av. das Palmeiras, 480 · Jardim União" },
-    { id: "SIM-UBS-003", name: "UBS Rural do Cedro", code: "UBS-03", status: "Ativa", detail: "Estrada do Cedro, s/n · Zona rural" },
-  ],
-  teams: [
-    { id: "SIM-EQ-001", name: "Equipe Saúde da Família Centro", code: "ESF-01", status: "Ativa", detail: "UBS Vila Nova · Microárea Centro" },
-    { id: "SIM-EQ-002", name: "Equipe Saúde da Família União", code: "ESF-02", status: "Ativa", detail: "UBS Jardim União · Microárea União" },
-    { id: "SIM-EQ-003", name: "Equipe Multiprofissional Rural", code: "EMP-01", status: "Ativa", detail: "UBS Rural do Cedro · Área Cedro" },
-  ],
-  professionals: [
-    { id: "SIM-PRO-001", name: "Ana Paula Ribeiro", code: "ACS · CBO 5151-05", status: "Ativa", detail: "ESF-01 · UBS Vila Nova" },
-    { id: "SIM-PRO-002", name: "Carlos Eduardo Lima", code: "Enfermeiro · COREN demo", status: "Ativa", detail: "ESF-01 · UBS Vila Nova" },
-    { id: "SIM-PRO-003", name: "Mariana Souza", code: "Médica de Família · CRM demo", status: "Ativa", detail: "ESF-02 · UBS Jardim União" },
-  ],
-  areas: [
-    { id: "SIM-AREA-001", name: "Microárea Vila Nova", code: "MA-01", status: "Ativa", detail: "1.240 moradores · ESF-01" },
-    { id: "SIM-AREA-002", name: "Microárea Jardim União", code: "MA-02", status: "Ativa", detail: "980 moradores · ESF-02" },
-    { id: "SIM-AREA-003", name: "Área Rural do Cedro", code: "AR-01", status: "Ativa", detail: "460 moradores · EMP-01" },
-  ],
-  catalogs: [
-    { id: "SIM-CAT-001", name: "Unidade Básica de Saúde", code: "UBS", status: "Ativa", detail: "Tipo de unidade · versão 1" },
-    { id: "SIM-CAT-002", name: "Saúde da Família", code: "ESF", status: "Ativa", detail: "Modelo de equipe · versão 1" },
-    { id: "SIM-CAT-003", name: "Agente Comunitário de Saúde", code: "ACS", status: "Ativa", detail: "Categoria profissional · versão 1" },
-  ],
-};
-
 const territoryLabels: Record<TerritoryTab, string> = { map: "Mapa territorial", units: "Unidades", teams: "Equipes", professionals: "Profissionais", areas: "Áreas de atuação", catalogs: "Catálogos" };
 
 function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
   const [tab, setTab] = useState<TerritoryTab>("map");
-  const [records, setRecords] = useState(territorySeed);
-  const [search, setSearch] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [mapLayer, setMapLayer] = useState<"areas" | "units" | "teams">("areas");
-  const [mapSearch, setMapSearch] = useState("");
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
-  const list = tab === "map" ? [] : records[tab as Exclude<TerritoryTab, "map">];
-  const filtered = list.filter((record) => `${record.name} ${record.code} ${record.detail}`.toLowerCase().includes(search.toLowerCase()));
-  const addRecord = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (tab === "map") return; const recordTab = tab as Exclude<TerritoryTab, "map">; const data = new FormData(event.currentTarget); const name = String(data.get("name") || "").trim(); const code = String(data.get("code") || "").trim().toUpperCase(); if (!name) return; const detail = tab === "areas" ? `${data.get("estimatedResidents") || 0} moradores · cadastro demonstrativo` : tab === "catalogs" ? `${data.get("domain") || "Catálogo municipal"} · versão 1` : "Cadastro demonstrativo"; setRecords((current) => ({ ...current, [recordTab]: editingId ? current[recordTab].map((record) => record.id === editingId ? { ...record, name, code, detail } : record) : [{ id: `SIM-${recordTab.toUpperCase()}-${Date.now()}`, name, code, status: "Ativa", detail }, ...current[recordTab]] })); setShowForm(false); setEditingId(null); event.currentTarget.reset(); };
-  return <div className="dashboard-shell territory-shell"><header className="app-header"><button className="header-back-button" type="button" onClick={onBack}><ArrowRight size={16} className="header-back-icon" /> Voltar aos módulos</button><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials">{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="territory-main"><div className="territory-kicker"><span><Map size={14} /> Saúde e Vigilância Sanitária</span><span className="territory-demo"><i /> Cenário fictício · sem persistência</span></div><div className="territory-heading"><div><h1>Território, Unidades e Equipes</h1><p>Organize a rede de atenção, relacione equipes e profissionais e acompanhe as áreas de atuação no mapa demonstrativo.</p></div><button className="territory-help" type="button" title="Dados demonstrativos, sem persistência no banco de dados.">Sobre este módulo</button></div><div className="territory-metrics"><div><strong>{records.units.filter((r) => r.status === "Ativa").length}</strong><span>Unidades ativas</span><small>{records.units.length} cadastradas</small></div><div><strong>{records.teams.filter((r) => r.status === "Ativa").length}</strong><span>Equipes ativas</span><small>{records.teams.length} cadastradas</small></div><div><strong>{records.professionals.filter((r) => r.status === "Ativa").length}</strong><span>Profissionais ativos</span><small>{records.professionals.length} cadastrados</small></div><div><strong>{records.areas.filter((r) => r.status === "Ativa").length}</strong><span>Áreas de atuação</span><small>com cobertura esquemática</small></div></div><nav className="territory-tabs" aria-label="Seções do módulo territorial">{(Object.keys(territoryLabels) as TerritoryTab[]).map((key) => <button type="button" className={tab === key ? "active" : ""} onClick={() => { setTab(key); setSearch(""); setShowForm(false); setEditingId(null); }} key={key}>{territoryLabels[key]}{key !== "map" && <b>{records[key as Exclude<TerritoryTab, "map">].length}</b>}</button>)}</nav>{tab === "map" ? <div className="territory-map-layout"><div className="territory-map-card"><div className="territory-map-card-head"><div><span>Mapa principal · dados simulados</span><strong>Como a rede de saúde se distribui no território</strong></div><span className="territory-map-zoom">100%</span></div><svg className="territory-map-svg" viewBox="0 0 1000 500" role="img" aria-label="Mapa esquemático territorial"><rect width="1000" height="500" fill="#edf4f1" /><path d="M-30 330 C180 240 250 360 430 250 S710 210 1030 80" fill="none" stroke="#c6d9d0" strokeWidth="26" /><path d="M-30 330 C180 240 250 360 430 250 S710 210 1030 80" fill="none" stroke="#fff" strokeWidth="3" /><path d="M150 -20 C180 100 230 190 280 520 M650 -20 C610 130 680 270 790 520" fill="none" stroke="#d6e4dc" strokeWidth="18" /><path d="M150 -20 C180 100 230 190 280 520 M650 -20 C610 130 680 270 790 520" fill="none" stroke="#fff" strokeWidth="2" /><path d="M140 150 L420 70 L550 205 L370 390 L90 320 Z" fill="#b8dfca" fillOpacity=".6" stroke="#5ba97f" strokeWidth="3" /><path d="M450 90 L780 80 L900 260 L680 370 L500 260 Z" fill="#c8d7f0" fillOpacity=".55" stroke="#7395ca" strokeWidth="3" /><path d="M360 300 L610 240 L820 400 L520 490 L240 420 Z" fill="#f1d9ad" fillOpacity=".55" stroke="#d49b44" strokeWidth="3" /><circle cx="300" cy="225" r="13" fill="#fff" stroke="#166d98" strokeWidth="5" /><circle cx="635" cy="188" r="13" fill="#fff" stroke="#166d98" strokeWidth="5" /><circle cx="520" cy="365" r="13" fill="#fff" stroke="#166d98" strokeWidth="5" /><text x="120" y="180" fill="#3b7258" fontSize="20" fontWeight="700">Vila Nova</text><text x="600" y="145" fill="#52729e" fontSize="20" fontWeight="700">Jardim União</text><text x="380" y="430" fill="#9a6e29" fontSize="20" fontWeight="700">Zona rural</text></svg><p className="territory-map-note"><strong>Como interpretar este mapa</strong><span>As áreas demonstram uma possível divisão de trabalho territorial. Unidades são pontos de referência e equipes aparecem vinculadas à sua unidade e área.</span></p></div><aside className="territory-map-side"><h3>Camadas do mapa</h3><button className={mapLayer === "areas" ? "active" : ""} type="button" onClick={() => setMapLayer("areas")}><Map size={15} /> Áreas</button><button className={mapLayer === "units" ? "active" : ""} type="button" onClick={() => setMapLayer("units")}><MapPin size={15} /> Unidades</button><button className={mapLayer === "teams" ? "active" : ""} type="button" onClick={() => setMapLayer("teams")}><UsersRound size={15} /> Equipes</button><label><Search size={14} /><input value={mapSearch} onChange={(event) => setMapSearch(event.target.value)} placeholder="Buscar unidade, equipe ou área" /></label><small className="territory-map-layer-note">Camada ativa: {mapLayer === "areas" ? "áreas de atuação" : mapLayer === "units" ? "unidades de saúde" : "equipes"}{mapSearch && ` · filtro: ${mapSearch}`}</small></aside></div> : <div className="territory-list-panel"><div className="territory-list-toolbar"><div><h2>{territoryLabels[tab]}</h2><p>Cadastros demonstrativos do território municipal.</p></div><div className="territory-list-actions"><label><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Buscar ${territoryLabels[tab].toLowerCase()}`} /></label><button type="button" onClick={() => setShowForm(!showForm)}><Plus size={15} /> Novo cadastro</button></div></div>{showForm && <form className="territory-form" onSubmit={addRecord}><h3>{editingId ? "Editar" : "Novo cadastro de"} {territoryLabels[tab].toLowerCase()}</h3><div><label>Nome *<input name="name" required placeholder={tab === "areas" ? "Ex.: Microárea Vila Nova" : "Nome do cadastro"} defaultValue={editingId ? records[tab as Exclude<TerritoryTab, "map">].find((record) => record.id === editingId)?.name : ""} /></label><label>Código<input name="code" placeholder="SIM-001" defaultValue={editingId ? records[tab as Exclude<TerritoryTab, "map">].find((record) => record.id === editingId)?.code : ""} /></label>{tab === "units" && <><label>Tipo de unidade<select name="kind"><option>Unidade Básica de Saúde</option><option>Centro de Especialidades</option><option>Unidade rural</option></select></label><label>Endereço<input name="address" placeholder="Rua, número e complemento" /></label><label>Bairro ou localidade<input name="neighborhood" placeholder="Centro" /></label><label>Telefone demonstrativo<input name="phone" placeholder="(43) 3554-0000" /></label><label>Posição no mapa<select name="region"><option>Centro</option><option>Norte</option><option>Sul</option><option>Zona rural</option></select></label></>}{tab === "teams" && <><label>Modelo de equipe<select name="model"><option>Saúde da Família</option><option>Atenção Primária Rural</option><option>Saúde Bucal</option><option>Equipe Multiprofissional</option></select></label><label>Unidade de referência<select name="unitId"><option>UBS Vila Nova</option><option>UBS Jardim União</option><option>UBS Rural do Cedro</option></select></label><label>Área de atuação<select name="areaId"><option>Microárea Vila Nova</option><option>Microárea Jardim União</option><option>Área Rural do Cedro</option></select></label></>}{tab === "professionals" && <><label>Categoria profissional<select name="category"><option>Agente Comunitário de Saúde</option><option>Agente de Combate às Endemias</option><option>Médico de Família</option><option>Enfermeiro</option></select></label><label>Registro profissional<input name="registration" placeholder="CBO, COREN ou CRM demonstrativo" /></label><label>Equipe vinculada<select name="teamId"><option>ESF-01 · Centro</option><option>ESF-02 · Jardim União</option><option>EMP-01 · Rural</option></select></label><label>Telefone demonstrativo<input name="phone" placeholder="(43) 9 9000-0000" /></label></>}{tab === "areas" && <><label>Moradores estimados<input type="number" name="estimatedResidents" min="1" defaultValue="500" /></label><label>Equipe responsável<select name="teamId"><option>ESF-01 · Centro</option><option>ESF-02 · Jardim União</option><option>EMP-01 · Rural</option></select></label><label>Região<select name="region"><option>Centro</option><option>Norte</option><option>Sul</option><option>Zona rural</option></select></label><label>Cor da área<input type="color" name="color" defaultValue="#b8dfca" /></label></>}{tab === "catalogs" && <><label>Domínio<select name="domain"><option>Tipo de unidade</option><option>Modelo de equipe</option><option>Categoria profissional</option><option>Tipo de área</option></select></label><label>Nome ou descrição curta *<input name="label" required placeholder="Descrição do item" /></label><label>Descrição operacional<textarea name="description" placeholder="Como este item será utilizado no território" /></label><label>Vigência inicial<input type="date" name="validFrom" defaultValue="2026-11-24" /></label></>}</div><div><button type="button" className="territory-cancel" onClick={() => setShowForm(false)}>Cancelar</button><button type="submit" className="territory-save"><Check size={15} /> Salvar cadastro</button></div></form>}<div className="territory-table-wrap"><table className="territory-table"><thead><tr><th>{tab === "units" ? "Unidade" : tab === "teams" ? "Equipe" : tab === "professionals" ? "Profissional" : tab === "areas" ? "Área de atuação" : "Item de catálogo"}</th><th>{tab === "professionals" ? "Categoria/registro" : tab === "teams" ? "Unidade e área" : tab === "units" ? "Localização" : tab === "areas" ? "Cobertura" : "Domínio"}</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{filtered.map((record) => <tr key={record.id}><td><strong>{record.name}</strong><small>{record.code || record.id}</small></td><td>{record.detail}</td><td><span className="territory-status"><i /> {record.status}</span></td><td><button type="button" aria-label={`Editar ${record.name}`} onClick={() => { setEditingId(record.id); setShowForm(true); }}><Edit3 size={15} /></button></td></tr>)}</tbody></table>{filtered.length === 0 && <p className="territory-empty">Nenhum cadastro encontrado.</p>}</div></div>}<footer className="territory-footer"><span>Pitangueiras, Paraná</span><span>Visão de secretário · cenário simulado</span></footer></main></div>;
+
+  return (
+    <div className="dashboard-shell territory-shell">
+      <header className="app-header">
+        <button className="header-back-button" type="button" onClick={onBack}><ArrowRight size={16} className="header-back-icon" /> Voltar aos módulos</button>
+        <div className="user-menu">
+          <div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>
+          {avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials">{initials(user)}</div>}
+          <button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button>
+        </div>
+      </header>
+      <main className="territory-main">
+        <div className="territory-kicker"><span><Map size={14} /> Saúde e Vigilância Sanitária</span></div>
+        <div className="territory-heading">
+          <div>
+            <h1>Território, Unidades e Equipes</h1>
+            <p>Unidades, equipes, profissionais, áreas de atuação e catálogos relacionados à Saúde.</p>
+          </div>
+        </div>
+        <nav className="territory-tabs" aria-label="Seções do módulo territorial">
+          {(Object.keys(territoryLabels) as TerritoryTab[]).map((key) => (
+            <button type="button" className={tab === key ? "active" : ""} onClick={() => setTab(key)} key={key}>
+              {territoryLabels[key]}
+            </button>
+          ))}
+        </nav>
+        {tab === "map" ? (
+          <div className="territory-map-layout">
+            <div className="territory-map-card">
+              <div className="territory-map-card-head">
+                <div><span>Mapa territorial</span><strong>Território da Saúde</strong></div>
+              </div>
+              <div className="territory-map-empty">
+                <Map size={26} />
+                <strong>Nenhum registro territorial cadastrado</strong>
+                <span>Nenhum registro para exibir nesta visualização.</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="territory-list-panel">
+            <div className="territory-list-toolbar">
+              <div><h2>{territoryLabels[tab]}</h2><p>Território da Saúde</p></div>
+            </div>
+            <div className="territory-table-wrap">
+              <p className="territory-empty">Nenhum registro para exibir.</p>
+            </div>
+          </div>
+        )}
+        <footer className="territory-footer">
+          <span>Pitangueiras, Paraná</span>
+          <span>Saúde e Vigilância Sanitária</span>
+        </footer>
+      </main>
+    </div>
+  );
 }
 
 function SecretariatIllustration({ art }: { art: SecretariatArt }) {
@@ -726,19 +812,19 @@ export default function Home() {
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
   const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { await supabase.auth.signOut(); setUser(null); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setAgricultureEnvironmentScreen(false); setEconomicDevelopmentScreen(false); setEducationScreen(false); setSportsLeisureScreen(false); setObrasScreen(false); setSecurityTransitScreen(false); setPlanningUrbanismScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
 
-  if (user && view === "login" && economicDevelopmentScreen) return <EconomicDevelopmentModules user={user} onBack={() => setEconomicDevelopmentScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("economic")} onLogout={logout} />;
+  if (user && view === "login" && economicDevelopmentScreen) return <EconomicDevelopmentModules user={user} onBack={() => setEconomicDevelopmentScreen(false)} onMinutesShortcut={() => openProcurementFrom("economic")} onLogout={logout} />;
 
-  if (user && view === "login" && agricultureEnvironmentScreen) return <AgricultureEnvironmentModules user={user} onBack={() => setAgricultureEnvironmentScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("agriculture")} onLogout={logout} />;
+  if (user && view === "login" && agricultureEnvironmentScreen) return <AgricultureEnvironmentModules user={user} onBack={() => setAgricultureEnvironmentScreen(false)} onMinutesShortcut={() => openProcurementFrom("agriculture")} onLogout={logout} />;
 
-  if (user && view === "login" && educationScreen) return <EducationModules user={user} onBack={() => setEducationScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("education")} onLogout={logout} />;
+  if (user && view === "login" && educationScreen) return <EducationModules user={user} onBack={() => setEducationScreen(false)} onMinutesShortcut={() => openProcurementFrom("education")} onLogout={logout} />;
 
-  if (user && view === "login" && obrasScreen) return <ObrasServicosModules user={user} onBack={() => setObrasScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado futuramente nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("obras")} onLogout={logout} />;
-  if (user && view === "login" && sportsLeisureScreen) return <SportsLeisureModules user={user} onBack={() => setSportsLeisureScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado futuramente nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("sports")} onLogout={logout} />;
+  if (user && view === "login" && obrasScreen) return <ObrasServicosModules user={user} onBack={() => setObrasScreen(false)} onMinutesShortcut={() => openProcurementFrom("obras")} onLogout={logout} />;
+  if (user && view === "login" && sportsLeisureScreen) return <SportsLeisureModules user={user} onBack={() => setSportsLeisureScreen(false)} onMinutesShortcut={() => openProcurementFrom("sports")} onLogout={logout} />;
 
-  if (user && view === "login" && securityTransitScreen) return <SecurityTransitModules user={user} onBack={() => setSecurityTransitScreen(false)} onModuleNotice={(moduleName) => alert(`${moduleName} consta apenas como item de catálogo e não está ativado.`, { kind: "info", title: "Disponibilidade futura" })} onMinutesShortcut={() => openProcurementFrom("security-transit")} onLogout={logout} />;
+  if (user && view === "login" && securityTransitScreen) return <SecurityTransitModules user={user} onBack={() => setSecurityTransitScreen(false)} onMinutesShortcut={() => openProcurementFrom("security-transit")} onLogout={logout} />;
 
-  if (user && view === "login" && planningUrbanismScreen) return <PlanningUrbanismModules user={user} onBack={() => setPlanningUrbanismScreen(false)} onModuleNotice={(moduleName) => alert(`${moduleName} consta apenas como item de catálogo e não está ativado.`, { kind: "info", title: "Disponibilidade futura" })} onMinutesShortcut={() => openProcurementFrom("planning")} onLogout={logout} />;
+  if (user && view === "login" && planningUrbanismScreen) return <PlanningUrbanismModules user={user} onBack={() => setPlanningUrbanismScreen(false)} onMinutesShortcut={() => openProcurementFrom("planning")} onLogout={logout} />;
 
-  if (user && view === "login") return socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onMinutesShortcut={() => openProcurementFrom("social")} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "inicio"} onBack={returnFromMinutes} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "inicio"); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => openProcurementFrom("culture")} onModuleNotice={(moduleName) => alert(`O módulo de ${moduleName} será disponibilizado nesta área.`, { kind: "info", title: moduleName })} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onMinutesShortcut={() => openProcurementFrom("health")} onLogout={logout} /> : <Dashboard user={user} onLogout={logout} onOpen={(item) => item.name === "Planejamento e Urbanismo" ? setPlanningUrbanismScreen(true) : item.name === "Segurança Pública e Trânsito" ? setSecurityTransitScreen(true) : item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Agricultura e Meio Ambiente" ? setAgricultureEnvironmentScreen(true) : item.name === "Desenvolvimento Econômico" ? setEconomicDevelopmentScreen(true) : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.name === "Território Integrado" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Educação" ? setEducationScreen(true) : item.name === "Esporte e Lazer" ? setSportsLeisureScreen(true) : item.name === "Obras e Serviços Públicos" ? setObrasScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : alert(`O módulo de ${item.name} será disponibilizado nesta área.`, { kind: "info", title: item.name })} />;
+  if (user && view === "login") return socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onMinutesShortcut={() => openProcurementFrom("social")} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "inicio"} onBack={returnFromMinutes} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "inicio"); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => openProcurementFrom("culture")} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onMinutesShortcut={() => openProcurementFrom("health")} onLogout={logout} /> : <Dashboard user={user} onLogout={logout} onOpen={(item) => item.name === "Planejamento e Urbanismo" ? setPlanningUrbanismScreen(true) : item.name === "Segurança Pública e Trânsito" ? setSecurityTransitScreen(true) : item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Agricultura e Meio Ambiente" ? setAgricultureEnvironmentScreen(true) : item.name === "Desenvolvimento Econômico" ? setEconomicDevelopmentScreen(true) : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.name === "Território Integrado" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Educação" ? setEducationScreen(true) : item.name === "Esporte e Lazer" ? setSportsLeisureScreen(true) : item.name === "Obras e Serviços Públicos" ? setObrasScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : undefined} />;
   return <main className="app-shell"><section className="brand-panel"><div className="panel-glow" /><div className="panel-content"><BrandMark /><div className="panel-copy"><p className="eyebrow">Gestão pública orientada por evidências</p><h1>Clareza para decidir.<br /><span>Inteligência para cuidar.</span></h1><p>Uma nova forma de organizar indicadores municipais, conectar informações e transformar dados em melhores decisões.</p></div><div className="panel-footer"><span><ShieldCheck size={16} /> Ambiente protegido</span><span>Saúde · Gestão · Resultados</span></div></div></section><section className="login-panel"><div className="login-wrap"><div className="mobile-brand"><BrandMark compact /></div><div className="login-heading"><p className="eyebrow">MatrixIA / acesso restrito</p><h2>{title}</h2><p>{view === "login" ? "Entre com suas credenciais institucionais para continuar." : view === "forgot" ? "Informe seu e-mail cadastrado e enviaremos um link seguro." : "Defina uma senha nova para proteger seu acesso."}</p></div>{view === "login" && <form onSubmit={submitLogin} className="auth-form"><Field label="E-mail institucional" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="seu.nome@municipio.pr.gov.br" autoComplete="email" disabled={loading} /><Field label="Senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={password} onChange={(e: any) => setPassword(e.target.value)} placeholder="Digite sua senha" autoComplete="current-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>} /><div className="form-meta"><label className="remember"><input type="checkbox" /> <span>Manter conectado</span></label><button type="button" className="link-button" onClick={() => setView("forgot")}>Esqueci minha senha</button></div><button className="primary-button" disabled={loading}>{loading ? "Entrando..." : <>Entrar na plataforma <ArrowRight size={18} /></>}</button></form>}{view === "forgot" && <div className="recovery-screen"><div className="recovery-intro"><div className="recovery-icon"><Mail size={23} /></div><p>Digite o e-mail associado à sua conta. Enviaremos um link seguro para criar uma nova senha.</p></div><form onSubmit={submitForgot} className="auth-form"><Field label="E-mail cadastrado" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="seu.nome@municipio.pr.gov.br" autoComplete="email" disabled={loading} /><button className="primary-button" disabled={loading}>{loading ? "Enviando..." : <>Enviar link de recuperação <ArrowRight size={18} /></>}</button><button type="button" className="back-button" onClick={() => setView("login")}>Voltar para o login</button></form><div className="recovery-steps"><span>1</span><p>Confira sua caixa de entrada e a pasta de spam.</p><span>2</span><p>Abra o link e defina uma nova senha.</p></div></div>}{view === "reset" && <form onSubmit={submitReset} className="auth-form"><Field label="Nova senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={newPassword} onChange={(e: any) => setNewPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" autoComplete="new-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label="Mostrar senha"><Eye size={18} /></button>} /><button className="primary-button" disabled={loading}>{loading ? "Salvando..." : <>Salvar nova senha <ArrowRight size={18} /></>}</button></form>}<p className="security-note"><ShieldCheck size={15} /> Seus dados de autenticação são protegidos pelo Supabase.</p><p className="login-legal">Ao entrar, você concorda com as políticas de uso e segurança da plataforma.</p></div></section></main>;
 }

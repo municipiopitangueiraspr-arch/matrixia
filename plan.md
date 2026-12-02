@@ -59,3 +59,7 @@ O catálogo exibirá oito cards futuros em quatro grupos: **Planejamento e orça
 
 ## Padronização visual do acesso compartilhado às secretarias
 O atalho para **Gestão de Saldos, Pedidos e Entregas** deve aparecer em cada uma das onze secretarias como um grupo próprio **Gestão e Integração**, com o cartão externo azul e o módulo dentro do grid interno, seguindo o padrão visual já usado na Secretaria de Assistência Social. `SharedCentralGroup.tsx` centraliza esse invólucro para os catálogos cujos atalhos hoje são renderizados separadamente. Os catálogos com grupo próprio no array preservam esse layout; Cultura mantém Obrigações e Prestação de Contas dentro da seção, e Saúde passa a oferecer também o atalho compartilhado. O retorno da Central deve restaurar a secretaria de origem, sem alterar o caminho de voltar ao dashboard ou o logout. A mudança é exclusivamente de interface e navegação: sem alterar Supabase, dados, tabelas, migrations ou operações de domínio.
+
+
+## Texto visível dos catálogos e módulos
+As telas das secretarias e os pontos de orientação compartilhados não devem exibir metatexto de implementação, status de protótipo, teste ou homologação. Os catálogos usam nomes e descrições profissionais das áreas de gestão, sem afirmar como existentes sistemas, convênios, conselhos, programas, canais ou serviços municipais sem fonte confirmada. A tela Território começa sem registros fictícios pré-carregados; nenhum dado ou schema do Supabase é alterado por esta padronização.

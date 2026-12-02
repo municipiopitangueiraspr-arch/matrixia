@@ -20,7 +20,6 @@ type FinanceModule = {
   name: string;
   description: string;
   icon: LucideIcon;
-  condition: string;
 };
 
 type FinanceGroup = {
@@ -39,16 +38,14 @@ const administrationFinanceGroups: FinanceGroup[] = [
       {
         name: "PPA, LDO e LOA",
         description:
-          "Organização futura dos instrumentos e da compatibilidade entre metas, diretrizes e orçamento anual.",
+          "Metas do PPA, diretrizes da LDO e organização do orçamento anual da LOA.",
         icon: BookOpen,
-        condition: "Calendário municipal a validar",
       },
       {
         name: "Execução, programação financeira e tesouraria",
         description:
-          "Acompanhamento futuro da programação financeira, do cronograma de desembolso e das fases da despesa.",
+          "Programação financeira, cronograma de desembolso e acompanhamento das fases da despesa.",
         icon: Wallet,
-        condition: "LDO 2027 · execução local a confirmar",
       },
     ],
   },
@@ -62,14 +59,12 @@ const administrationFinanceGroups: FinanceGroup[] = [
         description:
           "Registros e demonstrações contábeis conforme as normas e referências aplicáveis ao exercício.",
         icon: Calculator,
-        condition: "PCASP e MCASP · edição por exercício",
       },
       {
         name: "Relatórios fiscais e prestação de contas",
         description:
-          "Referência futura para RREO, RGF, DCA, MSC e obrigações perante os órgãos competentes.",
+          "Organização de RREO, RGF, DCA, MSC e prestações de contas conforme as obrigações aplicáveis.",
         icon: ClipboardCheck,
-        condition: "Prazos e leiautes variáveis",
       },
     ],
   },
@@ -81,16 +76,14 @@ const administrationFinanceGroups: FinanceGroup[] = [
       {
         name: "Gestão da vida funcional",
         description:
-          "Possível gestão de vínculos e movimentações funcionais, com regras municipais e fonte oficial a validar.",
+          "Gestão de vínculos, movimentações e histórico da vida funcional.",
         icon: UsersRound,
-        condition: "Estrutura e fonte interna a confirmar",
       },
       {
         name: "Folha, remuneração e encargos",
         description:
-          "Possível organização de folha e eventos remuneratórios, com acesso restrito a dados funcionais e pessoais.",
+          "Organização de folha, remuneração e encargos com acesso restrito a dados funcionais e pessoais.",
         icon: FileText,
-        condition: "Fluxos e permissões a validar",
       },
     ],
   },
@@ -102,16 +95,14 @@ const administrationFinanceGroups: FinanceGroup[] = [
       {
         name: "Transparência fiscal e acesso à informação",
         description:
-          "Referência futura para documentos fiscais e informação pública, sem substituir os portais oficiais.",
+          "Organização e consulta de documentos fiscais e informações públicas.",
         icon: FileText,
-        condition: "Art. 16 da LDO 2027 · canal a verificar",
       },
       {
         name: "Patrimônio e inventário de bens",
         description:
-          "Possível controle de bens permanentes, responsáveis e inventários, vinculado aos registros contábeis.",
+          "Cadastro de bens permanentes, responsáveis e inventários patrimoniais.",
         icon: Building2,
-        condition: "Sistema e procedimento locais a confirmar",
       },
     ],
   },
@@ -136,13 +127,11 @@ export function AdministrationFinanceModules({
   user,
   onBack,
   onMinutes,
-  onModuleNotice,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutes: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -196,29 +185,17 @@ export function AdministrationFinanceModules({
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo inicial · disponibilidade futura</p>
+            <p className="eyebrow">Gestão municipal</p>
             <h1>
-              Módulos e serviços da Secretaria de Administração e Finanças
+              Áreas de gestão da Secretaria de Administração e Finanças
             </h1>
             <p>
               Planejamento orçamentário, gestão financeira, pessoas,
               transparência e patrimônio.
             </p>
           </div>
-          <span className="health-access-count">{totalModules + 1} acessos</span>
+          <span className="health-access-count">{totalModules + 1} áreas</span>
         </div>
-
-        <p className="admin-finance-context-note">
-          <MapPin size={16} />
-          <span>
-            A LDO de Pitangueiras para 2027 prevê transparência fiscal e
-            programação financeira; isso é obrigação normativa, não prova de
-            execução ou de sistema implantado. Os oito cards próprios são
-            futuros. O único acesso operacional já existente nesta área da
-            MatrixIA é a Central compartilhada; links públicos municipais não
-            comprovam fluxos internos.
-          </span>
-        </p>
 
         <section
           className="health-groups"
@@ -236,37 +213,22 @@ export function AdministrationFinanceModules({
                   </span>
                   <div>
                     <h2>{group.name}</h2>
-                    <span>{group.modules.length} módulos previstos</span>
+                    <span>{group.modules.length} módulos</span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
                 {group.modules.map((module) => (
-                  <button
-                    className="health-module-card admin-finance-module-card"
-                    type="button"
+                  <article
+                    className="health-module-card health-module-card--static admin-finance-module-card"
                     key={module.name}
-                    onClick={() => onModuleNotice(module.name)}
-                    aria-label={`Não ativado. Catálogo inicial, disponibilidade futura. ${module.name}`}
                   >
                     <span className="health-module-icon">
                       <module.icon size={24} />
                     </span>
                     <strong>{module.name}</strong>
-                    <span className="admin-finance-card-labels">
-                      <span className="admin-finance-module-status">
-                        Não ativado
-                      </span>
-                      <span className="admin-finance-module-condition">
-                        {module.condition}
-                      </span>
-                    </span>
                     <small>{module.description}</small>
-                    <span className="health-module-action">
-                      Catálogo inicial · disponibilidade futura
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
+                  </article>
                 ))}
               </div>
             </article>

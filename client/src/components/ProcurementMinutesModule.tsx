@@ -599,7 +599,7 @@ export function ProcurementMinutesModule({
     const number = pedido.numero_pedido || `Pedido #${id}`;
     if (
       !window.confirm(
-        `Aprovar ${number}? O backend validará o saldo e criará uma reserva ativa. A aprovação não reduz o saldo nem registra consumo; o consumo e o encerramento dependem de uma etapa posterior. Prossiga somente com um pedido de teste autorizado.`
+        `Aprovar ${number}? O backend validará o saldo e criará uma reserva ativa. A aprovação não reduz o saldo nem registra consumo; o consumo e o encerramento dependem de uma etapa posterior. `
       )
     )
       return;

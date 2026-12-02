@@ -41,23 +41,20 @@ const obrasGroups: ObrasGroup[] = [
       {
         name: "Projetos, Engenharia e Orçamentos",
         description:
-          "Estudos, peças técnicas, cronogramas e custos, com consulta às referências SINAPI quando cabível.",
+          "Estudos, peças técnicas, cronogramas e estimativas de custos.",
         icon: Landmark,
-        badge: "Referência de custos",
       },
       {
         name: "Obras, Contratos e Acompanhamento",
         description:
-          "Carteira de obras, localização, objeto e acompanhamento físico-financeiro, conforme cada contratação.",
+          "Registros de obras, localização, objeto e acompanhamento físico-financeiro.",
         icon: BriefcaseBusiness,
-        badge: "Por obra e contrato",
       },
       {
         name: "Fiscalização, Medições e Recebimentos",
         description:
-          "Medições, evidências, ocorrências, documentos técnicos e recebimento conforme contrato e atribuição formal.",
+          "Medições, evidências, ocorrências, documentos técnicos e recebimentos.",
         icon: ClipboardCheck,
-        badge: "Por contrato",
       },
     ],
   },
@@ -70,16 +67,14 @@ const obrasGroups: ObrasGroup[] = [
       {
         name: "Manutenção Urbana e Zeladoria",
         description:
-          "Solicitações internas e ordens de serviço para espaços, vias e estruturas sob responsabilidade municipal.",
+          "Solicitações internas e ordens de serviço para manutenção de espaços e vias.",
         icon: ClipboardList,
-        badge: "Conforme atribuição",
       },
       {
-        name: "Saneamento, Drenagem e Resíduos",
+        name: "Saneamento, drenagem e resíduos",
         description:
-          "Apoio aos dados de serviços e infraestrutura; SINISA, SINIR e declarações estaduais conforme o papel local.",
+          "Registros de serviços e infraestrutura de saneamento, drenagem e resíduos.",
         icon: Droplets,
-        badge: "Por serviço e titularidade",
       },
     ],
   },
@@ -90,18 +85,16 @@ const obrasGroups: ObrasGroup[] = [
     tone: "purple",
     modules: [
       {
-        name: "Registros e Obrigações do TCE-PR",
+        name: "Prestação de contas e obrigações",
         description:
-          "Organização de evidências para SIM-AM e Mural; regras, leiautes, prazos e responsáveis devem ser confirmados.",
+          "Organização de informações, documentos e evidências relacionadas às obrigações da secretaria.",
         icon: ChartNoAxesCombined,
-        badge: "SIM-AM / Mural",
       },
       {
-        name: "Transferências e Obras Pactuadas",
+        name: "Projetos e recursos",
         description:
-          "Dossiês e prestação por instrumento em SIT, Transferegov ou Obrasgov/CIPI, quando aplicáveis.",
+          "Documentação, acompanhamento e prestação de contas de projetos e instrumentos.",
         icon: Landmark,
-        badge: "Conforme instrumento",
       },
     ],
   },
@@ -114,9 +107,8 @@ const obrasGroups: ObrasGroup[] = [
       {
         name: "Frota, Máquinas e Equipamentos",
         description:
-          "Veículos, máquinas, abastecimento e manutenção somente quando vinculados à Secretaria e autorizados.",
+          "Cadastro de veículos, máquinas, equipamentos, abastecimento e manutenção.",
         icon: Truck,
-        badge: "Conforme vínculo local",
       },
     ],
   },
@@ -141,13 +133,11 @@ export function ObrasServicosModules({
   user,
   onBack,
   onMinutesShortcut,
-  onModuleNotice,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutesShortcut: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -199,33 +189,15 @@ export function ObrasServicosModules({
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Obras e Serviços Públicos</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Obras e Serviços Públicos</h1>
             <p>
               Organize projetos, execução de obras e serviços públicos sob
               responsabilidade municipal.
             </p>
           </div>
-          <span className="health-access-count">{totalAccesses} acessos</span>
+          <span className="health-access-count">{totalAccesses} áreas</span>
         </div>
-
-        <p className="obras-servicos-context-note">
-          <ShieldCheck size={16} />
-          <span>
-            Catálogo inicial, sem dados históricos ou importação. Os módulos
-            próprios serão disponibilizados futuramente; não indicam obras,
-            contratos, serviços, sistemas, repasses ou integrações ativos. SIM-AM
-            e Mural seguem a competência, os responsáveis, os leiautes e os
-            prazos vigentes do TCE-PR. SIT, Transferegov, Obrasgov/CIPI, SINISA e
-            SINIR dependem do instrumento, serviço e papel municipal aplicáveis;
-            SINAPI é referência de custos. Planejamento territorial e
-            licenciamento permanecem em Planejamento e Urbanismo. Obras de
-            Educação e Saúde exigem coordenação com as secretarias setoriais.
-            Segurança/Trânsito, Transporte, Cultura e Turismo e Esporte e Lazer
-            preservam seus escopos próprios. Pessoas físicas devem usar o
-            cadastro compartilhado Pessoa.
-          </span>
-        </p>
 
         <section
           className="health-groups"
@@ -246,20 +218,17 @@ export function ObrasServicosModules({
                     <span>
                       {group.count}{" "}
                       {group.count === 1
-                        ? "módulo previsto"
-                        : "módulos previstos"}
+                        ? "módulo"
+                        : "módulos"}
                     </span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
                 {group.modules.map((module) => (
-                  <button
-                    className="health-module-card obras-servicos-module-card"
-                    type="button"
+                  <article
+                    className="health-module-card health-module-card--static obras-servicos-module-card"
                     key={module.name}
-                    onClick={() => onModuleNotice(module.name)}
-                    aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}
                   >
                     <span className="health-module-icon">
                       <module.icon size={24} />
@@ -271,11 +240,7 @@ export function ObrasServicosModules({
                       </span>
                     )}
                     <small>{module.description}</small>
-                    <span className="health-module-action">
-                      Disponível futuramente
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
+                  </article>
                 ))}
               </div>
             </article>
