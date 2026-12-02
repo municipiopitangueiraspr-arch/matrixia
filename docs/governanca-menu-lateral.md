@@ -18,3 +18,8 @@ O menu mantém as nove áreas existentes, organizadas em quatro grupos: Visão g
 ## Integração visual
 
 `governance-app-header` e `governance-operations-body` fazem o cabeçalho, a lateral e o conteúdo parecerem uma peça contínua. O conteúdo principal permanece fluido (`min-width: 0`) para que tabelas e painéis usem seus próprios contêineres de rolagem.
+
+
+## Correção de rolagem do menu fechado
+
+Em desktop, o menu recolhido agora usa posicionamento fixo na viewport e o corpo reserva seus 68px, evitando que a rolagem do conteúdo esconda o primeiro ícone. O menu fechado não possui rolagem interna. Ao expandir por hover ou foco, ele pode ocupar a altura completa da viewport e sua navegação passa a ter rolagem própria caso a quantidade de opções ultrapasse o espaço disponível. O comportamento mobile permanece como barra horizontal rolável.
