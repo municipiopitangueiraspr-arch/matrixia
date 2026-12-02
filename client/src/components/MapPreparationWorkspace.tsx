@@ -61,13 +61,17 @@ function normalizeDxfPoint(value: unknown): Point | null {
   const point = Array.isArray(candidate) ? { x: Number(candidate[0]), y: Number(candidate[1]) } : candidate ? { x: Number(candidate.x), y: Number(candidate.y) } : null
   return point && Number.isFinite(point.x) && Number.isFinite(point.y) ? [point.x, point.y] : null
 }
+function normalizeDxfGeometry(value: unknown): Point[] {
+  if (!Array.isArray(value)) return []
+  return value.map((point) => normalizeDxfPoint(point)).filter((point): point is Point => Boolean(point))
+}
 async function chunks<T>(values: T[], size: number, callback: (chunk: T[]) => Promise<void>) { for (let index = 0; index < values.length; index += size) await callback(values.slice(index, index + size)) }
 async function fetchTerritoryLots(db: NonNullable<typeof supabase>, importId: string) {
   const rows: Lot[] = []
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
     const { data, error } = await db.from("census_territory_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,zone_number,zone_id").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar os lotes publicados: ${error.message}`)
-    const page = (data || []) as Lot[]; rows.push(...page); if (page.length < TERRITORY_PAGE_SIZE) return rows
+    const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
 }
 async function fetchPreparationLots(db: NonNullable<typeof supabase>, importId: string) {
@@ -75,7 +79,7 @@ async function fetchPreparationLots(db: NonNullable<typeof supabase>, importId: 
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
     const { data, error } = await db.from("census_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,problem_reasons,zone_number,zone_id,matched_lot_id,merge_status").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar o rascunho: ${error.message}`)
-    const page = (data || []) as Lot[]; rows.push(...page); if (page.length < TERRITORY_PAGE_SIZE) return rows
+    const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
 }
 async function fetchDxfEntities(db: NonNullable<typeof supabase>, importId: string) {
@@ -193,7 +197,7 @@ export function MapPreparationWorkspace() {
   const visibleAssignedCount = visibleLots.filter((lot) => lot.zone_id).length
   const zoneCount = (zoneId: string) => visibleLots.filter((lot) => lot.zone_id === zoneId).length
   const layerSummary = summarizeDxfLayers(dxfEntities)
-  const reviewEntities = dxfEntities.filter((entity) => entity.layer_name?.trim() !== 'Lotes_Urbanos' && (entity.geometry?.length || normalizeDxfPoint(entity.insertion_point)))
+  const reviewEntities = dxfEntities.map((entity) => ({ ...entity, geometry: normalizeDxfGeometry(entity.geometry) })).filter((entity) => entity.layer_name?.trim() !== 'Lotes_Urbanos' && (entity.geometry.length || normalizeDxfPoint(entity.insertion_point)))
 
   function toggleUnassignedFilter() {
     setShowOnlyUnassigned((current) => !current)
@@ -390,7 +394,7 @@ export function MapPreparationWorkspace() {
       await chunks(rows, 100, async (chunk) => { const result = await db.from('census_map_lots').insert(chunk); if (result.error) throw new Error(result.error.message) })
       const entityRows = parsed.entities.map((entity: DxfEntity) => ({ import_id: id, ...entity }))
       await chunks(entityRows, 100, async (chunk) => { const result = await db.from('census_map_dxf_entities').insert(chunk); if (result.error) throw new Error(`Não foi possível preservar as entidades originais do DXF: ${result.error.message}`) })
-      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots(rows as Lot[]); setDxfEntities(parsed.entities); setShowOnlyUnassigned(false); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${parsed.lots.length.toLocaleString('pt-BR')} lotes importados para conferência, com ${parsed.entities.length.toLocaleString('pt-BR')} entidades DXF preservadas em ${layerSummary.filter((layer) => layer.count > 0).length} camadas. Nenhuma zona ou microárea foi criada ou atribuída. ${matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length.toLocaleString('pt-BR')} lotes têm geometria correspondente ao mapa anterior, mas permanecem sem zona nesta etapa.${parsed.ignoredGeometryCount ? ` ${parsed.ignoredGeometryCount.toLocaleString('pt-BR')} geometria(s) de lote inválida(s) foram sinalizadas.` : ''}`)
+      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots((rows as Lot[]).map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); setDxfEntities(parsed.entities); setShowOnlyUnassigned(false); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${parsed.lots.length.toLocaleString('pt-BR')} lotes importados para conferência, com ${parsed.entities.length.toLocaleString('pt-BR')} entidades DXF preservadas em ${layerSummary.filter((layer) => layer.count > 0).length} camadas. Nenhuma zona ou microárea foi criada ou atribuída. ${matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length.toLocaleString('pt-BR')} lotes têm geometria correspondente ao mapa anterior, mas permanecem sem zona nesta etapa.${parsed.ignoredGeometryCount ? ` ${parsed.ignoredGeometryCount.toLocaleString('pt-BR')} geometria(s) de lote inválida(s) foram sinalizadas.` : ''}`)
     } catch (error) { setNoticeTone('error'); setNotice(error instanceof Error ? error.message : 'Não foi possível importar o mapa.') }
     finally { setSaving(false); setActiveWrite(null) }
   }
