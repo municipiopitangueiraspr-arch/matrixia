@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { useDialog } from "@/contexts/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { MapPreparationWorkspace } from "./MapPreparationWorkspace";
+import { parseDxfLotBoundaries } from "./mapLogic";
 
 type Lot = { id: string; sourceHandle: string; label: string; block: string; number: string; street: string; neighborhood: string; status: "Conferido" | "Pendente"; geometry: Point[]; displayGeometry: Point[]; x: number; y: number; household?: Household };
 type Point = { x: number; y: number };
@@ -46,20 +47,12 @@ function geometryStats(points: Point[], bounds?: { minX: number; maxX: number; m
 }
 
 function parseDxf(text: string) {
-  const entityBlocks = text.split(/\n0\s*\n/).map((block) => block.trim()).filter(Boolean);
-  const entities = entityBlocks.map((block, index) => {
-    const lines = block.split(/\r?\n/).map((line) => line.trim());
-    const entityType = lines[0]?.split(/\s+/)[0] || "UNKNOWN";
-    const pairs: { code: string; value: string }[] = [];
-    for (let cursor = 0; cursor < lines.length - 1; cursor += 2) pairs.push({ code: lines[cursor], value: lines[cursor + 1] || "" });
-    const get = (code: string) => pairs.find((pair) => pair.code === code)?.value || "";
-    const points: Point[] = [];
-    for (let cursor = 0; cursor < lines.length - 3; cursor += 1) if (lines[cursor] === "10" && lines[cursor + 2] === "20") points.push({ x: Number(lines[cursor + 1]), y: Number(lines[cursor + 3]) });
-    return { index, entityType, layer: get("8") || null, handle: get("5") || null, textContent: entityType === "TEXT" || entityType === "MTEXT" ? get("1") || get("3") || null : null, insertionPoint: Number.isFinite(Number(get("10"))) ? { x: Number(get("10")), y: Number(get("20")) } : null, geometry: points.length >= 3 ? points : null, rawPairs: pairs };
-  });
-  const lots = entities.filter((entity) => (entity.entityType === "LWPOLYLINE" || entity.entityType === "POLYLINE") && entity.geometry && entity.geometry.length >= 3);
+  const parsed = parseDxfLotBoundaries(text);
+  const entities = parsed.entities.map((entity) => ({ index: entity.entity_index, entityType: entity.entity_type, layer: entity.layer_name, handle: entity.handle, textContent: entity.text_content, insertionPoint: entity.insertion_point ? { x: entity.insertion_point[0], y: entity.insertion_point[1] } : null, geometry: entity.geometry?.map(([x, y]) => ({ x, y })) || null, rawPairs: entity.raw_pairs }));
+  const entityByHandle = new globalThis.Map(entities.map((entity) => [entity.handle, entity]));
+  const lots = parsed.lots.map((lot) => ({ ...(entityByHandle.get(lot.source_handle) || {}), entityType: "LWPOLYLINE", layer: lot.layer_name, handle: lot.source_handle, geometry: lot.geometry.map(([x, y]) => ({ x, y })) }));
   const texts = entities.filter((entity) => entity.textContent && entity.insertionPoint);
-  return { entities, lots, texts };
+  return { entities, lots, texts, bbox: parsed.bbox };
 }
 
 function guessText(texts: ReturnType<typeof parseDxf>["texts"], center: Point) {
