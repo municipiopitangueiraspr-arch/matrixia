@@ -2054,3 +2054,38 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .institutional-carousel--public .institutional-carousel-arrow--prev { left: 9px; }
   .institutional-carousel--public .institutional-carousel-arrow--next { right: 9px; }
 }
+
+/* Território Integrado: navegação lateral recolhível sem cabeçalhos introdutórios */
+.integrated-layout { display:grid; grid-template-columns:68px minmax(0,1fr); gap:14px; align-items:start; }
+.integrated-sidebar { position:sticky; top:76px; z-index:5; display:flex; flex:0 0 68px; flex-direction:column; width:68px; height:calc(100vh - 76px); max-height:calc(100vh - 76px); padding:14px 10px; overflow:hidden; border:1px solid #d9e6ed; border-radius:12px; background:#fff; box-shadow:0 3px 12px rgba(32,79,104,.035); transition:flex-basis .24s ease,width .24s ease,box-shadow .24s ease; }
+.integrated-sidebar nav { display:flex; flex:1; min-height:0; flex-direction:column; gap:5px; overflow-x:hidden; overflow-y:hidden; overscroll-behavior:contain; scrollbar-width:none; }
+.integrated-sidebar nav::-webkit-scrollbar { width:0; height:0; }
+.integrated-nav-group { display:flex; flex-direction:column; gap:4px; }
+.integrated-nav-group + .integrated-nav-group { margin-top:7px; padding-top:8px; border-top:1px solid #edf2f4; }
+.integrated-nav-group button { position:relative; display:flex; flex:0 0 auto; align-items:center; justify-content:center; gap:10px; width:100%; min-height:42px; padding:9px 10px; border:1px solid transparent; border-radius:9px; color:#718996; background:transparent; text-align:left; white-space:nowrap; cursor:pointer; transition:background .18s ease,color .18s ease,border-color .18s ease; }
+.integrated-nav-group button:hover { color:#216f8e; background:#eef8fb; }
+.integrated-nav-group button.active { color:#216f8e; border-color:#c4dfe7; background:#eaf7fa; box-shadow:inset 3px 0 0 #2c829d; }
+.integrated-nav-group button:focus-visible { outline:3px solid #9bd1de; outline-offset:2px; }
+.integrated-nav-group button > svg { flex:0 0 auto; }
+.integrated-nav-group button > span { min-width:0; max-width:0; overflow:hidden; opacity:0; transition:max-width .2s ease,opacity .16s ease; }
+.integrated-nav-group button strong { display:block; overflow:hidden; color:inherit; font-size:11px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.integrated-nav-group button b { position:absolute; top:4px; right:5px; display:grid; min-width:16px; height:16px; place-items:center; padding:0 4px; border-radius:99px; color:#fff; background:#c47735; font-size:8px; line-height:1; }
+.integrated-sidebar:hover,.integrated-sidebar:focus-within { flex-basis:258px; width:258px; box-shadow:12px 0 28px rgba(31,77,102,.08); }
+.integrated-sidebar:hover nav,.integrated-sidebar:focus-within nav { overflow-y:auto; scrollbar-width:thin; }
+.integrated-sidebar:hover nav::-webkit-scrollbar,.integrated-sidebar:focus-within nav::-webkit-scrollbar { width:6px; height:6px; }
+.integrated-sidebar:hover button,.integrated-sidebar:focus-within button { justify-content:flex-start; }
+.integrated-sidebar:hover button > span,.integrated-sidebar:focus-within button > span { max-width:190px; opacity:1; }
+.integrated-content-tools { display:flex; justify-content:flex-end; align-items:center; gap:8px; min-height:42px; margin-bottom:10px; }
+.integrated-content-tools:empty { display:none; }
+.integrated-content-tools .integrated-export,.integrated-content-tools .integrated-upload { display:inline-flex; align-items:center; gap:6px; border:1px solid #cfe1e8; border-radius:8px; padding:8px 11px; color:#3d748b; background:#fff; font-size:10px; font-weight:800; cursor:pointer; }
+.integrated-content-tools .integrated-export:hover,.integrated-content-tools .integrated-upload:hover { border-color:#9fc7d6; background:#f3fafc; }
+@media (max-width:900px) {
+  .integrated-layout { grid-template-columns:1fr; }
+  .integrated-sidebar { position:relative; top:auto; width:100%; height:auto; max-height:none; min-height:0; padding:8px 10px; overflow:visible; border-radius:10px; }
+  .integrated-sidebar nav { flex-direction:row; gap:6px; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; }
+  .integrated-nav-group,.integrated-nav-group + .integrated-nav-group { display:contents; }
+  .integrated-nav-group button,.integrated-sidebar:hover button,.integrated-sidebar:focus-within button { width:auto; min-height:38px; justify-content:flex-start; padding:8px 10px; }
+  .integrated-nav-group button > span,.integrated-sidebar:hover button > span,.integrated-sidebar:focus-within button > span { max-width:none; opacity:1; }
+  .integrated-content-tools { justify-content:flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .integrated-sidebar,.integrated-nav-group button,.integrated-nav-group button > span { transition:none; } }
