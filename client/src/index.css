@@ -2155,3 +2155,54 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .integrated-header-context > span { display: none; }
   .integrated-header-context > strong { font-size: 10px; }
 }
+
+
+/* Fase 4 — hierarquia e responsividade das ações do mapa */
+.integrated-map-toolbar > button,
+.integrated-map-toolbar > label {
+  min-height: 32px;
+}
+.integrated-map-toolbar > button {
+  padding-inline: 9px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .integrated-map-toolbar {
+    align-items: stretch;
+    gap: 7px;
+  }
+  .integrated-map-toolbar > span {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+  .integrated-map-toolbar > label {
+    flex: 1 1 250px;
+    width: auto;
+  }
+  .integrated-map-toolbar > button {
+    flex: 0 1 auto;
+  }
+}
+@media (max-width: 600px) {
+  .integrated-map-toolbar {
+    padding: 10px 12px;
+  }
+  .integrated-map-toolbar > label {
+    flex: 1 1 100%;
+    order: 2;
+  }
+  .integrated-map-toolbar > button:nth-of-type(1),
+  .integrated-map-toolbar > button:nth-of-type(2) {
+    flex: 1 1 calc(50% - 4px);
+    order: 3;
+  }
+  .integrated-map-toolbar > button:nth-of-type(n + 3),
+  .integrated-map-toolbar > strong {
+    flex: 0 0 34px;
+    order: 4;
+  }
+  .integrated-map-toolbar > strong {
+    min-width: 42px;
+    align-self: center;
+  }
+}
