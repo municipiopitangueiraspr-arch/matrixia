@@ -3,20 +3,20 @@ import type { ProcurementOperationsScreen } from "../CentralFluxosComprasModule"
 
 export type { ProcurementOperationsScreen };
 
-export const procurementNav: Array<{ id: ProcurementOperationsScreen; label: string; description: string; icon: LucideIcon }> = [
-  { id: "inicio", label: "Visão geral", description: "Resumo do domínio", icon: LayoutDashboard },
-  { id: "consulta", label: "Consulta de Atas", description: "Cards, favoritas e detalhe", icon: ClipboardList },
-  { id: "cadastro", label: "Cadastrar Ata", description: "Ata, itens e importação", icon: FilePlus2 },
-  { id: "saude", label: "Saúde das Atas", description: "Riscos e indicadores", icon: Activity },
-  { id: "saldos", label: "Saldos e consumo", description: "Execução contratual", icon: WalletCards },
-  { id: "carrinho", label: "Meu Carrinho", description: "Itens e finalização", icon: ShoppingCart },
-  { id: "solicitacoes", label: "Solicitações", description: "Pedidos e correções", icon: FilePlus2 },
-  { id: "aprovacoes", label: "Aprovações", description: "Decisões pendentes", icon: ClipboardList },
-  { id: "recebimentos", label: "Recebimentos", description: "Entregas e conferência", icon: Truck },
-  { id: "pendencias", label: "Pendências", description: "Divergências e resoluções", icon: AlertTriangle },
-  { id: "pedidos", label: "Todos os pedidos", description: "Visão completa do fluxo", icon: PackageCheck },
-  { id: "relatorios", label: "Relatórios", description: "Índices e exportação", icon: BarChart3 },
-  { id: "faq", label: "FAQ e manual", description: "Orientação operacional", icon: BookOpen },
+export const procurementNav: Array<{ id: ProcurementOperationsScreen; label: string; icon: LucideIcon }> = [
+  { id: "inicio", label: "Visão geral", icon: LayoutDashboard },
+  { id: "consulta", label: "Consulta de Atas", icon: ClipboardList },
+  { id: "cadastro", label: "Cadastrar Ata", icon: FilePlus2 },
+  { id: "saude", label: "Saúde das Atas", icon: Activity },
+  { id: "saldos", label: "Saldos e consumo", icon: WalletCards },
+  { id: "carrinho", label: "Meu Carrinho", icon: ShoppingCart },
+  { id: "solicitacoes", label: "Solicitações", icon: FilePlus2 },
+  { id: "aprovacoes", label: "Aprovações", icon: ClipboardList },
+  { id: "recebimentos", label: "Recebimentos", icon: Truck },
+  { id: "pendencias", label: "Pendências", icon: AlertTriangle },
+  { id: "pedidos", label: "Todos os pedidos", icon: PackageCheck },
+  { id: "relatorios", label: "Relatórios", icon: BarChart3 },
+  { id: "faq", label: "FAQ e manual", icon: BookOpen },
 ];
 
 type Props = { screen: ProcurementOperationsScreen; onNavigate: (screen: ProcurementOperationsScreen) => void; onBack: () => void; onRefresh: () => void; busy: boolean };
@@ -24,7 +24,7 @@ type Props = { screen: ProcurementOperationsScreen; onNavigate: (screen: Procure
 export function CentralSidebar({ screen, onNavigate, onBack, onRefresh, busy }: Props) {
   return <aside className="proc-sidebar" aria-label="Fluxos do módulo">
     <button className="proc-sidebar-back" type="button" onClick={onBack}>Voltar aos módulos</button>
-    {procurementNav.map(({ id, label, description, icon: Icon }) => <button key={id} title={label} aria-label={label} className={screen === id ? "active" : ""} type="button" onClick={() => onNavigate(id)}><Icon size={17} /><span><strong>{label}</strong><small>{description}</small></span></button>)}
+    {procurementNav.map(({ id, label, icon: Icon }) => <button key={id} title={label} aria-label={label} className={screen === id ? "active" : ""} type="button" onClick={() => onNavigate(id)}><Icon size={17} /><span><strong>{label}</strong></span></button>)}
     <div className="proc-sidebar-footer"><span><Heart size={14} /> Fonte única: Supabase</span><button type="button" onClick={onRefresh} disabled={busy} title="Atualizar dados"><RefreshCw size={13} className={busy ? "proc-spin" : ""} /> Atualizar dados</button></div>
   </aside>;
 }
