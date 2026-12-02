@@ -1989,3 +1989,6 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .library-sidebar:hover nav, .library-sidebar:focus-within nav { overflow-y: auto; }
 }
 @media (max-width: 760px) { .library-operations-body { padding-left: 0; } }
+
+/* Sidebars sem títulos: apenas espaçamento neutro entre os grupos. */
+.governance-sidebar-group + .governance-sidebar-group { margin-top: 11px; padding-top: 0; border-top: 0; }

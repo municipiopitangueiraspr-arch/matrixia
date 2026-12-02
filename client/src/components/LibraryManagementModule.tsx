@@ -203,7 +203,6 @@ function Content(p: any) {
 function LibrarySidebar({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   return (
     <aside className="library-sidebar" aria-label="Navegação da Biblioteca Municipal">
-      <div className="library-sidebar-label">Serviços da Biblioteca</div>
       <nav aria-label="Serviços">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
