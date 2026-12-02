@@ -1042,6 +1042,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 
 /* Governança: administração de módulos, atribuições e escopos */
 .governance-panel-head-actions { display:flex; align-items:center; justify-content:flex-end; gap:9px; }
+.governance-panel-head--compact { margin-bottom:14px; }
+.governance-panel-head--compact > .governance-panel-head-actions { flex-direction:row; }
 .governance-link-button { display:inline-flex; align-items:center; gap:5px; width:max-content; border:0; padding:4px 0; color:#267b9a; background:transparent; font-size:10px; font-weight:800; }
 .governance-link-button:hover { color:#154e69; text-decoration:underline; }
 .governance-list-card--selected { border-color:#76b9ca; background:#f1fbfd; box-shadow:0 0 0 2px #dff2f7; }

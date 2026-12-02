@@ -29,10 +29,7 @@ function DecisionCard({ icon: Icon, value, title, description, action, tone = "b
 
 export function GovernanceSummaryPanel({ users, units, audits, assignmentViews, summary, onTab }: Props) {
   const recentAlerts = assignmentViews.filter((view) => view.issues.length > 0 || view.status !== "Vigente").slice(0, 6);
-  const hasRisks = summary.usersWithoutEffectiveAccess > 0 || summary.assignmentsWithoutModules > 0 || summary.invalidAssignments > 0 || summary.validityAlerts > 0 || summary.pendingInvites > 0;
-
   return <section>
-    <div className="governance-summary-intro"><div><span className="section-kicker">Central de decisão</span><h2>Resumo de integridade e acesso</h2><p>Veja o que precisa de atenção e navegue diretamente para corrigir. O acesso efetivo continua sendo calculado pelas atribuições vigentes.</p></div><span className={`governance-summary-health ${hasRisks ? "governance-summary-health--attention" : "governance-summary-health--ok"}`}><i />{hasRisks ? "Revisões pendentes" : "Tudo em ordem"}</span></div>
     <div className="governance-decision-grid">
       <DecisionCard icon={ShieldCheck} value={summary.effectiveAccesses} title="acessos efetivos ativos" description="Combinações válidas de pessoa, papel, unidade e módulo." action="Ver acessos" onClick={() => onTab("acessos")} tone="green" />
       <DecisionCard icon={UserRoundX} value={summary.usersWithoutEffectiveAccess} title="pessoas sem acesso válido" description="Usuários ativos sem uma permissão de trabalho aplicável." action="Revisar usuários" onClick={() => onTab("usuarios")} tone="red" />
