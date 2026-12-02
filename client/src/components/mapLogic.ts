@@ -147,8 +147,12 @@ export function zoomMapViewAtOffset(view: MapViewState, factor: number, anchor: 
   }
 }
 
+function normalizedLayerName(layer: string | null | undefined) {
+  return layer?.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ') || ''
+}
+
 export function isImportableLotGeometry(layer: string, closed: boolean, points: MapLotPoint[]) {
-  if (layer.trim().toLowerCase() !== 'lotes urbanos' || !closed || points.length < 3) return false
+  if (normalizedLayerName(layer) !== 'lotes urbanos' || !closed || points.length < 3) return false
   const area = Math.abs(points.reduce((sum, point, index) => {
     const next = points[(index + 1) % points.length]
     return sum + point[0] * next[1] - next[0] * point[1]
@@ -205,11 +209,11 @@ export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
   }
   flush()
 
-  const candidates = entities.filter((item) => item.entity_type === 'LWPOLYLINE' && item.layer_name?.trim().toLowerCase() === 'lotes urbanos')
+  const candidates = entities.filter((item) => item.entity_type === 'LWPOLYLINE' && normalizedLayerName(item.layer_name) === 'lotes urbanos')
   const source = candidates.filter((item) => isImportableLotGeometry(item.layer_name || '', Boolean(item.metadata.closed), item.geometry || []))
-  const cadastralTexts = entities.filter((item) => item.entity_type === 'MTEXT' && item.layer_name?.trim().toLowerCase() === 'lotes urbanos' && item.text_content && item.insertion_point)
-  const streetTexts = entities.filter((item) => item.entity_type === 'MTEXT' && item.layer_name === 'Sistema_Viario' && item.text_content && item.insertion_point)
-  const neighborhoodTexts = entities.filter((item) => item.entity_type === 'MTEXT' && item.layer_name === 'Quadras_Point' && item.text_content && item.insertion_point)
+  const cadastralTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'lotes urbanos' && item.text_content && item.insertion_point)
+  const streetTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'sistema viario' && item.text_content && item.insertion_point)
+  const neighborhoodTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'quadras point' && item.text_content && item.insertion_point)
   const centroid = (points: [number, number][]) => points.reduce((acc, point) => [acc[0] + point[0] / points.length, acc[1] + point[1] / points.length], [0, 0] as [number, number])
   const nearestText = (point: [number, number], rows: DxfEntity[]) => rows.reduce<{ distance: number; text: string | null } | null>((best, row) => { const at = row.insertion_point as [number, number]; const distance = Math.hypot(at[0] - point[0], at[1] - point[1]); return !best || distance < best.distance ? { distance, text: row.text_content } : best }, null)?.text || null
   const textInside = (point: [number, number], polygon: [number, number][]) => { let inside = false; for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) { const a = polygon[i]; const b = polygon[j]; const cross = ((a[1] > point[1]) !== (b[1] > point[1])) && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]; if (cross) inside = !inside } return inside }
@@ -240,8 +244,9 @@ export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
   })
 
   let bbox: DxfLotParseResult['bbox'] = null
-  for (const lot of lots) {
-    for (const [x, y] of lot.geometry) {
+  for (const entity of entities) {
+    const points = entity.geometry || (entity.insertion_point && (entity.insertion_point[0] !== 0 || entity.insertion_point[1] !== 0) ? [entity.insertion_point] : [])
+    for (const [x, y] of points) {
       if (!bbox) bbox = { minX: x, minY: y, maxX: x, maxY: y }
       else {
         bbox.minX = Math.min(bbox.minX, x)
