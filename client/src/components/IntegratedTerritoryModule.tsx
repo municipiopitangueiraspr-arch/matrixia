@@ -1,5 +1,5 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Building2, Check, CheckCircle2, ChevronDown, Download, FileUp, GitBranch, History, Layers3, Map, MapPinned, Plus, Search, Upload, UsersRound, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, Check, CheckCircle2, ChevronDown, Download, FileUp, FileClock, GitBranch, History, Layers3, Map, MapPinned, Plus, Search, Upload, UserRound, UsersRound, XCircle } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { LucideIcon } from "lucide-react";
 import { useDialog } from "@/contexts/DialogContext";
@@ -16,8 +16,8 @@ type Tab = "map" | "import" | "lots" | "blocks" | "streets" | "neighborhoods" | 
 const tabGroups: { title: string; items: [Tab, string, LucideIcon][] }[] = [
   { title: "Preparação", items: [["map", "Mapa territorial", Map], ["import", "Importar e preparar DXF", Upload], ["pending", "Pendências de conferência", AlertTriangle]] },
   { title: "Base cadastral", items: [["lots", "Lotes", Layers3], ["blocks", "Quadras", Building2], ["streets", "Ruas e logradouros", GitBranch], ["neighborhoods", "Bairros", MapPinned], ["addresses", "Endereços", Map]] },
-  { title: "Cadastros posteriores", items: [["families", "Famílias", UsersRound], ["people", "Pessoas", UsersRound]] },
-  { title: "Controle", items: [["history", "Histórico de importações", History], ["versions", "Versões do mapa", History]] },
+  { title: "Cadastros posteriores", items: [["families", "Famílias", UsersRound], ["people", "Pessoas", UserRound]] },
+  { title: "Controle", items: [["history", "Histórico de importações", FileClock], ["versions", "Versões do mapa", GitBranch]] },
 ] as const;
 
 function csvDownload(rows: string[][], filename: string) {
