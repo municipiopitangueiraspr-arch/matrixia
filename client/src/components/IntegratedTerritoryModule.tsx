@@ -27,6 +27,10 @@ function csvDownload(rows: string[][], filename: string) {
   const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
 }
 
+async function insertInChunks<T>(values: T[], size: number, insert: (chunk: T[]) => Promise<void>) {
+  for (let index = 0; index < values.length; index += size) await insert(values.slice(index, index + size));
+}
+
 function geometryPoints(value: unknown): Point[] {
   if (!Array.isArray(value)) return [];
   return value.map((point) => {
@@ -165,9 +169,9 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
       if (importInsert.error) throw importInsert.error;
       const importId = importInsert.data.id;
       const entityRows = parsed.entities.map((entity) => ({ import_id: importId, entity_index: entity.index, entity_type: entity.entityType, layer_name: entity.layer, handle: entity.handle, text_content: entity.textContent, insertion_point: entity.insertionPoint, geometry: entity.geometry, raw_pairs: entity.rawPairs, metadata: { source: "dxf_browser_import" } }));
-      const entityInsert = await supabase.from("census_map_dxf_entities").insert(entityRows); if (entityInsert.error) throw entityInsert.error;
+      await insertInChunks(entityRows, 100, async (chunk) => { const entityInsert = await supabase.from("census_map_dxf_entities").insert(chunk); if (entityInsert.error) throw entityInsert.error; });
       const lotRows = parsed.lots.map((entity, index) => { const geometry = entity.geometry || []; const stats = geometryStats(geometry, bounds); const center = { x: geometry.reduce((sum, point) => sum + point.x, 0) / geometry.length, y: geometry.reduce((sum, point) => sum + point.y, 0) / geometry.length }; const guessed = guessText(parsed.texts, center); return { import_id: importId, source_handle: entity.handle || `DXF-${index + 1}`, label: guessed.number || null, layer_name: entity.layer || "Lotes Urbanos", geometry, area: stats.area, is_valid: true, problem_reasons: [], cadastral_label: guessed.number || null, street_name: guessed.street || null, neighborhood_name: guessed.neighborhood || null, block_reference: guessed.block || null }; });
-      const lotInsert = await supabase.from("census_map_lots").insert(lotRows); if (lotInsert.error) throw lotInsert.error;
+      await insertInChunks(lotRows, 100, async (chunk) => { const lotInsert = await supabase.from("census_map_lots").insert(chunk); if (lotInsert.error) throw lotInsert.error; });
       setDraftImportId(importId); setFileName(file.name); setTab("import"); await loadData(importId); await alert(`${parsed.lots.length} lotes foram gravados como preparação no Supabase. Nenhuma família, pessoa ou ACS foi criada. ${parsed.texts.length} textos foram preservados para conferência.`, { title: "Preparação salva", kind: "success" });
     } catch (error) { await alert(error instanceof Error ? error.message : "Não foi possível gravar a preparação do DXF.", { title: "Falha ao salvar DXF", kind: "error" }); } finally { setSaving(false); event.target.value = ""; }
   };
