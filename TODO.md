@@ -142,3 +142,10 @@
 - [x] Manter o card atual da Secretaria no dashboard; o botão voltar deve retornar ao dashboard; o atalho da Central deve abrir o módulo existente e, ao voltar, restaurar o catálogo; logout deve limpar o estado da tela.
 - [x] Validar com `pnpm check`, `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check`; todos passaram e o build mantém o aviso de chunk principal acima de 500 kB.
 - [x] Publicar no GitHub Pages após push a `main` no commit `0e050b0`; o workflow [Deploy MatrixIA to GitHub Pages #46762836451](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/46762836451) concluiu com sucesso. A página e o bundle publicado responderam HTTP 200, e o bundle contém os cards, as ressalvas e o atalho da Central. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+
+## Padronização visual do atalho da Central nas secretarias — 01/12/2026
+- [x] Nas onze secretarias, o acesso compartilhado **Gestão de Saldos, Pedidos e Entregas** aparece dentro do grupo externo **Gestão e Integração**, com cabeçalho azul, ícone, contagem e card interno, conforme a referência; os atalhos antes soltos foram agrupados e Saúde também recebeu o acesso. Os grupos preexistentes de Educação e Esporte e Lazer foram alinhados ao mesmo título e tom azul.
+- [x] O atalho abre a Central existente e, ao voltar, restaura o catálogo de origem; voltar ao dashboard e logout permanecem funcionais. Nenhuma operação da Central foi duplicada e não houve alteração de Supabase, tabelas, migrations, dados ou integrações.
+- [x] Validação final: `pnpm check`, `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` passaram; revisão estática independente confirmou os onze catálogos e breakpoints responsivos. O build mantém o aviso não bloqueante de chunk acima de 500 kB.
+- [ ] Publicar em `main` e confirmar o workflow do Pages e HTTP 200 da página e do bundle.

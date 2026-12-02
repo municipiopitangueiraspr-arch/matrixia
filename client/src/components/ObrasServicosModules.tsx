@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { SharedCentralGroup } from "@/components/SharedCentralGroup";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -282,32 +283,32 @@ export function ObrasServicosModules({
         </section>
 
         <section
-          className="obras-servicos-shortcut-wrap"
+          className="health-groups obras-servicos-shortcut-wrap"
           aria-label="Atalho para a Central compartilhada"
         >
-          <button
-            className="health-module-card obras-servicos-shortcut-card culture-module-card--shortcut"
-            type="button"
-            onClick={onMinutesShortcut}
-            aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado"
-          >
-            <span className="health-module-icon">
-              <ChartNoAxesCombined size={24} />
-            </span>
-            <span className="obras-servicos-shortcut-copy">
+          <SharedCentralGroup>
+            <button
+              className="health-module-card obras-servicos-module-card culture-module-card--shortcut"
+              type="button"
+              onClick={onMinutesShortcut}
+              aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado"
+            >
+              <span className="health-module-icon">
+                <ChartNoAxesCombined size={24} />
+              </span>
               <strong>Gestão de Saldos, Pedidos e Entregas</strong>
+              <span className="obras-servicos-module-badge">
+                Atalho compartilhado
+              </span>
               <small>
                 Atalho para a Central integrada de Administração e Finanças,
                 compartilhada entre as secretarias.
               </small>
-            </span>
-            <span className="obras-servicos-module-badge">
-              Atalho compartilhado
-            </span>
-            <span className="health-module-action">
-              Abrir módulo compartilhado <ArrowRight size={14} />
-            </span>
-          </button>
+              <span className="health-module-action">
+                Abrir módulo compartilhado <ArrowRight size={14} />
+              </span>
+            </button>
+          </SharedCentralGroup>
         </section>
 
         <footer className="health-footer">

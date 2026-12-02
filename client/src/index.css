@@ -1804,23 +1804,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .obras-servicos-context-note { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 18px; padding: 11px 13px; border: 1px solid #ecdcbf; border-radius: 10px; color: #6f5838; background: #fffaf0; font-size: 10px; line-height: 1.5; }
 .obras-servicos-context-note svg { flex: 0 0 auto; margin-top: 1px; color: #a66d25; }
 .obras-servicos-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #ecdcbf; border-radius: 999px; color: #8a6127; background: #fff6e5; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
-@media (max-width: 520px) {
-  .obras-servicos-shell .health-module-grid { grid-template-columns: 1fr; }
-  .obras-servicos-shell .health-module-card { min-height: 145px; }
-}
 .obras-servicos-shortcut-wrap { margin-top: 18px; }
-.obras-servicos-shell .obras-servicos-shortcut-card { display: grid; width: min(100%, 850px); min-height: 126px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 4px 15px; margin: 0 auto; padding: 16px 20px; text-align: left; }
-.obras-servicos-shell .obras-servicos-shortcut-card .health-module-icon { grid-row: 1 / 3; margin: 0; color: #a66d25; }
-.obras-servicos-shell .obras-servicos-shortcut-copy { display: flex; flex-direction: column; align-items: flex-start; }
-.obras-servicos-shell .obras-servicos-shortcut-card strong { max-width: 100%; font-size: 12px; }
-.obras-servicos-shell .obras-servicos-shortcut-card small { max-width: 100%; margin-top: 5px; font-size: 9px; }
-.obras-servicos-shell .obras-servicos-shortcut-card .obras-servicos-module-badge { grid-column: 3; grid-row: 1; margin: 0; }
-.obras-servicos-shell .obras-servicos-shortcut-card .health-module-action { grid-column: 3; grid-row: 2; padding-top: 0; white-space: nowrap; }
-@media (max-width: 600px) {
-  .obras-servicos-shell .obras-servicos-shortcut-card { display: flex; min-height: 150px; align-items: center; padding: 15px; text-align: center; }
-  .obras-servicos-shell .obras-servicos-shortcut-copy { align-items: center; }
-  .obras-servicos-shell .obras-servicos-shortcut-card .obras-servicos-module-badge { margin-top: 2px; }
-}
 
 
 /* Segurança Pública e Trânsito: catálogo visual futuro, sem fluxos ativados. */
@@ -1838,22 +1822,6 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .security-transit-module-condition { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border: 1px solid #d8e0e8; border-radius: 999px; color: #53677c; background: #f6f8fa; font-size: 8px; font-weight: 800; line-height: 1.35; }
 .security-transit-module-status { border-color: #eadfc8; color: #80622c; background: #fff8e9; text-transform: uppercase; letter-spacing: .03em; }
 .security-transit-shortcut-wrap { margin-top: 18px; }
-.security-transit-shell .security-transit-shortcut-card { display: grid; width: min(100%, 850px); min-height: 126px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 4px 15px; margin: 0 auto; padding: 16px 20px; text-align: left; }
-.security-transit-shell .security-transit-shortcut-card .health-module-icon { grid-row: 1 / 3; margin: 0; color: #53677c; }
-.security-transit-shell .security-transit-shortcut-copy { display: flex; flex-direction: column; align-items: flex-start; }
-.security-transit-shell .security-transit-shortcut-card strong { max-width: 100%; font-size: 12px; }
-.security-transit-shell .security-transit-shortcut-card small { max-width: 100%; margin-top: 5px; font-size: 9px; }
-.security-transit-shell .security-transit-shortcut-card > .security-transit-module-condition { grid-column: 3; grid-row: 1; margin: 0; white-space: nowrap; }
-.security-transit-shell .security-transit-shortcut-card .health-module-action { grid-column: 3; grid-row: 2; padding-top: 0; white-space: nowrap; }
-@media (max-width: 520px) {
-  .security-transit-shell .health-module-grid { grid-template-columns: 1fr; }
-  .security-transit-shell .health-module-card { min-height: 145px; }
-}
-@media (max-width: 600px) {
-  .security-transit-shell .security-transit-shortcut-card { display: flex; min-height: 150px; align-items: center; padding: 15px; text-align: center; }
-  .security-transit-shell .security-transit-shortcut-copy { align-items: center; }
-  .security-transit-shell .security-transit-shortcut-card > .security-transit-module-condition { margin-top: 2px; }
-}
 
 
 /* Planejamento e Urbanismo: catálogo futuro com condicionantes locais explícitas. */
@@ -1871,22 +1839,6 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .planning-urbanism-module-condition { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border: 1px solid #d4e4e8; border-radius: 999px; color: #3d7485; background: #f4fafb; font-size: 8px; font-weight: 800; line-height: 1.35; }
 .planning-urbanism-module-status { border-color: #eadfc8; color: #80622c; background: #fff8e9; text-transform: uppercase; letter-spacing: .03em; }
 .planning-urbanism-shortcut-wrap { margin-top: 18px; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card { display: grid; width: min(100%, 850px); min-height: 126px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 4px 15px; margin: 0 auto; padding: 16px 20px; text-align: left; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card .health-module-icon { grid-row: 1 / 3; margin: 0; color: #3d7485; }
-.planning-urbanism-shell .planning-urbanism-shortcut-copy { display: flex; flex-direction: column; align-items: flex-start; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card strong { max-width: 100%; font-size: 12px; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card small { max-width: 100%; margin-top: 5px; font-size: 9px; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card > .planning-urbanism-module-condition { grid-column: 3; grid-row: 1; margin: 0; white-space: nowrap; }
-.planning-urbanism-shell .planning-urbanism-shortcut-card .health-module-action { grid-column: 3; grid-row: 2; padding-top: 0; white-space: nowrap; }
-@media (max-width: 520px) {
-  .planning-urbanism-shell .health-module-grid { grid-template-columns: 1fr; }
-  .planning-urbanism-shell .health-module-card { min-height: 145px; }
-}
-@media (max-width: 600px) {
-  .planning-urbanism-shell .planning-urbanism-shortcut-card { display: flex; min-height: 150px; align-items: center; padding: 15px; text-align: center; }
-  .planning-urbanism-shell .planning-urbanism-shortcut-copy { align-items: center; }
-  .planning-urbanism-shell .planning-urbanism-shortcut-card > .planning-urbanism-module-condition { margin-top: 2px; }
-}
 
 
 /* Administração e Finanças: catálogo futuro, separado da Central compartilhada. */
@@ -1904,19 +1856,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .admin-finance-module-condition { display: inline-flex; align-items: center; max-width: 100%; padding: 3px 8px; border: 1px solid #d5e3ea; border-radius: 999px; color: #315f7a; background: #f4f9fb; font-size: 8px; font-weight: 800; line-height: 1.35; }
 .admin-finance-module-status { border-color: #eadfc8; color: #80622c; background: #fff8e9; text-transform: uppercase; letter-spacing: .03em; }
 .admin-finance-shortcut-wrap { margin-top: 18px; }
-.admin-finance-shell .admin-finance-shortcut-card { display: grid; width: min(100%, 850px); min-height: 126px; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 4px 15px; margin: 0 auto; padding: 16px 20px; text-align: left; }
-.admin-finance-shell .admin-finance-shortcut-card .health-module-icon { grid-row: 1 / 3; margin: 0; color: #315f7a; }
-.admin-finance-shell .admin-finance-shortcut-copy { display: flex; flex-direction: column; align-items: flex-start; }
-.admin-finance-shell .admin-finance-shortcut-card strong { max-width: 100%; font-size: 12px; }
-.admin-finance-shell .admin-finance-shortcut-card small { max-width: 100%; margin-top: 5px; font-size: 9px; }
-.admin-finance-shell .admin-finance-shortcut-card > .admin-finance-module-condition { grid-column: 3; grid-row: 1; margin: 0; white-space: nowrap; }
-.admin-finance-shell .admin-finance-shortcut-card .health-module-action { grid-column: 3; grid-row: 2; padding-top: 0; white-space: nowrap; }
+
+
+/* Atalho compartilhado: mesmo grupo e proporção de cards em todas as secretarias. */
+.shared-central-group .health-module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shared-module-badge { display: inline-flex; align-items: center; margin-top: 5px; padding: 3px 8px; border: 1px solid #efd1dc; border-radius: 999px; color: #9c4e65; background: #fff1f5; font-size: 8px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
 @media (max-width: 520px) {
-  .admin-finance-shell .health-module-grid { grid-template-columns: 1fr; }
+  .obras-servicos-shell .health-module-grid,
+  .security-transit-shell .health-module-grid,
+  .planning-urbanism-shell .health-module-grid,
+  .admin-finance-shell .health-module-grid,
+  .shared-central-group .health-module-grid { grid-template-columns: 1fr; }
+  .obras-servicos-shell .health-module-card,
+  .security-transit-shell .health-module-card,
+  .planning-urbanism-shell .health-module-card,
   .admin-finance-shell .health-module-card { min-height: 145px; }
-}
-@media (max-width: 600px) {
-  .admin-finance-shell .admin-finance-shortcut-card { display: flex; min-height: 150px; align-items: center; padding: 15px; text-align: center; }
-  .admin-finance-shell .admin-finance-shortcut-copy { align-items: center; }
-  .admin-finance-shell .admin-finance-shortcut-card > .admin-finance-module-condition { margin-top: 2px; white-space: normal; }
 }

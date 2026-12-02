@@ -117,10 +117,10 @@ const educationGroups: EducationGroup[] = [
     ],
   },
   {
-    name: "Gestão e integração",
+    name: "Gestão e Integração",
     count: 1,
     icon: BriefcaseBusiness,
-    tone: "orange",
+    tone: "blue",
     modules: [
       {
         name: "Gestão de Saldos, Pedidos e Entregas",

@@ -114,7 +114,7 @@ const sportsGroups: SportsGroup[] = [
     ],
   },
   {
-    name: "Gestão e integração",
+    name: "Gestão e Integração",
     count: 1,
     icon: BriefcaseBusiness,
     tone: "blue",
