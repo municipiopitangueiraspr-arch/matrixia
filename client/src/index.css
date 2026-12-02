@@ -2103,3 +2103,55 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .integrated-workspace { margin-left:0; padding:14px 13px 0; }
   .integrated-footer { width:auto; margin-top:20px; margin-left:13px; margin-right:13px; }
 }
+
+
+/* Fase 2 — identidade contextual do núcleo compartilhado */
+.integrated-shell > .app-header {
+  border-bottom-color: transparent;
+  box-shadow: 0 1px 0 rgba(225, 230, 239, .7);
+}
+.integrated-shell { background: #f4f8fc; }
+.integrated-header-context {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  margin-right: auto;
+  margin-left: 18px;
+}
+.integrated-header-context > span {
+  overflow: hidden;
+  color: #71899a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.integrated-header-context > strong {
+  overflow: hidden;
+  color: #173a53;
+  font-family: Manrope, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.integrated-shell .integrated-content,
+.integrated-shell .integrated-footer {
+  border-color: #dce7ee;
+}
+@media (max-width: 760px) {
+  .integrated-header-context {
+    max-width: 42vw;
+    margin-left: 9px;
+  }
+  .integrated-header-context > span { font-size: 7px; letter-spacing: .08em; }
+  .integrated-header-context > strong { font-size: 11px; }
+}
+@media (max-width: 460px) {
+  .integrated-header-context { max-width: 38vw; }
+  .integrated-header-context > span { display: none; }
+  .integrated-header-context > strong { font-size: 10px; }
+}
