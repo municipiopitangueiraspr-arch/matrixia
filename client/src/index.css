@@ -1969,3 +1969,23 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 @media (max-width: 760px) {
   .governance-operations-body { padding-left: 0; }
 }
+
+/* Correção de rolagem: fechado fica fixo; aberto ganha rolagem própria. */
+@media (min-width: 761px) {
+  .governance-operations-body { padding-left: 68px; }
+  .governance-sidebar { position: fixed; top: 76px; left: 0; height: calc(100vh - 76px); max-height: calc(100vh - 76px); overflow: hidden; }
+  .governance-sidebar nav { overflow-y: hidden; }
+  .governance-sidebar:hover, .governance-sidebar:focus-within { top: 0; height: 100vh; max-height: 100vh; z-index: 30; }
+  .governance-sidebar:hover nav, .governance-sidebar:focus-within nav { overflow-y: auto; }
+}
+@media (max-width: 760px) { .governance-operations-body { padding-left: 0; } }
+
+/* Menus operacionais: fechados fixos na viewport; abertos com rolagem própria. */
+@media (min-width: 761px) {
+  .library-operations-body { padding-left: 68px; }
+  .library-sidebar { position: fixed; top: 76px; left: 0; height: calc(100vh - 76px); max-height: calc(100vh - 76px); overflow: hidden; }
+  .library-sidebar nav { overflow-y: hidden; }
+  .library-sidebar:hover, .library-sidebar:focus-within { top: 0; height: 100vh; max-height: 100vh; z-index: 30; }
+  .library-sidebar:hover nav, .library-sidebar:focus-within nav { overflow-y: auto; }
+}
+@media (max-width: 760px) { .library-operations-body { padding-left: 0; } }
