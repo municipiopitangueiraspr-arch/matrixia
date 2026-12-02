@@ -546,3 +546,55 @@
   .proc-sidebar:hover, .proc-sidebar:focus-within { top: 0; height: 100vh; max-height: 100vh; z-index: 30; overflow-y: auto; }
 }
 @media (max-width: 760px) { .proc-operations-body { padding-left: 0; } }
+
+/* Sidebar operacional: fechado fixo e compacto; aberto expande sem títulos e rola internamente. */
+@media (min-width: 761px) {
+  .proc-operations-body { padding-left: 68px; }
+  .proc-sidebar {
+    position: fixed;
+    top: 76px;
+    left: 0;
+    z-index: 5;
+    flex: 0 0 68px;
+    width: 68px;
+    height: calc(100vh - 76px);
+    max-height: calc(100vh - 76px);
+    overflow-x: hidden;
+    overflow-y: hidden;
+    padding: 22px 10px;
+    box-sizing: border-box;
+    transition: flex-basis .24s ease, width .24s ease, box-shadow .24s ease;
+  }
+  .proc-sidebar:hover,
+  .proc-sidebar:focus-within {
+    flex-basis: 270px;
+    width: 270px;
+    top: 76px;
+    height: calc(100vh - 76px);
+    max-height: calc(100vh - 76px);
+    z-index: 30;
+    overflow-y: auto;
+    box-shadow: 12px 0 28px rgba(20, 62, 86, .08);
+  }
+  .proc-sidebar > button:not(.proc-sidebar-back) {
+    min-height: 42px;
+    justify-content: center;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .proc-sidebar > button:not(.proc-sidebar-back) > span {
+    min-width: 0;
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-width .2s ease, opacity .16s ease;
+  }
+  .proc-sidebar:hover > button:not(.proc-sidebar-back),
+  .proc-sidebar:focus-within > button:not(.proc-sidebar-back) { justify-content: flex-start; }
+  .proc-sidebar:hover > button:not(.proc-sidebar-back) > span,
+  .proc-sidebar:focus-within > button:not(.proc-sidebar-back) > span {
+    max-width: 205px;
+    opacity: 1;
+  }
+  .proc-sidebar-label { display: none; }
+}

@@ -24,7 +24,6 @@ type Props = { screen: ProcurementOperationsScreen; onNavigate: (screen: Procure
 export function CentralSidebar({ screen, onNavigate, onBack, onRefresh, busy }: Props) {
   return <aside className="proc-sidebar" aria-label="Fluxos do módulo">
     <button className="proc-sidebar-back" type="button" onClick={onBack}>Voltar aos módulos</button>
-    <div className="proc-sidebar-label">Fluxos do módulo</div>
     {procurementNav.map(({ id, label, description, icon: Icon }) => <button key={id} title={label} aria-label={label} className={screen === id ? "active" : ""} type="button" onClick={() => onNavigate(id)}><Icon size={17} /><span><strong>{label}</strong><small>{description}</small></span></button>)}
     <div className="proc-sidebar-footer"><span><Heart size={14} /> Fonte única: Supabase</span><button type="button" onClick={onRefresh} disabled={busy} title="Atualizar dados"><RefreshCw size={13} className={busy ? "proc-spin" : ""} /> Atualizar dados</button></div>
   </aside>;
