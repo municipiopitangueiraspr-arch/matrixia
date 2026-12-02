@@ -1895,3 +1895,50 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-notice-modal-head > div { min-width:0; }.governance-notice-modal-head p { max-width:420px; margin:5px 0 0; color:#78909b; font-size:10px; line-height:1.4; }.governance-notice-modal:focus-visible { outline:3px solid #73bfd4; outline-offset:3px; }
 .governance-notice-card-actions button:focus-visible,.governance-notice-slot-grid button:focus-visible,.governance-notice-summary button:focus-visible { outline:3px solid #73bfd4; outline-offset:2px; }
 @media (max-width:620px) { .governance-editorial-scope-note { padding:11px; }.governance-notice-modal-head { align-items:flex-start; }.governance-notice-modal-head p { max-width:calc(100vw - 90px); } }
+
+/* Governança: navegação lateral integrada ao cabeçalho, no padrão da Biblioteca. */
+.governance-app-header { border-bottom-color: transparent; box-shadow: 0 1px 0 rgba(225,230,239,.7); }
+.governance-header-context { display:flex; flex-direction:column; gap:2px; min-width:0; margin-right:auto; margin-left:18px; }
+.governance-header-context span { color:#78909d; font-size:9px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; }
+.governance-header-context strong { color:#315d72; font-size:14px; line-height:1.1; }
+.governance-operations-body { display:flex; align-items:stretch; min-height:calc(100vh - 76px); margin-top:76px; }
+.governance-main { flex:1 1 0; min-width:0; width:100%; max-width:1420px; margin:0 auto; padding:30px clamp(20px,3vw,42px) 42px; box-sizing:border-box; }
+.governance-sidebar { position:sticky; top:76px; z-index:5; display:flex; flex:0 0 68px; flex-direction:column; gap:5px; width:68px; height:calc(100vh - 76px); max-height:calc(100vh - 76px); padding:22px 10px; overflow:hidden; border-right:1px solid #dce6ec; background:#fff; box-sizing:border-box; transition:flex-basis .24s ease,width .24s ease,box-shadow .24s ease; }
+.governance-sidebar-label { height:0; padding:0; overflow:hidden; color:#5d8292; font-size:9px; font-weight:850; letter-spacing:.11em; opacity:0; text-transform:uppercase; white-space:nowrap; transition:height .18s ease,opacity .16s ease,padding .18s ease; }
+.governance-sidebar nav { display:flex; flex:1; flex-direction:column; gap:5px; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+.governance-sidebar nav::-webkit-scrollbar { width:0; height:0; }
+.governance-sidebar-group { display:flex; flex-direction:column; gap:4px; }
+.governance-sidebar-group + .governance-sidebar-group { margin-top:6px; padding-top:7px; border-top:1px solid #edf2f4; }
+.governance-sidebar-group-label { height:0; padding:0 12px; overflow:hidden; color:#8a9ca5; font-size:8px; font-weight:850; letter-spacing:.08em; opacity:0; text-transform:uppercase; white-space:nowrap; transition:height .18s ease,opacity .16s ease,padding .18s ease; }
+.governance-sidebar button { position:relative; display:flex; flex:0 0 auto; align-items:center; justify-content:center; gap:10px; width:100%; min-height:42px; padding:9px 10px; border:1px solid transparent; border-radius:10px; color:#718996; background:transparent; text-align:left; white-space:nowrap; cursor:pointer; transition:background .18s ease,color .18s ease,border-color .18s ease; }
+.governance-sidebar button:hover { color:#216f8e; background:#eef8fb; }
+.governance-sidebar button.is-active { color:#216f8e; border-color:#c4dfe7; background:#eaf7fa; box-shadow:inset 3px 0 0 #2c829d; }
+.governance-sidebar button:focus-visible { outline:3px solid #9bd1de; outline-offset:2px; }
+.governance-sidebar button > svg { flex:0 0 auto; }
+.governance-sidebar button > span { min-width:0; max-width:0; overflow:hidden; opacity:0; transition:max-width .2s ease,opacity .16s ease; }
+.governance-sidebar button strong { display:block; overflow:hidden; color:inherit; font-size:11px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.governance-sidebar button b { position:absolute; top:4px; right:5px; display:grid; min-width:16px; height:16px; place-items:center; padding:0 4px; border-radius:99px; color:#fff; background:#c47735; font-size:8px; line-height:1; }
+@media (min-width:761px) {
+  .governance-sidebar:hover,.governance-sidebar:focus-within { flex-basis:258px; width:258px; box-shadow:12px 0 28px rgba(31,77,102,.08); }
+  .governance-sidebar:hover .governance-sidebar-label,.governance-sidebar:focus-within .governance-sidebar-label { height:auto; padding:0 12px 10px; opacity:1; }
+  .governance-sidebar:hover .governance-sidebar-group-label,.governance-sidebar:focus-within .governance-sidebar-group-label { height:auto; padding-top:3px; padding-bottom:4px; opacity:1; }
+  .governance-sidebar:hover button,.governance-sidebar:focus-within button { justify-content:flex-start; }
+  .governance-sidebar:hover button > span,.governance-sidebar:focus-within button > span { max-width:190px; opacity:1; }
+  .governance-sidebar:hover nav,.governance-sidebar:focus-within nav { scrollbar-width:thin; }
+  .governance-sidebar:hover nav::-webkit-scrollbar,.governance-sidebar:focus-within nav::-webkit-scrollbar { width:6px; height:6px; }
+}
+@media (max-width:900px) { .governance-main { padding:26px 18px 32px; } }
+@media (max-width:760px) {
+  .governance-operations-body { display:block; min-height:0; margin-top:76px; }
+  .governance-sidebar { position:relative; top:auto; width:100%; height:auto; max-height:none; min-height:0; padding:8px 12px 6px; overflow:visible; border-right:0; border-bottom:1px solid #dce6ec; box-shadow:none; }
+  .governance-sidebar-label,.governance-sidebar-group-label { display:none; }
+  .governance-sidebar nav { flex-direction:row; gap:6px; overflow-x:auto; overflow-y:hidden; padding-bottom:3px; }
+  .governance-sidebar-group,.governance-sidebar-group + .governance-sidebar-group { display:contents; }
+  .governance-sidebar button { width:auto; min-height:38px; justify-content:flex-start; padding:8px 10px; }
+  .governance-sidebar button > span { max-width:none; opacity:1; }
+  .governance-sidebar button strong { font-size:10px; }
+  .governance-main { width:100%; max-width:none; margin:0; padding:22px 14px 28px; }
+  .governance-header-context { margin-left:8px; }
+  .governance-header-context span { display:none; }
+}
+@media (prefers-reduced-motion: reduce) { .governance-sidebar,.governance-sidebar-label,.governance-sidebar-group-label,.governance-sidebar button,.governance-sidebar button > span { transition:none; } }
