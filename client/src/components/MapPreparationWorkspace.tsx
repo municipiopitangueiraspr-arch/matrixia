@@ -37,6 +37,12 @@ type MapImport = {
 type DxfLayerSummary = { key: string; label: string; count: number; geometryCount: number; textCount: number; pointCount: number; color: string }
 type CensusNoticeTone = "success" | "error" | "info"
 type ImportProgress = 'uploading' | 'extracting' | 'completed' | null
+const IMPORT_WORKFLOW_STEPS = [
+  { id: 1, label: 'Selecionar arquivo', detail: 'Escolha o DXF' },
+  { id: 2, label: 'Carregar e extrair', detail: 'Processamento do arquivo' },
+  { id: 3, label: 'Conferir camadas', detail: 'Revise o mapa importado' },
+  { id: 4, label: 'Publicar mapa', detail: 'Disponibilize a versão conferida' },
+] as const
 const TERRITORY_PAGE_SIZE = 1000
 const IMPORT_LAYER_DEFINITIONS = [
   ['Lotes_Urbanos', 'Lotes urbanos', '#2563eb'],
@@ -523,6 +529,7 @@ export function MapPreparationWorkspace() {
       : pendingWrite === 'publish'
         ? { title: 'Publicar este mapa?', description: 'Após a publicação, este mapa ficará disponível para ACS, ACE, assistência social e demais áreas. Zonas e microáreas continuarão para uma etapa posterior.', confirmLabel: 'Publicar mapa' }
       : null
+  const workflowStep = importProgress ? 2 : mapImport?.status === 'PUBLISHED' ? 4 : mapImport?.status === 'DRAFT' ? 3 : 1
 
   return (
     <section className="census-workspace" aria-busy={saving}>
@@ -533,6 +540,13 @@ export function MapPreparationWorkspace() {
           {mapImport && <><button type="button" className="fleet-secondary-button" disabled={saving} onClick={() => void downloadOriginalDxf()}><Download size={15} />Baixar DXF original</button><button type="button" className="fleet-secondary-button" disabled={saving} onClick={() => void exportDxfPackage()}><Download size={15} />Exportar dados completos</button></>}
         </div>
       </div>
+      <nav className="census-import-steps" aria-label="Etapas da importação do mapa">
+        {IMPORT_WORKFLOW_STEPS.map((step, index) => {
+          const completed = step.id < workflowStep || (step.id === 4 && mapImport?.status === 'PUBLISHED')
+          const active = step.id === workflowStep
+          return <div className={`census-import-step${active ? ' active' : ''}${completed ? ' completed' : ''}`} key={step.id} aria-current={active ? 'step' : undefined}><span className="census-import-step-marker">{completed ? <Check size={15} /> : step.id}</span><span className="census-import-step-copy"><strong>{step.label}</strong><small>{step.detail}</small></span>{index < IMPORT_WORKFLOW_STEPS.length - 1 && <i className={`census-import-step-line${completed ? ' completed' : ''}`} aria-hidden="true" />}</div>
+        })}
+      </nav>
       {mapImport?.status === 'PUBLISHED' && <div className="census-workspace-notice info" role="status"><MapPinned size={16} />Esta é a versão operacional publicada. Para mudar o mapa ou a divisão, importe um DXF; suas alterações ficarão em rascunho até você publicar.</div>}
       {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico. Zonas e microáreas serão configuradas em uma etapa posterior.</span></div><div className="census-map-merge-metrics"><div><strong>{dxfEntities.length.toLocaleString('pt-BR')}</strong><span>entidades DXF<br />preservadas</span></div><div className="review"><strong>{layerSummary.filter((layer) => layer.count > 0).length}</strong><span>camadas encontradas<br />no arquivo</span></div><div className="removed"><strong>{lots.filter((lot) => !lot.zone_id).length.toLocaleString('pt-BR')}</strong><span>lotes sem zona<br />nesta etapa</span></div></div><small>A conferência pode validar geometria, camada, textos e quantidade de entidades sem alterar o mapa operacional dos ACSs.</small></div>}
       {saving && <div className="census-write-progress" role="status"><LoaderCircle className="spin" size={19} /><span>{activeWrite === 'import' ? 'Enviando o mapa e registrando os lotes no banco…' : activeWrite === 'publish' ? 'Publicando a nova versão de forma segura…' : `Conferindo e salvando ${lots.length.toLocaleString('pt-BR')} lotes…`}</span></div>}
