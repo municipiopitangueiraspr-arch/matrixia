@@ -282,6 +282,18 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(rule?.[1]).toMatch(/filter:\s*drop-shadow\(/);
   });
 
+  it("destaca o lote em foco pelo preenchimento sem contorno especial", async () => {
+    const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
+    const rule = stylesheet.match(/\.integrated-lot-map-shape\.is-focused\s*\{([^}]+)\}/);
+    const legendRule = stylesheet.match(/\.integrated-lots-map-legend i\.is-focused\s*\{([^}]+)\}/);
+
+    expect(rule?.[1]).toMatch(/fill:\s*rgba\(24,\s*120,\s*148,\s*\.58\)/);
+    expect(rule?.[1]).toMatch(/stroke:\s*none/);
+    expect(rule?.[1]).toMatch(/stroke-width:\s*0/);
+    expect(rule?.[1]).toMatch(/filter:\s*none/);
+    expect(legendRule?.[1]).toMatch(/border:\s*none/);
+  });
+
   it("alterna camadas publicadas sem alterar o foco e mantém os polígonos clicáveis", () => {
     const container = renderWorkspace();
     act(() => getRow(container, "synthetic-lot-001")!.click());

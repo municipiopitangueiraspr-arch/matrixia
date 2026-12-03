@@ -2108,7 +2108,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 /* Fase 2 — identidade contextual do núcleo compartilhado */
 .integrated-shell > .app-header {
   border-bottom-color: transparent;
-  box-shadow: 0 1px 0 rgba(225, 230, 239, .7);
+  box-shadow: none;
 }
 .integrated-shell { background: #f4f8fc; }
 .integrated-header-context {
@@ -2509,10 +2509,10 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .integrated-lot-map-shape:hover { fill: rgba(46, 133, 159, .3); stroke: #216c84; }
 .integrated-lots-map-panel:focus-visible { outline: 3px solid #75b6c7; outline-offset: 2px; }
 .integrated-lot-map-shape.is-focused {
-  fill: rgba(24, 120, 148, .42);
-  stroke: #0c617a;
-  stroke-width: 2.6;
-  filter: drop-shadow(0 0 3px rgba(5, 81, 104, .6));
+  fill: rgba(24, 120, 148, .58);
+  stroke: none;
+  stroke-width: 0;
+  filter: none;
 }
 .integrated-lot-map-shape.is-muted { opacity: .17; }
 .integrated-lot-map-shape:focus-visible { outline: none; stroke: #0b536b; stroke-width: 3.2; filter: drop-shadow(0 0 3px rgba(5, 81, 104, .75)); }
@@ -2547,7 +2547,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 .integrated-lots-map-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .integrated-lots-map-legend i { display: inline-block; width: 12px; height: 9px; border: 1px solid #43869a; border-radius: 2px; background: rgba(46, 133, 159, .18); }
-.integrated-lots-map-legend i.is-focused { border: 2px solid #0c617a; background: rgba(24, 120, 148, .42); }
+.integrated-lots-map-legend i.is-focused { border: none; background: rgba(24, 120, 148, .58); }
 .integrated-lots-dossier {
   display: grid;
   gap: 12px;
