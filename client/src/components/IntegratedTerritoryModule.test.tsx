@@ -501,6 +501,55 @@ describe("regressão dos controles da aba Mapa territorial", () => {
     expect(dmlCalls).toEqual([]);
   });
 
+  it("não pré-preenche campos cadastrais com fallbacks visuais da row publicada", async () => {
+    const fallbackRow = {
+      ...makePublishedLotRows()[0],
+      label: "Lote sem identificação",
+      cadastral_label: null,
+      block_reference: null,
+      street_name: null,
+      neighborhood_name: null,
+    };
+    responseFixtures.census_territory_map_lots = { data: [fallbackRow], error: null };
+    rpcFixtures.municipal_lot_registry_can_manage = { data: true, error: null };
+
+    const container = await renderTerritoryModule();
+    openLots(container);
+    const lotRow = container.querySelector<HTMLButtonElement>(".integrated-lot-row")!;
+    expect(lotRow.textContent).toContain("Lote sem identificação");
+    expect(lotRow.textContent).toContain("Não identificado");
+    clickElement(lotRow);
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
+
+    const dialog = getRegistryDialog()!;
+    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
+      .toEqual(["", "", "", "", "", ""]);
+    expect(dmlCalls).toEqual([]);
+  });
+
+  it("transfere metadados existentes da row publicada e deixa Número sem origem no esquema", async () => {
+    const sourceRow = {
+      ...makePublishedLotRows()[0],
+      label: "Lote sem identificação",
+      cadastral_label: "Cadastro de origem 21",
+      block_reference: "Quadra B",
+      street_name: "Rua de Origem",
+      neighborhood_name: "Centro",
+    };
+    responseFixtures.census_territory_map_lots = { data: [sourceRow], error: null };
+    rpcFixtures.municipal_lot_registry_can_manage = { data: true, error: null };
+
+    const container = await renderTerritoryModule();
+    openLots(container);
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lot-row")!);
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
+
+    const dialog = getRegistryDialog()!;
+    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
+      .toEqual(["", "Cadastro de origem 21", "Quadra B", "", "Rua de Origem", "Centro"]);
+    expect(dmlCalls).toEqual([]);
+  });
+
   it("persiste o cadastro pela RPC, relê o dado compartilhado e não grava na geometria nem nos domicílios", async () => {
     rpcFixtures.municipal_lot_registry_can_manage = { data: true, error: null };
     const persistedRegistry = {

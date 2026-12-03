@@ -75,6 +75,10 @@ type Lot = {
   registry: LotRegistryView | null;
   propertyTypeLabel: string;
   sourceHandle: string;
+  sourceCadastralLabel?: string;
+  sourceBlockReference?: string;
+  sourceStreetName?: string;
+  sourceNeighborhoodName?: string;
   label: string;
   block: string;
   number: string;
@@ -983,6 +987,10 @@ export function IntegratedTerritoryModule({
         registry,
         propertyTypeLabel,
         sourceHandle: String(row.source_handle || ""),
+        sourceCadastralLabel: String(row.cadastral_label || ""),
+        sourceBlockReference: String(row.block_reference || ""),
+        sourceStreetName: String(row.street_name || ""),
+        sourceNeighborhoodName: String(row.neighborhood_name || ""),
         label,
         block,
         number,
