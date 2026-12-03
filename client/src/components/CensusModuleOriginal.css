@@ -27,6 +27,31 @@
 @media (max-width:1100px){.census-mobile-menu-button{display:grid;place-items:center;width:40px;height:40px;border:1px solid #d9e5e8;border-radius:9px;color:#1b6684;background:#fff;cursor:pointer}.census-mobile-menu{position:absolute;top:72px;right:28px;z-index:8;display:grid;min-width:230px;padding:7px;border:1px solid #dce8e8;border-radius:12px;background:#fff;box-shadow:0 14px 35px rgba(16,58,72,.18)}.census-mobile-menu button{display:flex;align-items:center;gap:9px;width:100%;padding:11px 12px;border:0;border-radius:8px;color:#496a70;background:#fff;text-align:left;font:600 12px 'DM Sans',sans-serif;cursor:pointer}.census-mobile-menu button:hover,.census-mobile-menu button.active{color:#175c69;background:#edf7f6}.census-mobile-menu button:last-child{margin-top:4px;border-top:1px solid #edf2f2;border-radius:0;color:#8d4940}.census-shell>.fleet-sidebar .fleet-nav,.census-shell>.fleet-sidebar .fleet-sidebar-bottom{display:none}.census-shell>.fleet-sidebar{position:static;width:100%;min-height:0;padding:13px 28px}.census-shell>.fleet-sidebar .fleet-sidebar-top{display:flex;align-items:center;justify-content:space-between;gap:15px}.census-shell>.fleet-sidebar .fleet-brand{padding:0;border:0}.census-shell>.fleet-sidebar .fleet-back{margin:0;order:2}.census-shell>.fleet-sidebar .fleet-section-label{display:none}.census-main{width:100%;margin:0}.census-shell>.fleet-main>.fleet-header{position:relative;padding:0 28px}.census-shell>.fleet-main>.fleet-content{padding:28px}}
 @media (max-width:600px){.census-shell>.fleet-sidebar{padding:11px 17px}.census-shell>.fleet-sidebar .fleet-sidebar-top{align-items:flex-start;flex-direction:column;gap:8px}.census-shell>.fleet-sidebar .fleet-back{order:0;padding-left:0}.census-shell>.fleet-main>.fleet-header{padding:16px 17px}.census-mobile-menu{top:68px;right:17px}.census-shell>.fleet-main>.fleet-content{padding:20px 17px}}
 
+/* Refinamento visual da preparação DXF */
+.census-workspace{gap:18px}
+.census-workspace-top{padding:16px 18px;border:1px solid #d6e5e4;border-radius:16px;background:linear-gradient(135deg,#fcfefe,#f2f9f8);box-shadow:0 8px 22px rgba(31,78,80,.06)}
+.census-workspace-upload{width:100%;gap:10px;align-items:stretch}
+.census-file-picker{min-height:54px;box-sizing:border-box;padding:12px 15px;border-color:#a9c4c7;border-radius:11px;background:#fff;box-shadow:0 2px 7px rgba(28,72,77,.03)}
+.census-file-picker strong{color:#234f55;font-size:12px}.census-file-picker small{font-size:10px;line-height:1.35}
+.census-workspace-upload .fleet-primary-button,.census-workspace-upload .fleet-secondary-button{min-height:42px;padding-inline:14px;border-radius:10px;white-space:nowrap}
+.census-import-steps{padding:2px 12px 0;gap:0}
+.census-import-step{gap:10px}.census-import-step-marker{width:30px;height:30px}.census-import-step-copy strong{font-size:11px}.census-import-step-copy small{color:#849a9c;font-size:9px}
+.census-map-merge-summary{gap:14px;padding:18px 20px;border-radius:16px;box-shadow:0 5px 16px rgba(31,78,80,.035)}
+.census-map-merge-heading{align-items:center;gap:8px 18px}.census-map-merge-heading strong{font-size:15px}.census-map-merge-heading span,.census-map-merge-summary>small{font-size:10px}
+.census-map-merge-metrics{gap:12px}.census-map-merge-metrics>div{min-height:58px;padding:11px 14px;border-radius:12px;gap:10px}.census-map-merge-metrics strong{font-size:23px}.census-map-merge-metrics span{font-size:10px}
+.census-workspace-grid{grid-template-columns:minmax(0,1fr) 330px;gap:18px;min-height:calc(100vh - 275px)}
+.census-workspace-map{border-radius:17px;box-shadow:0 7px 20px rgba(31,78,80,.06)}
+.census-map-toolbar{min-height:44px;padding:9px 14px}.census-map-toolbar>span{line-height:1.35}.census-map-viewport{background-color:#f2f8f7}
+.census-workspace-zones{gap:15px;padding:18px;border-radius:17px;box-shadow:0 7px 20px rgba(31,78,80,.05)}
+.census-prep-map-filter{gap:10px;padding:15px;border-radius:12px;background:#f4faf9}.census-prep-map-filter-heading strong{font-size:11px}.census-prep-map-filter-heading>small{font-size:9px}.census-prep-map-filter p{font-size:10px;line-height:1.5}
+.census-workspace-zones-heading{padding:3px 0 13px}.census-workspace-zones-heading h2{font-size:18px}.census-workspace-zones-heading>span{padding:6px 9px;font-size:9px}
+.census-workspace-zone-list{gap:8px;padding:1px 2px 2px}.census-layer-review-row{min-height:52px;padding:10px 11px;border-radius:10px;gap:10px}.census-layer-review-row>input{width:16px;height:16px}.census-layer-review-row>span{gap:3px}.census-layer-review-row strong{font-size:11px;line-height:1.25}.census-layer-review-row small{font-size:9px;line-height:1.35}.census-layer-review-row>b{font-size:11px}
+.census-save-card{gap:12px;padding:17px;border-radius:14px}.census-save-card-summary{gap:11px}.census-save-card-icon{width:40px;height:40px}.census-save-card-summary strong{font-size:12px}.census-save-card-summary small{font-size:10px}.census-save-button{min-height:48px;border-radius:10px;box-shadow:0 5px 12px rgba(31,111,93,.16)}
+.census-workspace-tip{margin-top:2px;padding:13px;border-radius:11px;font-size:10px;line-height:1.5}
+@media(max-width:1100px){.census-workspace-grid{grid-template-columns:minmax(0,1fr) 300px;gap:14px}.census-workspace-zones{padding:15px}.census-workspace-top{padding:14px}}
+@media(max-width:900px){.census-workspace-grid{grid-template-columns:1fr;gap:14px}.census-workspace-zones{order:-1}.census-workspace-map{grid-template-rows:auto 460px}.census-workspace-zone-list:has(.census-layer-review-row){max-height:390px}}
+@media(max-width:680px){.census-workspace-top{padding:12px}.census-workspace-upload{display:grid;grid-template-columns:1fr}.census-workspace-upload .census-file-picker,.census-workspace-upload .fleet-primary-button,.census-workspace-upload .fleet-secondary-button{width:100%}.census-import-steps{padding-inline:2px}.census-map-merge-summary{padding:15px}.census-map-merge-metrics{grid-template-columns:1fr}.census-workspace-map{grid-template-rows:auto 400px}}
+
 /* Tablet touch ergonomics */
 @media (max-width:1100px){
   .census-map-toolbar button{width:42px;height:42px;min-width:42px}
