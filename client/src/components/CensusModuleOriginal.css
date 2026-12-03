@@ -322,3 +322,519 @@
 @media(max-width:900px){.census-workspace-upload{display:grid;grid-template-columns:1fr 1fr}.census-file-picker{grid-column:1/-1}.census-workspace-upload .fleet-primary-button,.census-workspace-upload .fleet-secondary-button{width:100%}}
 @media(max-width:600px){.census-workspace-upload{grid-template-columns:1fr}.census-workspace .census-map-legend{left:8px;right:8px;bottom:8px;max-width:calc(100% - 16px)}.census-workspace .census-map-legend span{font-size:9px}}
 .census-layer-review-row{display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 10px;border:1px solid #d8e5e4;border-radius:9px;background:#fff}.census-layer-review-row>i{width:12px;height:12px;flex:none;border-radius:50%;box-shadow:0 0 0 3px rgba(40,110,99,.08)}.census-layer-review-row>span{display:grid;gap:2px;min-width:0;flex:1}.census-layer-review-row strong{color:#234f55;font-size:11px}.census-layer-review-row small{color:#789195;font-size:9px;line-height:1.3}.census-layer-review-row>b{min-width:32px;text-align:right;color:#2c7565;font-size:11px}.census-workspace-zone-list:has(.census-layer-review-row){max-height:min(48vh,500px)}
+
+/* Refinamento da conferência DXF — hierarquia, estados e acessibilidade */
+.census-workspace {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: #173a53;
+}
+.census-workspace-top {
+  border-color: #dce7ee;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff, #f6fafc);
+  box-shadow: 0 5px 16px rgba(27, 68, 91, .045);
+}
+.census-file-picker {
+  position: relative;
+  min-width: 0;
+  border-color: #cbdce5;
+  border-style: solid;
+  border-radius: 11px;
+  color: #28556d;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.census-file-picker:hover {
+  border-color: #93bacb;
+  background: #fbfdfe;
+}
+.census-file-picker:focus-within {
+  outline: 3px solid #9bd1de;
+  outline-offset: 3px;
+  border-color: #347e99;
+}
+.census-file-picker input[type="file"] {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.census-workspace button:focus-visible,
+.census-workspace input[type="checkbox"]:focus-visible {
+  outline: 3px solid #79bfd0;
+  outline-offset: 3px;
+}
+.census-workspace-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+  gap: 16px;
+  min-height: 520px;
+}
+.census-workspace-map,
+.census-workspace-zones {
+  min-width: 0;
+  border-color: #dce7ee;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(27, 68, 91, .045);
+}
+.census-workspace-map {
+  grid-template-rows: auto minmax(420px, 1fr);
+  background: #fff;
+}
+.census-map-viewport {
+  min-width: 0;
+  background-color: #f5f9fb;
+  background-image: radial-gradient(#d9e7ee 1px, transparent 1px);
+}
+.census-workspace-zones {
+  gap: 13px;
+  padding: 16px;
+}
+.census-workspace-zone-list:has(.census-layer-review-row) {
+  max-height: min(56vh, 520px);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.census-layer-review-row {
+  align-items: flex-start;
+  min-width: 0;
+  border-color: #dce6ec;
+  border-radius: 10px;
+  background: #fff;
+}
+.census-layer-review-row:hover,
+.census-layer-review-row:focus-within {
+  border-color: #9fc4d0;
+  background: #f8fbfd;
+}
+.census-layer-review-row.active {
+  border-color: #a8cbd3;
+  background: #f2f9fa;
+  box-shadow: inset 3px 0 #347f94;
+}
+.census-layer-review-row > input {
+  margin-top: 2px;
+  accent-color: #287b96;
+}
+.census-layer-review-row > span {
+  overflow-wrap: anywhere;
+}
+.census-layer-review-row strong {
+  color: #20475d;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.census-layer-review-row small {
+  color: #617b8a;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.census-layer-review-row > b {
+  flex: 0 0 auto;
+  color: #356d82;
+  font-size: 10px;
+}
+.census-layer-empty {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed #cbdce5;
+  border-radius: 11px;
+  background: #f8fbfd;
+  color: #637d8a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.census-layer-empty svg {
+  color: #437f95;
+}
+.census-layer-empty strong {
+  color: #284f65;
+  font-size: 12px;
+}
+.census-save-card {
+  gap: 12px;
+  border-color: #d8e4e9;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #f7fafb, #f1f6f8);
+  box-shadow: 0 5px 15px rgba(27, 68, 91, .045);
+}
+.census-save-card.is-ready {
+  border-color: #b8d7d2;
+  background: linear-gradient(145deg, #f1faf6, #eef7f8);
+}
+.census-save-card.is-published {
+  border-color: #c6dce8;
+  background: linear-gradient(145deg, #f3f9fc, #edf5f9);
+}
+.census-save-card-icon {
+  background: #e4eff3;
+  color: #3a7187;
+}
+.census-save-card.is-ready .census-save-card-icon {
+  background: #dcefe8;
+  color: #23744f;
+}
+.census-save-card.is-published .census-save-card-icon {
+  background: #deedf4;
+  color: #286b89;
+}
+.census-save-card-summary strong {
+  color: #244b60;
+  line-height: 1.35;
+}
+.census-save-card-summary small {
+  color: #5d7785;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.census-save-button {
+  min-height: 46px;
+}
+.census-map-merge-summary {
+  border-color: #d7e3e9;
+  background: linear-gradient(125deg, #fbfdfe, #f3f8fa);
+  box-shadow: 0 4px 14px rgba(27, 68, 91, .035);
+}
+.census-map-merge-metrics > div {
+  min-height: 64px;
+  border-color: #dce6eb;
+  box-shadow: 0 2px 7px rgba(27, 68, 91, .025);
+}
+.census-map-merge-metrics strong {
+  color: #28647d;
+}
+.census-map-merge-metrics .review {
+  border-color: #eadcb9;
+  background: #fffaf0;
+}
+.census-map-merge-metrics .review strong {
+  color: #986b25;
+}
+.census-map-merge-metrics .removed {
+  border-color: #dce4e8;
+  background: #f7f9fa;
+}
+.census-map-merge-metrics .removed strong {
+  color: #637784;
+}
+.census-import-step {
+  color: #6f8794;
+}
+.census-import-step-copy strong {
+  color: inherit;
+  font-size: 11px;
+}
+.census-import-step-copy small {
+  color: #617b89;
+}
+.census-import-step.active {
+  color: #1d657e;
+}
+.census-import-step.active .census-import-step-marker {
+  border-color: #3f8ba4;
+  background: #eaf5f8;
+  color: #1d657e;
+  box-shadow: 0 0 0 4px rgba(63, 139, 164, .12);
+}
+.census-import-step.completed .census-import-step-marker {
+  border-color: #8bbcac;
+  background: #eaf5ef;
+}
+.census-map-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: #567486;
+  text-align: center;
+}
+.census-workspace .census-map-empty svg {
+  color: #3d8098;
+}
+.census-map-empty strong {
+  color: #264f66;
+  font-family: Manrope, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.census-map-empty span {
+  max-width: 440px;
+  color: #617b89;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.census-workspace-svg polygon.census-map-lot:focus-visible {
+  outline: 2px solid #123f55 !important;
+  outline-offset: 4px;
+  stroke: #123f55 !important;
+  stroke-width: 3px !important;
+  filter: drop-shadow(0 0 3px rgba(18, 63, 85, .8));
+}
+.census-workspace-loading {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.census-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 68px;
+  padding: 14px 16px;
+  border: 1px solid #d3e3e9;
+  border-radius: 12px;
+  background: #f5fafc;
+  color: #28647d;
+}
+.census-loading-status > svg {
+  flex: 0 0 auto;
+}
+.census-loading-status > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.census-loading-status strong {
+  color: #254c62;
+  font-size: 13px;
+}
+.census-loading-status small {
+  color: #637c8a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.census-loading-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+  gap: 16px;
+  min-height: 520px;
+}
+.census-loading-map,
+.census-loading-layers {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce7ee;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(27, 68, 91, .04);
+}
+.census-loading-map {
+  display: grid;
+  grid-template-rows: 48px minmax(460px, 1fr);
+}
+.census-skeleton {
+  display: block;
+  background: linear-gradient(100deg, #e9f0f3 20%, #f4f8fa 38%, #e9f0f3 56%);
+  background-size: 220% 100%;
+  animation: census-skeleton-shimmer 1.6s ease-in-out infinite;
+}
+.census-skeleton-toolbar {
+  border-bottom: 1px solid #e1e9ed;
+}
+.census-skeleton-canvas {
+  position: relative;
+  overflow: hidden;
+  background-color: #f7fafb;
+  background-image: radial-gradient(#dce8ed 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.census-skeleton-feature {
+  position: absolute;
+  width: 15%;
+  height: 14%;
+  border: 1px solid rgba(105, 151, 168, .18);
+  border-radius: 28% 12% 24% 10%;
+  opacity: .82;
+}
+.census-skeleton-feature-0 { top: 14%; left: 12%; transform: rotate(-14deg); }
+.census-skeleton-feature-1 { top: 25%; left: 38%; width: 20%; transform: rotate(9deg); }
+.census-skeleton-feature-2 { top: 17%; right: 12%; height: 18%; transform: rotate(17deg); }
+.census-skeleton-feature-3 { top: 53%; left: 19%; width: 18%; transform: rotate(8deg); }
+.census-skeleton-feature-4 { right: 23%; bottom: 15%; width: 22%; transform: rotate(-8deg); }
+.census-skeleton-feature-5 { bottom: 14%; left: 7%; height: 12%; transform: rotate(12deg); }
+.census-skeleton-feature-6 { right: 7%; bottom: 42%; width: 12%; height: 12%; transform: rotate(-18deg); }
+.census-skeleton-feature-7 { top: 43%; left: 47%; width: 17%; height: 11%; transform: rotate(5deg); }
+.census-loading-layers {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 18px;
+}
+.census-skeleton-heading {
+  width: 62%;
+  height: 18px;
+  margin-bottom: 5px;
+  border-radius: 5px;
+}
+.census-loading-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px;
+  border: 1px solid #e2eaee;
+  border-radius: 10px;
+}
+.census-skeleton-dot {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+.census-loading-layer-row > span {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+}
+.census-skeleton-line {
+  width: 82%;
+  height: 8px;
+  border-radius: 5px;
+}
+.census-skeleton-line.short {
+  width: 56%;
+  height: 6px;
+}
+.census-skeleton-count {
+  width: 26px;
+  height: 12px;
+  border-radius: 5px;
+}
+@keyframes census-skeleton-shimmer {
+  to { background-position: -220% 0; }
+}
+.census-import-progress-stage {
+  color: #607b88;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+@media (max-width: 1100px) {
+  .census-workspace-grid,
+  .census-loading-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  }
+}
+@media (max-width: 900px) {
+  .census-workspace-grid,
+  .census-loading-grid {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .census-workspace-map {
+    grid-template-rows: auto minmax(500px, 62vh);
+  }
+  .census-loading-map {
+    grid-template-rows: 46px minmax(360px, 1fr);
+  }
+  .census-loading-layers {
+    grid-template-columns: 1fr 1fr;
+  }
+  .census-skeleton-heading {
+    grid-column: 1 / -1;
+  }
+  .census-layer-review-row small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .census-workspace {
+    gap: 13px;
+  }
+  .census-workspace-top {
+    padding: 12px;
+  }
+  .census-workspace-upload {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .census-workspace-upload .census-file-picker,
+  .census-workspace-upload .fleet-primary-button,
+  .census-workspace-upload .fleet-secondary-button {
+    width: 100%;
+    min-width: 0;
+  }
+  .census-import-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .census-map-merge-metrics {
+    grid-template-columns: 1fr;
+  }
+  .census-workspace-map {
+    grid-template-rows: auto minmax(400px, 58vh);
+  }
+  .census-workspace-zones {
+    padding: 14px;
+  }
+  .census-loading-grid {
+    gap: 12px;
+  }
+  .census-loading-layers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+    padding: 14px;
+  }
+  .census-skeleton-heading {
+    grid-column: auto;
+  }
+  .census-import-progress-dialog {
+    padding: 24px 20px;
+  }
+}
+@media (max-width: 430px) {
+  .census-workspace-grid {
+    gap: 12px;
+  }
+  .census-workspace-map {
+    grid-template-rows: auto minmax(390px, 56vh);
+  }
+  .census-map-toolbar {
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .census-map-toolbar > span {
+    align-items: flex-start;
+    font-size: 10px;
+  }
+  .census-workspace-zone-list:has(.census-layer-review-row) {
+    max-height: min(52vh, 420px);
+  }
+  .census-layer-review-row {
+    gap: 8px;
+    padding: 9px;
+  }
+  .census-layer-review-row small {
+    font-size: 9px;
+  }
+  .census-save-card {
+    padding: 13px;
+  }
+  .census-save-card-summary {
+    align-items: flex-start;
+  }
+  .census-workspace .census-map-legend {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .census-skeleton,
+  .census-workspace-svg polygon.census-map-lot,
+  .census-import-progress-backdrop,
+  .census-write-progress::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -54,14 +54,46 @@ const IMPORT_LAYER_DEFINITIONS = [
   ['Postes', 'Postes', '#eab308'],
   ['Perimetro_Urbano_2025', 'Perímetro urbano', '#dc2626'],
 ] as const
+const UNKNOWN_LAYER_COLORS = ['#475569', '#4f46e5', '#0f766e', '#b45309', '#be123c', '#0369a1', '#7c3aed', '#15803d']
 function summarizeDxfLayers(entities: DxfEntity[]): DxfLayerSummary[] {
-  return IMPORT_LAYER_DEFINITIONS.map(([key, label, color]) => {
-    const rows = entities.filter((entity) => entity.layer_name?.trim() === key)
-    return { key, label, color, count: rows.length, geometryCount: rows.filter((entity) => Boolean(entity.geometry?.length)).length, textCount: rows.filter((entity) => Boolean(entity.text_content)).length, pointCount: rows.filter((entity) => Boolean(entity.insertion_point) && !entity.geometry?.length).length }
-  })
+  const grouped = new Map<string, DxfEntity[]>()
+  for (const entity of entities) {
+    const key = entity.layer_name?.trim() || ''
+    const rows = grouped.get(key)
+    if (rows) rows.push(entity)
+    else grouped.set(key, [entity])
+  }
+  const knownIndex = (key: string) => IMPORT_LAYER_DEFINITIONS.findIndex(([name]) => name === key)
+  return [...grouped.entries()]
+    .sort(([left], [right]) => {
+      const leftIndex = knownIndex(left)
+      const rightIndex = knownIndex(right)
+      if (leftIndex >= 0 || rightIndex >= 0) {
+        if (leftIndex < 0) return 1
+        if (rightIndex < 0) return -1
+        return leftIndex - rightIndex
+      }
+      return (left || 'Camada sem nome').localeCompare(right || 'Camada sem nome', 'pt-BR', { sensitivity: 'base' })
+    })
+    .map(([key, rows]) => {
+      const definition = IMPORT_LAYER_DEFINITIONS.find(([name]) => name === key)
+      return {
+        key,
+        label: definition?.[1] || key || 'Camada sem nome',
+        color: dxfLayerColor(key),
+        count: rows.length,
+        geometryCount: rows.filter((entity) => Boolean(entity.geometry?.length)).length,
+        textCount: rows.filter((entity) => Boolean(entity.text_content)).length,
+        pointCount: rows.filter((entity) => Boolean(entity.insertion_point) && !entity.geometry?.length).length,
+      }
+    })
 }
 function dxfLayerColor(layer: string | null) {
-  return IMPORT_LAYER_DEFINITIONS.find(([key]) => key === layer?.trim())?.[2] || '#94a3b8'
+  const key = layer?.trim() || ''
+  const knownColor = IMPORT_LAYER_DEFINITIONS.find(([name]) => name === key)?.[2]
+  if (knownColor) return knownColor
+  const hash = Array.from(key).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 0)
+  return UNKNOWN_LAYER_COLORS[hash % UNKNOWN_LAYER_COLORS.length]
 }
 function normalizeDxfPoint(value: unknown): Point | null {
   const candidate = value as { x?: unknown; y?: unknown } | [unknown, unknown] | null
@@ -98,7 +130,7 @@ async function fetchDxfEntities(db: NonNullable<typeof supabase>, importId: stri
   }
 }
 
-export function MapPreparationWorkspace() {
+export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => void | Promise<void> } = {}) {
   const [mapImport, setMapImport] = useState<MapImport | null>(null)
   const [publishedMapImport, setPublishedMapImport] = useState<MapImport | null>(null)
   const [lots, setLots] = useState<Lot[]>([])
@@ -123,7 +155,7 @@ export function MapPreparationWorkspace() {
   const [isAreaSelecting, setIsAreaSelecting] = useState(false)
   const [selectedLotKeys, setSelectedLotKeys] = useState<string[]>([])
   const [focusedLotKey, setFocusedLotKey] = useState<string | null>(null)
-  const [visibleLayerKeys, setVisibleLayerKeys] = useState<string[]>(IMPORT_LAYER_DEFINITIONS.map(([key]) => key))
+  const [visibleLayerKeys, setVisibleLayerKeys] = useState<string[]>([])
   const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
   const mapViewportRef = useRef<HTMLDivElement | null>(null)
   const areaGestureRef = useRef<AreaSelectionGesture | null>(null)
@@ -171,8 +203,8 @@ export function MapPreparationWorkspace() {
   }
   useEffect(() => { void loadWorkspace() }, [])
   useEffect(() => {
-    setVisibleLayerKeys(IMPORT_LAYER_DEFINITIONS.map(([key]) => key))
-  }, [dxfEntities.length])
+    setVisibleLayerKeys(summarizeDxfLayers(dxfEntities).map((layer) => layer.key))
+  }, [dxfEntities])
   useEffect(() => {
     if (importProgress !== 'completed') return
     const timer = window.setTimeout(() => setImportProgress(null), 2600)
@@ -210,11 +242,37 @@ export function MapPreparationWorkspace() {
   const comparisonLots = showOnlyNewLots && mapImport?.status === 'DRAFT' ? lots.filter((lot) => lot.merge_status !== 'MATCHED') : lots
   const visibleLots = visibleLayerKeys.includes('Lotes_Urbanos') ? filterUnassignedLots(comparisonLots, showOnlyUnassigned) : []
   const visibleLotKeys = new Set(visibleLots.map(getLotKey))
+  const firstVisibleLotKey = visibleLots.length ? getLotKey(visibleLots[0]) : null
+  const rovingLotKey = focusedLotKey && visibleLotKeys.has(focusedLotKey) ? focusedLotKey : firstVisibleLotKey
   const visibleLotsCount = visibleLots.length
   const visibleAssignedCount = visibleLots.filter((lot) => lot.zone_id).length
   const zoneCount = (zoneId: string) => visibleLots.filter((lot) => lot.zone_id === zoneId).length
   const layerSummary = summarizeDxfLayers(dxfEntities)
   const reviewEntities = dxfEntities.map((entity) => ({ ...entity, geometry: normalizeDxfGeometry(entity.geometry) })).filter((entity) => visibleLayerKeys.includes(entity.layer_name?.trim() || '') && entity.layer_name?.trim() !== 'Lotes_Urbanos' && (entity.geometry.length || normalizeDxfPoint(entity.insertion_point)))
+  const isPublishedMap = mapImport?.status === 'PUBLISHED'
+  const hasPublishableDraft = mapImport?.status === 'DRAFT' && lots.length > 0
+  const saveCardTitle = saving && activeWrite === 'publish'
+    ? 'Publicando mapa…'
+    : isPublishedMap
+      ? 'Mapa publicado'
+      : mapImport?.status === 'DRAFT'
+        ? lots.length ? 'Rascunho pronto para publicar' : 'Rascunho sem lotes disponíveis'
+        : mapImport?.status === 'ERROR'
+          ? 'Falha na preparação'
+          : mapImport?.status === 'ARCHIVED'
+            ? 'Mapa arquivado'
+            : file ? 'Arquivo selecionado' : 'Nenhum mapa em preparação'
+  const saveCardDetail = saving && activeWrite === 'publish'
+    ? 'Aguarde a confirmação da publicação.'
+    : isPublishedMap
+      ? `${lots.length.toLocaleString('pt-BR')} lotes · versão operacional atual`
+      : mapImport?.status === 'DRAFT' && lots.length
+        ? `${lots.length.toLocaleString('pt-BR')} lotes · ${dxfEntities.length.toLocaleString('pt-BR')} entidades · ${layerSummary.length} camadas`
+        : mapImport?.status === 'DRAFT'
+          ? 'O rascunho não contém lotes carregados.'
+          : file
+            ? `${file.name} · confirme a importação para iniciar a conferência.`
+            : 'Selecione um arquivo DXF para iniciar a preparação.'
 
   function toggleLayerVisibility(layerKey: string) {
     setVisibleLayerKeys((current) => current.includes(layerKey) ? current.filter((key) => key !== layerKey) : [...current, layerKey])
@@ -225,6 +283,7 @@ export function MapPreparationWorkspace() {
   function toggleUnassignedFilter() {
     setShowOnlyUnassigned((current) => !current)
     setSelectedLotKeys([])
+    setFocusedLotKey(null)
   }
 
   function clientToSvgPoint(clientX: number, clientY: number): Point | null {
@@ -476,8 +535,9 @@ export function MapPreparationWorkspace() {
       if (error) throw new Error(error.message)
       const result = data as { matched_existing_lots?: number; new_or_changed_lots?: number; published_lots?: number } | null
       setNoticeTone('success')
-      setNotice(`Mapa publicado para ACS, ACE, assistência social e demais áreas, com ${Number(result?.published_lots || lots.length).toLocaleString('pt-BR')} lotes. A configuração de zonas e microáreas permanece para uma etapa posterior.`)
+      setNotice(`Mapa publicado com ${Number(result?.published_lots || lots.length).toLocaleString('pt-BR')} lotes. A configuração de zonas e microáreas permanece para uma etapa posterior.`)
       await loadWorkspace()
+      await onPublished?.()
     } catch (error) {
       setNoticeTone('error'); setNotice(`Não foi possível publicar o mapa: ${error instanceof Error ? error.message : 'tente novamente.'}`)
     } finally { setSaving(false); setActiveWrite(null) }
@@ -527,16 +587,16 @@ export function MapPreparationWorkspace() {
       : pendingWrite === 'save'
       ? { title: 'Salvar o rascunho?', description: `${assignedCount.toLocaleString('pt-BR')} de ${lots.length.toLocaleString('pt-BR')} lotes estão com zona. A versão atualmente usada pelos ACSs continuará ativa.`, confirmLabel: 'Salvar rascunho' }
       : pendingWrite === 'publish'
-        ? { title: 'Publicar este mapa?', description: 'Após a publicação, este mapa ficará disponível para ACS, ACE, assistência social e demais áreas. Zonas e microáreas continuarão para uma etapa posterior.', confirmLabel: 'Publicar mapa' }
+        ? { title: 'Publicar este mapa?', description: 'Após a publicação, esta será a versão operacional do mapa. A configuração de zonas e microáreas permanece para uma etapa posterior.', confirmLabel: 'Publicar mapa' }
       : null
   const workflowStep = importProgress ? 2 : mapImport?.status === 'PUBLISHED' ? 4 : mapImport?.status === 'DRAFT' ? 3 : 1
 
   return (
-    <section className="census-workspace" aria-busy={saving}>
+    <section className="census-workspace" aria-busy={loading || saving}>
       <div className="census-workspace-top">
         <div className="census-workspace-upload">
-          <label className="census-file-picker"><Upload size={18} /><span><strong>{file ? file.name : 'Importar novo mapa DXF'}</strong><small>{file ? 'Arquivo selecionado para um rascunho' : mapImport?.status === 'DRAFT' ? 'Finalize ou publique o rascunho atual antes de importar outro' : 'O mapa operacional continuará ativo durante a preparação'}</small></span><input type="file" accept=".dxf,application/dxf" disabled={saving || mapImport?.status === 'DRAFT'} onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
-          <button type="button" className="fleet-primary-button" disabled={!file || saving || mapImport?.status === 'DRAFT'} onClick={() => setPendingWrite('import')}>{activeWrite === 'import' ? <LoaderCircle className="spin" size={15} /> : <Upload size={15} />}{activeWrite === 'import' ? 'Importando mapa…' : 'Importar como rascunho'}</button>
+          <label className="census-file-picker"><Upload size={18} aria-hidden="true" /><span><strong>{file ? file.name : 'Importar novo mapa DXF'}</strong><small id="census-file-picker-help">{file ? 'Arquivo selecionado para um rascunho' : mapImport?.status === 'DRAFT' ? 'Finalize ou publique o rascunho atual antes de importar outro' : 'O mapa operacional continuará ativo durante a preparação'}</small></span><input type="file" accept=".dxf,application/dxf" aria-label="Selecionar arquivo DXF" aria-describedby="census-file-picker-help" disabled={loading || saving || mapImport?.status === 'DRAFT'} onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
+          <button type="button" className="fleet-primary-button" disabled={!file || loading || saving || mapImport?.status === 'DRAFT'} onClick={() => setPendingWrite('import')}>{activeWrite === 'import' ? <LoaderCircle className="spin" size={15} /> : <Upload size={15} />}{activeWrite === 'import' ? 'Importando mapa…' : 'Importar como rascunho'}</button>
           {mapImport && <><button type="button" className="fleet-secondary-button" disabled={saving} onClick={() => void downloadOriginalDxf()}><Download size={15} />Baixar DXF original</button><button type="button" className="fleet-secondary-button" disabled={saving} onClick={() => void exportDxfPackage()}><Download size={15} />Exportar dados completos</button></>}
         </div>
       </div>
@@ -551,11 +611,19 @@ export function MapPreparationWorkspace() {
       {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico. Zonas e microáreas serão configuradas em uma etapa posterior.</span></div><div className="census-map-merge-metrics"><div><strong>{dxfEntities.length.toLocaleString('pt-BR')}</strong><span>entidades DXF<br />preservadas</span></div><div className="review"><strong>{layerSummary.filter((layer) => layer.count > 0).length}</strong><span>camadas encontradas<br />no arquivo</span></div><div className="removed"><strong>{lots.filter((lot) => !lot.zone_id).length.toLocaleString('pt-BR')}</strong><span>lotes sem zona<br />nesta etapa</span></div></div><small>A conferência pode validar geometria, camada, textos e quantidade de entidades sem alterar o mapa operacional dos ACSs.</small></div>}
       {saving && <div className="census-write-progress" role="status"><LoaderCircle className="spin" size={19} /><span>{activeWrite === 'import' ? 'Enviando o mapa e registrando os lotes no banco…' : activeWrite === 'publish' ? 'Publicando a nova versão de forma segura…' : `Conferindo e salvando ${lots.length.toLocaleString('pt-BR')} lotes…`}</span></div>}
       {notice && <div className={`census-workspace-notice ${noticeTone}`} role={noticeTone === 'error' ? 'alert' : 'status'}>{noticeTone === 'error' ? <AlertCircle size={16} /> : noticeTone === 'info' ? <MapPinned size={16} /> : <CheckCircle2 size={16} />}{notice}</div>}
-      {loading ? <div className="fleet-loading"><LoaderCircle className="spin" size={18} /> Carregando mapa…</div> : <div className="census-workspace-grid">
+      {loading ? (
+        <div className="census-workspace-loading" role="status" aria-live="polite">
+          <div className="census-loading-status"><LoaderCircle className="spin" size={19} aria-hidden="true" /><span><strong>Carregando dados do mapa</strong><small>Verificando a versão publicada e os rascunhos disponíveis.</small></span></div>
+          <div className="census-loading-grid" aria-hidden="true">
+            <div className="census-loading-map"><div className="census-skeleton census-skeleton-toolbar" /><div className="census-skeleton-canvas">{Array.from({ length: 8 }, (_, index) => <i key={index} className={`census-skeleton census-skeleton-feature census-skeleton-feature-${index}`} />)}</div></div>
+            <div className="census-loading-layers"><div className="census-skeleton census-skeleton-heading" />{Array.from({ length: 5 }, (_, index) => <div key={index} className="census-loading-layer-row"><i className="census-skeleton census-skeleton-dot" /><span><i className="census-skeleton census-skeleton-line" /><i className="census-skeleton census-skeleton-line short" /></span><b className="census-skeleton census-skeleton-count" /></div>)}</div>
+          </div>
+        </div>
+      ) : <div className="census-workspace-grid">
         <div className={`census-workspace-map${saving ? ' saving' : ''}`}>
           <div className="census-map-toolbar"><span><Move size={14} /> {areaSelectMode ? 'Arraste para selecionar lotes na área. Esc cancela.' : 'Arraste para mover · clique para destacar um lote · role para aproximar no cursor'}</span><div><button type="button" className={`census-area-selection-toggle${areaSelectMode ? ' active' : ''}`} aria-pressed={areaSelectMode} disabled={saving} onClick={toggleAreaSelectMode}><Move size={14} /><span>{areaSelectMode ? 'Sair da seleção por área' : 'Selecionar por área'}</span></button><button type="button" disabled={saving} onClick={() => zoomBy(1.25)} aria-label="Aumentar zoom"><Plus size={15} /></button><b>{Math.round(zoom * 100)}%</b><button type="button" disabled={saving} onClick={() => zoomBy(1 / 1.25)} aria-label="Reduzir zoom"><Minus size={15} /></button><button type="button" disabled={saving} onClick={resetView} aria-label="Restaurar enquadramento"><RotateCcw size={15} /></button></div></div>
           <div ref={mapViewportRef} className={`census-map-viewport${dragging ? ' dragging' : ''}${areaSelectMode ? ' area-select-mode' : ''}${isAreaSelecting ? ' area-selecting' : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishPointerAction} onPointerCancel={cancelPointerAction}>
-            {bbox ? <><svg className="census-workspace-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} role="img" aria-label="Mapa importado para conferência"><g aria-label="Camadas cartográficas importadas">{reviewEntities.map((entity, index) => entity.geometry?.length ? <polyline key={`entity-${entity.entity_index}-${index}`} points={entity.geometry.map(toSvg).join(' ')} fill="none" stroke={dxfLayerColor(entity.layer_name)} strokeWidth="0.8" opacity="0.72" vectorEffect="non-scaling-stroke"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></polyline> : (() => { const point = normalizeDxfPoint(entity.insertion_point); if (!point) return null; const [cx, cy] = toSvgPoint(point); return <circle key={`point-${entity.entity_index}-${index}`} cx={cx} cy={cy} r="2" fill={dxfLayerColor(entity.layer_name)} opacity="0.9"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></circle> })())}</g>{lots.map((lot, index) => { if (!visibleLotKeys.has(getLotKey(lot))) return null; const selected = selectedLotKeys.includes(getLotKey(lot)) || focusedLotKey === getLotKey(lot); return <polygon key={getLotKey(lot)} data-lot-key={getLotKey(lot)} className={selected ? 'census-lot-selected' : undefined} points={lot.geometry.map(toSvg).join(' ')} fill={selected ? '#2563eb' : 'rgba(37, 99, 235, 0.18)'} stroke="#2563eb" strokeWidth="0.8" vectorEffect="non-scaling-stroke"><title>{`Lote ${String(index + 1).padStart(4, '0')}`}</title></polygon> })}<rect ref={areaRectOverlayRef} className="census-area-selection-rect window" display="none" pointerEvents="none" /></svg></> : <div className="census-map-empty"><MapPinned size={25} /><strong>Importe um mapa para começar</strong></div>}
+            {bbox ? <><svg className="census-workspace-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} role="group" aria-label="Mapa importado para conferência. Use as setas para navegar pelos lotes; Enter ou espaço para destacar."><g aria-label="Camadas cartográficas importadas">{reviewEntities.map((entity, index) => entity.geometry?.length ? <polyline key={`entity-${entity.entity_index}-${index}`} points={entity.geometry.map(toSvg).join(' ')} fill="none" stroke={dxfLayerColor(entity.layer_name)} strokeWidth="0.8" opacity="0.72" vectorEffect="non-scaling-stroke"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></polyline> : (() => { const point = normalizeDxfPoint(entity.insertion_point); if (!point) return null; const [cx, cy] = toSvgPoint(point); return <circle key={`point-${entity.entity_index}-${index}`} cx={cx} cy={cy} r="2" fill={dxfLayerColor(entity.layer_name)} opacity="0.9"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></circle> })())}</g>{lots.map((lot, index) => { const lotKey = getLotKey(lot); if (!visibleLotKeys.has(lotKey)) return null; const selected = selectedLotKeys.includes(lotKey) || focusedLotKey === lotKey; const areaSelected = selectedLotKeys.includes(lotKey); const lotName = `Lote ${String(index + 1).padStart(4, '0')}${lot.label ? ` · ${lot.label}` : ''}`; return <polygon key={lotKey} data-lot-key={lotKey} className={`census-map-lot${selected ? ' census-lot-selected' : ''}`} points={lot.geometry.map(toSvg).join(' ')} fill={selected ? '#2563eb' : 'rgba(37, 99, 235, 0.18)'} stroke="#2563eb" strokeWidth="0.8" vectorEffect="non-scaling-stroke" tabIndex={rovingLotKey === lotKey ? 0 : -1} role="button" aria-label={`Destacar ${lotName}`} aria-pressed={areaSelectMode ? areaSelected : undefined} onFocus={() => setFocusedLotKey(lotKey)} onKeyDown={(event) => { const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0; if (direction) { const polygons = Array.from(mapViewportRef.current?.querySelectorAll<SVGPolygonElement>('polygon[data-lot-key]') || []); const currentIndex = polygons.indexOf(event.currentTarget); if (polygons.length && currentIndex >= 0) { event.preventDefault(); const nextPolygon = polygons[(currentIndex + direction + polygons.length) % polygons.length]; if (nextPolygon) { const nextLotKey = nextPolygon.dataset.lotKey; if (nextLotKey) setFocusedLotKey(nextLotKey); nextPolygon.focus(); } } return; } if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); setFocusedLotKey(lotKey); if (areaSelectMode) setSelectedLotKeys((current) => current.includes(lotKey) ? current.filter((key) => key !== lotKey) : [...current, lotKey]); }}><title>{lotName}</title></polygon> })}<rect ref={areaRectOverlayRef} className="census-area-selection-rect window" display="none" pointerEvents="none" /></svg></> : <div className="census-map-empty" role="status"><MapPinned size={30} aria-hidden="true" /><strong>{file ? 'Arquivo selecionado para conferência' : isPublishedMap ? 'Geometrias indisponíveis para conferência' : 'Área de conferência do DXF'}</strong><span>{file ? 'Clique em “Importar como rascunho” para carregar o arquivo e liberar a revisão individual das camadas.' : isPublishedMap ? 'A revisão individual das camadas fica disponível após importar um DXF para preparação.' : 'Selecione um arquivo DXF e importe-o como rascunho para carregar as geometrias e conferir as camadas.'}</span></div>}
           </div>
         </div>
         <aside className="census-workspace-zones">
@@ -563,13 +631,13 @@ export function MapPreparationWorkspace() {
             <div className="census-prep-map-filter-heading"><span><Filter size={15} /><strong>Conferência do arquivo</strong></span><small>{dxfEntities.length.toLocaleString('pt-BR')} entidades</small></div>
             <p>{mapImport?.status === 'DRAFT' ? 'A importação está em conferência. Nenhuma zona ou microárea é criada ou atribuída nesta etapa.' : 'Mapa operacional exibido em modo de consulta.'}</p>
           </section>
-          <div className="census-workspace-zones-heading"><div><span className="fleet-kicker">CAMADAS IMPORTADAS</span><h2>Conferir conteúdo</h2></div><span>{layerSummary.filter((layer) => layer.count > 0).length} encontradas</span></div>
-          <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} /><span><strong>{layer.label}</strong><small>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias{layer.textCount ? ` · ${layer.textCount.toLocaleString('pt-BR')} textos` : ''}</small></span><b aria-label={`${layer.count} entidades`}>{layer.count}</b></label>)}</div>
-          <div className="census-save-card"><div className="census-save-card-summary"><span className="census-save-card-icon"><CheckCircle2 size={19} /></span><span><strong>Mapa pronto para publicação</strong><small>{lots.length.toLocaleString('pt-BR')} lotes · {dxfEntities.length.toLocaleString('pt-BR')} entidades preservadas</small></span></div>{mapImport?.status === 'DRAFT' && <button type="button" className="census-save-button fleet-primary-button" disabled={saving || !lots.length} onClick={() => setPendingWrite('publish')}>{activeWrite === 'publish' ? <LoaderCircle className="spin" size={15} /> : <MapPinned size={15} />}Publicar mapa</button>}</div>
+          <div className="census-workspace-zones-heading"><div><span className="fleet-kicker">CAMADAS IMPORTADAS</span><h2>Conferir conteúdo</h2></div><span>{layerSummary.length} encontradas</span></div>
+          {layerSummary.length ? <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer, index) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" aria-label={`Exibir camada ${layer.label}`} aria-describedby={`census-layer-detail-${index}`} checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} aria-hidden="true" /><span><strong>{layer.label}</strong><small id={`census-layer-detail-${index}`}>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias · {layer.textCount.toLocaleString('pt-BR')} textos · {layer.pointCount.toLocaleString('pt-BR')} pontos</small></span><b aria-hidden="true">{layer.count.toLocaleString('pt-BR')}</b></label>)}</div> : <div className="census-layer-empty" role="status"><Filter size={18} aria-hidden="true" /><strong>{file ? 'Camadas aguardando importação' : isPublishedMap ? 'Camadas não carregadas para revisão' : dxfEntities.length ? 'Nenhuma camada identificada' : 'Nenhuma camada em conferência'}</strong><span>{file ? 'Após o carregamento, cada camada identificada poderá ser exibida ou ocultada individualmente.' : 'Selecione e importe um DXF para conferir individualmente as camadas encontradas no arquivo.'}</span></div>}
+          <div className={`census-save-card${hasPublishableDraft ? ' is-ready' : ''}${isPublishedMap ? ' is-published' : ''}`}><div className="census-save-card-summary"><span className="census-save-card-icon">{saving && activeWrite === 'publish' ? <LoaderCircle className="spin" size={19} aria-hidden="true" /> : isPublishedMap || hasPublishableDraft ? <CheckCircle2 size={19} aria-hidden="true" /> : <MapPinned size={19} aria-hidden="true" />}</span><span><strong>{saveCardTitle}</strong><small>{saveCardDetail}</small></span></div>{mapImport?.status === 'DRAFT' && <button type="button" className="census-save-button fleet-primary-button" disabled={saving || loading || !lots.length} onClick={() => setPendingWrite('publish')}>{activeWrite === 'publish' ? <LoaderCircle className="spin" size={15} aria-hidden="true" /> : <MapPinned size={15} aria-hidden="true" />}Publicar mapa</button>}</div>
           <div className="census-workspace-tip"><MapPinned size={16} /><span>As cores identificam as camadas do DXF. Use zoom e arraste o mapa para verificar lotes, edificações, vias, hidrografia, meio-fio, postes e perímetro urbano.</span></div>
         </aside>
       </div>}
-      {importProgress && <div className={`census-import-progress-backdrop${importProgress === 'completed' ? ' completed' : ''}`} role="status" aria-live="polite"><div className="census-import-progress-dialog"><span className="census-import-progress-icon">{importProgress === 'completed' ? <CheckCircle2 size={28} /> : <LoaderCircle className="spin" size={28} />}</span><strong>{importProgress === 'uploading' ? 'Carregando arquivo' : importProgress === 'extracting' ? 'Extraindo informações' : 'Arquivo carregado com sucesso'}</strong><p>{importProgress === 'uploading' ? 'O DXF está sendo enviado para o sistema.' : importProgress === 'extracting' ? 'O sistema está lendo as camadas e preparando as geometrias.' : 'O mapa foi carregado e está pronto para conferência.'}</p></div></div>}
+      {importProgress && <div className={`census-import-progress-backdrop${importProgress === 'completed' ? ' completed' : ''}`} role="status" aria-live="polite" aria-atomic="true"><div className="census-import-progress-dialog"><span className="census-import-progress-icon">{importProgress === 'completed' ? <CheckCircle2 size={28} aria-hidden="true" /> : <LoaderCircle className="spin" size={28} aria-hidden="true" />}</span><strong>{importProgress === 'uploading' ? 'Carregando arquivo' : importProgress === 'extracting' ? 'Extraindo informações' : 'Arquivo carregado com sucesso'}</strong><p>{importProgress === 'uploading' ? 'O carregamento do arquivo DXF está sendo preparado.' : importProgress === 'extracting' ? 'O sistema está lendo as camadas e preparando as geometrias. A conferência ficará disponível após a conclusão.' : 'Entidades e lotes foram carregados. Agora confira cada camada individualmente antes de publicar o mapa.'}</p><small className="census-import-progress-stage">{importProgress === 'completed' ? 'Próxima etapa: conferir camadas' : 'Etapa 2 de 4 · O processamento continuará até a conclusão'}</small></div></div>}
       {confirmation && <CensusWriteConfirmation {...confirmation} onCancel={() => setPendingWrite(null)} onConfirm={confirmPendingWrite} />}
     </section>
   )
