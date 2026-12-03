@@ -1,11 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefCallback } from "react";
-import { Layers3, List, Map as MapIcon, Maximize2, Minus, Plus, RotateCcw, Search } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefCallback } from "react";
+import { createPortal } from "react-dom";
+import { CheckCircle2, CircleAlert, Layers3, List, LoaderCircle, Map as MapIcon, Maximize2, Minus, Plus, RotateCcw, Save, Search, X } from "lucide-react";
 import {
   fitGeometryToViewport,
   getDxfLayerKey,
   getDxfLayerPresentationLabel,
   getGeometryBounds,
   getLotGeometryBounds,
+  getMapWheelZoomFactor,
   normalizeDxfLayerName,
   zoomMapViewAtOffset,
   type DxfLayerState,
@@ -17,10 +19,28 @@ import {
   type PublishedMapVersion,
 } from "./mapLogic";
 
-type LotStatus = "Conferido" | "Pendente";
+type LotRegistryStatus = "PENDENTE" | "CONFIRMADO" | "INATIVO";
+type LotStatus = "Conferido" | "Pendente" | "Inativo";
+type LotTypeOption = { code: string; label: string };
+type LotRegistry = {
+  id: string;
+  mapLotId: string | null;
+  registryCode: string;
+  cadastralLabel: string;
+  blockReference: string;
+  streetName: string;
+  addressNumber: string;
+  neighborhoodName: string;
+  propertyTypeCode: string | null;
+  registrationStatus: LotRegistryStatus;
+  version: number;
+};
 type Point = { x: number; y: number };
 type IntegratedLot = {
   id: string;
+  mapLotId: string | null;
+  registry: LotRegistry | null;
+  propertyTypeLabel: string;
   label: string;
   block: string;
   number: string;
@@ -37,10 +57,28 @@ type IntegratedLotsWorkspaceProps = {
   dxfEntityState: MapLoadState<DxfMapEntity[]>;
   isLoading: boolean;
   loadError: string | null;
+  registryError: string | null;
+  onReload: () => void;
+  isVisible: boolean;
   focusedLotId: FocusedLotId;
   onFocusLot: (lotId: string) => void;
   search: string;
   onSearchChange: (value: string) => void;
+  lotTypes: LotTypeOption[];
+  canManageLots: boolean;
+  onSaveLot: (input: {
+    lotId: string | null;
+    mapLotId: string | null;
+    registryCode: string;
+    cadastralLabel: string;
+    blockReference: string;
+    streetName: string;
+    addressNumber: string;
+    neighborhoodName: string;
+    propertyTypeCode: string | null;
+    registrationStatus: LotRegistryStatus;
+    expectedVersion: number | null;
+  }) => Promise<void>;
 };
 type IntegratedDxfLayer = DxfLayerState & { normalizedName: string; color: string };
 type DxfOverlayPath = { key: string; color: string; linePath: string; pointPath: string };
@@ -63,6 +101,9 @@ const DXF_LAYER_COLORS: Record<string, string> = {
   "perimetro urbano 2025": "#dc2626",
 };
 const FALLBACK_LAYER_COLORS = ["#475569", "#4f46e5", "#0f766e", "#b45309", "#be123c", "#0369a1", "#7c3aed", "#15803d"];
+const NON_VISUAL_ENTITY_TYPES = new Set(["HATCH", "MTEXT", "TEXT", "ATTRIB", "ATTDEF", "DIMENSION"]);
+const LINE_ENTITY_TYPES = new Set(["LINE", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE"]);
+const POINT_ENTITY_TYPES = new Set(["POINT"]);
 
 function getLayerColor(layerName: string) {
   const normalized = normalizeDxfLayerName(layerName);
@@ -80,9 +121,11 @@ function formatDxfElementCount(count: number) {
   return `${formatCount(count)} ${count === 1 ? "elemento" : "elementos"} DXF`;
 }
 
-function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<string, IntegratedDxfLayer>): DxfOverlayPath[] {
+function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<string, IntegratedDxfLayer>, zoom: number): DxfOverlayPath[] {
   const groups = new Map<string, { key: string; color: string; linePaths: string[]; pointPaths: string[] }>();
   for (const entity of entities) {
+    const entityType = entity.entity_type.toUpperCase();
+    if (NON_VISUAL_ENTITY_TYPES.has(entityType)) continue;
     const key = getDxfLayerKey(entity.layer_name);
     let group = groups.get(key);
     if (!group) {
@@ -91,15 +134,15 @@ function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<
     }
     const geometry = entity.geometry || [];
     const firstPoint = geometry[0];
-    const hasLineExtent = geometry.length >= 2 && geometry.some(([x, y]) => x !== firstPoint[0] || y !== firstPoint[1]);
+    const hasLineExtent = LINE_ENTITY_TYPES.has(entityType) && geometry.length >= 2 && geometry.some(([x, y]) => x !== firstPoint[0] || y !== firstPoint[1]);
     if (hasLineExtent) {
       group.linePaths.push(`M${geometry.map(([x, y]) => `${x},${y}`).join("L")}`);
       continue;
     }
-    const point = entity.insertion_point || firstPoint;
-    if (point) {
+    const point = entity.insertion_point || (geometry.length === 1 ? firstPoint : null);
+    if (point && POINT_ENTITY_TYPES.has(entityType)) {
       const [x, y] = point;
-      const radius = 0.45;
+      const radius = 0.35 / Math.max(zoom, 0.01);
       group.pointPaths.push(`M${x + radius},${y}a${radius},${radius} 0 1 0 ${-2 * radius},0a${radius},${radius} 0 1 0 ${2 * radius},0`);
     }
   }
@@ -124,7 +167,7 @@ const LotListRow = memo(function LotListRow({ lot, isFocused, rowRef, onSelect }
     <button
       ref={rowRef}
       type="button"
-      className={`integrated-lot-row${isFocused ? " is-focused" : ""}`}
+      className={`integrated-lot-row${isFocused ? " is-focused" : ""}${lot.status === "Inativo" ? " is-inactive" : ""}`}
       aria-label={`Lote ${lot.id} · ${lot.label || "sem identificação"} · ${lot.street || "logradouro não identificado"} · quadra ${lot.block || "não identificada"} · número ${lot.number || "não identificado"}`}
       aria-pressed={isFocused}
       onClick={() => onSelect(lot.id)}
@@ -133,8 +176,9 @@ const LotListRow = memo(function LotListRow({ lot, isFocused, rowRef, onSelect }
         <strong>{lot.label || "Lote sem identificação"}</strong>
         <small>{lot.street || "Logradouro não identificado"} · {lot.neighborhood || "Bairro não identificado"}</small>
         <small>Quadra {lot.block || "não identificada"} · Nº {lot.number || "—"}</small>
+        <small>{lot.propertyTypeLabel || "Tipo de uso pendente"} · {lot.registry?.registryCode || lot.id}</small>
       </span>
-      <span className={`integrated-lot-status${lot.status === "Pendente" ? " is-pending" : ""}`}>
+      <span className={`integrated-lot-status${lot.status === "Pendente" ? " is-pending" : lot.status === "Inativo" ? " is-inactive" : ""}`}>
         {lot.status}
       </span>
     </button>
@@ -177,11 +221,18 @@ export function IntegratedLotsWorkspace({
   dxfEntityState,
   isLoading,
   loadError,
+  registryError,
+  onReload,
+  isVisible,
   focusedLotId,
   onFocusLot,
   search,
   onSearchChange,
+  lotTypes,
+  canManageLots,
+  onSaveLot,
 }: IntegratedLotsWorkspaceProps) {
+  const workspaceRootRef = useRef<HTMLDivElement | null>(null);
   const mapViewportRef = useRef<HTMLDivElement | null>(null);
   const mapPanelRef = useRef<HTMLElement | null>(null);
   const listViewportRef = useRef<HTMLDivElement | null>(null);
@@ -196,6 +247,39 @@ export function IntegratedLotsWorkspace({
     : new Set());
   const [compactView, setCompactView] = useState<"list" | "map">("list");
   const [showFullExtent, setShowFullExtent] = useState(false);
+  const [layerDialogMode, setLayerDialogMode] = useState<"loading" | "loaded" | "empty" | "error" | null>(() => dxfEntityState.status === "loading" ? "loading" : null);
+  const [registryDialogLotId, setRegistryDialogLotId] = useState<string | null | undefined>(undefined);
+  const [registryForm, setRegistryForm] = useState({
+    mapLotId: "",
+    registryCode: "",
+    cadastralLabel: "",
+    blockReference: "",
+    streetName: "",
+    addressNumber: "",
+    neighborhoodName: "",
+    propertyTypeCode: "",
+    registrationStatus: "PENDENTE" as LotRegistryStatus,
+  });
+  const [registrySaveError, setRegistrySaveError] = useState<string | null>(null);
+  const [savingRegistry, setSavingRegistry] = useState(false);
+  const [registryLinkTargetMapLotId, setRegistryLinkTargetMapLotId] = useState<string | null>(null);
+  const [registryLinkChoice, setRegistryLinkChoice] = useState("");
+  const layerDialogWasOpenRef = useRef(false);
+  const layerDialogReturnFocusRef = useRef<HTMLElement | null>(null);
+  const layerDialogRef = useRef<HTMLDivElement | null>(null);
+  const layerDialogActionRef = useRef<HTMLButtonElement | null>(null);
+  const registryDialogRef = useRef<HTMLDivElement | null>(null);
+  const registryDialogReturnFocusRef = useRef<HTMLElement | null>(null);
+  const registryDialogWasOpenRef = useRef(false);
+  const registryDialogOpen = registryDialogLotId !== undefined && isVisible;
+  const editingSource = registryDialogLotId === null ? null : lots.find((lot) => lot.id === registryDialogLotId) || null;
+  const editingRegistry = editingSource?.registry || null;
+  const editingRegistryId = editingRegistry?.id || null;
+  const historicalMapLotId = editingRegistry?.mapLotId && !lots.some((lot) => lot.mapLotId === editingRegistry.mapLotId)
+    ? editingRegistry.mapLotId
+    : null;
+  const registryMapLotChoices = useMemo(() => lots.filter((lot) => lot.mapLotId && (!lot.registry || lot.registry.id === editingRegistryId)), [lots, editingRegistryId]);
+  const unlinkedRegistryLots = useMemo(() => lots.filter((lot) => lot.registry && !lot.mapLotId), [lots]);
 
   const dxfEntities = dxfEntityState.status === "ready" ? dxfEntityState.data : EMPTY_DXF_ENTITIES;
   const projectedLots = useMemo<ProjectedLot[]>(() => lots.map((lot) => {
@@ -214,7 +298,9 @@ export function IntegratedLotsWorkspace({
       const normalizedName = normalizeDxfLayerName(entity.layer_name);
       if (normalizedName === "lotes urbanos") continue;
       const key = getDxfLayerKey(entity.layer_name);
-      const hasDrawableEntity = Boolean(entity.insertion_point) || Boolean(entity.geometry?.length);
+        const entityType = entity.entity_type.toUpperCase();
+        const hasLineExtent = LINE_ENTITY_TYPES.has(entityType) && Boolean(entity.geometry && entity.geometry.length >= 2 && entity.geometry.some(([x, y]) => x !== entity.geometry![0][0] || y !== entity.geometry![0][1]));
+        const hasDrawableEntity = !NON_VISUAL_ENTITY_TYPES.has(entityType) && (hasLineExtent || (POINT_ENTITY_TYPES.has(entityType) && (Boolean(entity.insertion_point) || entity.geometry?.length === 1)));
       const current = groups.get(key);
       if (current) {
         current.entityCount += 1;
@@ -230,14 +316,28 @@ export function IntegratedLotsWorkspace({
     [layerCatalog, visibleLayerKeys],
   );
   const layerByKey = useMemo(() => new Map(layerCatalog.map((layer) => [layer.key, layer])), [layerCatalog]);
-  const overlayPathCatalog = useMemo(() => buildDxfOverlayPaths(dxfEntities, layerByKey), [dxfEntities, layerByKey]);
+  const overlayPathCatalog = useMemo(() => buildDxfOverlayPaths(dxfEntities, layerByKey, mapView.zoom), [dxfEntities, layerByKey, mapView.zoom]);
   const overlayPaths = useMemo(() => overlayPathCatalog.filter(({ key }) => visibleLayerKeys.has(key)), [overlayPathCatalog, visibleLayerKeys]);
-  const dxfCoordinates = useMemo(() => dxfEntities
-    .filter((entity) => normalizeDxfLayerName(entity.layer_name) !== "lotes urbanos")
-    .flatMap((entity) => [
-      ...(entity.geometry || []),
-      ...(entity.insertion_point ? [entity.insertion_point] : []),
-    ]), [dxfEntities]);
+  const dxfCoordinates = useMemo(() => {
+    const coordinates: MapLotPoint[] = [];
+    for (const entity of dxfEntities) {
+      if (normalizeDxfLayerName(entity.layer_name) === "lotes urbanos") continue;
+      const entityType = entity.entity_type.toUpperCase();
+      const geometry = entity.geometry || [];
+      const firstPoint = geometry[0];
+      if (
+        LINE_ENTITY_TYPES.has(entityType) &&
+        geometry.length >= 2 &&
+        geometry.some(([x, y]) => x !== firstPoint[0] || y !== firstPoint[1])
+      ) {
+        coordinates.push(...geometry);
+      } else if (POINT_ENTITY_TYPES.has(entityType)) {
+        const point = entity.insertion_point || (geometry.length === 1 ? firstPoint : null);
+        if (point) coordinates.push(point);
+      }
+    }
+    return coordinates;
+  }, [dxfEntities]);
   const lotBounds = useMemo(
     () => getGeometryBounds(renderableLots.flatMap(({ geometry }) => [...geometry])),
     [renderableLots],
@@ -268,6 +368,103 @@ export function IntegratedLotsWorkspace({
       .filter((layer) => DEFAULT_VISIBLE_LAYER_NAMES.has(layer.normalizedName))
       .map((layer) => layer.key)));
   }, [layerCatalog]);
+
+  useEffect(() => {
+    if (dxfEntityState.status === "loading") {
+      setLayerDialogMode("loading");
+      return;
+    }
+    setLayerDialogMode((current) => current === "loading"
+      ? dxfEntityState.status === "error" ? "error" : dxfEntities.length && hasGeometricLayerEntities ? "loaded" : "empty"
+      : current);
+  }, [dxfEntityState.status, dxfEntities.length, hasGeometricLayerEntities]);
+
+  useEffect(() => {
+    const isDialogOpen = Boolean(isVisible && layerDialogMode);
+    if (isDialogOpen) {
+      if (!layerDialogWasOpenRef.current) {
+        layerDialogReturnFocusRef.current = document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      }
+      if (layerDialogMode === "loading") layerDialogRef.current?.focus();
+      else layerDialogActionRef.current?.focus();
+    } else if (layerDialogWasOpenRef.current) {
+      const returnFocus = layerDialogReturnFocusRef.current;
+      requestAnimationFrame(() => {
+        if (returnFocus?.isConnected) returnFocus.focus();
+      });
+      layerDialogReturnFocusRef.current = null;
+    }
+    layerDialogWasOpenRef.current = isDialogOpen;
+  }, [isVisible, layerDialogMode]);
+
+  useEffect(() => {
+    if (registryDialogLotId === undefined || !isVisible) return;
+    const source = registryDialogLotId === null ? null : lots.find((lot) => lot.id === registryDialogLotId) || null;
+    const registry = source?.registry || null;
+    setRegistryForm({
+      mapLotId: registryLinkTargetMapLotId || registry?.mapLotId || source?.mapLotId || "",
+      registryCode: registry?.registryCode || "",
+      cadastralLabel: registry?.cadastralLabel || source?.label || "",
+      blockReference: registry?.blockReference || source?.block || "",
+      streetName: registry?.streetName || source?.street || "",
+      addressNumber: registry?.addressNumber || source?.number || "",
+      neighborhoodName: registry?.neighborhoodName || source?.neighborhood || "",
+      propertyTypeCode: registry?.propertyTypeCode || "",
+      registrationStatus: registry?.registrationStatus || "PENDENTE",
+    });
+    setRegistrySaveError(null);
+    const firstField = registryDialogRef.current?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled])');
+    (firstField || registryDialogRef.current)?.focus();
+  }, [isVisible, registryDialogLotId, lots, registryLinkTargetMapLotId]);
+
+  useEffect(() => {
+    if (!registryDialogOpen || typeof document === "undefined") return;
+    let inertTarget: HTMLElement | null = workspaceRootRef.current;
+    while (inertTarget?.parentElement && inertTarget.parentElement !== document.body) {
+      inertTarget = inertTarget.parentElement;
+    }
+    if (!inertTarget) return;
+    const wasInert = inertTarget.hasAttribute("inert");
+    inertTarget.setAttribute("inert", "");
+    return () => {
+      if (!wasInert) inertTarget?.removeAttribute("inert");
+    };
+  }, [registryDialogOpen]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      if (registryDialogLotId !== undefined) {
+        setRegistryDialogLotId(undefined);
+        setRegistryLinkTargetMapLotId(null);
+      }
+      registryDialogWasOpenRef.current = false;
+      registryDialogReturnFocusRef.current = null;
+      return;
+    }
+    if (registryDialogOpen) {
+      registryDialogWasOpenRef.current = true;
+      return;
+    }
+    if (!registryDialogWasOpenRef.current) return;
+    registryDialogWasOpenRef.current = false;
+    const returnFocus = registryDialogReturnFocusRef.current;
+    const fallback = focusedLotId ? lotRowRefs.current.get(focusedLotId) : null;
+    (returnFocus?.isConnected ? returnFocus : fallback)?.focus();
+    registryDialogReturnFocusRef.current = null;
+  }, [focusedLotId, isVisible, registryDialogLotId, registryDialogOpen]);
+
+  useEffect(() => {
+    if (!registryDialogOpen) return;
+    const keepFocusInsideDialog = (event: FocusEvent) => {
+      if (registryDialogRef.current?.contains(event.target as Node)) return;
+      const firstField = registryDialogRef.current?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled])');
+      (firstField || registryDialogRef.current)?.focus();
+    };
+    document.addEventListener("focusin", keepFocusInsideDialog);
+    return () => document.removeEventListener("focusin", keepFocusInsideDialog);
+  }, [registryDialogOpen]);
 
   useEffect(() => {
     const element = mapViewportRef.current;
@@ -347,6 +544,95 @@ export function IntegratedLotsWorkspace({
     onFocusLot(lotId);
     setCompactView("map");
   }, [onFocusLot]);
+  const openRegistryForm = (lotId: string | null, targetMapLotId: string | null = null) => {
+    const activeElement = document.activeElement;
+    registryDialogReturnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    setRegistryLinkTargetMapLotId(targetMapLotId);
+    setRegistryLinkChoice("");
+    setRegistryDialogLotId(lotId);
+  };
+  const closeRegistryForm = () => {
+    setRegistryDialogLotId(undefined);
+    setRegistryLinkTargetMapLotId(null);
+  };
+  const handleRegistrySubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingRegistry) return;
+    const source = registryDialogLotId === null ? null : lots.find((lot) => lot.id === registryDialogLotId) || null;
+    const registry = source?.registry || null;
+    if (registryForm.registrationStatus === "CONFIRMADO" && !registryForm.propertyTypeCode) {
+      setRegistrySaveError("Selecione um tipo de uso antes de confirmar o cadastro.");
+      return;
+    }
+    setSavingRegistry(true);
+    setRegistrySaveError(null);
+    try {
+      await onSaveLot({
+        lotId: registry?.id || null,
+        mapLotId: registryForm.mapLotId || null,
+        registryCode: registryForm.registryCode.trim(),
+        cadastralLabel: registryForm.cadastralLabel.trim(),
+        blockReference: registryForm.blockReference.trim(),
+        streetName: registryForm.streetName.trim(),
+        addressNumber: registryForm.addressNumber.trim(),
+        neighborhoodName: registryForm.neighborhoodName.trim(),
+        propertyTypeCode: registryForm.propertyTypeCode || null,
+        registrationStatus: registryForm.registrationStatus,
+        expectedVersion: registry?.version ?? null,
+      });
+      closeRegistryForm();
+    } catch (error) {
+      setRegistrySaveError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSavingRegistry(false);
+    }
+  };
+  const handleMapWheel = useCallback((event: WheelEvent) => {
+    if (!hasMapContent) return;
+    if (event.target instanceof Element && event.target.closest(".integrated-lots-map-legend")) return;
+    event.preventDefault();
+    const bounds = mapViewportRef.current?.getBoundingClientRect();
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
+    const anchor = { x: event.clientX - bounds.left - bounds.width / 2, y: event.clientY - bounds.top - bounds.height / 2 };
+    const factor = getMapWheelZoomFactor(event.deltaY, event.deltaMode, bounds.height);
+    setMapView((current) => zoomMapViewAtOffset(current, factor, anchor));
+  }, [hasMapContent]);
+  useEffect(() => {
+    const viewport = mapViewportRef.current;
+    if (!viewport) return;
+    viewport.addEventListener("wheel", handleMapWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", handleMapWheel);
+  }, [handleMapWheel]);
+  const handleLayerDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") event.preventDefault();
+    if (event.key === "Tab") {
+      event.preventDefault();
+      (layerDialogActionRef.current || layerDialogRef.current)?.focus();
+    }
+  };
+  const handleRegistryDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (!savingRegistry) closeRegistryForm();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...(registryDialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])') || [])];
+    if (!focusable.length) {
+      event.preventDefault();
+      registryDialogRef.current?.focus();
+      return;
+    }
+    const activeElement = document.activeElement;
+    const focusIsOutsideDialog = !registryDialogRef.current?.contains(activeElement);
+    if (event.shiftKey && (activeElement === focusable[0] || focusIsOutsideDialog)) {
+      event.preventDefault();
+      focusable[focusable.length - 1].focus();
+    } else if (!event.shiftKey && (activeElement === focusable[focusable.length - 1] || focusIsOutsideDialog)) {
+      event.preventDefault();
+      focusable[0].focus();
+    }
+  };
   const handlePolygonKeyDown = useCallback((event: KeyboardEvent<SVGPolygonElement>, index: number) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -380,7 +666,8 @@ export function IntegratedLotsWorkspace({
             : null;
 
   return (
-    <div className="integrated-lots-workspace">
+    <div ref={workspaceRootRef} className={`integrated-lots-workspace${isVisible ? "" : " is-hidden"}`} aria-busy={layerDialogMode === "loading"}>
+      <div className={`integrated-lots-workspace-content${isVisible ? "" : " is-hidden"}`} inert={layerDialogMode || registryDialogOpen ? true : undefined}>
       <div className="integrated-lots-compact-switch" role="group" aria-label="Alternar visualização de lotes">
         <button type="button" aria-controls="integrated-lots-list-panel" aria-pressed={compactView === "list"} onClick={() => setCompactView("list")}>
           <List size={16} aria-hidden="true" /> Lista
@@ -392,17 +679,28 @@ export function IntegratedLotsWorkspace({
       <section id="integrated-lots-list-panel" className={`integrated-lots-list-panel${compactView === "list" ? " is-compact-active" : " is-compact-hidden"}`} aria-label="Lista de lotes" aria-busy={isLoading}>
         <header className="integrated-lots-panel-heading">
           <div>
-            <span className="integrated-lots-eyebrow">Base cadastral</span>
+          <span className="integrated-lots-eyebrow">Base cadastral</span>
             <h2>Lotes</h2>
           </div>
-          <span className="integrated-lots-result-count" aria-live="polite">
-            {isLoading
-              ? (lots.length ? "Atualizando…" : "Carregando…")
-              : loadError && !lots.length
-                ? "Indisponível"
-                : `${formatCount(filteredLots.length)} de ${formatCount(lots.length)}`}
-          </span>
+          <div className="integrated-lots-heading-actions">
+            <span className="integrated-lots-result-count" aria-live="polite">
+              {isLoading
+                ? (lots.length ? "Atualizando…" : "Carregando…")
+                : loadError && !lots.length
+                  ? "Indisponível"
+                  : `${formatCount(filteredLots.length)} de ${formatCount(lots.length)}`}
+            </span>
+            {canManageLots && <button className="integrated-lots-new-button" type="button" onClick={() => openRegistryForm(null)}><Plus size={14} aria-hidden="true" /> Novo lote</button>}
+          </div>
         </header>
+        {registryError && (
+          <div className="integrated-lots-registry-alert" role="alert">
+            <strong>Gestão compartilhada temporariamente indisponível</strong>
+            <span>{registryError}</span>
+            <small>Os lotes continuam visíveis; nenhuma associação será presumida.</small>
+            <button type="button" disabled={isLoading} onClick={onReload}>Recarregar cadastro</button>
+          </div>
+        )}
 
         <div className="integrated-lots-search">
           <Search size={16} aria-hidden="true" />
@@ -437,7 +735,7 @@ export function IntegratedLotsWorkspace({
             <div className="integrated-lots-load-error" role="alert">
               <strong>{lots.length ? "Não foi possível atualizar os lotes." : "Não foi possível carregar os lotes."}</strong>
               <span>{loadError}</span>
-              <span>Use “Recarregar dados” para tentar novamente.</span>
+              <button type="button" disabled={isLoading} onClick={onReload}>Recarregar dados</button>
             </div>
           )}
           {filteredLots.map((lot) => <LotListRow key={lot.id} lot={lot} isFocused={lot.id === focusedLotId} rowRef={getLotRowRef(lot.id)} onSelect={selectListLot} />)}
@@ -518,7 +816,7 @@ export function IntegratedLotsWorkspace({
           </div>
         </header>
 
-        <div className="integrated-lots-map-viewport" ref={mapViewportRef}>
+        <div className="integrated-lots-map-viewport" ref={mapViewportRef} tabIndex={0} aria-label="Mapa; use a roda do mouse para ampliar ou reduzir no ponto do cursor">
           {hasMapContent ? (
             <svg
               className="integrated-lots-map-svg"
@@ -569,7 +867,7 @@ export function IntegratedLotsWorkspace({
                   <span className="integrated-lots-eyebrow">Dossiê do lote</span>
                   <h3>{focusedLot.label || "Lote sem identificação"}</h3>
                 </div>
-                <span className={`integrated-lot-status${focusedLot.status === "Pendente" ? " is-pending" : ""}`}>
+                <span className={`integrated-lot-status${focusedLot.status === "Pendente" ? " is-pending" : focusedLot.status === "Inativo" ? " is-inactive" : ""}`}>
                   {focusedLot.status}
                 </span>
               </div>
@@ -578,8 +876,32 @@ export function IntegratedLotsWorkspace({
                 <div><dt>Logradouro</dt><dd>{focusedLot.street || "Não identificado"}</dd></div>
                 <div><dt>Número</dt><dd>{focusedLot.number || "Não identificado"}</dd></div>
                 <div><dt>Bairro</dt><dd>{focusedLot.neighborhood || "Não identificado"}</dd></div>
-                <div><dt>Identificador</dt><dd>{focusedLot.id}</dd></div>
+                <div><dt>Tipo de uso</dt><dd>{focusedLot.propertyTypeLabel || "Não classificado"}</dd></div>
+                <div><dt>Cadastro municipal</dt><dd>{focusedLot.registry?.registryCode || "Ainda não cadastrado"}</dd></div>
+                <div><dt>Identificador</dt><dd>{focusedLot.registry?.id || focusedLot.mapLotId || focusedLot.id}</dd></div>
               </dl>
+              {focusedLot.registry?.mapLotId && !focusedLot.mapLotId && (
+                <p className="integrated-lots-geometry-note" role="status">
+                  O cadastro mantém um vínculo com uma geometria fora da versão publicada atual. Confirme o mapa antes de criar um novo vínculo.
+                </p>
+              )}
+              {canManageLots && <div className="integrated-lots-registry-actions">
+                <button className="integrated-lots-new-button" type="button" onClick={() => openRegistryForm(focusedLot.id, focusedLot.mapLotId)}>
+                  <Layers3 size={14} aria-hidden="true" /> {focusedLot.registry ? "Gerir cadastro" : "Cadastrar e vincular"}
+                </button>
+                {focusedLot.mapLotId && unlinkedRegistryLots.length > 0 && <div className="integrated-lots-link-existing">
+                  <label><span>Vincular cadastro existente</span><select aria-label="Cadastro sem geometria para vincular" value={registryLinkChoice} onChange={(event) => setRegistryLinkChoice(event.target.value)}>
+                    <option value="">Selecione um cadastro</option>
+                    {unlinkedRegistryLots.map((lot) => <option key={lot.registry!.id} value={lot.registry!.id}>{lot.registry!.registryCode || lot.registry!.cadastralLabel || lot.registry!.id}</option>)}
+                  </select></label>
+                  <button type="button" disabled={!registryLinkChoice} onClick={() => {
+                    const target = unlinkedRegistryLots.find((lot) => lot.registry?.id === registryLinkChoice);
+                    if (!target) return;
+                    openRegistryForm(target.id, focusedLot.mapLotId);
+                  }}>Vincular à geometria focada</button>
+                </div>}
+              </div>}
+              {!canManageLots && !registryError && <p className="integrated-lots-permission-note">Seu perfil tem acesso de consulta. A gestão do cadastro exige permissão municipal autorizada.</p>}
               {!hasFocusedGeometry && (
                 <p className="integrated-lots-geometry-note" role="status">Geometria indisponível para este lote.</p>
               )}
@@ -592,6 +914,73 @@ export function IntegratedLotsWorkspace({
           )}
         </aside>
       </section>
+      </div>
+      {layerDialogMode && isVisible && <div className="integrated-lots-load-backdrop">
+        <div
+          ref={layerDialogRef}
+          className={`integrated-lots-load-dialog is-${layerDialogMode}`}
+          role="dialog"
+          aria-modal="true"
+          aria-busy={layerDialogMode === "loading"}
+          aria-labelledby="integrated-lots-load-title"
+          aria-describedby="integrated-lots-load-description"
+          tabIndex={-1}
+          onKeyDown={handleLayerDialogKeyDown}
+        >
+          <span className="integrated-lots-load-icon" aria-hidden="true">
+            {layerDialogMode === "loading" ? <LoaderCircle size={25} className="is-spinning" /> : layerDialogMode === "loaded" ? <CheckCircle2 size={25} /> : <CircleAlert size={25} />}
+          </span>
+          <span className="integrated-lots-eyebrow">Versão publicada</span>
+          <h2 id="integrated-lots-load-title">{layerDialogMode === "loading" ? "Carregando Camadas da Versão Publicada" : layerDialogMode === "loaded" ? "Camadas da versão publicada carregadas" : layerDialogMode === "error" ? "Não foi possível carregar todas as camadas" : "Consulta das camadas concluída"}</h2>
+          <p id="integrated-lots-load-description">{layerDialogMode === "loading"
+            ? `Aguarde enquanto as geometrias de referência são preparadas${publishedMap?.fileName ? ` para ${publishedMap.fileName}` : ""}. As ações da tela estão temporariamente bloqueadas.`
+            : layerDialogMode === "loaded"
+              ? "As camadas publicadas foram carregadas. A lista, o mapa, as ferramentas de gestão e os vínculos cadastrais estão liberados."
+              : layerDialogMode === "error"
+                ? `A lista e as geometrias disponíveis permanecem acessíveis, mas as camadas extras não foram liberadas. ${dxfEntityState.status === "error" ? dxfEntityState.error : "Nenhum rascunho será usado como alternativa."}`
+                : "Nenhuma camada adicional com representação cartográfica foi retornada. A lista e os polígonos publicados estão liberados; camadas de referência extras não foram habilitadas."}</p>
+          {layerDialogMode === "loading" ? <div className="integrated-lots-load-progress" role="status"><i /><span>Consultando a publicação atual no Supabase…</span></div> : <button ref={layerDialogActionRef} className="integrated-lots-new-button" type="button" onClick={() => setLayerDialogMode(null)}>{layerDialogMode === "loaded" ? "Acessar funcionalidades" : "Continuar para os lotes"}</button>}
+        </div>
+      </div>}
+      {registryDialogOpen && typeof document !== "undefined" && createPortal(<div className="integrated-lot-registry-backdrop">
+        <div ref={registryDialogRef} className="integrated-lot-registry-dialog" role="dialog" aria-modal="true" aria-labelledby="integrated-lot-registry-title" onKeyDown={handleRegistryDialogKeyDown} tabIndex={-1}>
+          <header className="integrated-lot-registry-heading">
+            <div><span className="integrated-lots-eyebrow">Cadastro compartilhado</span><h2 id="integrated-lot-registry-title">{editingRegistryId ? "Gerir cadastro do lote" : "Cadastrar novo lote"}</h2></div>
+            <button type="button" className="integrated-lot-registry-close" aria-label="Fechar cadastro de lote" disabled={savingRegistry} onClick={closeRegistryForm}><X size={18} /></button>
+          </header>
+          <p className="integrated-lot-registry-description">O cadastro municipal é compartilhado entre módulos. A geometria DXF versionada permanece intacta; endereços e classificações são dados cadastrais revisáveis.</p>
+          <form className="integrated-lot-registry-form" onSubmit={(event) => void handleRegistrySubmit(event)}>
+            <label><span>Código cadastral municipal (opcional)</span><input value={registryForm.registryCode} onChange={(event) => setRegistryForm((current) => ({ ...current, registryCode: event.target.value }))} maxLength={120} autoComplete="off" /></label>
+            <label><span>Identificação do lote</span><input value={registryForm.cadastralLabel} onChange={(event) => setRegistryForm((current) => ({ ...current, cadastralLabel: event.target.value }))} maxLength={240} /></label>
+            <div className="integrated-lot-registry-form-grid">
+              <label><span>Quadra / referência</span><input value={registryForm.blockReference} onChange={(event) => setRegistryForm((current) => ({ ...current, blockReference: event.target.value }))} maxLength={160} /></label>
+              <label><span>Número</span><input value={registryForm.addressNumber} onChange={(event) => setRegistryForm((current) => ({ ...current, addressNumber: event.target.value }))} maxLength={80} /></label>
+            </div>
+            <label><span>Logradouro</span><input value={registryForm.streetName} onChange={(event) => setRegistryForm((current) => ({ ...current, streetName: event.target.value }))} maxLength={240} /></label>
+            <label><span>Bairro</span><input value={registryForm.neighborhoodName} onChange={(event) => setRegistryForm((current) => ({ ...current, neighborhoodName: event.target.value }))} maxLength={160} /></label>
+            <label><span>Tipo de uso {registryForm.registrationStatus === "CONFIRMADO" ? "(obrigatório para confirmar)" : "(opcional enquanto pendente)"}</span><select value={registryForm.propertyTypeCode} required={registryForm.registrationStatus === "CONFIRMADO"} onChange={(event) => setRegistryForm((current) => ({ ...current, propertyTypeCode: event.target.value }))}>
+              <option value="">Selecione um tipo</option>
+              {lotTypes.map((type) => <option key={type.code} value={type.code}>{type.label}</option>)}
+            </select></label>
+            <label><span>Situação cadastral</span><select value={registryForm.registrationStatus} onChange={(event) => setRegistryForm((current) => ({ ...current, registrationStatus: event.target.value as LotRegistryStatus }))}>
+              <option value="PENDENTE">Pendente de conferência</option>
+              <option value="CONFIRMADO">Confirmado</option>
+              <option value="INATIVO">Inativo</option>
+            </select></label>
+            <label><span>Geometria da versão publicada atual (opcional)</span><select value={registryForm.mapLotId} onChange={(event) => setRegistryForm((current) => ({ ...current, mapLotId: event.target.value }))}>
+              <option value="">Sem geometria vinculada</option>
+              {historicalMapLotId && <option value={historicalMapLotId}>Vínculo histórico existente · preservar sem alterar</option>}
+              {registryMapLotChoices.map((lot) => <option key={lot.mapLotId} value={lot.mapLotId!}>{lot.label || "Lote sem identificação"} · {lot.mapLotId}</option>)}
+            </select></label>
+            <p className="integrated-lot-registry-note">O catálogo de tipos é operacional e interno, alinhado ao documento municipal de apoio. Não define códigos de exportação oficial.</p>
+            {registrySaveError && <p className="integrated-lot-registry-error" role="alert">{registrySaveError}</p>}
+            <div className="integrated-lot-registry-actions">
+              <button type="button" className="integrated-lot-registry-cancel" disabled={savingRegistry} onClick={closeRegistryForm}>Cancelar</button>
+              <button type="submit" className="integrated-lots-new-button" disabled={savingRegistry}>{savingRegistry ? <LoaderCircle size={15} className="is-spinning" /> : <Save size={15} />} {savingRegistry ? "Salvando…" : "Salvar cadastro"}</button>
+            </div>
+          </form>
+        </div>
+      </div>, document.body)}
     </div>
   );
 }

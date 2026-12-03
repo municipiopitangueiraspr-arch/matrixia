@@ -16,11 +16,45 @@ import {
 import { fitGeometryToViewport, getGeometryBounds, type DxfMapEntity, type MapLoadState, type PublishedMapVersion } from "./mapLogic";
 
 type WorkspaceOptions = {
-  lots?: SyntheticLot[];
+  lots?: Array<SyntheticLot & {
+    mapLotId?: string | null;
+    registry?: {
+      id: string;
+      mapLotId: string | null;
+      registryCode: string;
+      cadastralLabel: string;
+      blockReference: string;
+      streetName: string;
+      addressNumber: string;
+      neighborhoodName: string;
+      propertyTypeCode: string | null;
+      registrationStatus: "PENDENTE" | "CONFIRMADO" | "INATIVO";
+      version: number;
+    } | null;
+    propertyTypeLabel?: string;
+  }>;
   publishedMap?: PublishedMapVersion | null;
   dxfEntityState?: MapLoadState<DxfMapEntity[]>;
   isLoading?: boolean;
   loadError?: string | null;
+  registryError?: string | null;
+  canManageLots?: boolean;
+  lotTypes?: Array<{ code: string; label: string }>;
+  onReload?: () => void;
+  isVisible?: boolean;
+  onSaveLot?: (input: {
+    lotId: string | null;
+    mapLotId: string | null;
+    registryCode: string;
+    cadastralLabel: string;
+    blockReference: string;
+    streetName: string;
+    addressNumber: string;
+    neighborhoodName: string;
+    propertyTypeCode: string | null;
+    registrationStatus: "PENDENTE" | "CONFIRMADO" | "INATIVO";
+    expectedVersion: number | null;
+  }) => Promise<void>;
   initialFocusedLotId?: string | null;
   initialSearch?: string;
 };
@@ -49,23 +83,35 @@ function WorkspaceHarness({
   dxfEntityState = readyPublishedEntities,
   isLoading = false,
   loadError = null,
+  registryError = null,
+  canManageLots = false,
+  lotTypes = [],
+  onReload = () => undefined,
+  isVisible = true,
+  onSaveLot = async () => undefined,
   initialFocusedLotId = null,
   initialSearch = "",
 }: WorkspaceOptions) {
   const [focusedLotId, setFocusedLotId] = useState<string | null>(initialFocusedLotId);
   const [search, setSearch] = useState(initialSearch);
+  const workspaceLots = useMemo(() => lots.map((lot) => ({
+    ...lot,
+    mapLotId: lot.mapLotId ?? (lot.displayGeometry.length >= 3 ? lot.id : null),
+    registry: lot.registry ?? null,
+    propertyTypeLabel: lot.propertyTypeLabel ?? "",
+  })), [lots]);
   const filteredLots = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("pt-BR");
-    if (!term) return lots;
-    return lots.filter((lot) => [lot.id, lot.label, lot.block, lot.number, lot.street, lot.neighborhood]
+    if (!term) return workspaceLots;
+    return workspaceLots.filter((lot) => [lot.id, lot.label, lot.block, lot.number, lot.street, lot.neighborhood]
       .join(" ")
       .toLocaleLowerCase("pt-BR")
       .includes(term));
-  }, [lots, search]);
+  }, [workspaceLots, search]);
 
   return (
     <IntegratedLotsWorkspace
-      lots={lots}
+      lots={workspaceLots}
       filteredLots={filteredLots}
       publishedMap={publishedMap}
       dxfEntityState={dxfEntityState}
@@ -75,6 +121,12 @@ function WorkspaceHarness({
       onFocusLot={setFocusedLotId}
       search={search}
       onSearchChange={setSearch}
+      registryError={registryError}
+      onReload={onReload}
+      isVisible={isVisible}
+      lotTypes={lotTypes}
+      canManageLots={canManageLots}
+      onSaveLot={onSaveLot}
     />
   );
 }
@@ -86,6 +138,16 @@ function renderWorkspace(options: WorkspaceOptions = {}) {
   activeRoots.push({ root, container });
   act(() => root.render(<WorkspaceHarness {...options} />));
   return container;
+}
+
+function getRegistryDialog() {
+  return document.body.querySelector<HTMLElement>(".integrated-lot-registry-dialog");
+}
+
+function rerenderWorkspace(container: HTMLDivElement, options: WorkspaceOptions) {
+  const mounted = activeRoots.find((item) => item.container === container);
+  if (!mounted) throw new Error("Workspace de teste não encontrada para atualização.");
+  act(() => mounted.root.render(<WorkspaceHarness {...options} />));
 }
 
 function getRow(container: HTMLElement, lotId: string) {
@@ -111,8 +173,17 @@ function setSearchValue(input: HTMLInputElement, value: string) {
   });
 }
 
-function keyDown(target: Element, key: string) {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+function setSelectValue(select: HTMLSelectElement, value: string) {
+  const nativeSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+  if (!nativeSetter) throw new Error("Setter nativo de select indisponível no DOM de teste.");
+  act(() => {
+    nativeSetter.call(select, value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+function keyDown(target: Element, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
   act(() => target.dispatchEvent(event));
   return event;
 }
@@ -486,5 +557,236 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(errorContainer.textContent).toContain("Não foi possível ler completamente as camadas extras");
     expect(errorContainer.textContent).toContain("Nenhum rascunho será usado como alternativa");
     expect(errorContainer.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
+  });
+
+  it("mantém popup modal durante o carregamento e exige confirmação para liberar as funcionalidades", () => {
+    const container = renderWorkspace({
+      dxfEntityState: { status: "loading", data: null, error: null },
+    });
+    const dialog = container.querySelector<HTMLElement>(".integrated-lots-load-dialog")!;
+
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-busy")).toBe("true");
+    expect(dialog.textContent).toContain("Carregando Camadas da Versão Publicada");
+    expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(true);
+
+    rerenderWorkspace(container, { dxfEntityState: readyPublishedEntities });
+
+    const confirmation = container.querySelector<HTMLElement>(".integrated-lots-load-dialog.is-loaded")!;
+    expect(confirmation.textContent).toContain("As camadas publicadas foram carregadas");
+    expect(confirmation.textContent).toContain("funcionalidades");
+    const acknowledge = [...confirmation.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("Acessar funcionalidades"))!;
+    clickElement(acknowledge);
+    expect(container.querySelector(".integrated-lots-load-dialog")).toBeNull();
+    expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("ancora a roda do mouse ao cursor e aplica transição visual suave ao mapa", async () => {
+    const container = renderWorkspace();
+    const viewport = container.querySelector<HTMLDivElement>(".integrated-lots-map-viewport")!;
+    const svg = container.querySelector<SVGSVGElement>(".integrated-lots-map-svg")!;
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      top: 20, left: 40, right: 520, bottom: 340, width: 480, height: 320,
+      x: 40, y: 20, toJSON: () => ({}),
+    } as DOMRect);
+    const wheel = new WheelEvent("wheel", {
+      bubbles: true, cancelable: true, deltaY: -80, deltaMode: 0,
+      clientX: 400, clientY: 180,
+    });
+    act(() => viewport.dispatchEvent(wheel));
+
+    expect(wheel.defaultPrevented).toBe(true);
+    const transform = svg.getAttribute("style") || "";
+    const panX = Number(transform.match(/translate\(([-+\d.eE]+)px/)?.[1]);
+    const zoom = Number(transform.match(/scale\(([-+\d.eE]+)\)/)?.[1]);
+    expect(panX).toBeLessThan(0);
+    expect(zoom).toBeGreaterThan(1);
+
+    const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
+    const mapRule = stylesheet.match(/\.integrated-lots-map-svg\s*\{([^}]+)\}/)?.[1];
+    const lotRule = stylesheet.match(/\.integrated-lot-map-shape\s*\{([^}]+)\}/)?.[1];
+    expect(mapRule).toMatch(/transition:\s*transform/);
+    expect(lotRule).toMatch(/fill:\s*rgba\(/);
+    expect(lotRule).toMatch(/transition:\s*fill/);
+  });
+
+  it("mantém a rolagem interna da legenda sem convertê-la em zoom do mapa", () => {
+    const container = renderWorkspace();
+    const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+    const svg = container.querySelector<SVGSVGElement>(".integrated-lots-map-svg")!;
+    const before = svg.getAttribute("style");
+    const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 120, deltaMode: 0 });
+
+    act(() => legend.dispatchEvent(wheel));
+
+    expect(wheel.defaultPrevented).toBe(false);
+    expect(svg.getAttribute("style")).toBe(before);
+  });
+
+  it("ignora CIRCLE e INSERT indevidos tanto no desenho quanto na extensão total do DXF", () => {
+    const hugeGeometry = [[1_000_000, 1_000_000], [1_001_000, 1_000_000], [1_001_000, 1_001_000], [1_000_000, 1_001_000]] as const;
+    const invalidEntities: DxfMapEntity[] = [
+      { entity_index: 997, entity_type: "CIRCLE", layer_name: "Camada de círculos inválidos", geometry: [...hugeGeometry], insertion_point: [1_000_500, 1_000_500] },
+      { entity_index: 998, entity_type: "INSERT", layer_name: "Blocos inválidos", geometry: [...hugeGeometry], insertion_point: [1_000_500, 1_000_500] },
+    ];
+    const container = renderWorkspace({
+      dxfEntityState: { status: "ready", data: [...syntheticPublishedEntities, ...invalidEntities], error: null },
+    });
+    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
+    clickElement(layerSummary);
+    for (const name of ["Camada de círculos inválidos", "Blocos inválidos"]) {
+      const toggle = container.querySelector<HTMLInputElement>(`[aria-label^="Exibir camada ${name}"]`)!;
+      clickElement(toggle);
+    }
+
+    expect([...container.querySelectorAll<SVGPathElement>(".integrated-lots-dxf-overlays path")]
+      .some((path) => path.getAttribute("d")?.includes("1000000"))).toBe(false);
+    clickElement(container.querySelector<HTMLButtonElement>('button[aria-label="Mostrar extensão completa do DXF"]')!);
+    const viewBoxWidth = Number(container.querySelector(".integrated-lots-map-svg")?.getAttribute("viewBox")?.split(" ")[2]);
+    expect(viewBoxWidth).toBeLessThan(1_000);
+  });
+
+  it("mostra erro cadastral com recarga e bloqueia ações de gestão até o catálogo ser verificável", () => {
+    const onReload = vi.fn();
+    const container = renderWorkspace({ registryError: "Falha sintética no catálogo", onReload });
+
+    expect(container.querySelector(".integrated-lots-registry-alert")?.textContent).toContain("Falha sintética no catálogo");
+    expect(container.querySelector(".integrated-lots-heading-actions .integrated-lots-new-button")).toBeNull();
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-alert button")!);
+    expect(onReload).toHaveBeenCalledOnce();
+  });
+
+  it("focaliza o cadastro, prende Tab e Shift+Tab e restaura o acionador ao fechar", () => {
+    const container = renderWorkspace({ canManageLots: true });
+    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
+    opener.focus();
+    clickElement(opener);
+    const dialog = getRegistryDialog()!;
+    const firstField = dialog.querySelector<HTMLInputElement>("input")!;
+    const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')];
+
+    expect(document.activeElement).toBe(firstField);
+    expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(true);
+    expect(container.hasAttribute("inert")).toBe(true);
+    opener.focus();
+    expect(document.activeElement).toBe(firstField);
+    focusable[0].focus();
+    const shiftTab = keyDown(dialog, "Tab", { shiftKey: true });
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(focusable[focusable.length - 1]);
+    const tab = keyDown(dialog, "Tab");
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(focusable[0]);
+
+    keyDown(dialog, "Escape");
+    expect(getRegistryDialog()).toBeNull();
+    expect(container.hasAttribute("inert")).toBe(false);
+    expect(document.activeElement).toBe(opener);
+
+    clickElement(opener);
+    const cancel = getRegistryDialog()!.querySelector<HTMLButtonElement>(".integrated-lot-registry-cancel")!;
+    clickElement(cancel);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("fecha o cadastro e limpa o retorno ao ocultar a workspace", () => {
+    const container = renderWorkspace({ canManageLots: true });
+    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
+    const focusSpy = vi.spyOn(opener, "focus");
+    opener.focus();
+    clickElement(opener);
+    expect(getRegistryDialog()).not.toBeNull();
+    const focusCallsBeforeHide = focusSpy.mock.calls.length;
+
+    rerenderWorkspace(container, { canManageLots: true, isVisible: false });
+    expect(getRegistryDialog()).toBeNull();
+    expect(focusSpy).toHaveBeenCalledTimes(focusCallsBeforeHide);
+    rerenderWorkspace(container, { canManageLots: true, isVisible: true });
+    expect(getRegistryDialog()).toBeNull();
+  });
+
+  it("cadastra um lote classificado sem alterar a geometria e envia situação/versionamento ao callback persistente", async () => {
+    const onSaveLot = vi.fn(async () => undefined);
+    const container = renderWorkspace({
+      canManageLots: true,
+      lotTypes: [{ code: "ESCOLA", label: "Escola" }],
+      onSaveLot,
+    });
+    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
+    opener.focus();
+    clickElement(opener);
+    const dialog = getRegistryDialog()!;
+    const inputs = [...dialog.querySelectorAll<HTMLInputElement>("input")];
+    setSearchValue(inputs[0], "PM-001");
+    setSearchValue(inputs[1], "Escola Municipal Sintética");
+    const selects = [...dialog.querySelectorAll<HTMLSelectElement>("select")];
+    setSelectValue(selects[0], "ESCOLA");
+    setSelectValue(selects[1], "CONFIRMADO");
+    setSelectValue(selects[2], "synthetic-lot-001");
+
+    await act(async () => {
+      dialog.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(onSaveLot).toHaveBeenCalledWith(expect.objectContaining({
+      lotId: null,
+      mapLotId: "synthetic-lot-001",
+      registryCode: "PM-001",
+      cadastralLabel: "Escola Municipal Sintética",
+      propertyTypeCode: "ESCOLA",
+      registrationStatus: "CONFIRMADO",
+      expectedVersion: null,
+    }));
+    expect(getRegistryDialog()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("vincula cadastro existente à geometria focada sem criar correspondência presumida", async () => {
+    const existingRegistryLot = {
+      ...syntheticLots[2],
+      id: "synthetic-registry-001",
+      label: "Cadastro municipal sintético",
+      mapLotId: null,
+      registry: {
+        id: "synthetic-registry-001",
+        mapLotId: null,
+        registryCode: "CAD-001",
+        cadastralLabel: "Cadastro municipal sintético",
+        blockReference: "Q-S3",
+        streetName: "Rua de Teste",
+        addressNumber: "303",
+        neighborhoodName: "Bairro Sintético",
+        propertyTypeCode: null,
+        registrationStatus: "PENDENTE" as const,
+        version: 2,
+      },
+    };
+    const onSaveLot = vi.fn(async () => undefined);
+    const container = renderWorkspace({
+      lots: [syntheticLots[0], existingRegistryLot],
+      canManageLots: true,
+      lotTypes: [{ code: "COMERCIO", label: "Comércio" }],
+      onSaveLot,
+      initialFocusedLotId: syntheticLots[0].id,
+    });
+    const linkChoice = container.querySelector<HTMLSelectElement>('[aria-label="Cadastro sem geometria para vincular"]')!;
+    setSelectValue(linkChoice, "synthetic-registry-001");
+    clickElement([...container.querySelectorAll<HTMLButtonElement>(".integrated-lots-link-existing button")]
+      .find((button) => button.textContent?.includes("Vincular à geometria focada"))!);
+    const dialog = getRegistryDialog()!;
+
+    await act(async () => {
+      dialog.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(onSaveLot).toHaveBeenCalledWith(expect.objectContaining({
+      lotId: "synthetic-registry-001",
+      mapLotId: syntheticLots[0].id,
+      expectedVersion: 2,
+    }));
   });
 });
