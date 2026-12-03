@@ -93,7 +93,6 @@ type LotMapLayerProps = { renderableLots: ProjectedLot[]; focusedLotId: FocusedL
 const INITIAL_VIEW: MapViewState = { zoom: 1, pan: { x: 0, y: 0 } };
 const FOCUSED_LOT_TARGET_OCCUPANCY = 0.45;
 const EMPTY_DXF_ENTITIES: DxfMapEntity[] = [];
-const DEFAULT_VISIBLE_LAYER_NAMES = new Set(["quadras point", "quadras", "bairros", "bairros point", "sistema viario", "sistema viário"]);
 const DXF_LAYER_COLORS: Record<string, string> = {
   edificacoes: "#f97316",
   "quadras point": "#a855f7",
@@ -246,9 +245,7 @@ export function IntegratedLotsWorkspace({
   const polygonRefCallbacks = useRef(new Map<string, RefCallback<SVGPolygonElement>>());
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [mapView, setMapView] = useState<MapViewState>(INITIAL_VIEW);
-  const [visibleLayerKeys, setVisibleLayerKeys] = useState<Set<string>>(() => dxfEntityState.status === "ready"
-    ? new Set(dxfEntityState.data.filter((entity) => DEFAULT_VISIBLE_LAYER_NAMES.has(normalizeDxfLayerName(entity.layer_name))).map((entity) => getDxfLayerKey(entity.layer_name)))
-    : new Set());
+  const [visibleLayerKeys, setVisibleLayerKeys] = useState<Set<string>>(() => new Set());
   const [compactView, setCompactView] = useState<"list" | "map">("list");
   const [showFullExtent, setShowFullExtent] = useState(false);
   const [layerDialogMode, setLayerDialogMode] = useState<"loading" | "loaded" | "empty" | "error" | null>(() => dxfEntityState.status === "loading" ? "loading" : null);
@@ -366,12 +363,6 @@ export function IntegratedLotsWorkspace({
   const mapViewBox = mapBounds
     ? `${mapBounds.minX} ${mapBounds.minY} ${Math.max(1, mapBounds.maxX - mapBounds.minX)} ${Math.max(1, mapBounds.maxY - mapBounds.minY)}`
     : "0 0 100 100";
-
-  useEffect(() => {
-    setVisibleLayerKeys(new Set(layerCatalog
-      .filter((layer) => DEFAULT_VISIBLE_LAYER_NAMES.has(layer.normalizedName))
-      .map((layer) => layer.key)));
-  }, [layerCatalog]);
 
   useEffect(() => {
     if (dxfEntityState.status === "loading") {

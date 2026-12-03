@@ -282,6 +282,12 @@ describe("regressão dos controles da aba Mapa territorial", () => {
 
     openLots(container);
     const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
+    act(() => layerSummary.click());
+    const quadras = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Quadras_Point"]')!;
+    expect(quadras.checked).toBe(false);
+    act(() => quadras.click());
+    expect(quadras.checked).toBe(true);
     expect(legend.textContent).toContain("Pontos de quadra (DXF) · 57 elementos DXF");
   });
 

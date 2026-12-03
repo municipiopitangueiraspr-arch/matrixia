@@ -2557,7 +2557,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .integrated-lot-map-shape {
   fill: rgba(46, 133, 159, .14);
   stroke: #43869a;
-  stroke-width: 1.1;
+  stroke-width: .7px;
   vector-effect: non-scaling-stroke;
   cursor: pointer;
   transition: fill .12s ease, opacity .12s ease, stroke .12s ease;
