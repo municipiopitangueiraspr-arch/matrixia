@@ -409,7 +409,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .integrated-map-toolbar label { flex: 1 1 250px; width: auto; min-width: 220px; box-shadow: inset 0 1px 2px rgba(34, 74, 91, .025); }
 .integrated-map-toolbar > button { padding: 0 10px; font-size: 10px; }
 .integrated-map-toolbar > button:nth-of-type(1), .integrated-map-toolbar > button:nth-of-type(2) { border-color: #c8e0e7; background: #f4fbfd; }
-.integrated-map { cursor: grab; user-select: none; }
+.integrated-map { cursor: grab; user-select: none; touch-action: none; }
 .integrated-map.is-dragging { cursor: grabbing; }
 .integrated-map-svg { transform-origin: center center; transition: transform .12s ease; }
 .integrated-map.is-dragging .integrated-map-svg { transition: none; }
@@ -2464,6 +2464,22 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 .integrated-lots-load-error strong { color: #733b34; font-size: 11px; }
 .integrated-lots-load-error span { overflow-wrap: anywhere; }
+.integrated-lots-load-error button,
+.integrated-lots-registry-alert button {
+  width: max-content;
+  max-width: 100%;
+  min-height: 31px;
+  padding: 6px 10px;
+  border: 1px solid #d6c0b5;
+  border-radius: 7px;
+  color: #754733;
+  background: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.integrated-lots-load-error button:disabled,
+.integrated-lots-registry-alert button:disabled { opacity: .55; cursor: not-allowed; }
 .integrated-lots-filter-note {
   display: flex;
   align-items: center;
@@ -2640,8 +2656,14 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 .integrated-lots-geometry-note {
   margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #ecdcb8;
+  border-radius: 8px;
   color: #8a6422;
-  font-size: 9px;
+  background: #fff9ec;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 1100px) {
   .integrated-lots-workspace { grid-template-columns: minmax(255px, 310px) minmax(0, 1fr); }
@@ -2959,4 +2981,174 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .integrated-workspace,
   .integrated-footer,
   .integrated-nav-scrim { transition: none; }
+}
+
+
+/* Cadastro municipal de lotes, bloqueio explícito das camadas e zoom suave */
+.integrated-lots-workspace-content { display: contents; }
+.integrated-lots-workspace.is-hidden { display: contents; }
+.integrated-lots-workspace-content.is-hidden { display: none; }
+.integrated-lots-workspace-content[inert] { pointer-events: none; user-select: none; }
+.integrated-lots-heading-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
+.integrated-lots-new-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid #176f8d;
+  border-radius: 8px;
+  color: #fff;
+  background: #176f8d;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.integrated-lots-new-button:hover:not(:disabled) { transform: translateY(-1px); background: #105e78; box-shadow: 0 5px 13px rgba(21, 100, 126, .18); }
+.integrated-lots-new-button:focus-visible,
+.integrated-lot-registry-cancel:focus-visible,
+.integrated-lot-registry-close:focus-visible { outline: 3px solid #75b6c7; outline-offset: 2px; }
+.integrated-lots-new-button:disabled { opacity: .55; cursor: not-allowed; }
+.integrated-lot-status.is-inactive { border-color: #d9dfe5; color: #61707d; background: #f2f4f6; }
+.integrated-lots-map-svg { transition: transform .42s cubic-bezier(.2,.75,.25,1); }
+.integrated-lot-map-shape { fill: rgba(46, 133, 159, .27); transition: fill .24s ease, opacity .28s ease, stroke .24s ease; }
+.integrated-lot-map-shape.is-inactive { fill: rgba(113, 128, 142, .15); stroke: #8796a0; }
+.integrated-lot-row.is-inactive { background: #f7f8f9; }
+.integrated-lots-map-viewport:focus-visible { outline: 3px solid #75b6c7; outline-offset: -3px; }
+.integrated-lots-dossier-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.integrated-lots-registry-actions { display: grid; grid-template-columns: minmax(0, auto) minmax(220px, 1fr); align-items: end; gap: 10px; }
+.integrated-lots-link-existing { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 7px; }
+.integrated-lots-link-existing label,
+.integrated-lot-registry-form label { display: grid; min-width: 0; gap: 5px; color: #60798a; font-size: 9px; font-weight: 800; }
+.integrated-lots-link-existing select,
+.integrated-lot-registry-form input,
+.integrated-lot-registry-form select {
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  padding: 0 9px;
+  border: 1px solid #d7e4eb;
+  border-radius: 7px;
+  color: #2f5065;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+.integrated-lots-link-existing button {
+  min-height: 37px;
+  padding: 6px 9px;
+  border: 1px solid #d4e2e9;
+  border-radius: 7px;
+  color: #396a80;
+  background: #f5fafc;
+  font-size: 9px;
+  font-weight: 800;
+}
+.integrated-lots-link-existing button:disabled { opacity: .5; cursor: not-allowed; }
+.integrated-lots-permission-note { margin: 0; color: #748b99; font-size: 9px; line-height: 1.45; }
+.integrated-lots-registry-alert {
+  display: grid;
+  gap: 4px;
+  margin: 0 12px 10px;
+  padding: 9px 10px;
+  border: 1px solid #ecd1c2;
+  border-radius: 9px;
+  color: #7e4934;
+  background: #fff7f1;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.integrated-lots-registry-alert strong { font-size: 10px; }
+.integrated-lots-registry-alert small { color: #8d6857; font-size: 9px; }
+.integrated-lots-load-backdrop,
+.integrated-lot-registry-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(7, 30, 48, .62);
+  backdrop-filter: blur(8px);
+  animation: integrated-lots-backdrop-in .2s ease both;
+}
+.integrated-lots-load-dialog,
+.integrated-lot-registry-dialog {
+  width: min(100%, 560px);
+  max-height: min(90vh, 820px);
+  overflow: auto;
+  border: 1px solid #dce8ef;
+  border-radius: 17px;
+  color: #28495e;
+  background: #fff;
+  box-shadow: 0 26px 80px rgba(4, 30, 48, .28);
+  animation: integrated-lots-dialog-in .24s cubic-bezier(.2,.75,.25,1) both;
+}
+.integrated-lots-load-dialog {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: clamp(24px, 5vw, 38px);
+  text-align: center;
+}
+.integrated-lots-load-dialog .integrated-lots-eyebrow { margin: 0; color: #567b8e; }
+.integrated-lots-load-icon { display: grid; width: 58px; height: 58px; place-items: center; border-radius: 17px; color: #176f8d; background: #e9f6fa; }
+.integrated-lots-load-dialog.is-loaded .integrated-lots-load-icon { color: #258159; background: #e9f7ef; }
+.integrated-lots-load-dialog.is-error .integrated-lots-load-icon { color: #a64a3e; background: #fff0ed; }
+.integrated-lots-load-dialog.is-empty .integrated-lots-load-icon { color: #9a7029; background: #fff7e8; }
+.integrated-lots-load-dialog h2 { max-width: 430px; margin: 0; color: #173a53; font-family: Manrope, sans-serif; font-size: clamp(19px, 3vw, 24px); line-height: 1.2; letter-spacing: -.04em; }
+.integrated-lots-load-dialog p { max-width: 460px; margin: 0; color: #61798a; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.integrated-lots-load-dialog .integrated-lots-new-button { min-height: 42px; margin-top: 5px; padding: 9px 17px; font-size: 11px; }
+.integrated-lots-load-progress { display: flex; align-items: center; gap: 9px; margin-top: 3px; color: #477084; font-size: 10px; }
+.integrated-lots-load-progress i { width: 7px; height: 7px; border-radius: 50%; background: #24a1bc; box-shadow: 0 0 0 5px #e5f5f8; animation: integrated-lots-pulse 1.4s ease-in-out infinite; }
+.is-spinning { animation: integrated-lots-spin .9s linear infinite; }
+.integrated-lot-registry-backdrop { z-index: 140; }
+.integrated-lot-registry-dialog { width: min(100%, 620px); padding: 22px; }
+.integrated-lot-registry-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #e5edf1; }
+.integrated-lot-registry-heading h2 { margin: 0; color: #173a53; font-family: Manrope, sans-serif; font-size: 20px; letter-spacing: -.04em; }
+.integrated-lot-registry-close { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid transparent; border-radius: 8px; color: #718797; background: transparent; }
+.integrated-lot-registry-close:hover:not(:disabled) { color: #254b62; background: #f0f6f8; }
+.integrated-lot-registry-description { margin: 12px 0 16px; color: #657d8d; font-size: 10px; line-height: 1.5; }
+.integrated-lot-registry-form { display: grid; gap: 11px; }
+.integrated-lot-registry-form-grid { display: grid; grid-template-columns: 1.4fr .8fr; gap: 10px; }
+.integrated-lot-registry-form input:focus,
+.integrated-lot-registry-form select:focus,
+.integrated-lots-link-existing select:focus { border-color: #73b1c4; outline: 3px solid rgba(80, 159, 179, .12); }
+.integrated-lot-registry-note { margin: -2px 0 0; padding: 9px 10px; border: 1px solid #e4edf1; border-radius: 8px; color: #668091; background: #f7fafb; font-size: 9px; line-height: 1.45; }
+.integrated-lot-registry-error { margin: 0; padding: 9px 10px; border: 1px solid #efd1cc; border-radius: 8px; color: #874a40; background: #fff6f4; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.integrated-lot-registry-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }
+.integrated-lot-registry-actions .integrated-lots-new-button { min-height: 38px; font-size: 10px; }
+.integrated-lot-registry-cancel { min-height: 38px; padding: 7px 12px; border: 1px solid #d6e2e9; border-radius: 8px; color: #5c7687; background: #fff; font-size: 10px; font-weight: 800; }
+.integrated-lot-registry-cancel:hover:not(:disabled) { background: #f6fafb; }
+@keyframes integrated-lots-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes integrated-lots-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes integrated-lots-pulse { 50% { opacity: .35; box-shadow: 0 0 0 8px rgba(36, 161, 188, .08); } }
+@keyframes integrated-lots-spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) {
+  .integrated-lots-registry-actions { grid-template-columns: 1fr; }
+  .integrated-lots-dossier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .integrated-lots-heading-actions { justify-content: flex-start; }
+  .integrated-lots-registry-actions { grid-template-columns: 1fr; }
+  .integrated-lots-link-existing { grid-template-columns: 1fr; }
+  .integrated-lot-registry-dialog { padding: 17px; }
+  .integrated-lot-registry-form-grid { grid-template-columns: 1fr; }
+  .integrated-lot-registry-actions { flex-direction: column-reverse; }
+  .integrated-lot-registry-actions > button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .integrated-lots-map-svg,
+  .integrated-lot-map-shape,
+  .integrated-lots-new-button,
+  .integrated-lots-load-backdrop,
+  .integrated-lots-load-dialog,
+  .integrated-lot-registry-backdrop,
+  .integrated-lot-registry-dialog,
+  .integrated-lots-load-progress i,
+  .is-spinning { animation: none; transition: none; }
 }

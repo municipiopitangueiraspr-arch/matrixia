@@ -179,6 +179,14 @@ export function zoomMapViewAtOffset(view: MapViewState, factor: number, anchor: 
   }
 }
 
+/** Normaliza deltaY de mouse/trackpad e devolve um fator limitado para zoom por rolagem. */
+export function getMapWheelZoomFactor(deltaY: number, deltaMode = 0, viewportHeight = 0) {
+  if (!Number.isFinite(deltaY) || deltaY === 0) return 1
+  const modeScale = deltaMode === 1 ? 16 : deltaMode === 2 ? Math.max(1, viewportHeight) : 1
+  const normalizedDelta = Math.max(-300, Math.min(300, deltaY * modeScale))
+  return Math.exp(-normalizedDelta * 0.0015)
+}
+
 export const DEFAULT_MAP_FIT_MARGIN_PX = 24
 
 function isFiniteMapPoint(value: unknown): value is MapLotPoint {
@@ -362,10 +370,9 @@ export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
   const candidates = entities.filter((item) => item.entity_type === 'LWPOLYLINE' && normalizedLayerName(item.layer_name) === 'lotes urbanos')
   const source = candidates.filter((item) => isImportableLotGeometry(item.layer_name || '', Boolean(item.metadata.closed), item.geometry || []))
   const cadastralTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'lotes urbanos' && item.text_content && item.insertion_point)
-  const streetTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'sistema viario' && item.text_content && item.insertion_point)
-  const neighborhoodTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'quadras point' && item.text_content && item.insertion_point)
-  const centroid = (points: [number, number][]) => points.reduce((acc, point) => [acc[0] + point[0] / points.length, acc[1] + point[1] / points.length], [0, 0] as [number, number])
-  const nearestText = (point: [number, number], rows: DxfEntity[]) => rows.reduce<{ distance: number; text: string | null } | null>((best, row) => { const at = row.insertion_point as [number, number]; const distance = Math.hypot(at[0] - point[0], at[1] - point[1]); return !best || distance < best.distance ? { distance, text: row.text_content } : best }, null)?.text || null
+  // Textos de vias/quadras não possuem, no contrato atual, geometria de endereço
+  // que permita vinculá-los com segurança a cada lote. Preservamos as entidades
+  // brutas e só associamos um rótulo cadastral quando seu ponto está dentro do polígono.
   const textInside = (point: [number, number], polygon: [number, number][]) => { let inside = false; for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) { const a = polygon[i]; const b = polygon[j]; const cross = ((a[1] > point[1]) !== (b[1] > point[1])) && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]; if (cross) inside = !inside } return inside }
   const lots: DxfLotBoundary[] = source.map((item, index) => {
     const geometry = (item.geometry || []) as [number, number][]
@@ -373,17 +380,14 @@ export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
       const next = geometry[(pointIndex + 1) % geometry.length]
       return sum + point[0] * next[1] - next[0] * point[1]
     }, 0) / 2)
-    const center = centroid(geometry)
     const cadastral = cadastralTexts.find((text) => text.insertion_point && textInside(text.insertion_point, geometry))?.text_content || null
-    const neighborhood = nearestText(center, neighborhoodTexts)
-    const neighborhoodMatch = neighborhood?.match(/^([^\s]+)\s+(.+)$/)
     return {
       source_handle: item.handle || `entity-${index + 1}`,
       label: cadastral,
       cadastral_label: cadastral,
-      street_name: nearestText(center, streetTexts),
-      neighborhood_name: neighborhoodMatch?.[2]?.trim() || neighborhood,
-      block_reference: neighborhoodMatch?.[1] || neighborhood,
+      street_name: null,
+      neighborhood_name: null,
+      block_reference: null,
       layer_name: item.layer_name || 'Lotes Urbanos',
       geometry,
       area,

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   fitGeometryToViewport,
+  getMapWheelZoomFactor,
   getDxfLayerKey,
   getDxfLayerPresentationLabel,
   getGeometryBounds,
   getLotGeometryBounds,
   mergeSelectedLotKeys,
   normalizeDxfLayerName,
+  parseDxfLotBoundaries,
   selectLotKeysInRect,
   zoomMapViewAtOffset,
   type MapGeometryBounds,
@@ -183,6 +185,52 @@ describe("enquadramento pelo viewport", () => {
       Number.NaN,
       { x: Number.NaN, y: Number.POSITIVE_INFINITY },
     )).toEqual({ zoom: 1, pan: { x: 0, y: 0 } });
+  });
+
+  it("mantém a coordenada sob o cursor fixa no zoom da roda", () => {
+    const initial = { zoom: 2, pan: { x: 34, y: -18 } };
+    const anchor = { x: 137, y: -62 };
+    const factor = getMapWheelZoomFactor(-80);
+    const before = { x: (anchor.x - initial.pan.x) / initial.zoom, y: (anchor.y - initial.pan.y) / initial.zoom };
+    const next = zoomMapViewAtOffset(initial, factor, anchor);
+    const after = { x: (anchor.x - next.pan.x) / next.zoom, y: (anchor.y - next.pan.y) / next.zoom };
+
+    expect(next.zoom).toBeGreaterThan(initial.zoom);
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.y).toBeCloseTo(before.y);
+  });
+
+  it("normaliza modos de rolagem e ignora deltas inválidos", () => {
+    expect(getMapWheelZoomFactor(0)).toBe(1);
+    expect(getMapWheelZoomFactor(Number.NaN)).toBe(1);
+    expect(getMapWheelZoomFactor(-1, 1)).toBeCloseTo(getMapWheelZoomFactor(-16, 0));
+    expect(getMapWheelZoomFactor(1, 2, 800)).toBeCloseTo(getMapWheelZoomFactor(300, 0));
+    expect(getMapWheelZoomFactor(-1_000)).toBeLessThan(2);
+  });
+});
+
+describe("extração DXF sem associação textual presumida", () => {
+  it("só vincula rótulos internos ao polígono e preserva textos próximos sem classificar por proximidade", () => {
+    const dxf = [
+      "0", "SECTION", "2", "ENTITIES",
+      "0", "LWPOLYLINE", "5", "A1", "8", "Lotes_Urbanos", "70", "1",
+      "10", "0", "20", "0", "10", "10", "20", "0", "10", "10", "20", "10", "10", "0", "20", "10",
+      "0", "MTEXT", "8", "Lotes_Urbanos", "1", "LOTE-01", "10", "5", "20", "5",
+      "0", "MTEXT", "8", "Sistema_Viario", "1", "Rua Central", "10", "5", "20", "5",
+      "0", "MTEXT", "8", "Quadras_Point", "1", "Q1 Jardim", "10", "5", "20", "5",
+      "0", "ENDSEC", "0", "EOF",
+    ].join("\n");
+    const parsed = parseDxfLotBoundaries(dxf);
+
+    expect(parsed.lots).toHaveLength(1);
+    expect(parsed.lots[0]).toMatchObject({
+      label: "LOTE-01",
+      cadastral_label: "LOTE-01",
+      street_name: null,
+      neighborhood_name: null,
+      block_reference: null,
+    });
+    expect(parsed.entities.filter((entity) => entity.entity_type === "MTEXT")).toHaveLength(3);
   });
 });
 
