@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefCallback } from "react";
-import { Layers3, List, Map as MapIcon, Minus, Plus, RotateCcw, Search } from "lucide-react";
+import { Layers3, List, Map as MapIcon, Maximize2, Minus, Plus, RotateCcw, Search } from "lucide-react";
 import {
   fitGeometryToViewport,
   getDxfLayerKey,
@@ -187,6 +187,7 @@ export function IntegratedLotsWorkspace({
     ? new Set(dxfEntityState.data.filter((entity) => DEFAULT_VISIBLE_LAYER_NAMES.has(normalizeDxfLayerName(entity.layer_name))).map((entity) => getDxfLayerKey(entity.layer_name)))
     : new Set());
   const [compactView, setCompactView] = useState<"list" | "map">("list");
+  const [showFullExtent, setShowFullExtent] = useState(false);
 
   const dxfEntities = dxfEntityState.status === "ready" ? dxfEntityState.data : EMPTY_DXF_ENTITIES;
   const projectedLots = useMemo<ProjectedLot[]>(() => lots.map((lot) => {
@@ -229,9 +230,17 @@ export function IntegratedLotsWorkspace({
       ...(entity.geometry || []),
       ...(entity.insertion_point ? [entity.insertion_point] : []),
     ]), [dxfEntities]);
+  const lotBounds = useMemo(
+    () => getGeometryBounds(renderableLots.flatMap(({ geometry }) => [...geometry])),
+    [renderableLots],
+  );
+  const fullMapBounds = useMemo(
+    () => getGeometryBounds([...renderableLots.flatMap(({ geometry }) => [...geometry]), ...dxfCoordinates]),
+    [dxfCoordinates, renderableLots],
+  );
   const mapBounds = useMemo(
-    () => getGeometryBounds([...projectedLots.flatMap(({ geometry }) => [...geometry]), ...dxfCoordinates]),
-    [dxfCoordinates, projectedLots],
+    () => showFullExtent ? fullMapBounds : lotBounds || fullMapBounds,
+    [fullMapBounds, lotBounds, showFullExtent],
   );
   const hasGeometricLayerEntities = useMemo(() => layerCatalog.some((layer) => layer.hasDrawableEntities), [layerCatalog]);
   const hasDrawableOverlay = useMemo(() => layerCatalog.some((layer) => layer.hasDrawableEntities && visibleLayerKeys.has(layer.key)), [layerCatalog, visibleLayerKeys]);
@@ -267,12 +276,16 @@ export function IntegratedLotsWorkspace({
   }, []);
 
   useEffect(() => {
+    if (showFullExtent) {
+      setMapView(INITIAL_VIEW);
+      return;
+    }
     if (!focusedLotId || viewport.width <= 0 || viewport.height <= 0 || !mapBounds) return;
     const fittedView = focusedGeometry
       ? fitGeometryToViewport(focusedGeometry, mapBounds, viewport, { maxZoom: MAX_FOCUSED_LOT_ZOOM })
       : null;
     setMapView(fittedView || INITIAL_VIEW);
-  }, [focusedGeometry, focusedLotId, mapBounds, viewport]);
+  }, [focusedGeometry, focusedLotId, mapBounds, showFullExtent, viewport]);
 
   useEffect(() => {
     if (compactView !== "map" || window.innerWidth > 768) return;
@@ -317,8 +330,12 @@ export function IntegratedLotsWorkspace({
     polygonRefCallbacks.current.set(lotId, callback);
     return callback;
   }, []);
-  const focusMapLot = useCallback((lotId: string) => onFocusLot(lotId), [onFocusLot]);
+  const focusMapLot = useCallback((lotId: string) => {
+    setShowFullExtent(false);
+    onFocusLot(lotId);
+  }, [onFocusLot]);
   const selectListLot = useCallback((lotId: string) => {
+    setShowFullExtent(false);
     onFocusLot(lotId);
     setCompactView("map");
   }, [onFocusLot]);
@@ -445,6 +462,18 @@ export function IntegratedLotsWorkspace({
                 ))}
               </div>
             </details>
+            <button
+              type="button"
+              aria-label={showFullExtent ? "Enquadrar todos os lotes" : "Mostrar extensão completa do DXF"}
+              title={showFullExtent ? "Enquadrar todos os lotes" : "Mostrar extensão completa do DXF"}
+              aria-pressed={showFullExtent}
+              onClick={() => {
+                setShowFullExtent((current) => !current);
+                setMapView(INITIAL_VIEW);
+              }}
+            >
+              <Maximize2 size={15} aria-hidden="true" />
+            </button>
             <button type="button" aria-label="Aumentar zoom" title="Aumentar zoom" onClick={() => setMapView((current) => zoomMapViewAtOffset(current, 1.25, { x: 0, y: 0 }))}>
               <Plus size={16} aria-hidden="true" />
             </button>
