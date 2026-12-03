@@ -41,6 +41,10 @@ type IntegratedLot = {
   mapLotId: string | null;
   registry: LotRegistry | null;
   propertyTypeLabel: string;
+  sourceCadastralLabel?: string;
+  sourceBlockReference?: string;
+  sourceStreetName?: string;
+  sourceNeighborhoodName?: string;
   label: string;
   block: string;
   number: string;
@@ -406,11 +410,11 @@ export function IntegratedLotsWorkspace({
     setRegistryForm({
       mapLotId: registryLinkTargetMapLotId || registry?.mapLotId || source?.mapLotId || "",
       registryCode: registry?.registryCode || "",
-      cadastralLabel: registry?.cadastralLabel || source?.label || "",
-      blockReference: registry?.blockReference || source?.block || "",
-      streetName: registry?.streetName || source?.street || "",
-      addressNumber: registry?.addressNumber || source?.number || "",
-      neighborhoodName: registry?.neighborhoodName || source?.neighborhood || "",
+      cadastralLabel: registry?.cadastralLabel || source?.sourceCadastralLabel || "",
+      blockReference: registry?.blockReference || source?.sourceBlockReference || "",
+      streetName: registry?.streetName || source?.sourceStreetName || "",
+      addressNumber: registry?.addressNumber || "",
+      neighborhoodName: registry?.neighborhoodName || source?.sourceNeighborhoodName || "",
       propertyTypeCode: registry?.propertyTypeCode || "",
       registrationStatus: registry?.registrationStatus || "PENDENTE",
     });

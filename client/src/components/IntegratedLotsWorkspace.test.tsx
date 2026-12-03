@@ -32,6 +32,10 @@ type WorkspaceOptions = {
       version: number;
     } | null;
     propertyTypeLabel?: string;
+    sourceCadastralLabel?: string;
+    sourceBlockReference?: string;
+    sourceStreetName?: string;
+    sourceNeighborhoodName?: string;
   }>;
   publishedMap?: PublishedMapVersion | null;
   dxfEntityState?: MapLoadState<DxfMapEntity[]>;
@@ -742,6 +746,52 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     }));
     expect(getRegistryDialog()).toBeNull();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("não pré-preenche fallbacks de apresentação como valores cadastrais", () => {
+    const lotWithoutSourceValues = {
+      ...syntheticLots[0],
+      label: "Lote sem identificação",
+      block: "Não identificado",
+      number: "Não identificado",
+      street: "Não identificado",
+      neighborhood: "Não identificado",
+    };
+    const container = renderWorkspace({
+      lots: [lotWithoutSourceValues],
+      canManageLots: true,
+      initialFocusedLotId: lotWithoutSourceValues.id,
+    });
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
+    const dialog = getRegistryDialog()!;
+
+    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
+      .toEqual(["", "", "", "", "", ""]);
+  });
+
+  it("pré-preenche somente metadados brutos disponíveis para revisão cadastral", () => {
+    const lotWithSourceValues = {
+      ...syntheticLots[0],
+      label: "Lote sem identificação",
+      block: "Não identificado",
+      number: "Não identificado",
+      street: "Não identificado",
+      neighborhood: "Não identificado",
+      sourceCadastralLabel: "Lote 21",
+      sourceBlockReference: "Quadra B",
+      sourceStreetName: "Rua de Origem",
+      sourceNeighborhoodName: "Centro",
+    };
+    const container = renderWorkspace({
+      lots: [lotWithSourceValues],
+      canManageLots: true,
+      initialFocusedLotId: lotWithSourceValues.id,
+    });
+    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
+    const dialog = getRegistryDialog()!;
+
+    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
+      .toEqual(["", "Lote 21", "Quadra B", "", "Rua de Origem", "Centro"]);
   });
 
   it("vincula cadastro existente à geometria focada sem criar correspondência presumida", async () => {
