@@ -3,6 +3,7 @@ import { Layers3, List, Map as MapIcon, Maximize2, Minus, Plus, RotateCcw, Searc
 import {
   fitGeometryToViewport,
   getDxfLayerKey,
+  getDxfLayerPresentationLabel,
   getGeometryBounds,
   getLotGeometryBounds,
   normalizeDxfLayerName,
@@ -34,6 +35,8 @@ type IntegratedLotsWorkspaceProps = {
   filteredLots: IntegratedLot[];
   publishedMap: PublishedMapVersion | null;
   dxfEntityState: MapLoadState<DxfMapEntity[]>;
+  isLoading: boolean;
+  loadError: string | null;
   focusedLotId: FocusedLotId;
   onFocusLot: (lotId: string) => void;
   search: string;
@@ -43,11 +46,10 @@ type IntegratedDxfLayer = DxfLayerState & { normalizedName: string; color: strin
 type DxfOverlayPath = { key: string; color: string; linePath: string; pointPath: string };
 type LotListRowProps = { lot: IntegratedLot; isFocused: boolean; rowRef: RefCallback<HTMLButtonElement>; onSelect: (lotId: string) => void };
 type LotMapPolygonProps = { lot: IntegratedLot; points: string; isFocused: boolean; isDimmed: boolean; tabIndex: number; polygonRef: RefCallback<SVGPolygonElement>; onFocusLot: (lotId: string) => void; onKeyDown: (event: KeyboardEvent<SVGPolygonElement>, index: number) => void; index: number };
-type LotMapLayerProps = { renderableLots: ProjectedLot[]; focusedLotId: FocusedLotId; filteredLotIds: ReadonlySet<string>; hasActiveSearch: boolean; mapTabStopId: string | null; getPolygonRef: (lotId: string) => RefCallback<SVGPolygonElement>; onFocusLot: (lotId: string) => void; onKeyDown: (event: KeyboardEvent<SVGPolygonElement>, index: number) => void };
+type LotMapLayerProps = { renderableLots: ProjectedLot[]; focusedLotId: FocusedLotId; filteredLotIds: ReadonlySet<string>; hasActiveSearch: boolean; hasFocusedGeometry: boolean; mapTabStopId: string | null; getPolygonRef: (lotId: string) => RefCallback<SVGPolygonElement>; onFocusLot: (lotId: string) => void; onKeyDown: (event: KeyboardEvent<SVGPolygonElement>, index: number) => void };
 
 const INITIAL_VIEW: MapViewState = { zoom: 1, pan: { x: 0, y: 0 } };
-// O limite do foco automático mantém referências próximas; o zoom manual permanece independente.
-const MAX_FOCUSED_LOT_ZOOM = 10;
+const FOCUSED_LOT_TARGET_OCCUPANCY = 0.45;
 const EMPTY_DXF_ENTITIES: DxfMapEntity[] = [];
 const DEFAULT_VISIBLE_LAYER_NAMES = new Set(["quadras point", "quadras", "bairros", "bairros point", "sistema viario", "sistema viário"]);
 const DXF_LAYER_COLORS: Record<string, string> = {
@@ -72,6 +74,10 @@ function getLayerColor(layerName: string) {
 
 function formatCount(count: number) {
   return count.toLocaleString("pt-BR");
+}
+
+function formatDxfElementCount(count: number) {
+  return `${formatCount(count)} ${count === 1 ? "elemento" : "elementos"} DXF`;
 }
 
 function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<string, IntegratedDxfLayer>): DxfOverlayPath[] {
@@ -100,9 +106,9 @@ function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<
   return [...groups.values()].map(({ key, color, linePaths, pointPaths }) => ({ key, color, linePath: linePaths.join(" "), pointPath: pointPaths.join(" ") }));
 }
 
-const DxfOverlayGroup = memo(function DxfOverlayGroup({ paths }: { paths: DxfOverlayPath[] }) {
+const DxfOverlayGroup = memo(function DxfOverlayGroup({ paths, isFocusContext }: { paths: DxfOverlayPath[]; isFocusContext: boolean }) {
   return (
-    <g className="integrated-lots-dxf-overlays" pointerEvents="none" aria-hidden="true">
+    <g className={`integrated-lots-dxf-overlays${isFocusContext ? " is-focus-context" : ""}`} pointerEvents="none" aria-hidden="true">
       {paths.map(({ key, color, linePath, pointPath }) => (
         <g key={key}>
           {linePath && <path d={linePath} fill="none" stroke={color} strokeWidth="0.65" strokeLinecap="round" strokeLinejoin="round" opacity="0.82" vectorEffect="non-scaling-stroke" />}
@@ -154,11 +160,11 @@ const LotMapPolygon = memo(function LotMapPolygon({ lot, points, isFocused, isDi
   );
 });
 
-const LotMapLayer = memo(function LotMapLayer({ renderableLots, focusedLotId, filteredLotIds, hasActiveSearch, mapTabStopId, getPolygonRef, onFocusLot, onKeyDown }: LotMapLayerProps) {
+const LotMapLayer = memo(function LotMapLayer({ renderableLots, focusedLotId, filteredLotIds, hasActiveSearch, hasFocusedGeometry, mapTabStopId, getPolygonRef, onFocusLot, onKeyDown }: LotMapLayerProps) {
   return <>
     {renderableLots.map(({ lot, points }, index) => {
       const isFocused = lot.id === focusedLotId;
-      const isDimmed = hasActiveSearch && !filteredLotIds.has(lot.id) && !isFocused;
+      const isDimmed = !isFocused && ((hasActiveSearch && !filteredLotIds.has(lot.id)) || hasFocusedGeometry);
       return <LotMapPolygon key={lot.id} lot={lot} points={points} isFocused={isFocused} isDimmed={isDimmed} tabIndex={lot.id === mapTabStopId ? 0 : -1} polygonRef={getPolygonRef(lot.id)} onFocusLot={onFocusLot} onKeyDown={onKeyDown} index={index} />;
     })}
   </>;
@@ -169,6 +175,8 @@ export function IntegratedLotsWorkspace({
   filteredLots,
   publishedMap,
   dxfEntityState,
+  isLoading,
+  loadError,
   focusedLotId,
   onFocusLot,
   search,
@@ -282,7 +290,7 @@ export function IntegratedLotsWorkspace({
     }
     if (!focusedLotId || viewport.width <= 0 || viewport.height <= 0 || !mapBounds) return;
     const fittedView = focusedGeometry
-      ? fitGeometryToViewport(focusedGeometry, mapBounds, viewport, { maxZoom: MAX_FOCUSED_LOT_ZOOM })
+      ? fitGeometryToViewport(focusedGeometry, mapBounds, viewport, { targetOccupancy: FOCUSED_LOT_TARGET_OCCUPANCY })
       : null;
     setMapView(fittedView || INITIAL_VIEW);
   }, [focusedGeometry, focusedLotId, mapBounds, showFullExtent, viewport]);
@@ -381,14 +389,18 @@ export function IntegratedLotsWorkspace({
           <MapIcon size={16} aria-hidden="true" /> Mapa
         </button>
       </div>
-      <section id="integrated-lots-list-panel" className={`integrated-lots-list-panel${compactView === "list" ? " is-compact-active" : " is-compact-hidden"}`} aria-label="Lista de lotes">
+      <section id="integrated-lots-list-panel" className={`integrated-lots-list-panel${compactView === "list" ? " is-compact-active" : " is-compact-hidden"}`} aria-label="Lista de lotes" aria-busy={isLoading}>
         <header className="integrated-lots-panel-heading">
           <div>
             <span className="integrated-lots-eyebrow">Base cadastral</span>
             <h2>Lotes</h2>
           </div>
           <span className="integrated-lots-result-count" aria-live="polite">
-            {formatCount(filteredLots.length)} de {formatCount(lots.length)}
+            {isLoading
+              ? (lots.length ? "Atualizando…" : "Carregando…")
+              : loadError && !lots.length
+                ? "Indisponível"
+                : `${formatCount(filteredLots.length)} de ${formatCount(lots.length)}`}
           </span>
         </header>
 
@@ -408,9 +420,28 @@ export function IntegratedLotsWorkspace({
           )}
         </div>
 
-        <div className="integrated-lots-list-scroll" ref={listViewportRef} role="region" aria-label="Resultados de lotes">
+        <div className="integrated-lots-list-scroll" ref={listViewportRef} role="region" aria-label="Resultados de lotes" aria-busy={isLoading}>
+          {isLoading && !lots.length && (
+            <div className="integrated-lots-loading" role="status">
+              <strong>Carregando lotes…</strong>
+              <span>Os registros serão exibidos quando a consulta terminar.</span>
+              <div className="integrated-lots-loading-bars" aria-hidden="true"><i /><i /><i /></div>
+            </div>
+          )}
+          {isLoading && lots.length > 0 && (
+            <div className="integrated-lots-refresh-status" role="status">
+              Atualizando os lotes. Os registros atuais permanecem visíveis.
+            </div>
+          )}
+          {!isLoading && loadError && (
+            <div className="integrated-lots-load-error" role="alert">
+              <strong>{lots.length ? "Não foi possível atualizar os lotes." : "Não foi possível carregar os lotes."}</strong>
+              <span>{loadError}</span>
+              <span>Use “Recarregar dados” para tentar novamente.</span>
+            </div>
+          )}
           {filteredLots.map((lot) => <LotListRow key={lot.id} lot={lot} isFocused={lot.id === focusedLotId} rowRef={getLotRowRef(lot.id)} onSelect={selectListLot} />)}
-          {!filteredLots.length && (
+          {!isLoading && !filteredLots.length && (!loadError || lots.length > 0) && (
             <div className="integrated-lots-empty-list" role="status">
               <strong>{lots.length ? "Nenhum lote corresponde à busca." : "Nenhum lote disponível."}</strong>
               <span>{lots.length ? "Ajuste ou limpe o termo para ver outros lotes." : "A lista continuará disponível quando houver lotes na versão carregada."}</span>
@@ -446,7 +477,7 @@ export function IntegratedLotsWorkspace({
                   <label key={layer.key} className="integrated-lots-layer-option">
                     <input
                       type="checkbox"
-                      aria-label={`Exibir camada ${layer.label}`}
+                      aria-label={`Exibir camada ${layer.label}, ${formatDxfElementCount(layer.entityCount)}`}
                       checked={layer.visible}
                       onChange={(event) => setVisibleLayerKeys((current) => {
                         const next = new Set(current);
@@ -497,12 +528,13 @@ export function IntegratedLotsWorkspace({
               role="group"
               aria-label="Mapa territorial com camadas de referência e polígonos dos lotes; use as setas para navegar e Enter ou espaço para focar"
             >
-              <DxfOverlayGroup paths={overlayPaths} />
+              <DxfOverlayGroup paths={overlayPaths} isFocusContext={hasFocusedGeometry} />
               <LotMapLayer
                 renderableLots={renderableLots}
                 focusedLotId={focusedLotId}
                 filteredLotIds={filteredLotIds}
                 hasActiveSearch={Boolean(search.trim())}
+                hasFocusedGeometry={hasFocusedGeometry}
                 mapTabStopId={mapTabStopId}
                 getPolygonRef={getPolygonRef}
                 onFocusLot={focusMapLot}
@@ -516,13 +548,14 @@ export function IntegratedLotsWorkspace({
             </div>
           )}
           {layerAvailabilityMessage && <div className="integrated-lots-layer-notice" role="status">{layerAvailabilityMessage}</div>}
-          <div className="integrated-lots-map-legend" role="group" aria-label="Legenda do mapa">
+          <div className="integrated-lots-map-legend" role="region" tabIndex={0} aria-label="Legenda do mapa. Use a rolagem para ver todas as camadas; altere a visibilidade no controle Camadas acima.">
             <span><i className="is-lot" /> Lote cadastral</span>
             <span><i className="is-focused" /> Lote em foco</span>
+            <span className="integrated-lots-map-legend-hint">Visibilidade das camadas no controle Camadas acima.</span>
             {layers.filter((layer) => layer.visible).map((layer) => (
               <span key={layer.key}>
                 <i className="integrated-lots-map-legend-layer" style={{ backgroundColor: layer.color, borderColor: layer.color }} />
-                {layer.label} · {formatCount(layer.entityCount)}
+                {getDxfLayerPresentationLabel(layer.label)} · {formatDxfElementCount(layer.entityCount)}
               </span>
             ))}
           </div>

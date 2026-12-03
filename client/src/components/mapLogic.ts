@@ -23,7 +23,7 @@ export type MapLoadState<T> =
   | { status: 'error'; data: null; error: string }
 export type MapGeometryBounds = { minX: number; minY: number; maxX: number; maxY: number }
 export type MapViewportSize = { width: number; height: number }
-export type MapFitOptions = { marginPx?: number; minZoom?: number; maxZoom?: number }
+export type MapFitOptions = { marginPx?: number; minZoom?: number; maxZoom?: number; targetOccupancy?: number }
 
 export type MapLotAssignment = {
   id?: string
@@ -238,16 +238,21 @@ export function fitGeometryToViewport(
   const marginPx = options.marginPx ?? DEFAULT_MAP_FIT_MARGIN_PX
   const minZoom = options.minZoom ?? MIN_MAP_ZOOM
   const maxZoom = options.maxZoom ?? MAX_MAP_ZOOM
-  if (!Number.isFinite(marginPx) || marginPx < 0 || !Number.isFinite(minZoom) || !Number.isFinite(maxZoom) || minZoom <= 0 || maxZoom < minZoom) return null
+  const targetOccupancy = options.targetOccupancy ?? 1
+  if (!Number.isFinite(marginPx) || marginPx < 0 || !Number.isFinite(minZoom) || !Number.isFinite(maxZoom) || !Number.isFinite(targetOccupancy) || targetOccupancy <= 0 || targetOccupancy > 1 || minZoom <= 0 || maxZoom < minZoom) return null
   const availableWidth = viewport.width - marginPx * 2
   const availableHeight = viewport.height - marginPx * 2
   if (availableWidth <= 0 || availableHeight <= 0) return null
 
   const baseScale = Math.min(viewport.width / mapDimensions.width, viewport.height / mapDimensions.height)
   const targetScale = Math.min(availableWidth / targetDimensions.width, availableHeight / targetDimensions.height)
-  const desiredZoom = targetScale / baseScale
+  const fitZoom = targetScale / baseScale
+  const desiredZoom = fitZoom * targetOccupancy
   if (!Number.isFinite(baseScale) || baseScale <= 0 || !Number.isFinite(desiredZoom) || desiredZoom <= 0) return null
-  const zoom = Math.min(maxZoom, Math.max(minZoom, desiredZoom))
+  // An explicit occupancy is a framing contract; the manual zoom floor must not crop that geometry.
+  const zoom = targetOccupancy < 1
+    ? Math.min(maxZoom, desiredZoom)
+    : Math.min(maxZoom, Math.max(minZoom, desiredZoom))
   const mapCenterX = (mapBounds.minX + mapBounds.maxX) / 2
   const mapCenterY = (mapBounds.minY + mapBounds.maxY) / 2
   const targetCenterX = (targetBounds.minX + targetBounds.maxX) / 2
@@ -263,6 +268,28 @@ export function fitGeometryToViewport(
 
 export function normalizeDxfLayerName(layer: string | null | undefined) {
   return layer?.normalize('NFKC').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ') || ''
+}
+
+const DXF_LAYER_PRESENTATION_LABELS: Record<string, string> = {
+  edificacoes: 'Edificações (DXF)',
+  edificações: 'Edificações (DXF)',
+  'quadras point': 'Pontos de quadra (DXF)',
+  quadras: 'Quadras (DXF)',
+  bairros: 'Bairros (DXF)',
+  'bairros point': 'Pontos de bairro (DXF)',
+  'sistema viario': 'Sistema viário (DXF)',
+  'sistema viário': 'Sistema viário (DXF)',
+  'rede hidrografica': 'Rede hidrográfica (DXF)',
+  'rede hidrográfica': 'Rede hidrográfica (DXF)',
+  'meio fio': 'Meio-fio (DXF)',
+  postes: 'Postes (DXF)',
+  'perimetro urbano 2025': 'Perímetro urbano 2025 (DXF)',
+}
+
+export function getDxfLayerPresentationLabel(layer: string | null | undefined) {
+  const normalized = normalizeDxfLayerName(layer)
+  const sourceName = layer?.trim()
+  return DXF_LAYER_PRESENTATION_LABELS[normalized] || sourceName || 'Camada sem nome'
 }
 
 export function getDxfLayerKey(layer: string | null | undefined) {

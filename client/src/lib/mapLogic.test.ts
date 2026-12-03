@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   fitGeometryToViewport,
   getDxfLayerKey,
+  getDxfLayerPresentationLabel,
   getGeometryBounds,
   getLotGeometryBounds,
   mergeSelectedLotKeys,
@@ -14,6 +15,28 @@ import {
 
 const fullMapBounds: MapGeometryBounds = { minX: 0, minY: 0, maxX: 100, maxY: 100 };
 const focusedRectangle: readonly MapLotPoint[] = [[20, 30], [40, 30], [40, 50], [20, 50]];
+
+function getScreenBoundsAfterFit(
+  geometry: readonly MapLotPoint[],
+  mapBounds: MapGeometryBounds,
+  viewport: { width: number; height: number },
+  view: { zoom: number; pan: { x: number; y: number } },
+) {
+  const bounds = getGeometryBounds(geometry)!;
+  const scale = Math.min(
+    viewport.width / (mapBounds.maxX - mapBounds.minX),
+    viewport.height / (mapBounds.maxY - mapBounds.minY),
+  ) * view.zoom;
+  const mapCenterX = (mapBounds.minX + mapBounds.maxX) / 2;
+  const mapCenterY = (mapBounds.minY + mapBounds.maxY) / 2;
+  const targetCenterX = (bounds.minX + bounds.maxX) / 2;
+  const targetCenterY = (bounds.minY + bounds.maxY) / 2;
+  const centerX = viewport.width / 2 + (targetCenterX - mapCenterX) * scale + view.pan.x;
+  const centerY = viewport.height / 2 + (targetCenterY - mapCenterY) * scale + view.pan.y;
+  const width = (bounds.maxX - bounds.minX) * scale;
+  const height = (bounds.maxY - bounds.minY) * scale;
+  return { left: centerX - width / 2, right: centerX + width / 2, top: centerY - height / 2, bottom: centerY + height / 2, centerX, centerY };
+}
 
 describe("limites e validação de geometrias territoriais", () => {
   it("calcula bounds inclusivos para coordenadas de borda e negativas", () => {
@@ -74,15 +97,72 @@ describe("enquadramento pelo viewport", () => {
     expect(clampedAtMinimum?.zoom).toBe(2);
   });
 
-  it("limita o zoom máximo ao focar um lote pequeno", () => {
+  it("atinge o limite global de zoom para um lote diminuto sem sair do viewport", () => {
     const tinyLot: readonly MapLotPoint[] = [[50, 50], [50.1, 50], [50.1, 50.1], [50, 50.1]];
-    const result = fitGeometryToViewport(tinyLot, fullMapBounds, { width: 100, height: 100 }, {
+    const viewport = { width: 100, height: 100 };
+    const marginPx = 10;
+    const result = fitGeometryToViewport(tinyLot, fullMapBounds, viewport, {
       marginPx: 10,
       minZoom: 0.65,
-      maxZoom: 10,
+      targetOccupancy: 0.45,
     });
 
-    expect(result?.zoom).toBe(10);
+    expect(result?.zoom).toBe(64);
+    const screenBounds = getScreenBoundsAfterFit(tinyLot, fullMapBounds, viewport, result!);
+    expect(screenBounds.left).toBeGreaterThanOrEqual(marginPx);
+    expect(screenBounds.right).toBeLessThanOrEqual(viewport.width - marginPx);
+    expect(screenBounds.top).toBeGreaterThanOrEqual(marginPx);
+    expect(screenBounds.bottom).toBeLessThanOrEqual(viewport.height - marginPx);
+  });
+
+  it.each([
+    { name: "lote comum", geometry: focusedRectangle },
+    { name: "lote muito alongado horizontalmente", geometry: [[5, 45], [95, 45], [95, 55], [5, 55]] as const },
+    { name: "lote muito alongado verticalmente", geometry: [[45, 5], [55, 5], [55, 95], [45, 95]] as const },
+    { name: "lote junto às bordas do mapa", geometry: [[0, 40], [100, 40], [100, 60], [0, 60]] as const },
+  ])("enquadra $name com ocupação visível, centralização e margem", ({ geometry }) => {
+    const viewport = { width: 744, height: 553 };
+    const marginPx = 24;
+    const targetOccupancy = 0.45;
+    const result = fitGeometryToViewport(geometry, fullMapBounds, viewport, { marginPx, targetOccupancy });
+    expect(result).not.toBeNull();
+
+    const screenBounds = getScreenBoundsAfterFit(geometry, fullMapBounds, viewport, result!);
+    const bounds = getGeometryBounds(geometry)!;
+    const availableWidth = viewport.width - marginPx * 2;
+    const availableHeight = viewport.height - marginPx * 2;
+    const widthFitScale = availableWidth / (bounds.maxX - bounds.minX);
+    const heightFitScale = availableHeight / (bounds.maxY - bounds.minY);
+    const limitingAxis = widthFitScale <= heightFitScale ? "width" : "height";
+    const occupancy = limitingAxis === "width"
+      ? (screenBounds.right - screenBounds.left) / viewport.width
+      : (screenBounds.bottom - screenBounds.top) / viewport.height;
+
+    expect(occupancy).toBeGreaterThanOrEqual(0.35);
+    expect(occupancy).toBeLessThanOrEqual(0.55);
+    expect(screenBounds.centerX).toBeCloseTo(viewport.width / 2);
+    expect(screenBounds.centerY).toBeCloseTo(viewport.height / 2);
+    expect(screenBounds.left).toBeGreaterThanOrEqual(marginPx);
+    expect(screenBounds.right).toBeLessThanOrEqual(viewport.width - marginPx);
+    expect(screenBounds.top).toBeGreaterThanOrEqual(marginPx);
+    expect(screenBounds.bottom).toBeLessThanOrEqual(viewport.height - marginPx);
+  });
+
+  it("preserva o enquadramento seguro quando o zoom mínimo excede o permitido pela margem", () => {
+    const viewport = { width: 100, height: 100 };
+    const result = fitGeometryToViewport(
+      [[0, 0], [100, 0], [100, 100], [0, 100]],
+      fullMapBounds,
+      viewport,
+      { marginPx: 10, minZoom: 2, maxZoom: 8, targetOccupancy: 0.45 },
+    );
+
+    expect(result?.zoom).toBeCloseTo(0.36);
+    const screenBounds = getScreenBoundsAfterFit([[0, 0], [100, 0], [100, 100], [0, 100]], fullMapBounds, viewport, result!);
+    expect(screenBounds.left).toBeCloseTo(32);
+    expect(screenBounds.right).toBeCloseTo(68);
+    expect(screenBounds.top).toBeCloseTo(32);
+    expect(screenBounds.bottom).toBeCloseTo(68);
   });
 
   it("não retorna transformação para viewport, bounds ou geometria inválidos", () => {
@@ -91,6 +171,8 @@ describe("enquadramento pelo viewport", () => {
     expect(fitGeometryToViewport(focusedRectangle, null, { width: 100, height: 100 })).toBeNull();
     expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 0, height: 100 })).toBeNull();
     expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { marginPx: 50 })).toBeNull();
+    expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { targetOccupancy: 0 })).toBeNull();
+    expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { targetOccupancy: 1.1 })).toBeNull();
   });
 
   it("mantém zoom e pan finitos diante de entradas inválidas e limita extremos", () => {
@@ -117,6 +199,17 @@ describe("normalização de camadas DXF", () => {
     expect(getDxfLayerKey("Sistema-Viário")).toBe("dxf:sistema%20vi%C3%A1rio");
     expect(normalizeDxfLayerName(null)).toBe("");
     expect(getDxfLayerKey("   ")).toBe("dxf:unnamed");
+  });
+
+  it("apresenta rótulos úteis para camadas conhecidas e preserva nomes de origem desconhecidos", () => {
+    expect(getDxfLayerPresentationLabel("Edificações")).toBe("Edificações (DXF)");
+    expect(getDxfLayerPresentationLabel("  QUADRAS_Point ")).toBe("Pontos de quadra (DXF)");
+    expect(getDxfLayerPresentationLabel("Sistema_Viario")).toBe("Sistema viário (DXF)");
+    expect(getDxfLayerPresentationLabel("Sistema Viário")).toBe("Sistema viário (DXF)");
+    expect(getDxfLayerPresentationLabel("Rede_Hidrografica")).toBe("Rede hidrográfica (DXF)");
+    expect(getDxfLayerPresentationLabel("Rede Hidrográfica")).toBe("Rede hidrográfica (DXF)");
+    expect(getDxfLayerPresentationLabel("  Camada_Customizada-X  ")).toBe("Camada_Customizada-X");
+    expect(getDxfLayerPresentationLabel(null)).toBe("Camada sem nome");
   });
 });
 

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -13,8 +15,9 @@ import {
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { supabaseFromMock, responseFixtures } = vi.hoisted(() => {
-  const responses: Record<string, { data: unknown[]; error: null }> = {};
+const { supabaseFromMock, responseFixtures, delayedLotRows } = vi.hoisted(() => {
+  const responses: Record<string, { data: unknown[]; error: unknown | null }> = {};
+  const delayedLotRows: { promise: Promise<unknown> | null } = { promise: null };
   const from = vi.fn((tableName: string) => {
     const query: Record<string, any> = {};
     const result = () => responses[tableName] || { data: [], error: null };
@@ -25,11 +28,13 @@ const { supabaseFromMock, responseFixtures } = vi.hoisted(() => {
     query.order = chain;
     query.limit = chain;
     query.update = chain;
-    query.range = () => Promise.resolve(result());
+    query.range = () => tableName === "census_territory_map_lots" && delayedLotRows.promise
+      ? delayedLotRows.promise
+      : Promise.resolve(result());
     query.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(result()).then(resolve, reject);
     return query;
   });
-  return { supabaseFromMock: from, responseFixtures: responses };
+  return { supabaseFromMock: from, responseFixtures: responses, delayedLotRows };
 });
 
 vi.mock("@/lib/supabase", () => ({
@@ -107,6 +112,7 @@ function clickElement(element: Element) {
 
 beforeEach(() => {
   seedSyntheticResponses();
+  delayedLotRows.promise = null;
   supabaseFromMock.mockClear();
   blockedFetch = vi.fn(() => {
     throw new Error("Chamadas externas estão bloqueadas nos testes territoriais.");
@@ -130,6 +136,64 @@ afterEach(() => {
 });
 
 describe("regressão dos controles da aba Mapa territorial", () => {
+  it("não exibe lista vazia enquanto a consulta dos lotes publicados está pendente", async () => {
+    let resolveLotRows: (value: unknown) => void = () => undefined;
+    delayedLotRows.promise = new Promise<unknown>((resolve) => { resolveLotRows = resolve; });
+    const container = await renderTerritoryModule();
+    const lotsNavigation = [...container.querySelectorAll<HTMLButtonElement>(".integrated-sidebar button")]
+      .find((button) => button.getAttribute("aria-label") === "Lotes")!;
+    clickElement(lotsNavigation);
+
+    const results = container.querySelector<HTMLElement>(".integrated-lots-list-scroll")!;
+    expect(results.getAttribute("aria-busy")).toBe("true");
+    expect(container.querySelector(".integrated-lots-result-count")?.textContent).toBe("Carregando…");
+    expect(container.querySelector(".integrated-lots-loading")?.textContent).toContain("Carregando lotes…");
+    expect(container.querySelector(".integrated-lots-empty-list")).toBeNull();
+
+    await act(async () => {
+      resolveLotRows({ data: makePublishedLotRows(), error: null });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(results.getAttribute("aria-busy")).toBe("false");
+    expect(container.querySelectorAll(".integrated-lot-row")).toHaveLength(2);
+    delayedLotRows.promise = null;
+  });
+
+  it("distingue valores de quadra nos atributos dos lotes de elementos da camada DXF", async () => {
+    responseFixtures.census_territory_map_lots = {
+      data: makePublishedLotRows().map((row) => ({ ...row, block_reference: null })),
+      error: null,
+    };
+    responseFixtures.census_map_dxf_entities = {
+      data: Array.from({ length: 57 }, (_, index) => ({
+        entity_index: index + 1,
+        entity_type: "POINT",
+        layer_name: "Quadras_Point",
+        geometry: null,
+        insertion_point: [index + 1, index + 1],
+      })),
+      error: null,
+    };
+
+    const container = await renderTerritoryModule();
+    const blockMetric = [...container.querySelectorAll<HTMLElement>(".integrated-metrics > div")]
+      .find((metric) => metric.querySelector("span")?.textContent?.trim() === "Quadras")!;
+    expect(blockMetric.querySelector("strong")?.textContent).toBe("0");
+    expect(blockMetric.querySelector("small")?.textContent).toBe("Valores distintos de quadra nos atributos dos lotes");
+    const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
+    const metricDescriptionRule = stylesheet.match(/\.integrated-metrics > div:nth-child\(2\) small\s*\{([^}]+)\}/)?.[1];
+    expect(metricDescriptionRule).toMatch(/white-space:\s*normal/);
+    expect(metricDescriptionRule).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(metricDescriptionRule).toMatch(/text-overflow:\s*clip/);
+
+    const lotsNavigation = [...container.querySelectorAll<HTMLButtonElement>(".integrated-sidebar button")]
+      .find((button) => button.getAttribute("aria-label") === "Lotes")!;
+    clickElement(lotsNavigation);
+    const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+    expect(legend.textContent).toContain("Pontos de quadra (DXF) · 57 elementos DXF");
+  });
+
   it("seleciona vários lotes, seleciona resultados e limpa a seleção", async () => {
     const container = await renderTerritoryModule();
     const shapes = [...container.querySelectorAll<SVGGElement>(".integrated-map .integrated-lot-shape")];
@@ -195,5 +259,52 @@ describe("regressão dos controles da aba Mapa territorial", () => {
     expect(container.querySelectorAll(".integrated-map .integrated-lot-shape")).toHaveLength(0);
     expect(queriedTables).toContain("census_map_imports");
     expect(queriedTables).not.toContain("census_map_dxf_entities");
+
+    const lotsNavigation = [...container.querySelectorAll<HTMLButtonElement>(".integrated-sidebar button")]
+      .find((button) => button.getAttribute("aria-label") === "Lotes")!;
+    clickElement(lotsNavigation);
+    expect(container.querySelector(".integrated-lots-empty-list")?.textContent).toContain("Nenhum lote disponível.");
+  });
+
+  it("abre o drawer, mantém o foco dentro dele e fecha com Escape restaurando o gatilho", async () => {
+    const container = await renderTerritoryModule();
+    const toggle = container.querySelector<HTMLButtonElement>(".integrated-sidebar-toggle")!;
+    const close = container.querySelector<HTMLButtonElement>(".integrated-sidebar-close")!;
+    clickElement(toggle);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector(".integrated-sidebar")?.getAttribute("aria-modal")).toBe("true");
+    expect(container.querySelector(".integrated-nav-scrim")?.classList.contains("is-visible")).toBe(true);
+    expect(container.querySelector(".integrated-workspace")?.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(close);
+
+    const lastNavigationItem = [...container.querySelectorAll<HTMLButtonElement>(".integrated-nav-group button")].at(-1)!;
+    act(() => {
+      lastNavigationItem.focus();
+      lastNavigationItem.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(toggle);
+
+    act(() => close.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+    expect(container.querySelector(".integrated-workspace")?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("fecha o drawer por scrim ou depois da escolha de uma seção", async () => {
+    const container = await renderTerritoryModule();
+    const toggle = container.querySelector<HTMLButtonElement>(".integrated-sidebar-toggle")!;
+    clickElement(toggle);
+    clickElement(container.querySelector(".integrated-nav-scrim")!);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+
+    clickElement(toggle);
+    const lotsNavigation = [...container.querySelectorAll<HTMLButtonElement>(".integrated-nav-group button")]
+      .find((button) => button.getAttribute("aria-label") === "Lotes")!;
+    clickElement(lotsNavigation);
+    expect(container.querySelector(".integrated-lots-workspace")).not.toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
   });
 });

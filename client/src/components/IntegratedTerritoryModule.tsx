@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Building2, Check, CheckCircle2, ChevronDown, Download, FileClock, GitBranch, History, Layers3, Map, MapPinned, Plus, Search, Upload, UserRound, UsersRound, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, Check, CheckCircle2, ChevronDown, Download, FileClock, GitBranch, History, Layers3, Map, MapPinned, Menu, Plus, Search, Upload, UserRound, UsersRound, X, XCircle } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { LucideIcon } from "lucide-react";
 import { useDialog } from "@/contexts/DialogContext";
@@ -148,6 +148,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   const { alert, confirm } = useDialog();
   const [tab, setTab] = useState<Tab>("map");
   const [lots, setLots] = useState<Lot[]>([]);
+  const [lotsLoadError, setLotsLoadError] = useState<string | null>(null);
   const [zones, setZones] = useState<Zone[]>([]);
   const [imports, setImports] = useState<ImportEntry[]>([]);
   const [publishedMap, setPublishedMap] = useState<PublishedMapVersion | null>(null);
@@ -168,6 +169,10 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   const [areaColor, setAreaColor] = useState("#91cdb0");
   const [areaTeam, setAreaTeam] = useState("");
   const [areaAcs, setAreaAcs] = useState("");
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+  const navToggleRef = useRef<HTMLButtonElement | null>(null);
+  const navCloseRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
 
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const normalizedSearch = search.trim().toLowerCase();
@@ -177,35 +182,101 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   const lotById = useMemo(() => new globalThis.Map(lots.map((lot) => [lot.id, lot] as const)), [lots]);
   const focusedLot = focusedLotId ? lotById.get(focusedLotId) || null : null;
 
+  const closeNavigationDrawer = () => {
+    setNavDrawerOpen(false);
+    navToggleRef.current?.focus();
+  };
+
+  const handleSidebarKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!navDrawerOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeNavigationDrawer();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...(sidebarRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") || [])];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  useEffect(() => {
+    if (!navDrawerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+    document.body.style.overflow = "hidden";
+    navCloseRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPaddingRight;
+    };
+  }, [navDrawerOpen]);
+
+  useEffect(() => {
+    const closeOutsideCompactDesktop = () => {
+      if (window.innerWidth > 900 && window.innerWidth < 1200) return;
+      if (!navDrawerOpen) return;
+      if (sidebarRef.current?.contains(document.activeElement)) {
+        sidebarRef.current.querySelector<HTMLButtonElement>(".integrated-nav-group button.active")?.focus();
+      }
+      setNavDrawerOpen(false);
+    };
+    window.addEventListener("resize", closeOutsideCompactDesktop);
+    return () => window.removeEventListener("resize", closeOutsideCompactDesktop);
+  }, [navDrawerOpen]);
+
   const loadData = async () => {
     setLoading(true);
-    setLots([]);
+    setLotsLoadError(null);
     setPublishedMap(null);
     setFocusedLotId(null);
     setDxfEntityState({ status: "loading", data: null, error: null });
-    const [importsResult, zonesResult, publishedImportsResult] = await Promise.all([
+    const initialLoad = await captureAsync(Promise.all([
       supabase.from("census_map_imports").select("id,file_name,status,total_features,valid_features,problematic_features,created_at,is_current,published_at").order("created_at", { ascending: false }).limit(50),
       supabase.from("census_zones").select("id,name,color,microarea_id").eq("active", true).limit(200),
       supabase.from("census_territory_map_imports").select("id,file_name,status,published_at,division_saved_at,is_current").order("published_at", { ascending: false }).limit(1),
-    ]);
+    ]));
+    if (initialLoad.error || !initialLoad.data) {
+      const message = initialLoad.error || "Não foi possível consultar o mapa territorial publicado.";
+      setLotsLoadError(message);
+      setDxfEntityState({ status: "error", data: null, error: message });
+      setLoading(false);
+      return;
+    }
+    const [importsResult, zonesResult, publishedImportsResult] = initialLoad.data;
     if (importsResult.error) { setImports([]); await alert(importsResult.error.message, { title: "Erro ao carregar histórico territorial", kind: "error" }); }
     else setImports((importsResult.data || []).map((row) => ({ id: row.id, file: row.file_name, lots: row.valid_features, features: row.total_features, problematic: row.problematic_features, date: new Date(row.created_at).toLocaleString("pt-BR"), status: row.status, current: row.is_current })));
     if (zonesResult.error) { setZones([]); await alert(zonesResult.error.message, { title: "Erro ao carregar zonas", kind: "error" }); }
     else setZones((zonesResult.data || []).map((row) => ({ id: row.id, name: row.name, color: row.color, microareaId: row.microarea_id })));
     if (publishedImportsResult.error) {
+      setLotsLoadError(publishedImportsResult.error.message);
       setDxfEntityState({ status: "error", data: null, error: publishedImportsResult.error.message });
       setLoading(false);
       return;
     }
     const publishedRow = ((publishedImportsResult.data || [])[0] || null) as Record<string, unknown> | null;
     if (!publishedRow) {
+      setLots([]);
+      setLotsLoadError(null);
       setDxfEntityState({ status: "ready", data: [], error: null });
       setLoading(false);
       return;
     }
     const publishedImportId = String(publishedRow.id || "");
     if (!publishedImportId) {
-      setDxfEntityState({ status: "error", data: null, error: "A versão publicada não retornou um identificador válido." });
+      const message = "A versão publicada não retornou um identificador válido.";
+      setLotsLoadError(message);
+      setDxfEntityState({ status: "error", data: null, error: message });
       setLoading(false);
       return;
     }
@@ -217,7 +288,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
       divisionSavedAt: typeof publishedRow.division_saved_at === "string" ? publishedRow.division_saved_at : null,
     };
     setPublishedMap(currentPublishedMap);
-    const [householdsResult, familiesResult, citizensResult, membersResult, identifiersResult, lotRowsResult, dxfRowsResult] = await Promise.all([
+    const publishedDataLoad = await captureAsync(Promise.all([
       supabase.from("census_households").select("lot_id,label,address_line,address_number,address_complement,neighborhood,locality,postal_code,property_type,occupancy_status").eq("active", true).limit(5000),
       supabase.from("census_families").select("id,household_id").eq("active", true).limit(5000),
       supabase.from("census_citizens").select("id,family_id,full_name,cns,cpf").eq("active", true).limit(10000),
@@ -225,12 +296,22 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
       supabase.from("pessoa_identificadores").select("pessoa_id,tipo,valor").eq("situacao", "ATIVO").limit(10000),
       captureAsync(fetchPublishedLots(publishedImportId)),
       captureAsync(fetchPublishedDxfEntities(publishedImportId)),
-    ]);
+    ]));
+    if (publishedDataLoad.error || !publishedDataLoad.data) {
+      const message = publishedDataLoad.error || "Não foi possível carregar os dados do mapa publicado.";
+      setLotsLoadError(message);
+      setDxfEntityState({ status: "error", data: null, error: message });
+      setLoading(false);
+      await alert(message, { title: "Erro ao carregar mapa publicado", kind: "error" });
+      return;
+    }
+    const [householdsResult, familiesResult, citizensResult, membersResult, identifiersResult, lotRowsResult, dxfRowsResult] = publishedDataLoad.data;
     if (lotRowsResult.error || !lotRowsResult.data) {
       const message = lotRowsResult.error || "Não foi possível carregar os lotes da versão publicada.";
+      setLotsLoadError(message);
       setDxfEntityState({ status: "error", data: null, error: message });
-      await alert(message, { title: "Erro ao carregar mapa publicado", kind: "error" });
       setLoading(false);
+      await alert(message, { title: "Erro ao carregar mapa publicado", kind: "error" });
       return;
     }
     const lotRows = lotRowsResult.data;
@@ -250,6 +331,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
     const citizensByHousehold = new globalThis.Map<string, { names: string[]; tokens: string[] }>();
     citizensRows.forEach((citizen) => { const familyId = String(citizen.family_id || ""); const householdId = familyById.get(familyId); if (!householdId) return; const members = membersByFamily.get(familyId) || []; const member = members.find((item) => String(item.citizen_id) === String(citizen.id)); const tokens = [String(citizen.cpf || ""), String(citizen.cns || ""), ...(member?.pessoa_id ? (identifiersByPessoa.get(String(member.pessoa_id)) || []) : [])].filter(Boolean); const current = citizensByHousehold.get(householdId) || { names: [], tokens: [] }; citizensByHousehold.set(householdId, { names: [...current.names, String(citizen.full_name || "")], tokens: [...current.tokens, ...tokens] }); });
     const householdByLot = new globalThis.Map(householdRows.map((row) => { const residents = citizensByHousehold.get(String(row.id)) || { names: [], tokens: [] }; return [String(row.lot_id), { label: String(row.label || "Domicílio"), addressLine: String(row.address_line || ""), addressNumber: String(row.address_number || ""), addressComplement: String(row.address_complement || ""), neighborhood: String(row.neighborhood || ""), locality: String(row.locality || ""), postalCode: String(row.postal_code || ""), propertyType: String(row.property_type || ""), occupancyStatus: String(row.occupancy_status || ""), residentNames: residents.names, searchTokens: residents.tokens }]; }));
+    setLotsLoadError(null);
     setLots(lotRows.map((row) => {
       const geometry = geometryPoints(row.geometry);
       const stats = geometryStats(geometry, bounds);
@@ -310,5 +392,5 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   }, [tab, lots, filteredLots]);
   const currentImport = publishedMap;
   const currentImportStatus = loading ? "—" : dxfEntityState.status === "error" && !publishedMap ? "Indisponível" : publishedMap ? "Publicado" : "Não publicado";
-  return <div className="dashboard-shell integrated-shell"><header className="app-header"><button className="header-back-button" type="button" onClick={onBack}><span className="integrated-back-arrow">←</span> Voltar ao dashboard</button><div className="integrated-header-context" aria-label="Módulo atual"><span>Núcleo compartilhado</span><strong>Território Integrado</strong></div><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div><div className="user-avatar user-avatar--initials">{(displayName[0] || "U").toUpperCase()}</div><button className="user-menu-button" type="button" aria-label="Sair" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="integrated-main"><div className="integrated-layout"><aside className="integrated-sidebar" aria-label="Navegação do Território Integrado"><nav aria-label="Áreas do Território Integrado">{tabGroups.map((group) => <div className="integrated-nav-group" key={group.title}>{group.items.map(([key, label, Icon]) => <button key={key} className={tab === key ? "active" : ""} type="button" title={label} aria-label={label} aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong></span>{key === "pending" && pendingLots.length > 0 && <b aria-label={`${pendingLots.length} pendências de conferência`}>{pendingLots.length}</b>}</button>)}</div>)}</nav></aside><div className="integrated-workspace"><section className="integrated-metrics"><div><strong>{loading ? "—" : lots.length}</strong><span>Lotes do mapa</span><small>{pendingLots.length} pendências</small></div><div><strong>{loading ? "—" : blockCount}</strong><span>Quadras</span><small>da geometria DXF</small></div><div><strong>{zones.length}</strong><span>Zonas cadastradas</span><small>sem ACS automático</small></div><div className="integrated-metric-status"><strong>{currentImportStatus}</strong><span>Mapa atual</span><small>{currentImport?.fileName || "Nenhum mapa publicado"}</small></div></section><section className="integrated-content"><div className="integrated-content-tools">{canExportLots && <button className="integrated-export" type="button" onClick={() => csvDownload(rowsForExport, "territorio-lotes-enderecos.csv")}><Download size={15} /> Exportar lotes</button>}</div>{tab === "map" && <><div className="integrated-map-toolbar"><span><MapPinned size={14} /> {focusedLot ? `Lote: ${focusedLot.label || focusedLot.id}` : "Clique em um polígono do mapa"}</span><label><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rua, nº, CPF, CNS, RG ou lote" /></label><button type="button" onClick={() => setSelectedLots(filteredLots.map((lot) => lot.id))}>Selecionar resultados</button><button type="button" onClick={() => setSelectedLots([])}>Limpar seleção</button><button type="button" aria-label="Aumentar zoom" onClick={() => setMapZoom((value) => Math.min(1.8, value + .1))}>+</button><strong>{Math.round(mapZoom * 100)}%</strong><button type="button" aria-label="Reduzir zoom" onClick={() => setMapZoom((value) => Math.max(.7, value - .1))}>−</button><button type="button" aria-label="Redefinir zoom" onClick={() => setMapZoom(1)}>⟳</button></div><div className="integrated-map" onWheel={(event) => { event.preventDefault(); setMapZoom((value) => Math.max(.7, Math.min(1.8, value + (event.deltaY < 0 ? .1 : -.1)))); }}><svg className="integrated-map-svg" style={{ transform: `scale(${mapZoom})` }} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Mapa cadastral com os lotes do DXF">{filteredLots.map((lot) => { const points = lot.displayGeometry.map((point) => `${point.x},${point.y}`).join(" "); const selected = selectedLots.includes(lot.id); const activate = () => { if (mapMovedRef.current) return; setFocusedLotId(lot.id); setSelectedLots((current) => current.includes(lot.id) ? current.filter((id) => id !== lot.id) : [...current, lot.id]); }; return <g key={lot.id} className={`integrated-lot-shape ${selected ? "selected" : ""} ${lot.status === "Pendente" ? "pending" : ""} ${searchedStreet && lot.street.toLowerCase().includes(searchedStreet) ? "street-highlight" : ""}`} onClick={activate} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(); } }} tabIndex={0} role="button" aria-label={`${lot.street}, ${lot.number}`}><title>{`${lot.street} · ${lot.number} · ${lot.block}`}</title><polygon points={points} /><text x={lot.x} y={lot.y}>{selected ? lot.number : ""}</text></g>; })}</svg>{!filteredLots.length && <div className="integrated-empty"><XCircle size={24} /> Nenhum lote publicado no mapa atual.</div>}<div className="integrated-map-legend"><span><i className="lot-ok" /> Lote cadastral</span><span><i className="lot-selected" /> Selecionado</span><span><i className="lot-pending" /> Pendente territorial</span></div></div>{focusedLot && <aside className="integrated-dossier"><div><span className="integrated-dossier-kicker">Dossiê territorial do lote</span><h3>{focusedLot.street || "Logradouro não identificado"}, {focusedLot.number || "Número não identificado"}</h3><p>{focusedLot.neighborhood || "Bairro não identificado"} · {focusedLot.block || "Quadra não identificada"} · {focusedLot.id}</p></div><div className="integrated-dossier-grid"><span><b>Bairro</b>{focusedLot.neighborhood || "Pendente"}</span><span><b>Quadra</b>{focusedLot.block || "Pendente"}</span><span><b>Número</b>{focusedLot.number || "Pendente"}</span><span><b>Família</b>Não cadastrada nesta etapa</span><span><b>Pessoas</b>Não cadastradas nesta etapa</span></div></aside>}</>}{tab === "import" && <MapPreparationWorkspace onPublished={() => loadData()} />}{tab === "pending" && <div className="integrated-pending-list">{pendingLots.map((lot) => <div className="integrated-pending-row" key={lot.id}><AlertTriangle size={17} /><div><strong>{lot.label || lot.id} · {lot.block}</strong><span>Conferir rua, bairro e número extraídos do DXF.</span></div><button type="button" onClick={() => markConfirmed(lot)}><Check size={14} /> Confirmar</button></div>)}{!pendingLots.length && <div className="integrated-empty"><CheckCircle2 size={24} /> Nenhuma pendência territorial.</div>}</div>}{["families", "people"].includes(tab) && <div className="integrated-empty"><UsersRound size={24} /><strong>Cadastro posterior</strong><span>Famílias e cidadãos não são criados pela importação do DXF.</span></div>}{tab === "lots" ? <IntegratedLotsWorkspace lots={lots} filteredLots={filteredLots} focusedLotId={focusedLotId} onFocusLot={setFocusedLotId} search={search} onSearchChange={setSearch} publishedMap={publishedMap} dxfEntityState={dxfEntityState} /> : !["map", "import", "pending", "families", "people"].includes(tab) && <div className="integrated-table-wrap"><table className="integrated-table"><thead><tr><th>Registro</th><th>Logradouro / referência</th><th>Situação</th></tr></thead><tbody>{visibleRows.map((row) => <tr key={row.id}><td><strong>{row.label}</strong><small>{row.id}</small></td><td>{row.street || "—"} · {row.number || "—"}</td><td><span className="integrated-status"><i /> {row.status}</span></td></tr>)}</tbody></table></div>}</section></div></div><footer className="integrated-footer"><span>Dados territoriais reais · Supabase Inteligência Municipal</span><span>Famílias, cidadãos e ACS não são criados pelo DXF</span><button type="button" onClick={async () => { if (await confirm("Deseja recarregar os dados reais do Supabase? Nenhum registro será apagado.", { title: "Recarregar território", kind: "info", confirmLabel: "Recarregar" })) await loadData(); }}><History size={13} /> Recarregar dados</button></footer></main></div>;
+  return <div className="dashboard-shell integrated-shell"><header className="app-header" inert={navDrawerOpen ? true : undefined}><button className="header-back-button" type="button" onClick={onBack}><span className="integrated-back-arrow">←</span> Voltar ao dashboard</button><div className="integrated-header-context" aria-label="Módulo atual"><span>Núcleo compartilhado</span><strong>Território Integrado</strong></div><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div><div className="user-avatar user-avatar--initials">{(displayName[0] || "U").toUpperCase()}</div><button className="user-menu-button" type="button" aria-label="Sair" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="integrated-main"><div className="integrated-layout"><aside ref={sidebarRef} className={`integrated-sidebar ${navDrawerOpen ? "is-drawer-open" : ""}`} aria-label="Navegação do Território Integrado" role={navDrawerOpen ? "dialog" : undefined} aria-modal={navDrawerOpen ? true : undefined} onKeyDown={handleSidebarKeyDown}><div className="integrated-sidebar-controls"><button ref={navToggleRef} className="integrated-sidebar-toggle" type="button" aria-label={navDrawerOpen ? "Recolher navegação" : "Abrir navegação"} aria-expanded={navDrawerOpen} aria-controls="integrated-sidebar-nav" onClick={() => navDrawerOpen ? closeNavigationDrawer() : setNavDrawerOpen(true)}><Menu size={18} aria-hidden="true" /></button><span className="integrated-sidebar-title">Navegação</span><button ref={navCloseRef} className="integrated-sidebar-close" type="button" aria-label="Fechar navegação" onClick={closeNavigationDrawer}><X size={18} aria-hidden="true" /></button></div><nav id="integrated-sidebar-nav" aria-label="Áreas do Território Integrado">{tabGroups.map((group) => <div className="integrated-nav-group" key={group.title}>{group.items.map(([key, label, Icon]) => <button key={key} className={tab === key ? "active" : ""} type="button" title={label} aria-label={label} aria-current={tab === key ? "page" : undefined} onClick={() => { setTab(key); if (navDrawerOpen) closeNavigationDrawer(); }}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong></span>{key === "pending" && pendingLots.length > 0 && <b aria-label={`${pendingLots.length} pendências de conferência`}>{pendingLots.length}</b>}</button>)}</div>)}</nav></aside><div className={`integrated-nav-scrim ${navDrawerOpen ? "is-visible" : ""}`} aria-hidden="true" onClick={closeNavigationDrawer} /><div className="integrated-workspace" inert={navDrawerOpen ? true : undefined}><section className="integrated-metrics"><div><strong>{loading ? "—" : lots.length}</strong><span>Lotes do mapa</span><small>{pendingLots.length} pendências</small></div><div><strong>{loading ? "—" : blockCount}</strong><span>Quadras</span><small>Valores distintos de quadra nos atributos dos lotes</small></div><div><strong>{zones.length}</strong><span>Zonas cadastradas</span><small>sem ACS automático</small></div><div className="integrated-metric-status"><strong>{currentImportStatus}</strong><span>Mapa atual</span><small>{currentImport?.fileName || "Nenhum mapa publicado"}</small></div></section><section className="integrated-content"><div className="integrated-content-tools">{canExportLots && <button className="integrated-export" type="button" onClick={() => csvDownload(rowsForExport, "territorio-lotes-enderecos.csv")}><Download size={15} /> Exportar lotes</button>}</div>{tab === "map" && <><div className="integrated-map-toolbar"><span><MapPinned size={14} /> {focusedLot ? `Lote: ${focusedLot.label || focusedLot.id}` : "Clique em um polígono do mapa"}</span><label><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rua, nº, CPF, CNS, RG ou lote" /></label><button type="button" onClick={() => setSelectedLots(filteredLots.map((lot) => lot.id))}>Selecionar resultados</button><button type="button" onClick={() => setSelectedLots([])}>Limpar seleção</button><button type="button" aria-label="Aumentar zoom" onClick={() => setMapZoom((value) => Math.min(1.8, value + .1))}>+</button><strong>{Math.round(mapZoom * 100)}%</strong><button type="button" aria-label="Reduzir zoom" onClick={() => setMapZoom((value) => Math.max(.7, value - .1))}>−</button><button type="button" aria-label="Redefinir zoom" onClick={() => setMapZoom(1)}>⟳</button></div><div className="integrated-map" onWheel={(event) => { event.preventDefault(); setMapZoom((value) => Math.max(.7, Math.min(1.8, value + (event.deltaY < 0 ? .1 : -.1)))); }}><svg className="integrated-map-svg" style={{ transform: `scale(${mapZoom})` }} viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Mapa cadastral com os lotes do DXF">{filteredLots.map((lot) => { const points = lot.displayGeometry.map((point) => `${point.x},${point.y}`).join(" "); const selected = selectedLots.includes(lot.id); const activate = () => { if (mapMovedRef.current) return; setFocusedLotId(lot.id); setSelectedLots((current) => current.includes(lot.id) ? current.filter((id) => id !== lot.id) : [...current, lot.id]); }; return <g key={lot.id} className={`integrated-lot-shape ${selected ? "selected" : ""} ${lot.status === "Pendente" ? "pending" : ""} ${searchedStreet && lot.street.toLowerCase().includes(searchedStreet) ? "street-highlight" : ""}`} onClick={activate} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(); } }} tabIndex={0} role="button" aria-label={`${lot.street}, ${lot.number}`}><title>{`${lot.street} · ${lot.number} · ${lot.block}`}</title><polygon points={points} /><text x={lot.x} y={lot.y}>{selected ? lot.number : ""}</text></g>; })}</svg>{!filteredLots.length && <div className="integrated-empty"><XCircle size={24} /> Nenhum lote publicado no mapa atual.</div>}<div className="integrated-map-legend"><span><i className="lot-ok" /> Lote cadastral</span><span><i className="lot-selected" /> Selecionado</span><span><i className="lot-pending" /> Pendente territorial</span></div></div>{focusedLot && <aside className="integrated-dossier"><div><span className="integrated-dossier-kicker">Dossiê territorial do lote</span><h3>{focusedLot.street || "Logradouro não identificado"}, {focusedLot.number || "Número não identificado"}</h3><p>{focusedLot.neighborhood || "Bairro não identificado"} · {focusedLot.block || "Quadra não identificada"} · {focusedLot.id}</p></div><div className="integrated-dossier-grid"><span><b>Bairro</b>{focusedLot.neighborhood || "Pendente"}</span><span><b>Quadra</b>{focusedLot.block || "Pendente"}</span><span><b>Número</b>{focusedLot.number || "Pendente"}</span><span><b>Família</b>Não cadastrada nesta etapa</span><span><b>Pessoas</b>Não cadastradas nesta etapa</span></div></aside>}</>}{tab === "import" && <MapPreparationWorkspace onPublished={() => loadData()} />}{tab === "pending" && <div className="integrated-pending-list">{pendingLots.map((lot) => <div className="integrated-pending-row" key={lot.id}><AlertTriangle size={17} /><div><strong>{lot.label || lot.id} · {lot.block}</strong><span>Conferir rua, bairro e número extraídos do DXF.</span></div><button type="button" onClick={() => markConfirmed(lot)}><Check size={14} /> Confirmar</button></div>)}{!pendingLots.length && <div className="integrated-empty"><CheckCircle2 size={24} /> Nenhuma pendência territorial.</div>}</div>}{["families", "people"].includes(tab) && <div className="integrated-empty"><UsersRound size={24} /><strong>Cadastro posterior</strong><span>Famílias e cidadãos não são criados pela importação do DXF.</span></div>}{tab === "lots" ? <IntegratedLotsWorkspace lots={lots} filteredLots={filteredLots} focusedLotId={focusedLotId} onFocusLot={setFocusedLotId} search={search} onSearchChange={setSearch} publishedMap={publishedMap} dxfEntityState={dxfEntityState} isLoading={loading} loadError={lotsLoadError} /> : !["map", "import", "pending", "families", "people"].includes(tab) && <div className="integrated-table-wrap"><table className="integrated-table"><thead><tr><th>Registro</th><th>Logradouro / referência</th><th>Situação</th></tr></thead><tbody>{visibleRows.map((row) => <tr key={row.id}><td><strong>{row.label}</strong><small>{row.id}</small></td><td>{row.street || "—"} · {row.number || "—"}</td><td><span className="integrated-status"><i /> {row.status}</span></td></tr>)}</tbody></table></div>}</section></div></div><footer className="integrated-footer" inert={navDrawerOpen ? true : undefined}><span>Dados territoriais reais · Supabase Inteligência Municipal</span><span>Famílias, cidadãos e ACS não são criados pela importação do DXF</span><button type="button" onClick={async () => { if (await confirm("Deseja recarregar os dados reais do Supabase? Nenhum registro será apagado.", { title: "Recarregar território", kind: "info", confirmLabel: "Recarregar" })) await loadData(); }}><History size={13} /> Recarregar dados</button></footer></main></div>;
 }
