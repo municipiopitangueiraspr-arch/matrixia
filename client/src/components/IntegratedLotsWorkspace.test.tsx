@@ -13,12 +13,14 @@ import {
   syntheticPublishedMap,
   type SyntheticLot,
 } from "./fixtures/integratedLotsFixtures";
-import type { DxfMapEntity, MapLoadState, PublishedMapVersion } from "./mapLogic";
+import { fitGeometryToViewport, getGeometryBounds, type DxfMapEntity, type MapLoadState, type PublishedMapVersion } from "./mapLogic";
 
 type WorkspaceOptions = {
   lots?: SyntheticLot[];
   publishedMap?: PublishedMapVersion | null;
   dxfEntityState?: MapLoadState<DxfMapEntity[]>;
+  isLoading?: boolean;
+  loadError?: string | null;
   initialFocusedLotId?: string | null;
   initialSearch?: string;
 };
@@ -45,6 +47,8 @@ function WorkspaceHarness({
   lots = syntheticLots,
   publishedMap = syntheticPublishedMap,
   dxfEntityState = readyPublishedEntities,
+  isLoading = false,
+  loadError = null,
   initialFocusedLotId = null,
   initialSearch = "",
 }: WorkspaceOptions) {
@@ -65,6 +69,8 @@ function WorkspaceHarness({
       filteredLots={filteredLots}
       publishedMap={publishedMap}
       dxfEntityState={dxfEntityState}
+      isLoading={isLoading}
+      loadError={loadError}
       focusedLotId={focusedLotId}
       onFocusLot={setFocusedLotId}
       search={search}
@@ -146,6 +152,34 @@ afterEach(() => {
 });
 
 describe("workspace de Lotes com fixtures sintéticas", () => {
+  it("distingue carregamento pendente, lista realmente vazia e erro de consulta", () => {
+    const loadingContainer = renderWorkspace({ lots: [], isLoading: true });
+    const loadingRegion = loadingContainer.querySelector<HTMLElement>(".integrated-lots-list-scroll")!;
+
+    expect(loadingRegion.getAttribute("aria-busy")).toBe("true");
+    expect(loadingContainer.querySelector(".integrated-lots-result-count")?.textContent).toBe("Carregando…");
+    expect(loadingContainer.querySelector(".integrated-lots-loading")?.textContent).toContain("Carregando lotes…");
+    expect(loadingContainer.querySelector(".integrated-lots-empty-list")).toBeNull();
+
+    const emptyContainer = renderWorkspace({ lots: [] });
+    expect(emptyContainer.querySelector(".integrated-lots-empty-list")?.textContent).toContain("Nenhum lote disponível.");
+
+    const errorContainer = renderWorkspace({ lots: [], loadError: "Falha sintética de rede" });
+    expect(errorContainer.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível carregar os lotes.");
+    expect(errorContainer.querySelector('[role="alert"]')?.textContent).toContain("Falha sintética de rede");
+    expect(errorContainer.querySelector(".integrated-lots-result-count")?.textContent).toBe("Indisponível");
+    expect(errorContainer.querySelector(".integrated-lots-empty-list")).toBeNull();
+  });
+
+  it("mantém os registros atuais visíveis durante a atualização", () => {
+    const container = renderWorkspace({ isLoading: true });
+
+    expect(container.querySelector(".integrated-lots-list-scroll")?.getAttribute("aria-busy")).toBe("true");
+    expect(container.querySelectorAll(".integrated-lot-row")).toHaveLength(syntheticLots.length);
+    expect(container.querySelector(".integrated-lots-refresh-status")?.textContent).toContain("permanecem visíveis");
+    expect(container.querySelector(".integrated-lots-empty-list")).toBeNull();
+  });
+
   it("sincroniza a linha selecionada com polígono, dossiê e enquadramento do mapa", () => {
     const container = renderWorkspace();
     const row = getRow(container, "synthetic-lot-001");
@@ -160,6 +194,22 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(container.querySelector(".integrated-lots-dossier")?.textContent).toContain("synthetic-lot-001");
     expect(container.querySelector("#integrated-lots-map-panel")?.classList.contains("is-compact-active")).toBe(true);
     expect(container.querySelector(".integrated-lots-map-svg")?.getAttribute("style")).not.toBe("transform: translate(0px, 0px) scale(1);");
+  });
+
+  it("usa a ocupação-alvo de 45% ao enquadrar o lote selecionado pela lista", () => {
+    const container = renderWorkspace();
+    const selectedLot = syntheticLots[0];
+    act(() => getRow(container, selectedLot.id)!.click());
+
+    const mapGeometry = syntheticLots.slice(0, 2).flatMap((lot) => lot.displayGeometry.map(({ x, y }) => [x, y] as const));
+    const mapBounds = getGeometryBounds(mapGeometry)!;
+    const focusedGeometry = selectedLot.displayGeometry.map(({ x, y }) => [x, y] as const);
+    const expectedView = fitGeometryToViewport(focusedGeometry, mapBounds, { width: 480, height: 320 }, { targetOccupancy: 0.45 });
+    const transform = container.querySelector(".integrated-lots-map-svg")?.getAttribute("style") || "";
+    const actualZoom = Number(transform.match(/scale\(([-+\d.eE]+)\)/)?.[1]);
+
+    expect(expectedView).not.toBeNull();
+    expect(actualZoom).toBeCloseTo(expectedView!.zoom);
   });
 
   it("sincroniza clique no polígono com a linha e rola somente o painel da lista", () => {
@@ -286,12 +336,86 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
     const rule = stylesheet.match(/\.integrated-lot-map-shape\.is-focused\s*\{([^}]+)\}/);
     const legendRule = stylesheet.match(/\.integrated-lots-map-legend i\.is-focused\s*\{([^}]+)\}/);
+    const focusFill = stylesheet.match(/--integrated-lot-focus-fill:\s*([^;]+);/)?.[1].trim();
 
-    expect(rule?.[1]).toMatch(/fill:\s*rgba\(24,\s*120,\s*148,\s*\.58\)/);
+    expect(focusFill).toBe("rgba(219, 39, 119, .88)");
+    expect(rule?.[1]).toContain("fill: var(--integrated-lot-focus-fill)");
     expect(rule?.[1]).toMatch(/stroke:\s*none/);
     expect(rule?.[1]).toMatch(/stroke-width:\s*0/);
     expect(rule?.[1]).toMatch(/filter:\s*none/);
     expect(legendRule?.[1]).toMatch(/border:\s*none/);
+    expect(legendRule?.[1]).toContain("background: var(--integrated-lot-focus-fill)");
+  });
+
+  it("atenua polígonos vizinhos e camadas DXF sem desativar a seleção do mapa", () => {
+    const container = renderWorkspace();
+    const firstPolygon = getPolygon(container, "synthetic-lot-001")!;
+    const secondPolygon = getPolygon(container, "synthetic-lot-002")!;
+    const dxfOverlays = container.querySelector<SVGGElement>(".integrated-lots-dxf-overlays")!;
+
+    expect(firstPolygon.classList.contains("is-muted")).toBe(false);
+    expect(secondPolygon.classList.contains("is-muted")).toBe(false);
+    expect(dxfOverlays.classList.contains("is-focus-context")).toBe(false);
+
+    act(() => getRow(container, "synthetic-lot-001")!.click());
+    expect(firstPolygon.classList.contains("is-focused")).toBe(true);
+    expect(firstPolygon.classList.contains("is-muted")).toBe(false);
+    expect(secondPolygon.classList.contains("is-muted")).toBe(true);
+    expect(dxfOverlays.classList.contains("is-focus-context")).toBe(true);
+    expect(dxfOverlays.getAttribute("pointer-events")).toBe("none");
+    expect(secondPolygon.getAttribute("role")).toBe("button");
+
+    clickElement(secondPolygon);
+    expect(secondPolygon.getAttribute("aria-pressed")).toBe("true");
+    expect(secondPolygon.classList.contains("is-focused")).toBe(true);
+    expect(firstPolygon.classList.contains("is-muted")).toBe(true);
+  });
+
+  it("traduz nomes conhecidos na legenda e mantém a origem, unidade e contagem no controle", () => {
+    const extraEntities: DxfMapEntity[] = [
+      { entity_index: 6, entity_type: "POINT", layer_name: "Quadras_Point", geometry: null, insertion_point: [115, 75] },
+      { entity_index: 7, entity_type: "POINT", layer_name: "Quadras_Point", geometry: null, insertion_point: [116, 76] },
+      { entity_index: 8, entity_type: "LINE", layer_name: "Camada interna desconhecida", geometry: [[120, 80], [121, 81]], insertion_point: null },
+    ];
+    const container = renderWorkspace({
+      dxfEntityState: { status: "ready", data: [...syntheticPublishedEntities, ...extraEntities], error: null },
+    });
+    const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+
+    expect(legend.textContent).toContain("Pontos de quadra (DXF) · 2 elementos DXF");
+    expect(legend.textContent).not.toContain("Quadras_Point");
+
+    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
+    act(() => layerSummary.click());
+    const unknown = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Camada interna desconhecida"]')!;
+    expect(unknown.getAttribute("aria-label")).toContain("1 elemento DXF");
+    expect(unknown.closest("label")?.textContent).toContain("Camada interna desconhecida");
+    act(() => unknown.click());
+    expect(legend.textContent).toContain("Camada interna desconhecida · 1 elemento DXF");
+  });
+
+  it("deixa a legenda rolável por teclado e sem corte ou reticências nos nomes longos", async () => {
+    const container = renderWorkspace();
+    const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+    expect(legend.getAttribute("role")).toBe("region");
+    expect(legend.tabIndex).toBe(0);
+    expect(legend.getAttribute("aria-label")).toContain("Camadas");
+    expect(legend.textContent).toContain("Visibilidade das camadas no controle Camadas acima.");
+    act(() => legend.focus());
+    expect(document.activeElement).toBe(legend);
+
+    const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
+    const legendRule = stylesheet.match(/\.integrated-lots-map-legend\s*\{([^}]+)\}/)?.[1];
+    const legendHintRule = stylesheet.match(/\.integrated-lots-map-legend \.integrated-lots-map-legend-hint\s*\{([^}]+)\}/)?.[1];
+    const layerNameRule = stylesheet.match(/\.integrated-lots-layer-option > span\s*\{([^}]+)\}/)?.[1];
+    expect(legendRule).toMatch(/font-size:\s*11px/);
+    expect(legendHintRule).toMatch(/font-size:\s*11px/);
+    expect(legendRule).toMatch(/max-height:/);
+    expect(legendRule).toMatch(/overflow-y:\s*auto/);
+    expect(legendRule).toMatch(/pointer-events:\s*auto/);
+    expect(legendRule).not.toMatch(/overflow:\s*hidden/);
+    expect(layerNameRule).toMatch(/white-space:\s*normal/);
+    expect(layerNameRule).not.toMatch(/text-overflow:\s*ellipsis/);
   });
 
   it("alterna camadas publicadas sem alterar o foco e mantém os polígonos clicáveis", () => {
@@ -300,10 +424,10 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
     act(() => layerSummary.click());
 
-    const roads = container.querySelector<HTMLInputElement>('[aria-label="Exibir camada Sistema Viário"]')!;
-    const buildings = container.querySelector<HTMLInputElement>('[aria-label="Exibir camada Edificações"]')!;
-    const point = container.querySelector<HTMLInputElement>('[aria-label="Exibir camada Ponto de referência sintético"]')!;
-    const unknown = container.querySelector<HTMLInputElement>('[aria-label="Exibir camada Camada desconhecida sintética"]')!;
+    const roads = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Sistema Viário"]')!;
+    const buildings = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Edificações"]')!;
+    const point = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Ponto de referência sintético"]')!;
+    const unknown = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Camada desconhecida sintética"]')!;
     expect(roads.checked).toBe(true);
     expect(buildings.checked).toBe(false);
     expect(point.checked).toBe(false);
@@ -334,7 +458,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
 
     expect(container.textContent).toContain("não há uma versão publicada acessível");
     expect(container.textContent).not.toContain(draftLayerName);
-    expect(container.querySelector(`[aria-label="Exibir camada ${draftLayerName}"]`)).toBeNull();
+    expect(container.querySelector(`[aria-label^="Exibir camada ${draftLayerName}"]`)).toBeNull();
     expect(container.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
     expect(container.querySelectorAll(".integrated-lots-dxf-overlays path")).toHaveLength(0);
   });
