@@ -185,6 +185,30 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(document.body.scrollTop).toBe(0);
   });
 
+  it("mantém o enquadramento nos lotes quando uma camada DXF tem um ponto distante", () => {
+    const distantEntity: DxfMapEntity = {
+      entity_index: 999,
+      entity_type: "LINE",
+      layer_name: "Camada distante sintética",
+      geometry: [[1_000_000, 1_000_000], [1_000_010, 1_000_010]],
+      insertion_point: null,
+    };
+    const container = renderWorkspace({
+      dxfEntityState: { status: "ready", data: [...syntheticPublishedEntities, distantEntity], error: null },
+    });
+
+    expect(container.querySelector(".integrated-lots-map-svg")?.getAttribute("viewBox")).toBe("10 10 75 25");
+    expect(container.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
+
+    const fullExtent = container.querySelector<HTMLButtonElement>('button[aria-label="Mostrar extensão completa do DXF"]')!;
+    clickElement(fullExtent);
+    const expandedViewBox = container.querySelector(".integrated-lots-map-svg")?.getAttribute("viewBox") || "";
+    expect(Number(expandedViewBox.split(" ")[2])).toBeGreaterThan(1_000);
+
+    clickElement(container.querySelector<HTMLButtonElement>('button[aria-label="Enquadrar todos os lotes"]')!);
+    expect(container.querySelector(".integrated-lots-map-svg")?.getAttribute("viewBox")).toBe("10 10 75 25");
+  });
+
   it("filtra resultados, informa busca vazia e limpa sem perder o lote focado", () => {
     const container = renderWorkspace();
     const firstRow = getRow(container, "synthetic-lot-001")!;

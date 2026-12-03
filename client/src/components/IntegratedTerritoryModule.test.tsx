@@ -152,6 +152,28 @@ describe("regressão dos controles da aba Mapa territorial", () => {
     expect(container.querySelectorAll(".integrated-map .integrated-lot-shape.selected")).toHaveLength(0);
   });
 
+  it("enquadra a lista de lotes sem deixar uma entidade DXF distante comprimir os polígonos", async () => {
+    responseFixtures.census_map_dxf_entities = {
+      data: [{
+        entity_index: 999,
+        entity_type: "POINT",
+        layer_name: "Camada distante sintética",
+        geometry: null,
+        insertion_point: [1_000_000, 1_000_000],
+      }],
+      error: null,
+    };
+    const container = await renderTerritoryModule();
+    const lotsNavigation = [...container.querySelectorAll<HTMLButtonElement>(".integrated-sidebar button")]
+      .find((button) => button.getAttribute("aria-label") === "Lotes")!;
+    clickElement(lotsNavigation);
+
+    const polygons = [...container.querySelectorAll<SVGPolygonElement>(".integrated-lot-map-shape")];
+    expect(polygons).toHaveLength(2);
+    const xCoordinates = polygons[0].getAttribute("points")!.trim().split(/\s+/).map((point) => Number(point.split(",")[0]));
+    expect(Math.max(...xCoordinates) - Math.min(...xCoordinates)).toBeGreaterThan(20);
+  });
+
   it("não usa rascunho com entidades como fallback quando falta versão publicada", async () => {
     const draftId = "synthetic-draft-import-001";
     const draftLayerName = syntheticDraftOnlyEntities[0].layer_name!;

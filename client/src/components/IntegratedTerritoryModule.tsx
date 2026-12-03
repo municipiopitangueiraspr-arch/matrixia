@@ -6,7 +6,7 @@ import { useDialog } from "@/contexts/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { IntegratedLotsWorkspace } from "./IntegratedLotsWorkspace";
 import { MapPreparationWorkspace } from "./MapPreparationWorkspace";
-import { normalizeDxfLayerName, type DxfMapEntity, type FocusedLotId, type MapLoadState, type MapLotPoint, type PublishedMapVersion } from "./mapLogic";
+import { getLotGeometryBounds, normalizeDxfLayerName, type DxfMapEntity, type FocusedLotId, type MapLoadState, type MapLotPoint, type PublishedMapVersion } from "./mapLogic";
 
 
 type Lot = { id: string; sourceHandle: string; label: string; block: string; number: string; street: string; neighborhood: string; searchText: string; status: "Conferido" | "Pendente"; geometry: Point[]; displayGeometry: Point[]; x: number; y: number; household?: Household };
@@ -116,7 +116,15 @@ function getPublishedMapBounds(lotRows: Array<Record<string, unknown>>, entities
     maxX = Math.max(maxX, x);
     maxY = Math.max(maxY, y);
   };
-  for (const row of lotRows) for (const point of geometryPoints(row.geometry)) include(point.x, point.y);
+  for (const row of lotRows) {
+    const points = geometryPoints(row.geometry);
+    const geometry = points.map(({ x, y }) => [x, y] as const);
+    if (!getLotGeometryBounds(geometry)) continue;
+    points.forEach(({ x, y }) => include(x, y));
+  }
+  if (Number.isFinite(minX)) return { minX, minY, maxX, maxY };
+
+  // Sem polígonos válidos, mantém a possibilidade de visualizar as camadas de referência.
   for (const entity of entities) {
     if (normalizeDxfLayerName(entity.layer_name) === "lotes urbanos") continue;
     for (const [x, y] of entity.geometry || []) include(x, y);
