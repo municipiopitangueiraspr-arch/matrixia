@@ -456,12 +456,16 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
       dxfEntityState: { status: "ready", data: [...syntheticPublishedEntities, ...extraEntities], error: null },
     });
     const legend = container.querySelector<HTMLElement>(".integrated-lots-map-legend")!;
+    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
+    act(() => layerSummary.click());
+    const quadras = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Quadras_Point"]')!;
+    expect(quadras.checked).toBe(false);
+    act(() => quadras.click());
+    expect(quadras.checked).toBe(true);
 
     expect(legend.textContent).toContain("Pontos de quadra (DXF) · 2 elementos DXF");
     expect(legend.textContent).not.toContain("Quadras_Point");
 
-    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
-    act(() => layerSummary.click());
     const unknown = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Camada interna desconhecida"]')!;
     expect(unknown.getAttribute("aria-label")).toContain("1 elemento DXF");
     expect(unknown.closest("label")?.textContent).toContain("Camada interna desconhecida");
@@ -493,7 +497,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(layerNameRule).not.toMatch(/text-overflow:\s*ellipsis/);
   });
 
-  it("alterna camadas publicadas sem alterar o foco e mantém os polígonos clicáveis", () => {
+  it("inicia apenas com lotes visíveis, permite ativar camadas publicadas e mantém os polígonos clicáveis", () => {
     const container = renderWorkspace();
     act(() => getRow(container, "synthetic-lot-001")!.click());
     const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
@@ -503,11 +507,18 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     const buildings = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Edificações"]')!;
     const point = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Ponto de referência sintético"]')!;
     const unknown = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Camada desconhecida sintética"]')!;
-    expect(roads.checked).toBe(true);
+    expect(roads.checked).toBe(false);
     expect(buildings.checked).toBe(false);
     expect(point.checked).toBe(false);
-    expect(unknown).not.toBeNull();
+    expect(unknown.checked).toBe(false);
+    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path")).toHaveLength(0);
     expect(container.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
+
+    act(() => roads.click());
+    expect(roads.checked).toBe(true);
+    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path").length).toBeGreaterThan(0);
+    expect(getRow(container, "synthetic-lot-001")?.getAttribute("aria-pressed")).toBe("true");
+    expect(getPolygon(container, "synthetic-lot-001")?.classList.contains("is-focused")).toBe(true);
 
     act(() => roads.click());
     expect(roads.checked).toBe(false);
@@ -525,6 +536,21 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     clickElement(getPolygon(container, "synthetic-lot-002")!);
     expect(getRow(container, "synthetic-lot-002")?.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector(".integrated-lots-dossier")?.textContent).toContain("synthetic-lot-002");
+  });
+
+  it("mantém o contorno normal do lote fino sem reduzir o destaque acessível ou a seleção", async () => {
+    const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
+    const normalStrokeWidths = [...stylesheet.matchAll(/\.integrated-lot-map-shape\s*\{([^}]+)\}/g)]
+      .map(([, rule]) => rule.match(/stroke-width:\s*([^;]+)/)?.[1].trim())
+      .filter(Boolean);
+    const focusRule = stylesheet.match(/\.integrated-lot-map-shape:focus-visible\s*\{([^}]+)\}/)?.[1] || "";
+    const selectedRule = stylesheet.match(/\.integrated-lot-map-shape\.is-focused\s*\{([^}]+)\}/)?.[1] || "";
+
+    expect(normalStrokeWidths).toEqual([".7px"]);
+    expect(focusRule).toMatch(/stroke-width:\s*3\.2/);
+    expect(focusRule).toMatch(/drop-shadow/);
+    expect(selectedRule).toMatch(/fill:\s*var\(--integrated-lot-focus-fill\)/);
+    expect(selectedRule).toMatch(/stroke:\s*none/);
   });
 
   it("não usa entidades de rascunho quando não existe vínculo publicado", () => {
@@ -585,6 +611,14 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     clickElement(acknowledge);
     expect(container.querySelector(".integrated-lots-load-dialog")).toBeNull();
     expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(false);
+
+    const layerSummary = container.querySelector<HTMLElement>(".integrated-lots-layer-control summary")!;
+    clickElement(layerSummary);
+    const extraLayers = [...container.querySelectorAll<HTMLInputElement>('.integrated-lots-layer-option input[type="checkbox"]')];
+    expect(extraLayers.length).toBeGreaterThan(0);
+    expect(extraLayers.every((layer) => !layer.checked)).toBe(true);
+    expect(container.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
+    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path")).toHaveLength(0);
   });
 
   it("ancora a roda do mouse ao cursor e aplica transição visual suave ao mapa", async () => {
