@@ -1,6 +1,29 @@
 export type MapLotPoint = readonly [number, number]
 export type MapViewState = { zoom: number; pan: { x: number; y: number } }
 export type MapViewAnchor = { x: number; y: number }
+export type FocusedLotId = string | null
+export type PublishedMapVersion = {
+  id: string
+  fileName: string | null
+  status: 'PUBLISHED'
+  publishedAt: string | null
+  divisionSavedAt: string | null
+}
+export type DxfLayerState = { key: string; label: string; visible: boolean; entityCount: number }
+export type DxfMapEntity = {
+  entity_index: number
+  entity_type: string
+  layer_name: string | null
+  geometry: readonly MapLotPoint[] | null
+  insertion_point: MapLotPoint | null
+}
+export type MapLoadState<T> =
+  | { status: 'idle' | 'loading'; data: null; error: null }
+  | { status: 'ready'; data: T; error: null }
+  | { status: 'error'; data: null; error: string }
+export type MapGeometryBounds = { minX: number; minY: number; maxX: number; maxY: number }
+export type MapViewportSize = { width: number; height: number }
+export type MapFitOptions = { marginPx?: number; minZoom?: number; maxZoom?: number }
 
 export type MapLotAssignment = {
   id?: string
@@ -135,20 +158,120 @@ export function shouldStartMapPan(targetIsLot: boolean) {
 }
 
 export function zoomMapViewAtOffset(view: MapViewState, factor: number, anchor: MapViewAnchor): MapViewState {
+  const currentZoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1
+  const currentPan = {
+    x: Number.isFinite(view.pan.x) ? view.pan.x : 0,
+    y: Number.isFinite(view.pan.y) ? view.pan.y : 0,
+  }
   const safeFactor = Number.isFinite(factor) && factor > 0 ? factor : 1
-  const zoom = Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, view.zoom * safeFactor))
-  const ratio = zoom / view.zoom
+  const zoom = Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, currentZoom * safeFactor))
+  const ratio = zoom / currentZoom
+  const safeAnchor = {
+    x: Number.isFinite(anchor.x) ? anchor.x : 0,
+    y: Number.isFinite(anchor.y) ? anchor.y : 0,
+  }
   return {
     zoom,
     pan: {
-      x: anchor.x - (anchor.x - view.pan.x) * ratio,
-      y: anchor.y - (anchor.y - view.pan.y) * ratio,
+      x: safeAnchor.x - (safeAnchor.x - currentPan.x) * ratio,
+      y: safeAnchor.y - (safeAnchor.y - currentPan.y) * ratio,
     },
   }
 }
 
+export const DEFAULT_MAP_FIT_MARGIN_PX = 24
+
+function isFiniteMapPoint(value: unknown): value is MapLotPoint {
+  return Array.isArray(value) && value.length >= 2 && typeof value[0] === 'number' && Number.isFinite(value[0]) && typeof value[1] === 'number' && Number.isFinite(value[1])
+}
+
+export function getGeometryBounds(geometry: readonly MapLotPoint[] | null | undefined): MapGeometryBounds | null {
+  if (!geometry?.length) return null
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const point of geometry) {
+    if (!isFiniteMapPoint(point)) return null
+    minX = Math.min(minX, point[0])
+    minY = Math.min(minY, point[1])
+    maxX = Math.max(maxX, point[0])
+    maxY = Math.max(maxY, point[1])
+  }
+  return { minX, minY, maxX, maxY }
+}
+
+export function getLotGeometryBounds(geometry: readonly MapLotPoint[] | null | undefined): MapGeometryBounds | null {
+  if (!geometry || geometry.length < 3) return null
+  const bounds = getGeometryBounds(geometry)
+  if (!bounds || bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY) return null
+  const origin = geometry[0]
+  let twiceArea = 0
+  for (let index = 1; index < geometry.length - 1; index += 1) {
+    const current = geometry[index]
+    const next = geometry[index + 1]
+    twiceArea += (current[0] - origin[0]) * (next[1] - origin[1]) - (next[0] - origin[0]) * (current[1] - origin[1])
+  }
+  return Number.isFinite(twiceArea) && twiceArea !== 0 ? bounds : null
+}
+
+function getBoundsDimensions(bounds: MapGeometryBounds | null | undefined) {
+  if (!bounds || ![bounds.minX, bounds.minY, bounds.maxX, bounds.maxY].every(Number.isFinite)) return null
+  const width = bounds.maxX - bounds.minX
+  const height = bounds.maxY - bounds.minY
+  return width > 0 && height > 0 ? { width, height } : null
+}
+
+/** Returns zoom and CSS-pixel pan for a center-origin transform over the full-map bounds. */
+export function fitGeometryToViewport(
+  geometry: readonly MapLotPoint[] | null | undefined,
+  mapBounds: MapGeometryBounds | null | undefined,
+  viewport: MapViewportSize,
+  options: MapFitOptions = {},
+): MapViewState | null {
+  const targetBounds = getLotGeometryBounds(geometry)
+  const targetDimensions = getBoundsDimensions(targetBounds)
+  const mapDimensions = getBoundsDimensions(mapBounds)
+  if (!targetBounds || !targetDimensions || !mapBounds || !mapDimensions) return null
+  if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0) return null
+
+  const marginPx = options.marginPx ?? DEFAULT_MAP_FIT_MARGIN_PX
+  const minZoom = options.minZoom ?? MIN_MAP_ZOOM
+  const maxZoom = options.maxZoom ?? MAX_MAP_ZOOM
+  if (!Number.isFinite(marginPx) || marginPx < 0 || !Number.isFinite(minZoom) || !Number.isFinite(maxZoom) || minZoom <= 0 || maxZoom < minZoom) return null
+  const availableWidth = viewport.width - marginPx * 2
+  const availableHeight = viewport.height - marginPx * 2
+  if (availableWidth <= 0 || availableHeight <= 0) return null
+
+  const baseScale = Math.min(viewport.width / mapDimensions.width, viewport.height / mapDimensions.height)
+  const targetScale = Math.min(availableWidth / targetDimensions.width, availableHeight / targetDimensions.height)
+  const desiredZoom = targetScale / baseScale
+  if (!Number.isFinite(baseScale) || baseScale <= 0 || !Number.isFinite(desiredZoom) || desiredZoom <= 0) return null
+  const zoom = Math.min(maxZoom, Math.max(minZoom, desiredZoom))
+  const mapCenterX = (mapBounds.minX + mapBounds.maxX) / 2
+  const mapCenterY = (mapBounds.minY + mapBounds.maxY) / 2
+  const targetCenterX = (targetBounds.minX + targetBounds.maxX) / 2
+  const targetCenterY = (targetBounds.minY + targetBounds.maxY) / 2
+  const panX = -(targetCenterX - mapCenterX) * baseScale * zoom
+  const panY = -(targetCenterY - mapCenterY) * baseScale * zoom
+  const pan = {
+    x: Object.is(panX, -0) ? 0 : panX,
+    y: Object.is(panY, -0) ? 0 : panY,
+  }
+  return Number.isFinite(pan.x) && Number.isFinite(pan.y) ? { zoom, pan } : null
+}
+
+export function normalizeDxfLayerName(layer: string | null | undefined) {
+  return layer?.normalize('NFKC').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ') || ''
+}
+
+export function getDxfLayerKey(layer: string | null | undefined) {
+  const normalized = normalizeDxfLayerName(layer)
+  return normalized ? `dxf:${encodeURIComponent(normalized)}` : 'dxf:unnamed'
+}
+
 function normalizedLayerName(layer: string | null | undefined) {
-  return layer?.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ') || ''
+  return normalizeDxfLayerName(layer)
 }
 
 export function isImportableLotGeometry(layer: string, closed: boolean, points: MapLotPoint[]) {
