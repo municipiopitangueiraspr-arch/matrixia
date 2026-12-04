@@ -1,8 +1,8 @@
-import { AlertTriangle, Building2, Clock3, History, MailPlus, ShieldCheck, UserRoundX, Users } from "lucide-react";
+import { AlertTriangle, Building2, Clock3, History, MailPlus, Settings2, ShieldCheck, UserRoundX, Users } from "lucide-react";
 import { explainIssue, statusToneClass, governanceStatusCopy, type GovernanceStatus } from "@/lib/governanceLabels";
 import type { GovernanceSummary } from "@/lib/governanceDerived";
 
-type SummaryTab = "usuarios" | "acessos" | "atribuicoes" | "convites" | "auditoria";
+type SummaryTab = "usuarios" | "acessos" | "modulos" | "atribuicoes" | "convites" | "auditoria";
 
 type SummaryUser = { user_id: number; name?: string | null; email: string; ativo?: boolean };
 type SummaryAssignmentView = {
@@ -30,6 +30,7 @@ function DecisionCard({ icon: Icon, value, title, description, action, tone = "b
 export function GovernanceSummaryPanel({ users, units, audits, assignmentViews, summary, onTab }: Props) {
   const recentAlerts = assignmentViews.filter((view) => view.issues.length > 0 || view.status !== "Vigente").slice(0, 6);
   return <section>
+    <div className="governance-summary-intro"><div><span className="section-kicker">Como organizar o acesso</span><h2>Governança municipal</h2><p>Módulos definem os recursos, atribuições concedem acesso a uma pessoa e os acessos efetivos mostram o resultado válido neste momento.</p></div><div className="governance-summary-quick-actions"><button type="button" onClick={() => onTab("convites")}><MailPlus size={14} /> Convidar pessoa</button><button type="button" onClick={() => onTab("atribuicoes")}><ShieldCheck size={14} /> Conceder acesso</button><button type="button" onClick={() => onTab("modulos")}><Settings2 size={14} /> Ver catálogo</button></div></div>
     <div className="governance-decision-grid">
       <DecisionCard icon={ShieldCheck} value={summary.effectiveAccesses} title="acessos efetivos ativos" description="Combinações válidas de pessoa, papel, unidade e módulo." action="Ver acessos" onClick={() => onTab("acessos")} tone="green" />
       <DecisionCard icon={UserRoundX} value={summary.usersWithoutEffectiveAccess} title="pessoas sem acesso válido" description="Usuários ativos sem uma permissão de trabalho aplicável." action="Revisar usuários" onClick={() => onTab("usuarios")} tone="red" />

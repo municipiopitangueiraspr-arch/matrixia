@@ -6,9 +6,10 @@ type NavigationGroup = { label: string; keys: readonly [GovernanceTab, string, L
 
 const groups: readonly NavigationGroup[] = [
   { label: "Visão geral", keys: [["resumo", "Resumo", ClipboardList]] },
-  { label: "Pessoas e permissões", keys: [["usuarios", "Usuários", Users], ["acessos", "Acessos", ShieldCheck], ["atribuicoes", "Permissões de trabalho", Edit3], ["convites", "Convites", MailPlus]] },
-  { label: "Estrutura da plataforma", keys: [["modulos", "Módulos", Settings2], ["unidades", "Unidades", Building2]] },
-  { label: "Comunicação e controle", keys: [["auditoria", "Auditoria", History], ["informativos", "Informativos", ClipboardList]] },
+  { label: "Pessoas", keys: [["usuarios", "Usuários", Users], ["convites", "Convites e solicitações", MailPlus]] },
+  { label: "Catálogo de acesso", keys: [["modulos", "Módulos", Settings2], ["unidades", "Estrutura organizacional", Building2]] },
+  { label: "Concessões", keys: [["atribuicoes", "Atribuições de acesso", Edit3], ["acessos", "Acessos efetivos", ShieldCheck]] },
+  { label: "Controle", keys: [["auditoria", "Auditoria", History], ["informativos", "Comunicados institucionais", ClipboardList]] },
 ];
 
 export function GovernanceNavigation({ tab, onTab, pendingInvites, attentionCount }: { tab: GovernanceTab; onTab: (tab: GovernanceTab) => void; pendingInvites: number; attentionCount: number }) {

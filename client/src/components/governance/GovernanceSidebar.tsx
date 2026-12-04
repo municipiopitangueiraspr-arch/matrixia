@@ -6,9 +6,10 @@ type SidebarGroup = { label: string; items: readonly [GovernanceTab, string, Luc
 
 const groups: readonly SidebarGroup[] = [
   { label: "Visão geral", items: [["resumo", "Resumo", ClipboardList]] },
-  { label: "Pessoas e permissões", items: [["usuarios", "Usuários", Users], ["acessos", "Acessos", ShieldCheck], ["atribuicoes", "Permissões de trabalho", Edit3], ["convites", "Convites", MailPlus]] },
-  { label: "Estrutura da plataforma", items: [["modulos", "Módulos", Settings2], ["unidades", "Unidades", Building2]] },
-  { label: "Comunicação e controle", items: [["auditoria", "Auditoria", History], ["informativos", "Informativos da abertura", ClipboardList]] },
+  { label: "Pessoas", items: [["usuarios", "Usuários", Users], ["convites", "Convites e solicitações", MailPlus]] },
+  { label: "Catálogo de acesso", items: [["modulos", "Módulos", Settings2], ["unidades", "Estrutura organizacional", Building2]] },
+  { label: "Concessões", items: [["atribuicoes", "Atribuições de acesso", Edit3], ["acessos", "Acessos efetivos", ShieldCheck]] },
+  { label: "Controle", items: [["auditoria", "Auditoria", History], ["informativos", "Comunicados institucionais", ClipboardList]] },
 ];
 
 export function GovernanceSidebar({ tab, onTab, pendingInvites, attentionCount }: { tab: GovernanceTab; onTab: (tab: GovernanceTab) => void; pendingInvites: number; attentionCount: number }) {
