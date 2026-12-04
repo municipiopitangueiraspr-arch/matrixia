@@ -3152,3 +3152,14 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .integrated-lots-load-progress i,
   .is-spinning { animation: none; transition: none; }
 }
+
+/* Território — Fase 2: shell cartográfico e histórico consolidado. */
+.secretariat-card .territory-card-description { margin: 6px 0; line-height: 1.45; white-space: normal; }
+.integrated-imports-workspace > h2,
+.integrated-pending-list > h2 { margin: 0 0 14px; color: #173a53; font-size: 16px; font-weight: 800; }
+.integrated-import-history { min-width: 0; margin-top: 20px; }
+.integrated-import-history h3 { margin: 0 0 6px; color: #173a53; font-size: 14px; font-weight: 800; }
+.integrated-import-history > p { margin: 0 0 12px; color: #688091; font-size: 11px; line-height: 1.5; }
+.integrated-import-history .integrated-table { min-width: 760px; }
+.integrated-import-history td small { display: block; }
+.integrated-shell .integrated-metrics > div small { overflow: visible; color: #718796; font-size: 9px; line-height: 1.35; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }

@@ -32,33 +32,15 @@ type WorkspaceOptions = {
       version: number;
     } | null;
     propertyTypeLabel?: string;
-    sourceCadastralLabel?: string;
-    sourceBlockReference?: string;
-    sourceStreetName?: string;
-    sourceNeighborhoodName?: string;
+    sourceHandle?: string | null;
+    layerName?: string | null;
   }>;
   publishedMap?: PublishedMapVersion | null;
   dxfEntityState?: MapLoadState<DxfMapEntity[]>;
   isLoading?: boolean;
   loadError?: string | null;
-  registryError?: string | null;
-  canManageLots?: boolean;
-  lotTypes?: Array<{ code: string; label: string }>;
   onReload?: () => void;
   isVisible?: boolean;
-  onSaveLot?: (input: {
-    lotId: string | null;
-    mapLotId: string | null;
-    registryCode: string;
-    cadastralLabel: string;
-    blockReference: string;
-    streetName: string;
-    addressNumber: string;
-    neighborhoodName: string;
-    propertyTypeCode: string | null;
-    registrationStatus: "PENDENTE" | "CONFIRMADO" | "INATIVO";
-    expectedVersion: number | null;
-  }) => Promise<void>;
   initialFocusedLotId?: string | null;
   initialSearch?: string;
 };
@@ -87,12 +69,8 @@ function WorkspaceHarness({
   dxfEntityState = readyPublishedEntities,
   isLoading = false,
   loadError = null,
-  registryError = null,
-  canManageLots = false,
-  lotTypes = [],
   onReload = () => undefined,
   isVisible = true,
-  onSaveLot = async () => undefined,
   initialFocusedLotId = null,
   initialSearch = "",
 }: WorkspaceOptions) {
@@ -107,7 +85,7 @@ function WorkspaceHarness({
   const filteredLots = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("pt-BR");
     if (!term) return workspaceLots;
-    return workspaceLots.filter((lot) => [lot.id, lot.label, lot.block, lot.number, lot.street, lot.neighborhood]
+    return workspaceLots.filter((lot) => [lot.id, lot.mapLotId, lot.sourceHandle, lot.layerName, lot.label, lot.block, lot.street, lot.neighborhood]
       .join(" ")
       .toLocaleLowerCase("pt-BR")
       .includes(term));
@@ -125,12 +103,8 @@ function WorkspaceHarness({
       onFocusLot={setFocusedLotId}
       search={search}
       onSearchChange={setSearch}
-      registryError={registryError}
       onReload={onReload}
       isVisible={isVisible}
-      lotTypes={lotTypes}
-      canManageLots={canManageLots}
-      onSaveLot={onSaveLot}
     />
   );
 }
@@ -144,10 +118,6 @@ function renderWorkspace(options: WorkspaceOptions = {}) {
   return container;
 }
 
-function getRegistryDialog() {
-  return document.body.querySelector<HTMLElement>(".integrated-lot-registry-dialog");
-}
-
 function rerenderWorkspace(container: HTMLDivElement, options: WorkspaceOptions) {
   const mounted = activeRoots.find((item) => item.container === container);
   if (!mounted) throw new Error("Workspace de teste não encontrada para atualização.");
@@ -156,12 +126,12 @@ function rerenderWorkspace(container: HTMLDivElement, options: WorkspaceOptions)
 
 function getRow(container: HTMLElement, lotId: string) {
   return [...container.querySelectorAll<HTMLButtonElement>(".integrated-lot-row")]
-    .find((row) => row.getAttribute("aria-label")?.startsWith(`Lote ${lotId} ·`)) || null;
+    .find((row) => row.getAttribute("aria-label")?.startsWith(`Lote DXF ${lotId} ·`)) || null;
 }
 
 function getPolygon(container: HTMLElement, lotId: string) {
   return [...container.querySelectorAll<SVGPolygonElement>(".integrated-lot-map-shape")]
-    .find((polygon) => polygon.getAttribute("aria-label")?.startsWith(`Focar lote ${lotId} ·`)) || null;
+    .find((polygon) => polygon.getAttribute("aria-label")?.startsWith(`Focar lote DXF ${lotId} ·`)) || null;
 }
 
 function clickElement(element: Element) {
@@ -174,15 +144,6 @@ function setSearchValue(input: HTMLInputElement, value: string) {
   act(() => {
     nativeSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-
-function setSelectValue(select: HTMLSelectElement, value: string) {
-  const nativeSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
-  if (!nativeSetter) throw new Error("Setter nativo de select indisponível no DOM de teste.");
-  act(() => {
-    nativeSetter.call(select, value);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
 
@@ -239,11 +200,14 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     const emptyContainer = renderWorkspace({ lots: [] });
     expect(emptyContainer.querySelector(".integrated-lots-empty-list")?.textContent).toContain("Nenhum lote disponível.");
 
-    const errorContainer = renderWorkspace({ lots: [], loadError: "Falha sintética de rede" });
+    const onReload = vi.fn();
+    const errorContainer = renderWorkspace({ lots: [], loadError: "Falha sintética de rede", onReload });
     expect(errorContainer.querySelector('[role="alert"]')?.textContent).toContain("Não foi possível carregar os lotes.");
     expect(errorContainer.querySelector('[role="alert"]')?.textContent).toContain("Falha sintética de rede");
     expect(errorContainer.querySelector(".integrated-lots-result-count")?.textContent).toBe("Indisponível");
     expect(errorContainer.querySelector(".integrated-lots-empty-list")).toBeNull();
+    clickElement(errorContainer.querySelector<HTMLButtonElement>('.integrated-lots-load-error button')!);
+    expect(onReload).toHaveBeenCalledOnce();
   });
 
   it("mantém os registros atuais visíveis durante a atualização", () => {
@@ -255,7 +219,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(container.querySelector(".integrated-lots-empty-list")).toBeNull();
   });
 
-  it("sincroniza a linha selecionada com polígono, dossiê e enquadramento do mapa", () => {
+  it("sincroniza a linha selecionada com polígono, inspeção e enquadramento do mapa", () => {
     const container = renderWorkspace();
     const row = getRow(container, "synthetic-lot-001");
     expect(row).not.toBeNull();
@@ -589,7 +553,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(errorContainer.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
   });
 
-  it("mantém popup modal durante o carregamento e exige confirmação para liberar as funcionalidades", () => {
+  it("mantém popup modal durante o carregamento e exige confirmação para abrir lista e mapa", () => {
     const container = renderWorkspace({
       dxfEntityState: { status: "loading", data: null, error: null },
     });
@@ -605,9 +569,10 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
 
     const confirmation = container.querySelector<HTMLElement>(".integrated-lots-load-dialog.is-loaded")!;
     expect(confirmation.textContent).toContain("As camadas publicadas foram carregadas");
-    expect(confirmation.textContent).toContain("funcionalidades");
+    expect(confirmation.textContent).toContain("lista e o mapa");
+    expect(confirmation.textContent).not.toMatch(/gestão|vínculos cadastrais/i);
     const acknowledge = [...confirmation.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.includes("Acessar funcionalidades"))!;
+      .find((button) => button.textContent?.includes("Acessar mapa e lista"))!;
     clickElement(acknowledge);
     expect(container.querySelector(".integrated-lots-load-dialog")).toBeNull();
     expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(false);
@@ -686,191 +651,73 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(viewBoxWidth).toBeLessThan(1_000);
   });
 
-  it("mostra erro cadastral com recarga e bloqueia ações de gestão até o catálogo ser verificável", () => {
-    const onReload = vi.fn();
-    const container = renderWorkspace({ registryError: "Falha sintética no catálogo", onReload });
-
-    expect(container.querySelector(".integrated-lots-registry-alert")?.textContent).toContain("Falha sintética no catálogo");
-    expect(container.querySelector(".integrated-lots-heading-actions .integrated-lots-new-button")).toBeNull();
-    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-alert button")!);
-    expect(onReload).toHaveBeenCalledOnce();
-  });
-
-  it("focaliza o cadastro, prende Tab e Shift+Tab e restaura o acionador ao fechar", () => {
-    const container = renderWorkspace({ canManageLots: true });
-    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
-    opener.focus();
-    clickElement(opener);
-    const dialog = getRegistryDialog()!;
-    const firstField = dialog.querySelector<HTMLInputElement>("input")!;
-    const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')];
-
-    expect(document.activeElement).toBe(firstField);
-    expect(container.querySelector(".integrated-lots-workspace-content")?.hasAttribute("inert")).toBe(true);
-    expect(container.hasAttribute("inert")).toBe(true);
-    opener.focus();
-    expect(document.activeElement).toBe(firstField);
-    focusable[0].focus();
-    const shiftTab = keyDown(dialog, "Tab", { shiftKey: true });
-    expect(shiftTab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(focusable[focusable.length - 1]);
-    const tab = keyDown(dialog, "Tab");
-    expect(tab.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(focusable[0]);
-
-    keyDown(dialog, "Escape");
-    expect(getRegistryDialog()).toBeNull();
-    expect(container.hasAttribute("inert")).toBe(false);
-    expect(document.activeElement).toBe(opener);
-
-    clickElement(opener);
-    const cancel = getRegistryDialog()!.querySelector<HTMLButtonElement>(".integrated-lot-registry-cancel")!;
-    clickElement(cancel);
-    expect(document.activeElement).toBe(opener);
-  });
-
-  it("fecha o cadastro e limpa o retorno ao ocultar a workspace", () => {
-    const container = renderWorkspace({ canManageLots: true });
-    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
-    const focusSpy = vi.spyOn(opener, "focus");
-    opener.focus();
-    clickElement(opener);
-    expect(getRegistryDialog()).not.toBeNull();
-    const focusCallsBeforeHide = focusSpy.mock.calls.length;
-
-    rerenderWorkspace(container, { canManageLots: true, isVisible: false });
-    expect(getRegistryDialog()).toBeNull();
-    expect(focusSpy).toHaveBeenCalledTimes(focusCallsBeforeHide);
-    rerenderWorkspace(container, { canManageLots: true, isVisible: true });
-    expect(getRegistryDialog()).toBeNull();
-  });
-
-  it("cadastra um lote classificado sem alterar a geometria e envia situação/versionamento ao callback persistente", async () => {
-    const onSaveLot = vi.fn(async () => undefined);
-    const container = renderWorkspace({
-      canManageLots: true,
-      lotTypes: [{ code: "ESCOLA", label: "Escola" }],
-      onSaveLot,
-    });
-    const opener = container.querySelector<HTMLButtonElement>(".integrated-lots-heading-actions .integrated-lots-new-button")!;
-    opener.focus();
-    clickElement(opener);
-    const dialog = getRegistryDialog()!;
-    const inputs = [...dialog.querySelectorAll<HTMLInputElement>("input")];
-    setSearchValue(inputs[0], "PM-001");
-    setSearchValue(inputs[1], "Escola Municipal Sintética");
-    const selects = [...dialog.querySelectorAll<HTMLSelectElement>("select")];
-    setSelectValue(selects[0], "ESCOLA");
-    setSelectValue(selects[1], "CONFIRMADO");
-    setSelectValue(selects[2], "synthetic-lot-001");
-
-    await act(async () => {
-      dialog.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-
-    expect(onSaveLot).toHaveBeenCalledWith(expect.objectContaining({
-      lotId: null,
-      mapLotId: "synthetic-lot-001",
-      registryCode: "PM-001",
-      cadastralLabel: "Escola Municipal Sintética",
-      propertyTypeCode: "ESCOLA",
-      registrationStatus: "CONFIRMADO",
-      expectedVersion: null,
-    }));
-    expect(getRegistryDialog()).toBeNull();
-    expect(document.activeElement).toBe(opener);
-  });
-
-  it("não pré-preenche fallbacks de apresentação como valores cadastrais", () => {
-    const lotWithoutSourceValues = {
+  it("não exibe ações de cadastro nem vaza dados contaminados na interface cartográfica", () => {
+    const contaminatedLot = {
       ...syntheticLots[0],
-      label: "Lote sem identificação",
-      block: "Não identificado",
-      number: "Não identificado",
-      street: "Não identificado",
-      neighborhood: "Não identificado",
-    };
-    const container = renderWorkspace({
-      lots: [lotWithoutSourceValues],
-      canManageLots: true,
-      initialFocusedLotId: lotWithoutSourceValues.id,
-    });
-    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
-    const dialog = getRegistryDialog()!;
-
-    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
-      .toEqual(["", "", "", "", "", ""]);
-  });
-
-  it("pré-preenche somente metadados brutos disponíveis para revisão cadastral", () => {
-    const lotWithSourceValues = {
-      ...syntheticLots[0],
-      label: "Lote sem identificação",
-      block: "Não identificado",
-      number: "Não identificado",
-      street: "Não identificado",
-      neighborhood: "Não identificado",
-      sourceCadastralLabel: "Lote 21",
-      sourceBlockReference: "Quadra B",
-      sourceStreetName: "Rua de Origem",
-      sourceNeighborhoodName: "Centro",
-    };
-    const container = renderWorkspace({
-      lots: [lotWithSourceValues],
-      canManageLots: true,
-      initialFocusedLotId: lotWithSourceValues.id,
-    });
-    clickElement(container.querySelector<HTMLButtonElement>(".integrated-lots-registry-actions button")!);
-    const dialog = getRegistryDialog()!;
-
-    expect([...dialog.querySelectorAll<HTMLInputElement>("input")].map((input) => input.value))
-      .toEqual(["", "Lote 21", "Quadra B", "", "Rua de Origem", "Centro"]);
-  });
-
-  it("vincula cadastro existente à geometria focada sem criar correspondência presumida", async () => {
-    const existingRegistryLot = {
-      ...syntheticLots[2],
-      id: "synthetic-registry-001",
-      label: "Cadastro municipal sintético",
-      mapLotId: null,
+      number: "NUMERO-CADASTRAL-CONTAMINADO",
+      propertyTypeLabel: "CLASSIFICACAO-CONTAMINADA",
       registry: {
-        id: "synthetic-registry-001",
-        mapLotId: null,
-        registryCode: "CAD-001",
-        cadastralLabel: "Cadastro municipal sintético",
-        blockReference: "Q-S3",
-        streetName: "Rua de Teste",
-        addressNumber: "303",
-        neighborhoodName: "Bairro Sintético",
-        propertyTypeCode: null,
+        id: "REGISTRY-ID-CONTAMINADO",
+        mapLotId: syntheticLots[0].id,
+        registryCode: "CODIGO-CADASTRAL-CONTAMINADO",
+        cadastralLabel: "ROTULO-CADASTRAL-CONTAMINADO",
+        blockReference: "BLOCO-CADASTRAL-CONTAMINADO",
+        streetName: "RUA-CADASTRAL-CONTAMINADA",
+        addressNumber: "NUMERO-CADASTRAL-CONTAMINADO",
+        neighborhoodName: "BAIRRO-CADASTRAL-CONTAMINADO",
+        propertyTypeCode: "USO-CONTAMINADO",
         registrationStatus: "PENDENTE" as const,
-        version: 2,
+        version: 12,
       },
     };
-    const onSaveLot = vi.fn(async () => undefined);
-    const container = renderWorkspace({
-      lots: [syntheticLots[0], existingRegistryLot],
-      canManageLots: true,
-      lotTypes: [{ code: "COMERCIO", label: "Comércio" }],
-      onSaveLot,
-      initialFocusedLotId: syntheticLots[0].id,
-    });
-    const linkChoice = container.querySelector<HTMLSelectElement>('[aria-label="Cadastro sem geometria para vincular"]')!;
-    setSelectValue(linkChoice, "synthetic-registry-001");
-    clickElement([...container.querySelectorAll<HTMLButtonElement>(".integrated-lots-link-existing button")]
-      .find((button) => button.textContent?.includes("Vincular à geometria focada"))!);
-    const dialog = getRegistryDialog()!;
+    const container = renderWorkspace({ lots: [contaminatedLot] });
+    const visibleText = container.textContent || "";
 
-    await act(async () => {
-      dialog.querySelector<HTMLFormElement>("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    expect(container.querySelectorAll(".integrated-lots-new-button")).toHaveLength(0);
+    expect(container.querySelectorAll(".integrated-lot-registry-dialog, .integrated-lot-registry-actions, .integrated-lots-registry-actions, .integrated-lots-link-existing")).toHaveLength(0);
+    expect(container.querySelectorAll("select")).toHaveLength(0);
+    expect(visibleText).not.toMatch(/Novo lote|Cadastrar e vincular|Salvar cadastro|Vincular cadastro|Gerir cadastro|Classificação|Tipo de uso|Cadastro municipal|Autorização municipal|Exportar|ferramentas de gestão|CODIGO-CADASTRAL-CONTAMINADO|CLASSIFICACAO-CONTAMINADA|NUMERO-CADASTRAL-CONTAMINADO/);
+    expect(getRow(container, contaminatedLot.id)?.textContent).toContain("Conferido");
+    expect(getRow(container, contaminatedLot.id)?.querySelector(".integrated-lot-status")?.getAttribute("aria-label"))
+      .toBe("Verificação geométrica: Conferido");
+  });
 
-    expect(onSaveLot).toHaveBeenCalledWith(expect.objectContaining({
-      lotId: "synthetic-registry-001",
-      mapLotId: syntheticLots[0].id,
-      expectedVersion: 2,
-    }));
+  it("inspeciona identificadores, origem DXF e versão sem inventar métricas ou coordenadas", () => {
+    const sourceLot = {
+      ...syntheticLots[0],
+      mapLotId: "geometria-dxf-001",
+      sourceHandle: "A1B2",
+      layerName: "Lotes Urbanos",
+    };
+    const container = renderWorkspace({ lots: [sourceLot], initialFocusedLotId: sourceLot.id });
+    const inspector = container.querySelector<HTMLElement>(".integrated-lots-dossier")!;
+
+    expect(inspector.textContent).toContain("Inspeção da feição");
+    expect(inspector.textContent).toContain("geometria-dxf-001");
+    expect(inspector.textContent).toContain("A1B2");
+    expect(inspector.textContent).toContain("Lotes Urbanos");
+    expect(inspector.textContent).toContain(syntheticPublishedMap.id);
+    expect(inspector.textContent).toContain("Quadra (origem DXF)");
+    expect(inspector.textContent).toContain("Logradouro (origem DXF)");
+    expect(inspector.textContent).toContain("Bairro (origem DXF)");
+    expect(inspector.textContent).not.toMatch(/área|coordenadas?|m²|Tipo de uso|Cadastro municipal/i);
+  });
+
+  it("não interpreta metadados DXF ausentes como pendência cadastral", () => {
+    const sourceLot = {
+      ...syntheticLots[0],
+      block: "",
+      street: "",
+      neighborhood: "",
+      status: "Conferido" as const,
+    };
+    const container = renderWorkspace({ lots: [sourceLot], initialFocusedLotId: sourceLot.id });
+    const inspector = container.querySelector<HTMLElement>(".integrated-lots-dossier")!;
+
+    expect(inspector.querySelector(".integrated-lot-status")?.getAttribute("aria-label"))
+      .toBe("Verificação geométrica: Conferido");
+    expect(inspector.textContent).toContain("Não informada na origem DXF");
+    expect(inspector.textContent).toContain("Não informado na origem DXF");
+    expect(inspector.textContent).not.toMatch(/Cadastro municipal|Ainda não cadastrado|pendente/i);
   });
 });

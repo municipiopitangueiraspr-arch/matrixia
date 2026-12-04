@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
-import { AlertCircle, Check, CheckCircle2, Download, Filter, LoaderCircle, MapPinned, Minus, Move, Plus, RotateCcw, Save, Upload } from "lucide-react"
+import { AlertCircle, Check, CheckCircle2, Download, Filter, LoaderCircle, MapPinned, Minus, Move, Plus, RotateCcw, Upload } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { CensusWriteConfirmation } from "./CensusWriteConfirmation"
 import "./CensusModuleOriginal.css"
 import "./CensusDWG.css"
-import { assignLotToZone, assignLotsToZone, filterUnassignedLots, getLotFillColor, getLotKey, groupLotSaveAssignments, matchDraftLotsToCurrent, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
+import { getLotKey, matchDraftLotsToCurrent, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
 import type { DxfEntity } from "./mapLogic"
 
 type Point = [number, number]
@@ -22,12 +22,9 @@ type Lot = {
   area: number
   is_valid: boolean
   problem_reasons: string[]
-  zone_number: number | null
-  zone_id?: string | null
   matched_lot_id?: string | null
   merge_status?: "NEW" | "MATCHED" | "PUBLISHED"
 }
-type CensusZone = { id: string; name: string; color: string; microarea_id: string | null; active: boolean }
 type AreaSelectionGesture = { start: Point; current: Point; startClientX: number; startClientY: number; targetLotKey: string | null; additive: boolean }
 type MapImport = {
   id: string; file_name: string; mime_type: string; file_size: number; storage_path: string; source_layer: string | null
@@ -108,7 +105,7 @@ async function chunks<T>(values: T[], size: number, callback: (chunk: T[]) => Pr
 async function fetchTerritoryLots(db: NonNullable<typeof supabase>, importId: string) {
   const rows: Lot[] = []
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
-    const { data, error } = await db.from("census_territory_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,zone_number,zone_id").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
+    const { data, error } = await db.from("census_territory_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar os lotes publicados: ${error.message}`)
     const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
@@ -116,7 +113,7 @@ async function fetchTerritoryLots(db: NonNullable<typeof supabase>, importId: st
 async function fetchPreparationLots(db: NonNullable<typeof supabase>, importId: string) {
   const rows: Lot[] = []
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
-    const { data, error } = await db.from("census_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,problem_reasons,zone_number,zone_id,matched_lot_id,merge_status").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
+    const { data, error } = await db.from("census_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,problem_reasons,matched_lot_id,merge_status").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar o rascunho: ${error.message}`)
     const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
@@ -136,9 +133,6 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const [lots, setLots] = useState<Lot[]>([])
   const [publishedLots, setPublishedLots] = useState<Lot[]>([])
   const [dxfEntities, setDxfEntities] = useState<DxfEntity[]>([])
-  const [zones, setZones] = useState<CensusZone[]>([])
-  const [activeZoneId, setActiveZoneId] = useState('')
-  const [showOnlyUnassigned, setShowOnlyUnassigned] = useState(false)
   const [showOnlyNewLots, setShowOnlyNewLots] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(true)
@@ -146,8 +140,8 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const [notice, setNotice] = useState('')
   const [noticeTone, setNoticeTone] = useState<CensusNoticeTone>('success')
   const [importProgress, setImportProgress] = useState<ImportProgress>(null)
-  const [pendingWrite, setPendingWrite] = useState<'import' | 'save' | 'publish' | null>(null)
-  const [activeWrite, setActiveWrite] = useState<'import' | 'save' | 'publish' | 'export' | null>(null)
+  const [pendingWrite, setPendingWrite] = useState<'import' | 'publish' | null>(null)
+  const [activeWrite, setActiveWrite] = useState<'import' | 'publish' | 'export' | null>(null)
   const [mapView, setMapView] = useState({ zoom: 1, pan: { x: 0, y: 0 } })
   const { zoom, pan } = mapView
   const [dragging, setDragging] = useState(false)
@@ -170,15 +164,12 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     if (!supabase) { setLoading(false); return }
     setLoading(true)
     try {
-      const [{ data: territoryImports, error: territoryError }, { data: drafts, error: draftError }, { data: zoneRows }] = await Promise.all([
+      const [{ data: territoryImports, error: territoryError }, { data: drafts, error: draftError }] = await Promise.all([
         supabase.from('census_territory_map_imports').select('id,file_name,status,bbox,updated_at,division_saved_at,published_at,is_current').order('published_at', { ascending: false }).limit(1),
         supabase.from('census_map_imports').select('id,file_name,mime_type,file_size,storage_path,source_layer,status,total_features,valid_features,problematic_features,bbox,updated_at,published_at,division_saved_at,is_current').eq('status', 'DRAFT').order('updated_at', { ascending: false }).limit(1),
-      supabase.from('census_zones').select('id,name,color,microarea_id,active').eq('active', true).order('created_at').limit(100),
       ])
       if (territoryError) throw new Error(territoryError.message)
       if (draftError) throw new Error(draftError.message)
-      const nextZones = (zoneRows || []) as CensusZone[]
-      setZones(nextZones); setActiveZoneId((current) => current || nextZones[0]?.id || '')
       const active = (territoryImports?.[0] || null) as MapImport | null
       setPublishedMapImport(active)
       const currentRows = active ? await fetchTerritoryLots(supabase, active.id) : []
@@ -234,19 +225,16 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const height = bbox ? Math.max(bbox.maxY - bbox.minY, 1) : 1
   const toSvgPoint = (point: Point): Point => bbox ? [((point[0] - bbox.minX) / width) * 1000, ((bbox.maxY - point[1]) / height) * 1000] : [0, 0]
   const toSvg = (point: Point) => toSvgPoint(point).join(',')
-  const assignedCount = lots.filter((lot) => lot.zone_id).length
   const mergeMatchIds = new Set(lots.map((lot) => lot.matched_lot_id).filter((id): id is string => Boolean(id)))
   const matchedLotsCount = mapImport?.status === 'DRAFT' ? lots.filter((lot) => lot.merge_status === 'MATCHED').length : 0
   const newCandidateCount = mapImport?.status === 'DRAFT' ? lots.filter((lot) => lot.merge_status !== 'MATCHED').length : 0
   const missingFromNewMapCount = mapImport?.status === 'DRAFT' && publishedMapImport ? publishedLots.filter((lot) => lot.id && !mergeMatchIds.has(lot.id)).length : 0
   const comparisonLots = showOnlyNewLots && mapImport?.status === 'DRAFT' ? lots.filter((lot) => lot.merge_status !== 'MATCHED') : lots
-  const visibleLots = visibleLayerKeys.includes('Lotes_Urbanos') ? filterUnassignedLots(comparisonLots, showOnlyUnassigned) : []
+  const visibleLots = visibleLayerKeys.includes('Lotes_Urbanos') ? comparisonLots : []
   const visibleLotKeys = new Set(visibleLots.map(getLotKey))
   const firstVisibleLotKey = visibleLots.length ? getLotKey(visibleLots[0]) : null
   const rovingLotKey = focusedLotKey && visibleLotKeys.has(focusedLotKey) ? focusedLotKey : firstVisibleLotKey
   const visibleLotsCount = visibleLots.length
-  const visibleAssignedCount = visibleLots.filter((lot) => lot.zone_id).length
-  const zoneCount = (zoneId: string) => visibleLots.filter((lot) => lot.zone_id === zoneId).length
   const layerSummary = summarizeDxfLayers(dxfEntities)
   const reviewEntities = dxfEntities.map((entity) => ({ ...entity, geometry: normalizeDxfGeometry(entity.geometry) })).filter((entity) => visibleLayerKeys.includes(entity.layer_name?.trim() || '') && entity.layer_name?.trim() !== 'Lotes_Urbanos' && (entity.geometry.length || normalizeDxfPoint(entity.insertion_point)))
   const isPublishedMap = mapImport?.status === 'PUBLISHED'
@@ -280,12 +268,6 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     setFocusedLotKey(null)
   }
 
-  function toggleUnassignedFilter() {
-    setShowOnlyUnassigned((current) => !current)
-    setSelectedLotKeys([])
-    setFocusedLotKey(null)
-  }
-
   function clientToSvgPoint(clientX: number, clientY: number): Point | null {
     const svg = mapViewportRef.current?.querySelector('svg')
     const matrix = svg?.getScreenCTM()
@@ -307,28 +289,6 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     areaRectOverlayRef.current?.setAttribute('display', 'none')
   }
 
-  function assignLot(lot: Lot, multiSelect = false) {
-    if (mapImport?.status !== 'DRAFT') {
-      setNoticeTone('info'); setNotice('A versão operacional está protegida. Importe um novo DXF para preparar e revisar um rascunho sem alterar o mapa usado pelos ACSs.'); return
-    }
-    if (areaSelectMode || multiSelect) {
-      const key = getLotKey(lot)
-      setFocusedLotKey(key)
-      setSelectedLotKeys((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])
-      return
-    }
-    if (!activeZoneId) { setNoticeTone('info'); setNotice('Cadastre e selecione uma zona antes de clicar nos lotes.'); return }
-    const key = getLotKey(lot)
-    setFocusedLotKey(key)
-    setLots((current) => assignLotToZone(current, key, activeZoneId))
-  }
-  function assignSelectedLots() {
-    if (mapImport?.status !== 'DRAFT') { setNoticeTone('info'); setNotice('Importe um novo DXF para criar um rascunho antes de alterar zonas.'); return }
-    if (!activeZoneId) { setNoticeTone('info'); setNotice('Selecione uma zona antes de atribuir os lotes.'); return }
-    if (!selectedLotKeys.length) return
-    setLots((current) => assignLotsToZone(current, selectedLotKeys, activeZoneId))
-    setSelectedLotKeys([])
-  }
   function startDrag(event: ReactPointerEvent<HTMLDivElement>) {
     pointerMapRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointerMapRef.current.size === 2 && !areaSelectMode) {
@@ -459,7 +419,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     try {
       const { data: existingDrafts, error: draftError } = await db.from('census_map_imports').select('id').eq('status', 'DRAFT').limit(1)
       if (draftError) throw new Error(draftError.message)
-      if (existingDrafts?.length) throw new Error('Já existe um rascunho em preparação. Salve e publique-o antes de importar outro mapa.')
+      if (existingDrafts?.length) throw new Error('Já existe um rascunho em preparação. Publique-o antes de importar outro mapa.')
       if (!/\.dxf$/i.test(file.name)) throw new Error('Selecione um arquivo DXF ASCII.')
       const dxfBytes = await file.arrayBuffer()
       setImportProgress('extracting')
@@ -478,48 +438,10 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
       await chunks(rows, 100, async (chunk) => { const result = await db.from('census_map_lots').insert(chunk); if (result.error) throw new Error(result.error.message) })
       const entityRows = parsed.entities.map((entity: DxfEntity) => ({ import_id: id, ...entity }))
       await chunks(entityRows, 100, async (chunk) => { const result = await db.from('census_map_dxf_entities').insert(chunk); if (result.error) throw new Error(`Não foi possível preservar as entidades originais do DXF: ${result.error.message}`) })
-      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots((rows as Lot[]).map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); setDxfEntities(parsed.entities); setShowOnlyUnassigned(false); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${parsed.lots.length.toLocaleString('pt-BR')} lotes importados para conferência, com ${parsed.entities.length.toLocaleString('pt-BR')} entidades DXF preservadas em ${layerSummary.filter((layer) => layer.count > 0).length} camadas. Nenhuma zona ou microárea foi criada ou atribuída. ${matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length.toLocaleString('pt-BR')} lotes têm geometria correspondente ao mapa anterior, mas permanecem sem zona nesta etapa.${parsed.ignoredGeometryCount ? ` ${parsed.ignoredGeometryCount.toLocaleString('pt-BR')} geometria(s) de lote inválida(s) foram sinalizadas.` : ''}`); setImportProgress('completed')
+      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots((rows as Lot[]).map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); setDxfEntities(parsed.entities); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${parsed.lots.length.toLocaleString('pt-BR')} lotes carregados para conferência cartográfica, com ${parsed.entities.length.toLocaleString('pt-BR')} entidades DXF preservadas em ${layerSummary.filter((layer) => layer.count > 0).length} camadas. ${matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length.toLocaleString('pt-BR')} lotes têm geometria correspondente à versão cartográfica anterior.${parsed.ignoredGeometryCount ? ` ${parsed.ignoredGeometryCount.toLocaleString('pt-BR')} geometria(s) de lote inválida(s) foram sinalizadas.` : ''}`); setImportProgress('completed')
     } catch (error) { setImportProgress(null); setNoticeTone('error'); setNotice(error instanceof Error ? error.message : 'Não foi possível importar o mapa.') }
     finally { setSaving(false); setActiveWrite(null) }
   }
-  async function saveWorkspace() {
-    const db = supabase
-    if (!db || !mapImport) return
-    if (mapImport.status !== 'DRAFT') { setNoticeTone('info'); setNotice('A versão operacional não pode ser alterada diretamente. Importe um novo DXF para criar um rascunho.'); return }
-    setSaving(true); setActiveWrite('save'); setNotice('')
-    try {
-      if (!lots.length) throw new Error('Não há lotes carregados para salvar. Recarregue o mapa e tente novamente.')
-      const groups = groupLotSaveAssignments(lots)
-      const lotIds = groups.flatMap((group) => group.lotIds)
-      const existingIds = new Set<string>()
-      await chunks(lotIds, 100, async (chunkIds) => {
-        const { data, error } = await db.from('census_map_lots').select('id').eq('import_id', mapImport.id).in('id', chunkIds)
-        if (error) throw new Error(`Não foi possível conferir os lotes antes de salvar: ${error.message}`)
-        for (const row of data || []) existingIds.add(row.id)
-      })
-      const missingIds = lotIds.filter((id) => !existingIds.has(id))
-      if (missingIds.length) throw new Error(`${missingIds.length.toLocaleString('pt-BR')} lote(s) não foram localizados nesta importação. Nenhuma alteração foi enviada ao banco; recarregue o mapa e tente novamente.`)
-
-      const invalidated = await db.from('census_map_imports').update({ division_saved_at: null }).eq('id', mapImport.id).select('id').single()
-      if (invalidated.error) throw new Error(`Não foi possível suspender a divisão publicada durante a atualização: ${invalidated.error.message}`)
-
-      for (const group of groups) {
-        await chunks(group.lotIds, 100, async (chunkIds) => {
-          const { data, error } = await db.from('census_map_lots').update({ zone_id: group.zoneId, zone_number: null }).eq('import_id', mapImport.id).in('id', chunkIds).select('id')
-          if (error) throw new Error(error.message)
-          const updatedIds = new Set((data || []).map((row) => row.id))
-          if (updatedIds.size !== chunkIds.length) throw new Error(`A atualização alcançou ${updatedIds.size} de ${chunkIds.length} lotes após a conferência. Recarregue o mapa e confira a divisão; uma parte pode já ter sido salva.`)
-        })
-      }
-      const savedAt = new Date().toISOString()
-      const result = await db.from('census_map_imports').update({ status: 'DRAFT', is_current: false, published_at: null, division_saved_at: savedAt }).eq('id', mapImport.id).select('id').single()
-      if (result.error) throw new Error(result.error.message)
-      setMapImport((current) => current ? { ...current, updated_at: savedAt, division_saved_at: savedAt } : current)
-      setNoticeTone('success'); setNotice('Divisão salva com sucesso como rascunho.')
-    } catch (error) { setNoticeTone('error'); setNotice(error instanceof Error ? error.message : 'Não foi possível salvar a divisão.') }
-    finally { setSaving(false); setActiveWrite(null) }
-  }
-
   async function publishWorkspace() {
     const db = supabase
     if (!db || !mapImport || mapImport.status !== 'DRAFT') return
@@ -535,7 +457,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
       if (error) throw new Error(error.message)
       const result = data as { matched_existing_lots?: number; new_or_changed_lots?: number; published_lots?: number } | null
       setNoticeTone('success')
-      setNotice(`Mapa publicado com ${Number(result?.published_lots || lots.length).toLocaleString('pt-BR')} lotes. A configuração de zonas e microáreas permanece para uma etapa posterior.`)
+      setNotice(`Versão cartográfica publicada com ${Number(result?.published_lots || lots.length).toLocaleString('pt-BR')} lotes.`)
       await loadWorkspace()
       await onPublished?.()
     } catch (error) {
@@ -579,15 +501,12 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     const action = pendingWrite
     setPendingWrite(null)
     if (action === 'import') void importWorkspaceMap()
-    if (action === 'save') void saveWorkspace()
     if (action === 'publish') void publishWorkspace()
   }
   const confirmation = pendingWrite === 'import'
-      ? { title: 'Importar este mapa?', description: 'Um novo rascunho será enviado ao sistema e seus lotes serão cadastrados. O mapa importado anteriormente não será apagado.', confirmLabel: 'Importar mapa' }
-      : pendingWrite === 'save'
-      ? { title: 'Salvar o rascunho?', description: `${assignedCount.toLocaleString('pt-BR')} de ${lots.length.toLocaleString('pt-BR')} lotes estão com zona. A versão atualmente usada pelos ACSs continuará ativa.`, confirmLabel: 'Salvar rascunho' }
+      ? { title: 'Importar este mapa?', description: 'Um novo rascunho cartográfico será criado. A versão publicada anteriormente permanecerá inalterada.', confirmLabel: 'Importar mapa' }
       : pendingWrite === 'publish'
-        ? { title: 'Publicar este mapa?', description: 'Após a publicação, esta será a versão operacional do mapa. A configuração de zonas e microáreas permanece para uma etapa posterior.', confirmLabel: 'Publicar mapa' }
+        ? { title: 'Publicar esta versão cartográfica?', description: 'Após a publicação, esta será a versão cartográfica operacional e substituirá a versão anterior.', confirmLabel: 'Publicar mapa' }
       : null
   const workflowStep = importProgress ? 2 : mapImport?.status === 'PUBLISHED' ? 4 : mapImport?.status === 'DRAFT' ? 3 : 1
 
@@ -607,9 +526,9 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
           return <div className={`census-import-step${active ? ' active' : ''}${completed ? ' completed' : ''}`} key={step.id} aria-current={active ? 'step' : undefined}><span className="census-import-step-marker">{completed ? <Check size={15} /> : step.id}</span><span className="census-import-step-copy"><strong>{step.label}</strong><small>{step.detail}</small></span>{index < IMPORT_WORKFLOW_STEPS.length - 1 && <i className={`census-import-step-line${completed ? ' completed' : ''}`} aria-hidden="true" />}</div>
         })}
       </nav>
-      {mapImport?.status === 'PUBLISHED' && <div className="census-workspace-notice info" role="status"><MapPinned size={16} />Esta é a versão operacional publicada. Para mudar o mapa ou a divisão, importe um DXF; suas alterações ficarão em rascunho até você publicar.</div>}
-      {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico. Zonas e microáreas serão configuradas em uma etapa posterior.</span></div><div className="census-map-merge-metrics"><div><strong>{dxfEntities.length.toLocaleString('pt-BR')}</strong><span>entidades DXF<br />preservadas</span></div><div className="review"><strong>{layerSummary.filter((layer) => layer.count > 0).length}</strong><span>camadas encontradas<br />no arquivo</span></div><div className="removed"><strong>{lots.filter((lot) => !lot.zone_id).length.toLocaleString('pt-BR')}</strong><span>lotes sem zona<br />nesta etapa</span></div></div><small>A conferência pode validar geometria, camada, textos e quantidade de entidades sem alterar o mapa operacional dos ACSs.</small></div>}
-      {saving && <div className="census-write-progress" role="status"><LoaderCircle className="spin" size={19} /><span>{activeWrite === 'import' ? 'Enviando o mapa e registrando os lotes no banco…' : activeWrite === 'publish' ? 'Publicando a nova versão de forma segura…' : `Conferindo e salvando ${lots.length.toLocaleString('pt-BR')} lotes…`}</span></div>}
+      {mapImport?.status === 'PUBLISHED' && <div className="census-workspace-notice info" role="status"><MapPinned size={16} />Esta é a versão cartográfica operacional publicada. Para atualizá-la, importe um DXF; a nova versão ficará em rascunho até a publicação.</div>}
+      {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico para revisão das geometrias e camadas.</span></div><div className="census-map-merge-metrics"><div><strong>{dxfEntities.length.toLocaleString('pt-BR')}</strong><span>entidades DXF<br />preservadas</span></div><div className="review"><strong>{layerSummary.filter((layer) => layer.count > 0).length}</strong><span>camadas encontradas<br />no arquivo</span></div><div className="removed"><strong>{lots.length.toLocaleString('pt-BR')}</strong><span>geometrias de lote<br />na versão</span></div></div><small>A conferência valida o conteúdo cartográfico importado antes da publicação da nova versão.</small></div>}
+      {saving && <div className="census-write-progress" role="status"><LoaderCircle className="spin" size={19} /><span>{activeWrite === 'import' ? 'Enviando o arquivo e preparando as geometrias…' : 'Publicando a nova versão cartográfica…'}</span></div>}
       {notice && <div className={`census-workspace-notice ${noticeTone}`} role={noticeTone === 'error' ? 'alert' : 'status'}>{noticeTone === 'error' ? <AlertCircle size={16} /> : noticeTone === 'info' ? <MapPinned size={16} /> : <CheckCircle2 size={16} />}{notice}</div>}
       {loading ? (
         <div className="census-workspace-loading" role="status" aria-live="polite">
@@ -629,7 +548,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
         <aside className="census-workspace-zones">
           <section className="census-prep-map-filter" aria-label="Filtro de lotes">
             <div className="census-prep-map-filter-heading"><span><Filter size={15} /><strong>Conferência do arquivo</strong></span><small>{dxfEntities.length.toLocaleString('pt-BR')} entidades</small></div>
-            <p>{mapImport?.status === 'DRAFT' ? 'A importação está em conferência. Nenhuma zona ou microárea é criada ou atribuída nesta etapa.' : 'Mapa operacional exibido em modo de consulta.'}</p>
+            <p>{mapImport?.status === 'DRAFT' ? 'A importação está em conferência cartográfica antes da publicação da nova versão.' : 'Versão cartográfica operacional exibida em modo de consulta.'}</p>
           </section>
           <div className="census-workspace-zones-heading"><div><span className="fleet-kicker">CAMADAS IMPORTADAS</span><h2>Conferir conteúdo</h2></div><span>{layerSummary.length} encontradas</span></div>
           {layerSummary.length ? <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer, index) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" aria-label={`Exibir camada ${layer.label}`} aria-describedby={`census-layer-detail-${index}`} checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} aria-hidden="true" /><span><strong>{layer.label}</strong><small id={`census-layer-detail-${index}`}>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias · {layer.textCount.toLocaleString('pt-BR')} textos · {layer.pointCount.toLocaleString('pt-BR')} pontos</small></span><b aria-hidden="true">{layer.count.toLocaleString('pt-BR')}</b></label>)}</div> : <div className="census-layer-empty" role="status"><Filter size={18} aria-hidden="true" /><strong>{file ? 'Camadas aguardando importação' : isPublishedMap ? 'Camadas não carregadas para revisão' : dxfEntities.length ? 'Nenhuma camada identificada' : 'Nenhuma camada em conferência'}</strong><span>{file ? 'Após o carregamento, cada camada identificada poderá ser exibida ou ocultada individualmente.' : 'Selecione e importe um DXF para conferir individualmente as camadas encontradas no arquivo.'}</span></div>}
