@@ -79,9 +79,16 @@ describe("fase sete — parser e semântica de importação DXF", () => {
 
 describe("fase sete — contrato do fluxo de rascunho e publicação", () => {
   it("rejeita arquivo não-DXF e rascunho concorrente antes do upload", () => {
-    expect(preparationSource).toMatch(/if \(!\/\\\.dxf\$\/i\.test\(file\.name\)\)/);
+    expect(preparationSource).toMatch(/if \(!\/\\.dxf\$\/i\.test\(file\.name\)\)/);
     expect(preparationSource).toMatch(/Já existe um rascunho em preparação\. Publique-o antes de importar outro mapa\./);
     expect(preparationSource.indexOf("if (!/\\.dxf$/i.test(file.name))")).toBeLessThan(preparationSource.indexOf("storage.from('census-maps').upload"));
+  });
+
+  it("mantém o seletor de arquivo disponível e bloqueia a duplicidade somente no fluxo de importação", () => {
+    expect(preparationSource).toContain('aria-label="Selecionar arquivo DXF"');
+    expect(preparationSource).toContain('disabled={loading || saving} onChange={(event) => setFile');
+    expect(preparationSource).not.toContain('aria-label="Selecionar arquivo DXF" aria-describedby="census-file-picker-help" disabled={loading || saving || mapImport?.status === \'DRAFT\'}');
+    expect(preparationSource).toContain("if (existingDrafts?.length) throw new Error('Já existe um rascunho em preparação.");
   });
 
   it("preserva o original no Storage e cria o rascunho antes de persistir lotes e entidades", () => {
