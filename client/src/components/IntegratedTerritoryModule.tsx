@@ -40,6 +40,10 @@ import {
   type MapLotPoint,
   type PublishedMapVersion,
 } from "./mapLogic";
+import {
+  createLotSpatialReference,
+  type LotSpatialReference,
+} from "./territorySpatialContract";
 
 type RegistryStatus = "PENDENTE" | "CONFIRMADO" | "INATIVO";
 type RegistryRecord = {
@@ -72,6 +76,7 @@ type LotRegistryView = {
 type Lot = {
   id: string;
   mapLotId: string | null;
+  spatialReference: LotSpatialReference;
   registry: LotRegistryView | null;
   propertyTypeLabel: string;
   sourceHandle: string;
@@ -90,22 +95,8 @@ type Lot = {
   displayGeometry: Point[];
   x: number;
   y: number;
-  household?: Household;
 };
 type Point = { x: number; y: number };
-type Household = {
-  label: string;
-  addressLine: string;
-  addressNumber: string;
-  addressComplement: string;
-  neighborhood: string;
-  locality: string;
-  postalCode: string;
-  propertyType: string;
-  occupancyStatus: string;
-  residentNames: string[];
-  searchTokens: string[];
-};
 type ImportEntry = {
   id: string;
   file: string;
@@ -407,8 +398,7 @@ function registrationStatusLabel(status: RegistryStatus): Lot["status"] {
 
 function registryOnlyLot(
   record: RegistryRecord,
-  propertyTypeLabel = "",
-  household?: Household
+  propertyTypeLabel = ""
 ): Lot {
   const registry = toLotRegistryView(record);
   const label =
@@ -416,15 +406,15 @@ function registryOnlyLot(
     registry.registryCode ||
     "Lote cadastrado sem geometria atual";
   const block = registry.blockReference || "Não identificado";
-  const street =
-    household?.addressLine || registry.streetName || "Não identificado";
-  const number =
-    household?.addressNumber || registry.addressNumber || "Não identificado";
-  const neighborhood =
-    household?.neighborhood || registry.neighborhoodName || "Não identificado";
+  const street = registry.streetName || "Não identificado";
+  const number = registry.addressNumber || "Não identificado";
+  const neighborhood = registry.neighborhoodName || "Não identificado";
   return {
     id: record.id,
     mapLotId: null,
+    spatialReference: createLotSpatialReference({
+      stableMunicipalLotId: record.id,
+    }),
     registry,
     propertyTypeLabel,
     sourceHandle: "",
@@ -434,13 +424,12 @@ function registryOnlyLot(
     street,
     neighborhood,
     searchText:
-      `${record.id} ${registry.registryCode} ${label} ${block} ${number} ${street} ${neighborhood} ${propertyTypeLabel} ${household?.residentNames.join(" ") || ""} ${household?.searchTokens.join(" ") || ""}`.toLowerCase(),
+      `${record.id} ${registry.registryCode} ${label} ${block} ${number} ${street} ${neighborhood} ${propertyTypeLabel}`.toLowerCase(),
     status: registrationStatusLabel(record.registration_status),
     geometry: [],
     displayGeometry: [],
     x: 50,
     y: 50,
-    household,
   };
 }
 
@@ -777,33 +766,6 @@ export function IntegratedTerritoryModule({
     setPublishedMap(currentPublishedMap);
     const publishedDataLoad = await captureAsync(
       Promise.all([
-        supabase
-          .from("census_households")
-          .select(
-            "id,lot_id,municipal_lot_id,label,address_line,address_number,address_complement,neighborhood,locality,postal_code,property_type,occupancy_status"
-          )
-          .eq("active", true)
-          .limit(5000),
-        supabase
-          .from("census_families")
-          .select("id,household_id")
-          .eq("active", true)
-          .limit(5000),
-        supabase
-          .from("census_citizens")
-          .select("id,family_id,full_name,cns,cpf")
-          .eq("active", true)
-          .limit(10000),
-        supabase
-          .from("census_family_members")
-          .select("family_id,citizen_id,pessoa_id")
-          .is("valid_until", null)
-          .limit(10000),
-        supabase
-          .from("pessoa_identificadores")
-          .select("pessoa_id,tipo,valor")
-          .eq("situacao", "ATIVO")
-          .limit(10000),
         captureAsync(fetchPublishedLots(publishedImportId)),
         options.reloadLayers === false
           ? Promise.resolve({ data: [] as DxfMapEntity[], error: null })
@@ -825,11 +787,6 @@ export function IntegratedTerritoryModule({
       return;
     }
     const [
-      householdsResult,
-      familiesResult,
-      citizensResult,
-      membersResult,
-      identifiersResult,
       lotRowsResult,
       dxfRowsResult,
     ] = publishedDataLoad.data;
@@ -849,99 +806,7 @@ export function IntegratedTerritoryModule({
     }
     const lotRows = lotRowsResult.data;
     const rawDxfEntities = dxfRowsResult.data || [];
-    if (householdsResult.error)
-      await alert(householdsResult.error.message, {
-        title: "Erro ao carregar domicílios",
-        kind: "error",
-      });
-    const householdRows = (householdsResult.data || []) as Array<
-      Record<string, unknown>
-    >;
-    const familiesRows = (familiesResult.data || []) as Array<
-      Record<string, unknown>
-    >;
-    const citizensRows = (citizensResult.data || []) as Array<
-      Record<string, unknown>
-    >;
-    const membersRows = (membersResult.data || []) as Array<
-      Record<string, unknown>
-    >;
-    const identifiersRows = (identifiersResult.data || []) as Array<
-      Record<string, unknown>
-    >;
     const bounds = getPublishedMapBounds(lotRows, rawDxfEntities);
-    const familyById = new globalThis.Map(
-      familiesRows.map(row => [String(row.id), String(row.household_id)])
-    );
-    const membersByFamily = new globalThis.Map<
-      string,
-      Array<Record<string, unknown>>
-    >();
-    membersRows.forEach(row =>
-      membersByFamily.set(String(row.family_id), [
-        ...(membersByFamily.get(String(row.family_id)) || []),
-        row,
-      ])
-    );
-    const identifiersByPessoa = new globalThis.Map<string, string[]>();
-    identifiersRows.forEach(row =>
-      identifiersByPessoa.set(String(row.pessoa_id), [
-        ...(identifiersByPessoa.get(String(row.pessoa_id)) || []),
-        String(row.valor || ""),
-      ])
-    );
-    const citizensByHousehold = new globalThis.Map<
-      string,
-      { names: string[]; tokens: string[] }
-    >();
-    citizensRows.forEach(citizen => {
-      const familyId = String(citizen.family_id || "");
-      const householdId = familyById.get(familyId);
-      if (!householdId) return;
-      const members = membersByFamily.get(familyId) || [];
-      const member = members.find(
-        item => String(item.citizen_id) === String(citizen.id)
-      );
-      const tokens = [
-        String(citizen.cpf || ""),
-        String(citizen.cns || ""),
-        ...(member?.pessoa_id
-          ? identifiersByPessoa.get(String(member.pessoa_id)) || []
-          : []),
-      ].filter(Boolean);
-      const current = citizensByHousehold.get(householdId) || {
-        names: [],
-        tokens: [],
-      };
-      citizensByHousehold.set(householdId, {
-        names: [...current.names, String(citizen.full_name || "")],
-        tokens: [...current.tokens, ...tokens],
-      });
-    });
-    const householdByLot = new globalThis.Map<string, Household>();
-    const householdByMunicipalLot = new globalThis.Map<string, Household>();
-    householdRows.forEach(row => {
-      const residents = citizensByHousehold.get(String(row.id)) || {
-        names: [],
-        tokens: [],
-      };
-      const household: Household = {
-        label: String(row.label || "Domicílio"),
-        addressLine: String(row.address_line || ""),
-        addressNumber: String(row.address_number || ""),
-        addressComplement: String(row.address_complement || ""),
-        neighborhood: String(row.neighborhood || ""),
-        locality: String(row.locality || ""),
-        postalCode: String(row.postal_code || ""),
-        propertyType: String(row.property_type || ""),
-        occupancyStatus: String(row.occupancy_status || ""),
-        residentNames: residents.names,
-        searchTokens: residents.tokens,
-      };
-      if (row.lot_id) householdByLot.set(String(row.lot_id), household);
-      if (row.municipal_lot_id)
-        householdByMunicipalLot.set(String(row.municipal_lot_id), household);
-    });
     const registryRecords = registryRowsResult.data || [];
     const registryByMapLotId = new globalThis.Map(
       registryRecords
@@ -955,9 +820,6 @@ export function IntegratedTerritoryModule({
       const id = String(row.id);
       const record = registryByMapLotId.get(id) || null;
       const registry = record ? toLotRegistryView(record) : null;
-      const household =
-        householdByLot.get(id) ||
-        (record ? householdByMunicipalLot.get(record.id) : undefined);
       const label =
         registry?.cadastralLabel ||
         registry?.registryCode ||
@@ -966,24 +828,29 @@ export function IntegratedTerritoryModule({
         registry?.blockReference ||
         String(row.block_reference || "Não identificado");
       const number =
-        household?.addressNumber ||
         registry?.addressNumber ||
         "Não identificado";
       const street =
-        household?.addressLine ||
         registry?.streetName ||
         String(row.street_name || "Não identificado");
       const neighborhood =
-        household?.neighborhood ||
         registry?.neighborhoodName ||
         String(row.neighborhood_name || "Não identificado");
       const propertyTypeLabel =
         loadedTypeLabels.get(registry?.propertyTypeCode || "") || "";
       const searchText =
-        `${id} ${label} ${block} ${number} ${street} ${neighborhood} ${propertyTypeLabel} ${registry?.registryCode || ""} ${household?.residentNames.join(" ") || ""} ${household?.searchTokens.join(" ") || ""}`.toLowerCase();
+        `${id} ${label} ${block} ${number} ${street} ${neighborhood} ${propertyTypeLabel} ${registry?.registryCode || ""}`.toLowerCase();
       return {
         id,
         mapLotId: id,
+        spatialReference: createLotSpatialReference({
+          stableMunicipalLotId: record?.id || null,
+          importId: publishedImportId,
+          geometryId: id,
+          sourceHandle: String(row.source_handle || ""),
+          layerName:
+            typeof row.layer_name === "string" ? row.layer_name : null,
+        }),
         registry,
         propertyTypeLabel,
         sourceHandle: String(row.source_handle || ""),
@@ -1004,7 +871,6 @@ export function IntegratedTerritoryModule({
         displayGeometry: geometry.map(point => toDisplayPoint(point, bounds)),
         x: stats.x,
         y: stats.y,
-        household,
       };
     });
     const registryOnlyRows = registryRecords
@@ -1014,8 +880,7 @@ export function IntegratedTerritoryModule({
       .map(record =>
         registryOnlyLot(
           record,
-          loadedTypeLabels.get(record.property_type_code || "") || "",
-          householdByMunicipalLot.get(record.id)
+          loadedTypeLabels.get(record.property_type_code || "") || ""
         )
       );
     setLotsLoadError(null);
@@ -1391,7 +1256,7 @@ export function IntegratedTerritoryModule({
                       <input
                         value={search}
                         onChange={event => setSearch(event.target.value)}
-                        placeholder="Rua, nº, CPF, CNS, RG ou lote"
+                        placeholder="Lote, rua, rótulo ou identificador DXF"
                       />
                     </label>
                     <button

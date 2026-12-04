@@ -702,7 +702,7 @@ export function IntegratedLotsWorkspace({
           <input
             type="search"
             aria-label="Buscar lotes"
-            placeholder="Rua, nº, CPF, CNS, RG ou lote"
+            placeholder="Lote, rua, rótulo ou identificador DXF"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
           />

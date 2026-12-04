@@ -91,11 +91,6 @@ function seedSyntheticResponses() {
     }],
     error: null,
   };
-  responseFixtures.census_households = { data: [], error: null };
-  responseFixtures.census_families = { data: [], error: null };
-  responseFixtures.census_citizens = { data: [], error: null };
-  responseFixtures.census_family_members = { data: [], error: null };
-  responseFixtures.pessoa_identificadores = { data: [], error: null };
   responseFixtures.census_territory_map_lots = { data: makePublishedLotRows(), error: null };
   responseFixtures.census_map_dxf_entities = { data: [], error: null };
   responseFixtures.municipal_lot_types = {
@@ -196,6 +191,25 @@ afterEach(() => {
 });
 
 describe("regressão dos controles da aba Mapa territorial", () => {
+  it("não consulta nem pesquisa dados pessoais, famílias ou domicílios para montar o mapa", async () => {
+    const container = await renderTerritoryModule();
+    const queriedTables = supabaseFromMock.mock.calls.map(([tableName]) => tableName);
+
+    for (const tableName of [
+      "census_households",
+      "census_families",
+      "census_citizens",
+      "census_family_members",
+      "pessoa_identificadores",
+    ]) {
+      expect(queriedTables).not.toContain(tableName);
+    }
+
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="Buscar lotes"]');
+    expect(search?.getAttribute("placeholder")).toBe("Lote, rua, rótulo ou identificador DXF");
+    expect(search?.getAttribute("placeholder")).not.toMatch(/cpf|cns|rg|pessoa|família/i);
+  });
+
   it("mantém a confirmação das camadas visível desde a aba inicial até a liberação de Lotes", async () => {
     responseFixtures.census_map_dxf_entities = {
       data: [{
