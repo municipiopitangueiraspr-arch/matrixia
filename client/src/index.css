@@ -3203,6 +3203,51 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-source-text { grid-column: 1 / -1; }
 .territory-inspector-locate { justify-self: start; min-height: 34px; padding: 7px 12px; border: 1px solid #167d96; border-radius: 7px; color: #fff; background: #167d96; font-size: 10px; font-weight: 800; cursor: pointer; }
 .territory-inspector-locate:disabled { border-color: #d4dde1; color: #8799a3; background: #f1f4f5; cursor: not-allowed; }
+
+/* Fase 5 do Território: pendências cartográficas rastreáveis e ações seguras. */
+.integrated-pending-guidance,
+.integrated-pending-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 18px;
+  padding: 15px 16px;
+  border: 1px solid #d8e5ed;
+  border-radius: 12px;
+  color: #36566b;
+  background: #f4f9fc;
+}
+.integrated-pending-guidance { display: block; }
+.integrated-pending-guidance strong,
+.integrated-pending-info strong { color: #173a53; font-size: 13px; }
+.integrated-pending-guidance p,
+.integrated-pending-info p { margin: 5px 0 0; color: #5d7180; font-size: 12px; line-height: 1.55; }
+.integrated-pending-info { border-color: #d5e8df; background: #f3faf6; }
+.integrated-pending-info > svg { flex: 0 0 auto; margin-top: 1px; color: #328461; }
+.integrated-pending-row.integrated-issue-card { align-items: flex-start; gap: 13px; padding: 16px 0; color: #a66a28; }
+.integrated-issue-card--error > svg { color: #b9483e; }
+.integrated-issue-card--warning > svg { color: #aa7625; }
+.integrated-pending-row .integrated-issue-content { min-width: 0; gap: 7px; }
+.integrated-issue-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.integrated-issue-heading strong { color: #294c61; font-size: 13px; line-height: 1.45; }
+.integrated-issue-severity { flex: 0 0 auto; padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+.integrated-issue-severity--error { color: #a3352d; background: #fff0ee; }
+.integrated-issue-severity--warning { color: #8a621c; background: #fff7e5; }
+.integrated-issue-content p { margin: 0; color: #657985; font-size: 11px; line-height: 1.55; }
+.integrated-issue-content .integrated-issue-source { overflow-wrap: anywhere; color: #82929b; font-size: 10px; line-height: 1.5; }
+.integrated-issue-details { color: #496a79; font-size: 10px; }
+.integrated-issue-details summary { width: fit-content; cursor: pointer; font-weight: 700; }
+.integrated-issue-details ul { display: grid; gap: 3px; margin: 6px 0 0; padding-left: 18px; color: #72828c; overflow-wrap: anywhere; }
+.integrated-issue-content .integrated-issue-action { padding: 7px 9px; border-left: 3px solid #d7e5ec; border-radius: 0 5px 5px 0; background: #f7fafc; }
+.integrated-issue-action strong { color: #405e70; }
+.integrated-pending-row.integrated-issue-card > button { flex: 0 0 auto; align-self: center; }
+@media (max-width: 760px) {
+  .integrated-pending-row.integrated-issue-card { flex-wrap: wrap; padding: 14px 0; }
+  .integrated-pending-row .integrated-issue-content { flex: 1 1 calc(100% - 34px); }
+  .integrated-issue-heading { flex-wrap: wrap; }
+  .integrated-pending-row.integrated-issue-card > button { margin-left: 30px; }
+}
+
 @media (max-width: 600px) {
   .territory-inspector-field select,
   .territory-inspector-field input { min-height: 40px; font-size: 12px; }

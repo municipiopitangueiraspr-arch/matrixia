@@ -158,7 +158,7 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(points.checked).toBe(false); clickElement(points);
     expect(container.querySelector(".integrated-lots-map-legend")?.textContent).toContain("Pontos de quadra (DXF) · 57 elementos DXF");
     navigate(container, "Pendências cartográficas");
-    expect(container.querySelector(".integrated-pending-list")?.textContent).toContain("Nenhuma pendência geométrica nos lotes carregados.");
+    expect(container.querySelector(".integrated-pending-list")?.textContent).toContain("Nenhuma pendência cartográfica detectada pelas regras disponíveis nesta versão.");
   });
   it("página mais de mil entidades publicadas e mantém origem e lista do inspetor limitadas", async () => {
     responseFixtures.census_map_dxf_entities = {
@@ -217,6 +217,26 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector('.integrated-nav-group button[aria-label="Mapa"]')?.getAttribute("aria-current")).toBe("page");
     expect(container.querySelector(".integrated-lots-dossier")?.textContent).toContain("Geometria indisponível");
     expect(container.querySelector(".integrated-lot-row")?.getAttribute("aria-pressed")).toBe("true");
+  });
+  it("expõe diagnóstico técnico para handle duplicado, localiza a entidade e informa Quadras_Point sem tratá-la como erro", async () => {
+    responseFixtures.census_map_dxf_entities = { data: [
+      { entity_index: 1, entity_type: "LINE", layer_name: "Sistema_Viario", handle: "DUP-1", text_content: null, metadata: null, geometry: [[0, 0], [1, 1]], insertion_point: null },
+      { entity_index: 2, entity_type: "MTEXT", layer_name: "Quadras_Point", handle: "DUP-1", text_content: "Quadra Centro", metadata: null, geometry: null, insertion_point: [2, 2] },
+    ], error: null };
+    const container = await renderTerritoryModule(); releaseMap(container);
+    navigate(container, "Pendências cartográficas");
+    const issue = container.querySelector('[data-issue-rule="DXF_DUPLICATE_HANDLE"]')!;
+    expect(issue.textContent).toContain("Handle DXF duplicado");
+    expect(issue.textContent).toContain("entidade 2");
+    expect(issue.textContent).toContain("Ação proposta");
+    expect(container.querySelector(".integrated-pending-guidance")?.textContent).toContain("estado “Aberta” é derivado, não gravado");
+    expect(container.querySelector(".integrated-pending-info")?.textContent).toContain("1 entidades textuais · 1 valores distintos");
+    expect(container.querySelector(".integrated-pending-info")?.textContent).toContain("não são polígonos de quadra");
+    clickElement(issue.querySelector("button")!);
+    expect(container.querySelector('.integrated-nav-group button[aria-label="Mapa"]')?.getAttribute("aria-current")).toBe("page");
+    expect(container.querySelector(".territory-feature-inspector")?.textContent).toContain("Quadra Centro");
+    expect(dmlCalls).toEqual([]);
+    expect(supabaseRpcMock).not.toHaveBeenCalled();
   });
   it("não usa rascunho ou cadastro municipal como fallback quando falta versão publicada", async () => {
     responseFixtures.census_map_imports = { data: [{ id: "draft-only", file_name: "rascunho-sintetico.dxf", status: "DRAFT" }], error: null };

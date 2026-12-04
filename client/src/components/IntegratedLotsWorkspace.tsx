@@ -54,6 +54,8 @@ type IntegratedLotsWorkspaceProps = {
   isVisible: boolean;
   focusedLotId: FocusedLotId;
   onFocusLot: (lotId: FocusedLotId) => void;
+  focusEntityIndex?: number | null;
+  onFocusEntityHandled?: () => void;
   search: string;
   onSearchChange: (value: string) => void;
 };
@@ -156,6 +158,8 @@ export function IntegratedLotsWorkspace({
   isVisible,
   focusedLotId,
   onFocusLot,
+  focusEntityIndex = null,
+  onFocusEntityHandled = () => undefined,
   search,
   onSearchChange,
 }: IntegratedLotsWorkspaceProps) {
@@ -416,6 +420,17 @@ export function IntegratedLotsWorkspace({
       if (fittedView) setMapView(fittedView);
     }
   }, [featureById, mapBounds, selectDxfFeature, viewport]);
+  useEffect(() => {
+    if (!isVisible || focusEntityIndex === null) return;
+    const feature = [...featureById.values()].find((candidate) => candidate.entityIndex === focusEntityIndex);
+    if (feature) locateDxfFeature({
+      featureId: feature.id,
+      versionId: feature.versionId,
+      layerId: feature.layerId,
+      location: feature.location,
+    });
+    onFocusEntityHandled();
+  }, [featureById, focusEntityIndex, isVisible, locateDxfFeature, onFocusEntityHandled]);
   const selectLayer = useCallback((layerId: string) => {
     setSelectedLayerId(layerId);
     setSelectedDxfFeatureId("");

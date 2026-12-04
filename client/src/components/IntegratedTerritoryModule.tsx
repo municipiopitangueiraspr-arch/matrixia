@@ -8,6 +8,7 @@ import { IntegratedLotsWorkspace } from "./IntegratedLotsWorkspace";
 import { MapPreparationWorkspace } from "./MapPreparationWorkspace";
 import { getLotGeometryBounds, normalizeDxfLayerName, type DxfMapEntity, type FocusedLotId, type MapLoadState, type MapLotPoint, type PublishedMapVersion } from "./mapLogic";
 import { createLotSpatialReference, type LotSpatialReference } from "./territorySpatialContract";
+import { summarizeQuadraPointAnnotations, validateTerritoryIssues, type TerritoryIssue } from "./territoryIssues";
 
 type Point = { x: number; y: number };
 type Lot = {
@@ -165,6 +166,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   const [publishedMap, setPublishedMap] = useState<PublishedMapVersion | null>(null);
   const [dxfEntityState, setDxfEntityState] = useState<MapLoadState<DxfMapEntity[]>>({ status: "loading", data: null, error: null });
   const [focusedLotId, setFocusedLotId] = useState<FocusedLotId>(null);
+  const [focusEntityIndex, setFocusEntityIndex] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
@@ -176,6 +178,18 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
   const filteredLots = useMemo(() => lots.filter(lot => lot.searchText.includes(search.trim().toLowerCase())), [lots, search]);
   // Não confundir falta de endereço, tipo de uso ou vínculo setorial com falha cartográfica.
   const pendingLots = useMemo(() => lots.filter(lot => lot.status === "Pendente"), [lots]);
+  const publishedEntities = dxfEntityState.status === "ready" ? dxfEntityState.data : [];
+  const pendingIssues = useMemo(() => publishedMap
+    ? validateTerritoryIssues(publishedMap.id, pendingLots, publishedEntities)
+    : [], [pendingLots, publishedEntities, publishedMap]);
+  const quadraAnnotations = useMemo(() => summarizeQuadraPointAnnotations(publishedEntities), [publishedEntities]);
+  const hasQuadraPointLayer = publishedEntities.some(entity => normalizeDxfLayerName(entity.layer_name) === "quadras point");
+  const focusIssue = (issue: TerritoryIssue) => {
+    setSearch("");
+    setFocusedLotId(issue.source.lotId);
+    setFocusEntityIndex(issue.source.lotId ? null : issue.source.entityIndex);
+    setTab("map");
+  };
   const layerCount = useMemo(() => dxfEntityState.status === "ready"
     ? new Set(dxfEntityState.data.map(entity => normalizeDxfLayerName(entity.layer_name) || "sem nome")).size
     : null, [dxfEntityState]);
@@ -304,7 +318,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
             <span className="integrated-sidebar-title">Navegação</span><button ref={navCloseRef} className="integrated-sidebar-close" type="button" aria-label="Fechar navegação" onClick={closeNavigationDrawer}><X size={18} aria-hidden="true" /></button>
           </div>
           <nav id="integrated-sidebar-nav" aria-label="Áreas do Território"><div className="integrated-nav-group">
-            {navigation.map(([key, label, Icon]) => <button key={key} className={tab === key ? "active" : ""} type="button" title={label} aria-label={label} aria-current={tab === key ? "page" : undefined} onClick={() => { setTab(key); if (navDrawerOpen) closeNavigationDrawer(); }}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong></span>{key === "pending" && pendingLots.length > 0 && <b aria-label={`${pendingLots.length} pendências cartográficas`}>{pendingLots.length}</b>}</button>)}
+            {navigation.map(([key, label, Icon]) => <button key={key} className={tab === key ? "active" : ""} type="button" title={label} aria-label={label} aria-current={tab === key ? "page" : undefined} onClick={() => { setTab(key); if (navDrawerOpen) closeNavigationDrawer(); }}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong></span>{key === "pending" && pendingIssues.length > 0 && <b aria-label={`${pendingIssues.length} pendências cartográficas`}>{pendingIssues.length}</b>}</button>)}
           </div></nav>
         </aside>
         <div className={`integrated-nav-scrim ${navDrawerOpen ? "is-visible" : ""}`} aria-hidden="true" onClick={closeNavigationDrawer} />
@@ -333,11 +347,23 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
                 : <>
                   {lotsLoadError && <div className="integrated-lots-load-error" role="alert"><strong>Consulta das geometrias indisponível</strong><span>{lotsLoadError}</span><button type="button" onClick={() => void loadData()}>Recarregar dados</button></div>}
                   {dxfEntityState.status === "error" && <div className="integrated-lots-load-error" role="alert"><strong>Consulta das camadas indisponível</strong><span>{dxfEntityState.error}</span><button type="button" onClick={() => void loadData()}>Recarregar camadas</button></div>}
-                  {pendingLots.map(lot => <div className="integrated-pending-row" key={lot.id}><AlertTriangle size={17} aria-hidden="true" /><div><strong>{lot.label || lot.id}</strong><span>Geometria indisponível ou não validada na versão carregada.</span></div><button type="button" onClick={() => { setSearch(""); setTab("map"); setFocusedLotId(lot.id); }}><Layers3 size={14} aria-hidden="true" /> Inspecionar no mapa</button></div>)}
-                  {!lotsLoadError && dxfEntityState.status !== "error" && !pendingLots.length && <div className="integrated-empty" role="status"><CheckCircle2 size={24} aria-hidden="true" />{publishedMap ? "Nenhuma pendência geométrica nos lotes carregados." : "Nenhuma versão publicada disponível para conferência."}</div>}
+                  <div className="integrated-pending-guidance" role="note"><strong>Versão publicada protegida</strong><p>As regras são recalculadas sobre a versão publicada e não alteram seus dados. O Supabase ainda não oferece uma RPC de revisão de pendências; por isso, o estado “Aberta” é derivado, não gravado. Corrija o DXF de origem e reimporte como rascunho; a publicação segue pelo fluxo explícito existente.</p></div>
+                  {pendingIssues.map(issue => <article className={`integrated-pending-row integrated-issue-card integrated-issue-card--${issue.severity}`} key={issue.id} data-issue-rule={issue.ruleId}>
+                    <AlertTriangle size={18} aria-hidden="true" />
+                    <div className="integrated-issue-content">
+                      <div className="integrated-issue-heading"><strong>{issue.title}</strong><span className={`integrated-issue-severity integrated-issue-severity--${issue.severity}`}>{issue.severity === "error" ? "Erro" : "Atenção"} · {issue.status}</span></div>
+                      <p>{issue.message}</p>
+                      <small className="integrated-issue-source">Origem: {issue.source.layerName || "camada não informada"} · {issue.source.entityType || "feição"}{issue.source.entityIndex !== null ? ` · entidade ${issue.source.entityIndex}` : ""}{issue.source.handle ? ` · handle ${issue.source.handle}` : ""} · versão {publishedMap?.fileName || publishedMap?.id || "não publicada"}</small>
+                      <details className="integrated-issue-details"><summary>Detalhes técnicos</summary><ul>{issue.technicalDetails.map(detail => <li key={detail}>{detail}</li>)}</ul></details>
+                      <p className="integrated-issue-action"><strong>Ação proposta:</strong> {issue.proposedAction}</p>
+                    </div>
+                    <button type="button" onClick={() => focusIssue(issue)}><Layers3 size={14} aria-hidden="true" /> Inspecionar origem no mapa</button>
+                  </article>)}
+                  {hasQuadraPointLayer && <aside className="integrated-pending-info" role="status"><CheckCircle2 size={18} aria-hidden="true" /><div><strong>Quadras_Point · anotações informativas</strong><p>{formatCount(quadraAnnotations.annotationCount)} entidades textuais · {formatCount(quadraAnnotations.distinctValueCount)} valores distintos. Esses pontos/textos não são polígonos de quadra e não recebem correção automática.</p></div></aside>}
+                  {!lotsLoadError && dxfEntityState.status !== "error" && !pendingIssues.length && <div className="integrated-empty" role="status"><CheckCircle2 size={24} aria-hidden="true" />{publishedMap ? "Nenhuma pendência cartográfica detectada pelas regras disponíveis nesta versão." : "Nenhuma versão publicada disponível para conferência."}</div>}
                 </>}
             </section>}
-            <IntegratedLotsWorkspace lots={lots} filteredLots={filteredLots} focusedLotId={focusedLotId} onFocusLot={setFocusedLotId} search={search} onSearchChange={setSearch} publishedMap={publishedMap} dxfEntityState={dxfEntityState} isLoading={loading} loadError={lotsLoadError} onReload={() => void loadData()} isVisible={tab === "map"} />
+            <IntegratedLotsWorkspace lots={lots} filteredLots={filteredLots} focusedLotId={focusedLotId} onFocusLot={setFocusedLotId} search={search} onSearchChange={setSearch} publishedMap={publishedMap} dxfEntityState={dxfEntityState} isLoading={loading} loadError={lotsLoadError} onReload={() => void loadData()} isVisible={tab === "map"} focusEntityIndex={focusEntityIndex} onFocusEntityHandled={() => setFocusEntityIndex(null)} />
           </section>
         </div>
       </div>
