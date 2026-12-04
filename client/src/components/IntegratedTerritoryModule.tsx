@@ -34,6 +34,7 @@ type ImportEntry = {
   publishedAt: string | null;
   status: string;
   current: boolean;
+  countSemanticsAudited: boolean;
 };
 type Tab = "map" | "imports" | "pending";
 const TERRITORY_PAGE_SIZE = 1000;
@@ -216,7 +217,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
     setDxfEntityState({ status: "loading", data: null, error: null });
     const initialLoad = await captureAsync(Promise.all([
       supabase.from("census_map_imports")
-        .select("id,file_name,status,total_features,valid_features,problematic_features,created_at,is_current,published_at")
+        .select("id,file_name,status,total_features,valid_features,problematic_features,raw_metadata,created_at,is_current,published_at")
         .order("created_at", { ascending: false }).limit(50),
       supabase.from("census_territory_map_imports")
         .select("id,file_name,status,published_at,division_saved_at,is_current")
@@ -232,11 +233,17 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
     }
     const [importsResult, publishedResult] = initialLoad.data;
     if (importsResult.error) { setImports([]); setImportsError(importsResult.error.message); }
-    else setImports((importsResult.data || []).map(row => ({
-      id: row.id, file: row.file_name, status: row.status, current: row.is_current,
-      features: declaredCount(row.total_features), lots: declaredCount(row.valid_features), problematic: declaredCount(row.problematic_features),
-      createdAt: row.created_at, publishedAt: row.published_at,
-    })));
+    else setImports((importsResult.data || []).map(row => {
+      const metadata = row.raw_metadata && typeof row.raw_metadata === "object" ? row.raw_metadata as { count_semantics_version?: unknown; counts?: { invalid_lot_geometries?: unknown } } : null;
+      const countSemanticsAudited = metadata?.count_semantics_version === "territory-import-counts-v1";
+      return {
+        id: row.id, file: row.file_name, status: row.status, current: row.is_current,
+        features: declaredCount(row.total_features), lots: declaredCount(row.valid_features),
+        problematic: countSemanticsAudited ? declaredCount(metadata?.counts?.invalid_lot_geometries) : null,
+        countSemanticsAudited,
+        createdAt: row.created_at, publishedAt: row.published_at,
+      };
+    }));
     if (publishedResult.error) { failPublishedLoad(publishedResult.error.message); return; }
     const publishedRow = ((publishedResult.data || [])[0] || null) as Record<string, unknown> | null;
     if (!publishedRow) { setDxfEntityState({ status: "ready", data: [], error: null }); setLoading(false); return; }
@@ -313,11 +320,11 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
               <h2>Importações e versões</h2>
               <MapPreparationWorkspace onPublished={loadData} />
               <section className="integrated-import-history" aria-label="Histórico de importações e versões">
-                <h3>Histórico de importações e versões</h3><p>Últimas 50 importações acessíveis. As contagens reproduzem os valores gravados em cada importação.</p>
+                <h3>Histórico de importações e versões</h3><p>Últimas 50 importações acessíveis. Geometrias inválidas são exibidas somente quando há metadados com semântica auditável; versões legadas não são reinterpretadas a partir de problematic_features.</p>
                 {importsError ? <div className="integrated-lots-load-error" role="alert"><strong>Histórico indisponível</strong><span>{importsError}</span><button type="button" disabled={loading} onClick={() => void loadData()}>Recarregar histórico</button></div>
                   : loading ? <div className="integrated-empty" role="status">Carregando histórico…</div>
                   : !imports.length ? <div className="integrated-empty" role="status">Nenhuma importação acessível.</div>
-                  : <div className="integrated-table-wrap"><table className="integrated-table"><caption className="sr-only">Importações, rascunhos e versões arquivadas</caption><thead><tr><th>Arquivo / versão</th><th>Situação</th><th>Importação / publicação</th><th>Entidades DXF</th><th>Lotes registrados</th><th>Sinalizações da importação</th></tr></thead><tbody>{imports.map(entry => <tr key={entry.id}><td><strong>{entry.file}</strong><small>{entry.id}</small></td><td><span className="integrated-status">{importStatusLabels[entry.status] || entry.status}{publishedMap?.id === entry.id ? " · Versão atual" : ""}</span></td><td><small>Importação: {formatDate(entry.createdAt)}</small><small>Publicação: {formatDate(entry.publishedAt)}</small></td><td>{formatCount(entry.features)}</td><td>{formatCount(entry.lots)}</td><td>{formatCount(entry.problematic)}</td></tr>)}</tbody></table></div>}
+                  : <div className="integrated-table-wrap"><table className="integrated-table"><caption className="sr-only">Importações, rascunhos e versões arquivadas</caption><thead><tr><th>Arquivo / versão</th><th>Situação</th><th>Importação / publicação</th><th>Entidades DXF</th><th>Lotes registrados</th><th>Geometrias de lote inválidas (auditadas)</th></tr></thead><tbody>{imports.map(entry => <tr key={entry.id}><td><strong>{entry.file}</strong><small>{entry.id}</small></td><td><span className="integrated-status">{importStatusLabels[entry.status] || entry.status}{publishedMap?.id === entry.id ? " · Versão atual" : ""}</span></td><td><small>Importação: {formatDate(entry.createdAt)}</small><small>Publicação: {formatDate(entry.publishedAt)}</small></td><td>{formatCount(entry.features)}</td><td>{formatCount(entry.lots)}</td><td>{entry.countSemanticsAudited ? formatCount(entry.problematic) : "Indisponível (versão legada)"}</td></tr>)}</tbody></table></div>}
               </section>
             </div>}
             {tab === "pending" && <section className="integrated-pending-list" aria-label="Pendências cartográficas">

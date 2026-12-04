@@ -63,10 +63,28 @@ export type DxfEntity = {
   layer_name: string | null
   handle: string | null
   text_content: string | null
+  raw_text_content?: string | null
   insertion_point: [number, number] | null
   geometry: [number, number][] | null
   raw_pairs: [string, string][]
-  metadata: { closed?: boolean }
+  metadata: { closed?: boolean; [key: string]: unknown }
+}
+export type DxfSourceMetadata = {
+  codePage: string | null
+  encoding: string
+  unitsCode: number | null
+  unitsLabel: string | null
+  spatialReference: string | null
+  warnings: string[]
+}
+export type DxfImportSummary = {
+  totalEntities: number
+  lotCandidates: number
+  validLotPolygons: number
+  invalidLotGeometries: number
+  otherEntities: number
+  nonDrawableEntities: number
+  warnings: string[]
 }
 export type DxfLotParseResult = {
   lots: DxfLotBoundary[]
@@ -74,6 +92,7 @@ export type DxfLotParseResult = {
   bbox: { minX: number; minY: number; maxX: number; maxY: number } | null
   sourceLayer: string
   ignoredGeometryCount: number
+  sourceMetadata: DxfSourceMetadata
 }
 
 export const MIN_MAP_ZOOM = 0.65
@@ -367,59 +386,213 @@ export function isImportableLotGeometry(layer: string, closed: boolean, points: 
 
 function cleanDxfText(value: string) {
   return value
-    .replace(/\\f[^;]+;/gi, '')
-    .replace(/\\H[^;]+;/gi, '')
+    .replace(/\\U\+([0-9A-F]{4})/gi, (_match, code: string) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/\\S([^;]*);/gi, '$1')
     .replace(/\\[Pp]/g, ' ')
     .replace(/\\~/g, ' ')
-    .replace(/\\U\+[0-9A-F]{4}/gi, (match) => String.fromCharCode(parseInt(match.slice(3), 16)))
+    .replace(/\\[A-Za-z][^;]*;/g, '')
+    .replace(/\\([\\{}])/g, '$1')
+    .replace(/[{}]/g, '')
     .replace(/\\/g, '')
+    .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
 
-export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
-  const lines = text.replace(/\r/g, '').split('\n').map((line) => line.trim())
+function readDxfPairs(text: string): [string, string][] {
+  const lines = text.replace(/\r/g, '').split('\n')
   const pairs: [string, string][] = []
-  for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([lines[i], lines[i + 1]])
+  for (let index = 0; index + 1 < lines.length; index += 2) pairs.push([lines[index].trim(), lines[index + 1]])
+  return pairs
+}
+
+function dxfCodePageToEncoding(codePage: string | null) {
+  if (!codePage) return 'windows-1252'
+  const normalized = codePage.trim().toUpperCase().replace(/^ANSI_/, '')
+  const encodings: Record<string, string> = {
+    '65001': 'utf-8', '1250': 'windows-1250', '1251': 'windows-1251', '1252': 'windows-1252',
+    '1253': 'windows-1253', '1254': 'windows-1254', '1255': 'windows-1255', '1256': 'windows-1256',
+    '1257': 'windows-1257', '1258': 'windows-1258', '874': 'windows-874', '932': 'shift_jis',
+    '936': 'gbk', '949': 'euc-kr', '950': 'big5', 'UTF-8': 'utf-8', 'UTF8': 'utf-8',
+  }
+  return encodings[normalized] || 'windows-1252'
+}
+
+function readHeaderValue(pairs: [string, string][], name: string, valueCode: string) {
+  let inHeader = false
+  let foundVariable = false
+  for (const [code, value] of pairs) {
+    if (code === '0' && value.trim().toUpperCase() === 'SECTION') { inHeader = false; continue }
+    if (code === '2' && value.trim().toUpperCase() === 'HEADER') { inHeader = true; continue }
+    if (code === '0' && value.trim().toUpperCase() === 'ENDSEC') { inHeader = false; foundVariable = false; continue }
+    if (!inHeader) continue
+    if (code === '9') { foundVariable = value.trim().toUpperCase() === name; continue }
+    if (foundVariable && code === valueCode) return value.trim()
+  }
+  return null
+}
+
+export function decodeDxfBytes(bytes: ArrayBuffer | Uint8Array) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  const probe = new TextDecoder('windows-1252').decode(view)
+  const codePage = readHeaderValue(readDxfPairs(probe), '$DWGCODEPAGE', '3')
+  const encoding = dxfCodePageToEncoding(codePage)
+  let decodedWith = encoding
+  let text: string
+  try { text = new TextDecoder(encoding).decode(view) }
+  catch { decodedWith = 'windows-1252'; text = new TextDecoder('windows-1252').decode(view) }
+  return { text, codePage, encoding: decodedWith }
+}
+
+function readCoordinatePairs(pairs: [string, string][], xCode: string, yCode: string) {
+  const coordinates: [number, number][] = []
+  let x: number | null = null
+  for (const [code, value] of pairs) {
+    if (code === xCode) { const parsed = Number(value); x = Number.isFinite(parsed) ? parsed : null }
+    else if (code === yCode && x !== null) { const parsed = Number(value); if (Number.isFinite(parsed)) coordinates.push([x, parsed]); x = null }
+  }
+  return coordinates
+}
+
+function parseHatchBoundary(pairs: [string, string][]) {
+  for (let start = 0; start < pairs.length; start += 1) {
+    if (pairs[start][0] !== '92') continue
+    const flags = Number(pairs[start][1])
+    const polylinePath = (flags & 2) !== 0
+    const externalPath = (flags & 1) !== 0
+    if (!polylinePath) continue
+    let closed = false
+    let vertexCount: number | null = null
+    let coordsStart = -1
+    const points: [number, number][] = []
+    for (let index = start + 1; index < pairs.length; index += 1) {
+      const [code, value] = pairs[index]
+      if (code === '92' || code === '97' || code === '75') break
+      if (code === '73') closed = Number(value) === 1
+      if (code === '93') { vertexCount = Number(value); coordsStart = index + 1 }
+      if (coordsStart > 0 && (code === '10' || code === '20')) {
+        const point = readCoordinatePairs([pairs[index]], '10', '20')
+        if (point.length) points.push(point[0])
+        else if (code === '10') {
+          const x = Number(value)
+          const next = pairs[index + 1]
+          if (Number.isFinite(x) && next?.[0] === '20' && Number.isFinite(Number(next[1]))) points.push([x, Number(next[1])])
+        }
+      }
+    }
+    if (!closed || !vertexCount || points.length !== vertexCount) continue
+    return { geometry: points, closed, externalPath, pathFlags: flags }
+  }
+  return null
+}
+
+function sourceMetadataFromPairs(pairs: [string, string][], encoding = 'windows-1252', codePage: string | null = null): DxfSourceMetadata {
+  const unitsValue = readHeaderValue(pairs, '$INSUNITS', '70')
+  const unitsCode = unitsValue === null ? null : Number(unitsValue)
+  const units = new Map<number, string>([[0, 'unidades não definidas'], [1, 'polegadas'], [2, 'pés'], [3, 'milhas'], [4, 'milímetros'], [5, 'centímetros'], [6, 'metros'], [7, 'quilômetros'], [8, 'micropolegadas'], [9, 'mils'], [10, 'jardas'], [11, 'ångströms'], [12, 'nanômetros'], [13, 'micrômetros'], [14, 'decímetros'], [15, 'decâmetros'], [16, 'hectômetros'], [17, 'gigametros'], [18, 'unidades astronômicas'], [19, 'anos-luz'], [20, 'parsecs']])
+  const warnings: string[] = []
+  if (!codePage) warnings.push('Codepage DXF não declarada; foi usado windows-1252 como fallback.')
+  else if (dxfCodePageToEncoding(codePage) === 'windows-1252' && !/^(?:ANSI_)?1252$/i.test(codePage.trim())) warnings.push(`Codepage DXF “${codePage}” não reconhecida; foi usado windows-1252 como fallback.`)
+  if (unitsCode === null || !units.has(unitsCode)) warnings.push('Unidades de desenho ausentes ou não reconhecidas.')
+  warnings.push('CRS não informado pelo DXF; sistema de coordenadas requer confirmação humana.')
+  return { codePage, encoding, unitsCode: Number.isFinite(unitsCode) ? unitsCode : null, unitsLabel: unitsCode === null ? null : units.get(unitsCode) || null, spatialReference: null, warnings }
+}
+
+export function summarizeDxfEntities(entities: DxfEntity[], validLotPolygons: number, invalidLotGeometryCount = 0, sourceWarnings: string[] = []): DxfImportSummary {
+  const candidates = entities.filter((entity) => ['LWPOLYLINE', 'HATCH'].includes(entity.entity_type) && normalizedLayerName(entity.layer_name) === 'lotes urbanos')
+  const invalidLotGeometries = Math.max(invalidLotGeometryCount, candidates.length - validLotPolygons, 0)
+  const duplicateHandles = new Set<string>()
+  const seenHandles = new Set<string>()
+  for (const entity of entities) {
+    if (!entity.handle) continue
+    if (seenHandles.has(entity.handle)) duplicateHandles.add(entity.handle)
+    seenHandles.add(entity.handle)
+  }
+  const unsupportedTextCount = entities.filter((entity) => entity.raw_text_content?.includes('\uFFFD')).length
+  const warnings = [...sourceWarnings]
+  if (duplicateHandles.size) warnings.push(`${duplicateHandles.size} handle(s) DXF duplicado(s).`)
+  if (unsupportedTextCount) warnings.push(`${unsupportedTextCount} texto(s) contêm caractere de substituição; conferir a codificação original.`)
+  return {
+    totalEntities: entities.length,
+    lotCandidates: candidates.length,
+    validLotPolygons,
+    invalidLotGeometries,
+    otherEntities: entities.length - candidates.length,
+    nonDrawableEntities: entities.filter((entity) => !entity.geometry?.length && !(['POINT', 'INSERT', 'TEXT', 'MTEXT'].includes(entity.entity_type) && entity.insertion_point)).length,
+    warnings,
+  }
+}
+
+export function summarizeDxfImport(parsed: Pick<DxfLotParseResult, 'entities' | 'lots' | 'ignoredGeometryCount' | 'sourceMetadata'>): DxfImportSummary {
+  return summarizeDxfEntities(parsed.entities, parsed.lots.length, parsed.ignoredGeometryCount, parsed.sourceMetadata.warnings)
+}
+
+export function parseDxfLotBoundaries(text: string, decodeOptions: { encoding?: string; codePage?: string | null } = {}): DxfLotParseResult {
+  const pairs = readDxfPairs(text)
+  const sourceMetadata = sourceMetadataFromPairs(pairs, decodeOptions.encoding || 'windows-1252', decodeOptions.codePage || readHeaderValue(pairs, '$DWGCODEPAGE', '3'))
   const entities: DxfEntity[] = []
   let section = ''
-  let entity: { type: string; layer: string | null; handle: string | null; text: string[]; x: number | null; y: number | null; pendingX: number | null; closed: boolean; geometry: [number, number][]; raw: [string, string][] } | null = null
+  let entity: { type: string; layer: string | null; handle: string | null; text: string[]; rawText: string[]; closed: boolean; raw: [string, string][] } | null = null
   const flush = () => {
     if (!entity || section !== 'ENTITIES') return
+    const textRaw = entity.rawText.join('')
+    const lwPolylinePoints = readCoordinatePairs(entity.raw, '10', '20')
+    const linePoints = [...readCoordinatePairs(entity.raw, '10', '20'), ...readCoordinatePairs(entity.raw, '11', '21')]
+    const hatch = entity.type === 'HATCH' ? parseHatchBoundary(entity.raw) : null
+    let geometry: [number, number][] | null = null
+    let closed = entity.closed
+    if (entity.type === 'LWPOLYLINE' && lwPolylinePoints.length) {
+      geometry = [...lwPolylinePoints]
+      if (closed && geometry.length > 2 && (geometry[0][0] !== geometry.at(-1)?.[0] || geometry[0][1] !== geometry.at(-1)?.[1])) geometry.push([...geometry[0]])
+    } else if (entity.type === 'LINE' && linePoints.length >= 2) geometry = linePoints.slice(0, 2)
+    else if (hatch) { geometry = hatch.geometry; closed = hatch.closed }
+    const pointTypes = new Set(['POINT', 'INSERT', 'TEXT', 'MTEXT'])
+    const insertionPair = pointTypes.has(entity.type) ? readCoordinatePairs(entity.raw, '10', '20')[0] || null : null
+    const declaredVertexCount = entity.raw.find(([code]) => code === '90')?.[1]
+    const bulgeCount = entity.raw.filter(([code, value]) => code === '42' && Number(value) !== 0).length
+    const metadata: DxfEntity['metadata'] = {
+      closed,
+      shape_kind: hatch ? 'hatch-boundary-polyline' : entity.type === 'LWPOLYLINE' ? 'polyline' : entity.type === 'LINE' ? 'line' : pointTypes.has(entity.type) ? 'point-or-text-insertion' : 'unsupported-or-non-linear',
+      geometry_supported: Boolean(geometry?.length || insertionPair),
+      declared_vertex_count: declaredVertexCount === undefined ? null : Number(declaredVertexCount),
+      extracted_vertex_count: geometry?.length || 0,
+      bulge_count: bulgeCount,
+      hatch_path_flags: hatch?.pathFlags ?? null,
+      hatch_external_path: hatch?.externalPath ?? null,
+      encoding: sourceMetadata.encoding,
+      code_page: sourceMetadata.codePage,
+    }
     entities.push({
       entity_index: entities.length,
-      entity_type: entity.type,
+      entity_type: entity.type.trim(),
       layer_name: entity.layer,
       handle: entity.handle,
       text_content: entity.text.length ? cleanDxfText(entity.text.join('')) : null,
-      insertion_point: entity.x !== null && entity.y !== null ? [entity.x, entity.y] : null,
-      geometry: entity.geometry.length ? entity.geometry : null,
+      raw_text_content: textRaw || null,
+      insertion_point: insertionPair,
+      geometry,
       raw_pairs: entity.raw,
-      metadata: { closed: entity.closed },
+      metadata,
     })
   }
   for (const [code, value] of pairs) {
-    if (code === '0' && value === 'SECTION') { flush(); entity = null; section = 'PENDING'; continue }
-    if (section === 'PENDING' && code === '2') { section = value.toUpperCase(); continue }
-    if (code === '0' && value === 'ENDSEC') { flush(); entity = null; section = ''; continue }
-    if (code === '0') { flush(); entity = section === 'ENTITIES' ? { type: value, layer: null, handle: null, text: [], x: null, y: null, pendingX: null, closed: false, geometry: [], raw: [] } : null; continue }
+    const control = value.trim()
+    if (code === '0' && control === 'SECTION') { flush(); entity = null; section = 'PENDING'; continue }
+    if (section === 'PENDING' && code === '2') { section = control.toUpperCase(); continue }
+    if (code === '0' && control === 'ENDSEC') { flush(); entity = null; section = ''; continue }
+    if (code === '0') { flush(); entity = section === 'ENTITIES' ? { type: control, layer: null, handle: null, text: [], rawText: [], closed: false, raw: [] } : null; continue }
     if (!entity || section !== 'ENTITIES') continue
     entity.raw.push([code, value])
-    if (code === '5') entity.handle = value
+    if (code === '5') entity.handle = value.trim() || null
     if (code === '8') entity.layer = value
-    if (code === '1' || code === '3') entity.text.push(value)
-    if (code === '10') { const x = Number(value); if (Number.isFinite(x)) { entity.x = entity.x ?? x; entity.pendingX = x } }
-    if (code === '20') { const y = Number(value); if (Number.isFinite(y)) { entity.y = entity.y ?? y; if (entity.pendingX !== null && entity.type === 'LWPOLYLINE') { entity.geometry.push([entity.pendingX, y]); entity.pendingX = null } } }
+    if (code === '1' || code === '3') { entity.text.push(value); entity.rawText.push(value) }
     if (code === '70' && entity.type === 'LWPOLYLINE') entity.closed = (Number(value) & 1) === 1
   }
   flush()
 
-  const candidates = entities.filter((item) => item.entity_type === 'LWPOLYLINE' && normalizedLayerName(item.layer_name) === 'lotes urbanos')
+  const candidates = entities.filter((item) => ['LWPOLYLINE', 'HATCH'].includes(item.entity_type) && normalizedLayerName(item.layer_name) === 'lotes urbanos')
   const source = candidates.filter((item) => isImportableLotGeometry(item.layer_name || '', Boolean(item.metadata.closed), item.geometry || []))
   const cadastralTexts = entities.filter((item) => item.entity_type === 'MTEXT' && normalizedLayerName(item.layer_name) === 'lotes urbanos' && item.text_content && item.insertion_point)
-  // Textos de vias/quadras não possuem, no contrato atual, geometria de endereço
-  // que permita vinculá-los com segurança a cada lote. Preservamos as entidades
-  // brutas e só associamos um rótulo cadastral quando seu ponto está dentro do polígono.
   const textInside = (point: [number, number], polygon: [number, number][]) => { let inside = false; for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) { const a = polygon[i]; const b = polygon[j]; const cross = ((a[1] > point[1]) !== (b[1] > point[1])) && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]; if (cross) inside = !inside } return inside }
   const lots: DxfLotBoundary[] = source.map((item, index) => {
     const geometry = (item.geometry || []) as [number, number][]
@@ -428,43 +601,19 @@ export function parseDxfLotBoundaries(text: string): DxfLotParseResult {
       return sum + point[0] * next[1] - next[0] * point[1]
     }, 0) / 2)
     const cadastral = cadastralTexts.find((text) => text.insertion_point && textInside(text.insertion_point, geometry))?.text_content || null
-    return {
-      source_handle: item.handle || `entity-${index + 1}`,
-      label: cadastral,
-      cadastral_label: cadastral,
-      street_name: null,
-      neighborhood_name: null,
-      block_reference: null,
-      layer_name: item.layer_name || 'Lotes Urbanos',
-      geometry,
-      area,
-      is_valid: true,
-      problem_reasons: [],
-      zone_number: null,
-    }
+    return { source_handle: item.handle || `entity-${index + 1}`, label: cadastral, cadastral_label: cadastral, street_name: null, neighborhood_name: null, block_reference: null, layer_name: item.layer_name || 'Lotes Urbanos', geometry, area, is_valid: true, problem_reasons: [], zone_number: null }
   })
 
   let bbox: DxfLotParseResult['bbox'] = null
   for (const entity of entities) {
-    const points = entity.geometry || (entity.insertion_point && (entity.insertion_point[0] !== 0 || entity.insertion_point[1] !== 0) ? [entity.insertion_point] : [])
+    const points = entity.geometry || (entity.insertion_point ? [entity.insertion_point] : [])
     for (const [x, y] of points) {
       if (!bbox) bbox = { minX: x, minY: y, maxX: x, maxY: y }
-      else {
-        bbox.minX = Math.min(bbox.minX, x)
-        bbox.minY = Math.min(bbox.minY, y)
-        bbox.maxX = Math.max(bbox.maxX, x)
-        bbox.maxY = Math.max(bbox.maxY, y)
-      }
+      else { bbox.minX = Math.min(bbox.minX, x); bbox.minY = Math.min(bbox.minY, y); bbox.maxX = Math.max(bbox.maxX, x); bbox.maxY = Math.max(bbox.maxY, y) }
     }
   }
 
-  return {
-    lots,
-    entities,
-    bbox,
-    sourceLayer: source[0]?.layer_name || candidates[0]?.layer_name || 'Lotes Urbanos',
-    ignoredGeometryCount: candidates.length - source.length,
-  }
+  return { lots, entities, bbox, sourceLayer: source[0]?.layer_name || candidates[0]?.layer_name || 'Lotes Urbanos', ignoredGeometryCount: candidates.length - source.length, sourceMetadata }
 }
 
 function pointInRect(point: MapLotPoint, rect: MapSelectionRect) {

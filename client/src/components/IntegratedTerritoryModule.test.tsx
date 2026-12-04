@@ -232,13 +232,15 @@ describe("Território — shell e navegação cartográfica", () => {
   });
   it("consolida importações, rascunhos, versão atual e histórico real na mesma área", async () => {
     responseFixtures.census_map_imports = { data: [
-      { id: syntheticPublishedMap.id, file_name: "publicado-sintetico.dxf", status: "PUBLISHED", created_at: "2026-01-01T00:00:00Z", published_at: "2026-01-02T00:00:00Z", is_current: true, total_features: 99, valid_features: 2, problematic_features: 0 },
+      { id: syntheticPublishedMap.id, file_name: "publicado-sintetico.dxf", status: "PUBLISHED", created_at: "2026-01-01T00:00:00Z", published_at: "2026-01-02T00:00:00Z", is_current: true, total_features: 99, valid_features: 2, problematic_features: 0, raw_metadata: { count_semantics_version: "territory-import-counts-v1", counts: { invalid_lot_geometries: 0 } } },
       { id: "archive-1", file_name: "arquivado-sintetico.dxf", status: "ARCHIVED", created_at: "2025-12-01T00:00:00Z", total_features: 10, valid_features: 1, problematic_features: 3 },
     ], error: null };
     const container = await renderTerritoryModule(); releaseMap(container); await navigateAndFlush(container, "Importações e versões");
     const history = container.querySelector(".integrated-import-history")!;
     expect(history.textContent).toContain("publicado-sintetico.dxf"); expect(history.textContent).toContain("arquivado-sintetico.dxf");
     expect(history.textContent).toContain("Publicado · Versão atual"); expect(history.textContent).toContain("Arquivado");
+    expect(history.textContent).toContain("Indisponível (versão legada)");
+    expect(history.textContent).toContain("Geometrias de lote inválidas (auditadas)");
     expect(history.querySelectorAll("tbody tr")).toHaveLength(2);
     expect(history.textContent).not.toContain(syntheticLots[0].id);
     expect(container.querySelector(".census-workspace")).not.toBeNull();

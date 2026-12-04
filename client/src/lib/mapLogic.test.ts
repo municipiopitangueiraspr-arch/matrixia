@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeDxfBytes,
   fitMapFeatureToViewport,
   fitGeometryToViewport,
   getMapWheelZoomFactor,
@@ -10,6 +11,7 @@ import {
   mergeSelectedLotKeys,
   normalizeDxfLayerName,
   parseDxfLotBoundaries,
+  summarizeDxfEntities,
   selectLotKeysInRect,
   zoomMapViewAtOffset,
   type MapGeometryBounds,
@@ -264,6 +266,58 @@ describe("extração DXF sem associação textual presumida", () => {
       block_reference: null,
     });
     expect(parsed.entities.filter((entity) => entity.entity_type === "MTEXT")).toHaveLength(3);
+  });
+});
+
+describe("semântica de importação DXF — fase quatro", () => {
+  it("decodifica codepage declarada e preserva MTEXT bruto e escapes Unicode", () => {
+    const dxf = [
+      "0", "SECTION", "2", "HEADER", "9", "$DWGCODEPAGE", "3", "ANSI_1252", "0", "ENDSEC",
+      "0", "SECTION", "2", "ENTITIES", "0", "MTEXT", "5", "AA", "8", "Quadras_Point", "1", "ÁÉÊÍÓÔÚÇ", "3", " \\U+00E9\\P\\C1;Jardim\\~", "10", "2", "20", "3", "0", "ENDSEC", "0", "EOF",
+    ].join("\n");
+    const encoded = Uint8Array.from([...dxf].map((character) => character.charCodeAt(0)));
+    const decoded = decodeDxfBytes(encoded);
+    const parsed = parseDxfLotBoundaries(decoded.text, decoded);
+    const annotation = parsed.entities[0];
+
+    expect(decoded).toMatchObject({ codePage: "ANSI_1252", encoding: "windows-1252" });
+    expect(annotation.text_content).toBe("ÁÉÊÍÓÔÚÇ é Jardim");
+    expect(annotation.raw_text_content).toBe("ÁÉÊÍÓÔÚÇ \\U+00E9\\P\\C1;Jardim\\~");
+    expect(annotation.metadata).toMatchObject({ encoding: "windows-1252", code_page: "ANSI_1252" });
+  });
+
+  it("fecha a geometria de polilinha e interpreta fronteira HATCH sem inventar lotes fora da camada", () => {
+    const dxf = [
+      "0", "SECTION", "2", "ENTITIES",
+      "0", "LWPOLYLINE", "5", "A1", "8", "Lotes_Urbanos", "70", "1", "90", "4", "10", "0", "20", "0", "10", "10", "20", "0", "10", "10", "20", "10", "10", "0", "20", "10",
+      "0", "HATCH", "5", "A2", "8", "Edificacoes", "92", "3", "72", "0", "73", "1", "93", "4", "10", "20", "20", "20", "10", "30", "20", "20", "10", "30", "20", "30", "10", "20", "20", "30", "97", "0",
+      "0", "POINT", "5", "A3", "8", "Camada_Desconhecida", "10", "4", "20", "5",
+      "0", "LINE", "5", "A4", "8", "Sistema_Viario", "10", "0", "20", "0", "11", "1", "21", "1",
+      "0", "INSERT", "5", "A5", "8", "Quadras_Point", "2", "BLOCO", "10", "7", "20", "8",
+      "0", "ENDSEC", "0", "EOF",
+    ].join("\n");
+    const parsed = parseDxfLotBoundaries(dxf);
+
+    expect(parsed.lots).toHaveLength(1);
+    expect(parsed.entities[0].geometry?.[0]).toEqual(parsed.entities[0].geometry?.at(-1));
+    expect(parsed.entities[1]).toMatchObject({ entity_type: "HATCH", geometry: [[20, 20], [30, 20], [30, 30], [20, 30]], metadata: { closed: true, shape_kind: "hatch-boundary-polyline" } });
+    expect(parsed.entities[2]).toMatchObject({ entity_type: "POINT", layer_name: "Camada_Desconhecida", handle: "A3", insertion_point: [4, 5] });
+    expect(parsed.entities[3]).toMatchObject({ entity_type: "LINE", layer_name: "Sistema_Viario", geometry: [[0, 0], [1, 1]] });
+    expect(parsed.entities[4]).toMatchObject({ entity_type: "INSERT", layer_name: "Quadras_Point", handle: "A5", insertion_point: [7, 8] });
+  });
+
+  it("separa as 11.364 entidades não-lote de geometria de lote inválida", () => {
+    const valid = Array.from({ length: 1567 }, (_, index) => ({
+      entity_index: index, entity_type: "LWPOLYLINE", layer_name: "Lotes_Urbanos", handle: `L${index}`,
+      text_content: null, insertion_point: null, geometry: [[0, 0], [1, 0], [1, 1]], raw_pairs: [], metadata: { closed: true },
+    }));
+    const other = Array.from({ length: 11364 }, (_, index) => ({
+      entity_index: 1567 + index, entity_type: index % 2 ? "MTEXT" : "POINT", layer_name: "Camada_Desconhecida",
+      handle: `O${index}`, text_content: null, insertion_point: [0, 0] as [number, number], geometry: null, raw_pairs: [], metadata: {},
+    }));
+    const summary = summarizeDxfEntities([...valid, ...other], 1567);
+
+    expect(summary).toMatchObject({ totalEntities: 12931, lotCandidates: 1567, validLotPolygons: 1567, invalidLotGeometries: 0, otherEntities: 11364 });
   });
 });
 

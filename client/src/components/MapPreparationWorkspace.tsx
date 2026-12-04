@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase"
 import { CensusWriteConfirmation } from "./CensusWriteConfirmation"
 import "./CensusModuleOriginal.css"
 import "./CensusDWG.css"
-import { getLotKey, matchDraftLotsToCurrent, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
+import { decodeDxfBytes, getLotKey, matchDraftLotsToCurrent, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, summarizeDxfEntities, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
 import type { DxfEntity } from "./mapLogic"
 
 type Point = [number, number]
@@ -29,9 +29,9 @@ type AreaSelectionGesture = { start: Point; current: Point; startClientX: number
 type MapImport = {
   id: string; file_name: string; mime_type: string; file_size: number; storage_path: string; source_layer: string | null
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED" | "ERROR"; total_features: number; valid_features: number; problematic_features: number
-  bbox: { minX: number; minY: number; maxX: number; maxY: number } | null; updated_at: string; published_at: string | null; division_saved_at: string | null; is_current?: boolean
+  bbox: { minX: number; minY: number; maxX: number; maxY: number } | null; updated_at: string; published_at: string | null; division_saved_at: string | null; is_current?: boolean; raw_metadata?: Record<string, unknown> | null
 }
-type DxfLayerSummary = { key: string; label: string; count: number; geometryCount: number; textCount: number; pointCount: number; color: string }
+type DxfLayerSummary = { key: string; label: string; count: number; geometryCount: number; textCount: number; pointCount: number; typeCounts: Record<string, number>; typeSummary: string; color: string }
 type CensusNoticeTone = "success" | "error" | "info"
 type ImportProgress = 'uploading' | 'extracting' | 'completed' | null
 const IMPORT_WORKFLOW_STEPS = [
@@ -74,6 +74,8 @@ function summarizeDxfLayers(entities: DxfEntity[]): DxfLayerSummary[] {
     })
     .map(([key, rows]) => {
       const definition = IMPORT_LAYER_DEFINITIONS.find(([name]) => name === key)
+      const typeCounts = new Map<string, number>()
+      for (const row of rows) typeCounts.set(row.entity_type, (typeCounts.get(row.entity_type) || 0) + 1)
       return {
         key,
         label: definition?.[1] || key || 'Camada sem nome',
@@ -81,9 +83,31 @@ function summarizeDxfLayers(entities: DxfEntity[]): DxfLayerSummary[] {
         count: rows.length,
         geometryCount: rows.filter((entity) => Boolean(entity.geometry?.length)).length,
         textCount: rows.filter((entity) => Boolean(entity.text_content)).length,
-        pointCount: rows.filter((entity) => Boolean(entity.insertion_point) && !entity.geometry?.length).length,
+        pointCount: rows.filter((entity) => ['POINT', 'INSERT', 'TEXT', 'MTEXT'].includes(entity.entity_type) && Boolean(entity.insertion_point) && !entity.geometry?.length).length,
+        typeCounts: Object.fromEntries(typeCounts),
+        typeSummary: [...typeCounts.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([type, count]) => `${type}: ${count.toLocaleString('pt-BR')}`).join(' · '),
       }
     })
+}
+async function fetchPublishedLayerSummary(db: NonNullable<typeof supabase>, importId: string): Promise<DxfLayerSummary[]> {
+  const grouped = new Map<string, Map<string, number>>()
+  for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
+    const { data, error } = await db.from('census_map_dxf_entities').select('entity_index,entity_type,layer_name').eq('import_id', importId).order('entity_index').range(from, from + TERRITORY_PAGE_SIZE - 1)
+    if (error) throw new Error(`Não foi possível comparar as camadas da versão publicada: ${error.message}`)
+    const page = (data || []) as Array<{ entity_index: number; entity_type: string; layer_name: string | null }>
+    for (const entity of page) {
+      const key = entity.layer_name?.trim() || ''
+      const types = grouped.get(key) || new Map<string, number>()
+      types.set(entity.entity_type, (types.get(entity.entity_type) || 0) + 1)
+      grouped.set(key, types)
+    }
+    if (page.length < TERRITORY_PAGE_SIZE) break
+  }
+  return [...grouped.entries()].map(([key, types]) => {
+    const definition = IMPORT_LAYER_DEFINITIONS.find(([name]) => name === key)
+    const typeCounts = Object.fromEntries(types)
+    return { key, label: definition?.[1] || key || 'Camada sem nome', color: dxfLayerColor(key), count: [...types.values()].reduce((sum, count) => sum + count, 0), geometryCount: 0, textCount: 0, pointCount: 0, typeCounts, typeSummary: [...types.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([type, count]) => `${type}: ${count.toLocaleString('pt-BR')}`).join(' · ') }
+  }).sort((left, right) => left.label.localeCompare(right.label, 'pt-BR', { sensitivity: 'base' }))
 }
 function dxfLayerColor(layer: string | null) {
   const key = layer?.trim() || ''
@@ -123,7 +147,7 @@ async function fetchDxfEntities(db: NonNullable<typeof supabase>, importId: stri
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
     const { data, error } = await db.from('census_map_dxf_entities').select('entity_index,entity_type,layer_name,handle,text_content,insertion_point,geometry,raw_pairs,metadata').eq('import_id', importId).order('entity_index').range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar as camadas do DXF: ${error.message}`)
-    const page = (data || []) as DxfEntity[]; rows.push(...page); if (page.length < TERRITORY_PAGE_SIZE) return rows
+    const page = ((data || []) as DxfEntity[]).map((row) => ({ ...row, raw_text_content: typeof row.metadata?.raw_text_content === 'string' ? row.metadata.raw_text_content : null })); rows.push(...page); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
 }
 
@@ -132,6 +156,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const [publishedMapImport, setPublishedMapImport] = useState<MapImport | null>(null)
   const [lots, setLots] = useState<Lot[]>([])
   const [publishedLots, setPublishedLots] = useState<Lot[]>([])
+  const [publishedLayerSummary, setPublishedLayerSummary] = useState<DxfLayerSummary[]>([])
   const [dxfEntities, setDxfEntities] = useState<DxfEntity[]>([])
   const [showOnlyNewLots, setShowOnlyNewLots] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -166,14 +191,15 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     try {
       const [{ data: territoryImports, error: territoryError }, { data: drafts, error: draftError }] = await Promise.all([
         supabase.from('census_territory_map_imports').select('id,file_name,status,bbox,updated_at,division_saved_at,published_at,is_current').order('published_at', { ascending: false }).limit(1),
-        supabase.from('census_map_imports').select('id,file_name,mime_type,file_size,storage_path,source_layer,status,total_features,valid_features,problematic_features,bbox,updated_at,published_at,division_saved_at,is_current').eq('status', 'DRAFT').order('updated_at', { ascending: false }).limit(1),
+        supabase.from('census_map_imports').select('id,file_name,mime_type,file_size,storage_path,source_layer,status,total_features,valid_features,problematic_features,bbox,raw_metadata,updated_at,published_at,division_saved_at,is_current').eq('status', 'DRAFT').order('updated_at', { ascending: false }).limit(1),
       ])
       if (territoryError) throw new Error(territoryError.message)
       if (draftError) throw new Error(draftError.message)
       const active = (territoryImports?.[0] || null) as MapImport | null
       setPublishedMapImport(active)
-      const currentRows = active ? await fetchTerritoryLots(supabase, active.id) : []
+      const [currentRows, currentLayerSummary] = active ? await Promise.all([fetchTerritoryLots(supabase, active.id), fetchPublishedLayerSummary(supabase, active.id)]) : [[], []]
       setPublishedLots(currentRows)
+      setPublishedLayerSummary(currentLayerSummary)
       const draft = (drafts?.[0] || null) as MapImport | null
       if (draft) {
         setMapImport(draft)
@@ -187,7 +213,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     } catch (error) {
       setNoticeTone('error')
       setNotice(`Não foi possível carregar a preparação do mapa: ${error instanceof Error ? error.message : 'tente novamente.'}`)
-      setMapImport(null); setLots([]); setDxfEntities([]); setPublishedMapImport(null); setPublishedLots([])
+      setMapImport(null); setLots([]); setDxfEntities([]); setPublishedMapImport(null); setPublishedLots([]); setPublishedLayerSummary([])
     } finally {
       setLoading(false)
     }
@@ -236,6 +262,12 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const rovingLotKey = focusedLotKey && visibleLotKeys.has(focusedLotKey) ? focusedLotKey : firstVisibleLotKey
   const visibleLotsCount = visibleLots.length
   const layerSummary = summarizeDxfLayers(dxfEntities)
+  const comparableLayerSummary = [...new Set([...publishedLayerSummary, ...layerSummary].map((layer) => layer.key))].map((key) => ({
+    key,
+    draft: layerSummary.find((layer) => layer.key === key),
+    published: publishedLayerSummary.find((layer) => layer.key === key),
+  }))
+  const importCounts = summarizeDxfEntities(dxfEntities, lots.length, 0, Array.isArray(mapImport?.raw_metadata?.warnings) ? mapImport.raw_metadata.warnings.filter((warning): warning is string => typeof warning === 'string') : [])
   const reviewEntities = dxfEntities.map((entity) => ({ ...entity, geometry: normalizeDxfGeometry(entity.geometry) })).filter((entity) => visibleLayerKeys.includes(entity.layer_name?.trim() || '') && entity.layer_name?.trim() !== 'Lotes_Urbanos' && (entity.geometry.length || normalizeDxfPoint(entity.insertion_point)))
   const isPublishedMap = mapImport?.status === 'PUBLISHED'
   const hasPublishableDraft = mapImport?.status === 'DRAFT' && lots.length > 0
@@ -424,21 +456,23 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
       const dxfBytes = await file.arrayBuffer()
       setImportProgress('extracting')
       await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
-      const parsed = parseDxfLotBoundaries(new TextDecoder('windows-1252').decode(dxfBytes))
+      const decoded = decodeDxfBytes(dxfBytes)
+      const parsed = parseDxfLotBoundaries(decoded.text, decoded)
       if (!parsed.lots.length) throw new Error('A camada Lotes Urbanos não contém polígonos fechados com área válida.')
       const id = crypto.randomUUID(); const path = `imports/${id}/${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
       const matchedRows = matchDraftLotsToCurrent(withLotIds(parsed.lots, () => crypto.randomUUID()), publishedLots).map((lot) => ({ ...lot, zone_id: null, zone_number: null }))
       const upload = await db.storage.from('census-maps').upload(path, file, { contentType: file.type || 'application/dxf', upsert: false })
       if (upload.error) throw new Error(upload.error.message)
       const layerSummary = summarizeDxfLayers(parsed.entities)
-      const record = { id, file_name: file.name, mime_type: file.type || 'application/dxf', file_size: file.size, storage_path: path, source_layer: parsed.sourceLayer, status: 'DRAFT', is_current: false, total_features: parsed.entities.length, valid_features: parsed.lots.length, problematic_features: parsed.ignoredGeometryCount, bbox: parsed.bbox, division_saved_at: null, raw_metadata: { parser: 'client-dxf-entities-v4', entity_count: parsed.entities.length, ignored_geometry_count: parsed.ignoredGeometryCount, text_entity_count: parsed.entities.filter((entity) => Boolean(entity.text_content)).length, exact_geometry_matches: matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length, layer_summary: layerSummary, spatial_reference: 'SIRGAS 2000 / UTM 22S (EPSG:31982)', preparation_stage: 'IMPORT_AND_REVIEW_ONLY' } }
+      const counts = summarizeDxfEntities(parsed.entities, parsed.lots.length, parsed.ignoredGeometryCount, parsed.sourceMetadata.warnings)
+      const record = { id, file_name: file.name, mime_type: file.type || 'application/dxf', file_size: file.size, storage_path: path, source_layer: parsed.sourceLayer, status: 'DRAFT', is_current: false, total_features: counts.totalEntities, valid_features: counts.validLotPolygons, problematic_features: counts.invalidLotGeometries, bbox: parsed.bbox, division_saved_at: null, raw_metadata: { parser: 'client-dxf-entities-v5', count_semantics_version: 'territory-import-counts-v1', counts: { total_entities: counts.totalEntities, lot_candidates: counts.lotCandidates, valid_lot_polygons: counts.validLotPolygons, invalid_lot_geometries: counts.invalidLotGeometries, other_entities: counts.otherEntities, non_drawable_entities: counts.nonDrawableEntities, warning_count: counts.warnings.length }, entity_count: counts.totalEntities, ignored_geometry_count: counts.invalidLotGeometries, text_entity_count: parsed.entities.filter((entity) => Boolean(entity.text_content)).length, exact_geometry_matches: matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length, layer_summary: layerSummary, dxf_source: { code_page: parsed.sourceMetadata.codePage, encoding: parsed.sourceMetadata.encoding, units_code: parsed.sourceMetadata.unitsCode, units_label: parsed.sourceMetadata.unitsLabel, spatial_reference: parsed.sourceMetadata.spatialReference, spatial_reference_status: 'UNCONFIRMED' }, warnings: counts.warnings, preparation_stage: 'IMPORT_AND_REVIEW_ONLY' } }
       const inserted = await db.from('census_map_imports').insert(record)
       if (inserted.error) throw new Error(inserted.error.message)
       const rows = matchedRows.map((lot) => ({ ...lot, import_id: id }))
       await chunks(rows, 100, async (chunk) => { const result = await db.from('census_map_lots').insert(chunk); if (result.error) throw new Error(result.error.message) })
-      const entityRows = parsed.entities.map((entity: DxfEntity) => ({ import_id: id, ...entity }))
+      const entityRows = parsed.entities.map((entity: DxfEntity) => { const { raw_text_content, ...stored } = entity; return { import_id: id, ...stored, metadata: { ...entity.metadata, raw_text_content } } })
       await chunks(entityRows, 100, async (chunk) => { const result = await db.from('census_map_dxf_entities').insert(chunk); if (result.error) throw new Error(`Não foi possível preservar as entidades originais do DXF: ${result.error.message}`) })
-      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots((rows as Lot[]).map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); setDxfEntities(parsed.entities); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${parsed.lots.length.toLocaleString('pt-BR')} lotes carregados para conferência cartográfica, com ${parsed.entities.length.toLocaleString('pt-BR')} entidades DXF preservadas em ${layerSummary.filter((layer) => layer.count > 0).length} camadas. ${matchedRows.filter((lot) => lot.merge_status === 'MATCHED').length.toLocaleString('pt-BR')} lotes têm geometria correspondente à versão cartográfica anterior.${parsed.ignoredGeometryCount ? ` ${parsed.ignoredGeometryCount.toLocaleString('pt-BR')} geometria(s) de lote inválida(s) foram sinalizadas.` : ''}`); setImportProgress('completed')
+      setMapImport({ ...record, status: 'DRAFT', updated_at: new Date().toISOString(), published_at: null, division_saved_at: null } as MapImport); setLots((rows as Lot[]).map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); setDxfEntities(parsed.entities); setShowOnlyNewLots(false); setFile(null); resetView(); setNoticeTone('success'); setNotice(`${counts.totalEntities.toLocaleString('pt-BR')} entidades preservadas; ${counts.validLotPolygons.toLocaleString('pt-BR')} polígonos de lote válidos; ${counts.invalidLotGeometries.toLocaleString('pt-BR')} geometrias de lote inválidas; ${counts.otherEntities.toLocaleString('pt-BR')} demais entidades cartográficas preservadas em ${layerSummary.length} camadas. ${counts.warnings.length.toLocaleString('pt-BR')} aviso(s) de conferência, incluindo CRS não confirmado.`); setImportProgress('completed')
     } catch (error) { setImportProgress(null); setNoticeTone('error'); setNotice(error instanceof Error ? error.message : 'Não foi possível importar o mapa.') }
     finally { setSaving(false); setActiveWrite(null) }
   }
@@ -527,7 +561,8 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
         })}
       </nav>
       {mapImport?.status === 'PUBLISHED' && <div className="census-workspace-notice info" role="status"><MapPinned size={16} />Esta é a versão cartográfica operacional publicada. Para atualizá-la, importe um DXF; a nova versão ficará em rascunho até a publicação.</div>}
-      {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico para revisão das geometrias e camadas.</span></div><div className="census-map-merge-metrics"><div><strong>{dxfEntities.length.toLocaleString('pt-BR')}</strong><span>entidades DXF<br />preservadas</span></div><div className="review"><strong>{layerSummary.filter((layer) => layer.count > 0).length}</strong><span>camadas encontradas<br />no arquivo</span></div><div className="removed"><strong>{lots.length.toLocaleString('pt-BR')}</strong><span>geometrias de lote<br />na versão</span></div></div><small>A conferência valida o conteúdo cartográfico importado antes da publicação da nova versão.</small></div>}
+      {mapImport?.status === 'DRAFT' && <div className="census-map-merge-summary" role="status"><div className="census-map-merge-heading"><strong>Conferência da importação</strong><span>O arquivo foi importado como rascunho cartográfico para revisão das geometrias e camadas.</span></div><div className="census-map-merge-metrics census-map-import-counts"><div><strong>{importCounts.totalEntities.toLocaleString('pt-BR')}</strong><span>entidades totais</span></div><div className="review"><strong>{importCounts.lotCandidates.toLocaleString('pt-BR')}</strong><span>candidatos a lote</span></div><div><strong>{importCounts.validLotPolygons.toLocaleString('pt-BR')}</strong><span>polígonos de lote válidos</span></div><div className="removed"><strong>{importCounts.invalidLotGeometries.toLocaleString('pt-BR')}</strong><span>geometrias de lote inválidas</span></div><div><strong>{importCounts.otherEntities.toLocaleString('pt-BR')}</strong><span>outras entidades preservadas</span></div><div className="review"><strong>{importCounts.nonDrawableEntities.toLocaleString('pt-BR')}</strong><span>entidades sem geometria desenhável</span></div><div className="review"><strong>{importCounts.warnings.length.toLocaleString('pt-BR')}</strong><span>avisos de conferência</span></div></div><small>Entidades fora da camada de lotes não são classificadas como erro. CRS não confirmado; consulte os avisos e confirme com a fonte cartográfica.</small><small>{publishedMapImport ? `${matchedLotsCount.toLocaleString('pt-BR')} correspondências exatas e únicas · ${newCandidateCount.toLocaleString('pt-BR')} lote(s) novo(s) ou sem correspondência · ${missingFromNewMapCount.toLocaleString('pt-BR')} lote(s) da versão publicada sem correspondência no rascunho.` : 'Sem versão publicada anterior para comparação automática.'} Correspondências ambíguas ou alteradas permanecem para revisão humana.</small></div>}
+      {mapImport?.status === 'DRAFT' && publishedMapImport && <details className="census-map-version-comparison"><summary>Comparar entidades por camada e tipo com a versão publicada</summary><div>{comparableLayerSummary.map(({ key, draft, published }) => { const types = [...new Set([...Object.keys(published?.typeCounts || {}), ...Object.keys(draft?.typeCounts || {})])].sort(); return <div key={key}><strong>{draft?.label || published?.label || key || 'Camada sem nome'}</strong><span>{(published?.count || 0).toLocaleString('pt-BR')} → {(draft?.count || 0).toLocaleString('pt-BR')} entidades</span><small>{types.map((type) => `${type} ${(published?.typeCounts[type] || 0).toLocaleString('pt-BR')} → ${(draft?.typeCounts[type] || 0).toLocaleString('pt-BR')}`).join(' · ') || 'Sem tipos DXF'}</small></div> })}</div></details>}
       {saving && <div className="census-write-progress" role="status"><LoaderCircle className="spin" size={19} /><span>{activeWrite === 'import' ? 'Enviando o arquivo e preparando as geometrias…' : 'Publicando a nova versão cartográfica…'}</span></div>}
       {notice && <div className={`census-workspace-notice ${noticeTone}`} role={noticeTone === 'error' ? 'alert' : 'status'}>{noticeTone === 'error' ? <AlertCircle size={16} /> : noticeTone === 'info' ? <MapPinned size={16} /> : <CheckCircle2 size={16} />}{notice}</div>}
       {loading ? (
@@ -551,7 +586,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
             <p>{mapImport?.status === 'DRAFT' ? 'A importação está em conferência cartográfica antes da publicação da nova versão.' : 'Versão cartográfica operacional exibida em modo de consulta.'}</p>
           </section>
           <div className="census-workspace-zones-heading"><div><span className="fleet-kicker">CAMADAS IMPORTADAS</span><h2>Conferir conteúdo</h2></div><span>{layerSummary.length} encontradas</span></div>
-          {layerSummary.length ? <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer, index) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" aria-label={`Exibir camada ${layer.label}`} aria-describedby={`census-layer-detail-${index}`} checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} aria-hidden="true" /><span><strong>{layer.label}</strong><small id={`census-layer-detail-${index}`}>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias · {layer.textCount.toLocaleString('pt-BR')} textos · {layer.pointCount.toLocaleString('pt-BR')} pontos</small></span><b aria-hidden="true">{layer.count.toLocaleString('pt-BR')}</b></label>)}</div> : <div className="census-layer-empty" role="status"><Filter size={18} aria-hidden="true" /><strong>{file ? 'Camadas aguardando importação' : isPublishedMap ? 'Camadas não carregadas para revisão' : dxfEntities.length ? 'Nenhuma camada identificada' : 'Nenhuma camada em conferência'}</strong><span>{file ? 'Após o carregamento, cada camada identificada poderá ser exibida ou ocultada individualmente.' : 'Selecione e importe um DXF para conferir individualmente as camadas encontradas no arquivo.'}</span></div>}
+          {layerSummary.length ? <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer, index) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" aria-label={`Exibir camada ${layer.label}`} aria-describedby={`census-layer-detail-${index}`} checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} aria-hidden="true" /><span><strong>{layer.label}</strong><small id={`census-layer-detail-${index}`}>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias · {layer.textCount.toLocaleString('pt-BR')} textos · {layer.pointCount.toLocaleString('pt-BR')} pontos · {layer.typeSummary || 'tipos não classificados'}</small></span><b aria-hidden="true">{layer.count.toLocaleString('pt-BR')}</b></label>)}</div> : <div className="census-layer-empty" role="status"><Filter size={18} aria-hidden="true" /><strong>{file ? 'Camadas aguardando importação' : isPublishedMap ? 'Camadas não carregadas para revisão' : dxfEntities.length ? 'Nenhuma camada identificada' : 'Nenhuma camada em conferência'}</strong><span>{file ? 'Após o carregamento, cada camada identificada poderá ser exibida ou ocultada individualmente.' : 'Selecione e importe um DXF para conferir individualmente as camadas encontradas no arquivo.'}</span></div>}
           <div className={`census-save-card${hasPublishableDraft ? ' is-ready' : ''}${isPublishedMap ? ' is-published' : ''}`}><div className="census-save-card-summary"><span className="census-save-card-icon">{saving && activeWrite === 'publish' ? <LoaderCircle className="spin" size={19} aria-hidden="true" /> : isPublishedMap || hasPublishableDraft ? <CheckCircle2 size={19} aria-hidden="true" /> : <MapPinned size={19} aria-hidden="true" />}</span><span><strong>{saveCardTitle}</strong><small>{saveCardDetail}</small></span></div>{mapImport?.status === 'DRAFT' && <button type="button" className="census-save-button fleet-primary-button" disabled={saving || loading || !lots.length} onClick={() => setPendingWrite('publish')}>{activeWrite === 'publish' ? <LoaderCircle className="spin" size={15} aria-hidden="true" /> : <MapPinned size={15} aria-hidden="true" />}Publicar mapa</button>}</div>
           <div className="census-workspace-tip"><MapPinned size={16} /><span>As cores identificam as camadas do DXF. Use zoom e arraste o mapa para verificar lotes, edificações, vias, hidrografia, meio-fio, postes e perímetro urbano.</span></div>
         </aside>
