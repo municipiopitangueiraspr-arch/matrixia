@@ -575,7 +575,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(container.querySelector<HTMLButtonElement>(".territory-inspector-locate")?.disabled).toBe(true);
   });
 
-  it("mantém o contorno normal do lote fino sem reduzir o destaque acessível ou a seleção", async () => {
+  it("mantém o lote normal sem contorno e preserva o destaque acessível ou a seleção", async () => {
     const stylesheet = await readFile(resolve(process.cwd(), "client/src/index.css"), "utf8");
     const normalStrokeWidths = [...stylesheet.matchAll(/\.integrated-lot-map-shape\s*\{([^}]+)\}/g)]
       .map(([, rule]) => rule.match(/stroke-width:\s*([^;]+)/)?.[1].trim())
@@ -583,7 +583,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     const focusRule = stylesheet.match(/\.integrated-lot-map-shape:focus-visible\s*\{([^}]+)\}/)?.[1] || "";
     const selectedRule = stylesheet.match(/\.integrated-lot-map-shape\.is-focused\s*\{([^}]+)\}/)?.[1] || "";
 
-    expect(normalStrokeWidths).toEqual([".7px"]);
+    expect(normalStrokeWidths).toEqual(["0"]);
     expect(focusRule).toMatch(/stroke-width:\s*3\.2/);
     expect(focusRule).toMatch(/drop-shadow/);
     expect(selectedRule).toMatch(/fill:\s*var\(--integrated-lot-focus-fill\)/);

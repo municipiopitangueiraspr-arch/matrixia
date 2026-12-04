@@ -2556,13 +2556,13 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 }
 .integrated-lot-map-shape {
   fill: rgba(46, 133, 159, .14);
-  stroke: #43869a;
-  stroke-width: .7px;
+  stroke: none;
+  stroke-width: 0;
   vector-effect: non-scaling-stroke;
   cursor: pointer;
-  transition: fill .12s ease, opacity .12s ease, stroke .12s ease;
+  transition: fill .12s ease, opacity .12s ease;
 }
-.integrated-lot-map-shape:hover { fill: rgba(46, 133, 159, .3); stroke: #216c84; }
+.integrated-lot-map-shape:hover { fill: rgba(46, 133, 159, .3); }
 .integrated-lots-map-panel:focus-visible { outline: 3px solid #75b6c7; outline-offset: 2px; }
 .integrated-lot-map-shape.is-focused {
   fill: var(--integrated-lot-focus-fill);
@@ -3014,8 +3014,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .integrated-lots-new-button:disabled { opacity: .55; cursor: not-allowed; }
 .integrated-lot-status.is-inactive { border-color: #d9dfe5; color: #61707d; background: #f2f4f6; }
 .integrated-lots-map-svg { transition: transform .42s cubic-bezier(.2,.75,.25,1); }
-.integrated-lot-map-shape { fill: rgba(46, 133, 159, .27); transition: fill .24s ease, opacity .28s ease, stroke .24s ease; }
-.integrated-lot-map-shape.is-inactive { fill: rgba(113, 128, 142, .15); stroke: #8796a0; }
+.integrated-lot-map-shape { fill: rgba(46, 133, 159, .27); transition: fill .24s ease, opacity .28s ease; }
+.integrated-lot-map-shape.is-inactive { fill: rgba(113, 128, 142, .15); stroke: none; }
 .integrated-lot-row.is-inactive { background: #f7f8f9; }
 .integrated-lots-map-viewport:focus-visible { outline: 3px solid #75b6c7; outline-offset: -3px; }
 .integrated-lots-dossier-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
