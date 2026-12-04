@@ -26,7 +26,13 @@ const { supabaseFromMock, supabaseRpcMock, responseFixtures, delayedLotRows, dml
     };
     query.range = (...args: unknown[]) => {
       queryCalls.push({ tableName, operation: "range", args });
-      return tableName === "census_territory_map_lots" && delayedLotRows.promise ? delayedLotRows.promise : Promise.resolve(result());
+      const paginate = (response: { data: unknown[]; error: unknown | null }) => ({
+        ...response,
+        data: Array.isArray(response.data) ? response.data.slice(Number(args[0]) || 0, (Number(args[1]) || 0) + 1) : response.data,
+      });
+      return tableName === "census_territory_map_lots" && delayedLotRows.promise
+        ? delayedLotRows.promise.then((response) => paginate(response as { data: unknown[]; error: unknown | null }))
+        : Promise.resolve(paginate(result()));
     };
     query.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(result()).then(resolve, reject);
     return query;
@@ -153,6 +159,53 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector(".integrated-lots-map-legend")?.textContent).toContain("Pontos de quadra (DXF) · 57 elementos DXF");
     navigate(container, "Pendências cartográficas");
     expect(container.querySelector(".integrated-pending-list")?.textContent).toContain("Nenhuma pendência geométrica nos lotes carregados.");
+  });
+  it("página mais de mil entidades publicadas e mantém origem e lista do inspetor limitadas", async () => {
+    responseFixtures.census_map_dxf_entities = {
+      data: Array.from({ length: 1_001 }, (_, index) => ({
+        entity_index: index + 1,
+        entity_type: "POINT",
+        layer_name: "Camada progressiva sintética",
+        handle: `SYN-${index + 1}`,
+        text_content: null,
+        metadata: null,
+        geometry: null,
+        insertion_point: [index + 1, index + 1],
+      })),
+      error: null,
+    };
+    const container = await renderTerritoryModule();
+    releaseMap(container);
+
+    expect(queryCalls.filter((call) => call.tableName === "census_map_dxf_entities" && call.operation === "range").map((call) => call.args)).toEqual([[0, 999], [1_000, 1_999]]);
+    const selectCall = queryCalls.find((call) => call.tableName === "census_map_dxf_entities" && call.operation === "select");
+    expect(selectCall?.args[0]).toContain("handle,text_content,metadata");
+    expect(container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Camada progressiva sintética"]')?.getAttribute("aria-label")).toContain("1.001 elementos DXF");
+    expect(container.querySelector(".territory-inspector-count")?.textContent).toContain("1.001 entidades na camada");
+    expect(container.querySelectorAll('select[aria-label="Selecionar feição para inspeção"] option')).toHaveLength(251);
+  });
+  it("não reconecta vértices quando a geometria DXF contém coordenada inválida", async () => {
+    responseFixtures.census_map_dxf_entities = {
+      data: [{
+        entity_index: 5,
+        entity_type: "LINE",
+        layer_name: "Linha com origem incompleta",
+        handle: "SYN-INVALID-LINE",
+        text_content: null,
+        metadata: null,
+        geometry: [[1_000_000, 1_000_000], ["coordenada-inválida", 1_000_001], [1_000_002, 1_000_002]],
+        insertion_point: null,
+      }],
+      error: null,
+    };
+    const container = await renderTerritoryModule();
+    releaseMap(container);
+    const layer = container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Linha com origem incompleta"]')!;
+
+    expect(layer.getAttribute("aria-label")).toContain("sem geometria representável");
+    clickElement(layer);
+    expect(container.querySelectorAll(".territory-map-feature--line")).toHaveLength(0);
+    expect(container.querySelector(".territory-layer-availability")?.textContent).toContain("não há geometria suportada para desenhar");
   });
   it("leva uma pendência geométrica para inspeção no mapa e limpa o filtro", async () => {
     responseFixtures.census_territory_map_lots = { data: [{ ...makePublishedLotRows()[0], geometry: [], is_valid: false }], error: null };

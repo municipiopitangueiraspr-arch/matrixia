@@ -147,6 +147,15 @@ function setSearchValue(input: HTMLInputElement, value: string) {
   });
 }
 
+function setSelectValue(select: HTMLSelectElement, value: string) {
+  const nativeSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+  if (!nativeSetter) throw new Error("Setter nativo de select indisponível no DOM de teste.");
+  act(() => {
+    nativeSetter.call(select, value);
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 function keyDown(target: Element, key: string, init: KeyboardEventInit = {}) {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
   act(() => target.dispatchEvent(event));
@@ -401,7 +410,8 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(firstPolygon.classList.contains("is-muted")).toBe(false);
     expect(secondPolygon.classList.contains("is-muted")).toBe(true);
     expect(dxfOverlays.classList.contains("is-focus-context")).toBe(true);
-    expect(dxfOverlays.getAttribute("pointer-events")).toBe("none");
+    expect(dxfOverlays.getAttribute("pointer-events")).toBeNull();
+    expect(dxfOverlays.getAttribute("aria-hidden")).toBeNull();
     expect(secondPolygon.getAttribute("role")).toBe("button");
 
     clickElement(secondPolygon);
@@ -480,13 +490,13 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
 
     act(() => roads.click());
     expect(roads.checked).toBe(true);
-    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".territory-map-feature").length).toBeGreaterThan(0);
     expect(getRow(container, "synthetic-lot-001")?.getAttribute("aria-pressed")).toBe("true");
     expect(getPolygon(container, "synthetic-lot-001")?.classList.contains("is-focused")).toBe(true);
 
     act(() => roads.click());
     expect(roads.checked).toBe(false);
-    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path")).toHaveLength(0);
+    expect(container.querySelectorAll(".territory-map-feature")).toHaveLength(0);
     expect(getRow(container, "synthetic-lot-001")?.getAttribute("aria-pressed")).toBe("true");
     expect(getPolygon(container, "synthetic-lot-001")?.classList.contains("is-focused")).toBe(true);
 
@@ -494,12 +504,75 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     act(() => point.click());
     expect(buildings.checked).toBe(true);
     expect(point.checked).toBe(true);
-    expect(container.querySelectorAll(".integrated-lots-dxf-overlays path").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".territory-map-feature").length).toBeGreaterThan(0);
     expect(container.querySelectorAll(".integrated-lot-map-shape")).toHaveLength(2);
 
     clickElement(getPolygon(container, "synthetic-lot-002")!);
     expect(getRow(container, "synthetic-lot-002")?.getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector(".integrated-lots-dossier")?.textContent).toContain("synthetic-lot-002");
+  });
+
+  it("permite escolher uma camada e texto DXF, inspecionar sua origem e localizá-lo no mapa", () => {
+    const container = renderWorkspace({ initialFocusedLotId: "synthetic-lot-001" });
+    const layerSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Selecionar camada para inspeção"]')!;
+    const textLayer = [...layerSelect.options].find((option) => option.textContent?.startsWith("Anotações sintéticas"))!;
+
+    setSelectValue(layerSelect, textLayer.value);
+    const featureSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Selecionar feição para inspeção"]')!;
+    const textFeature = [...featureSelect.options].find((option) => option.textContent?.includes("MTEXT · entidade 6"))!;
+    setSelectValue(featureSelect, textFeature.value);
+
+    const inspector = container.querySelector<HTMLElement>(".territory-feature-inspector")!;
+    expect(inspector.textContent).toContain("Origem observada");
+    expect(inspector.textContent).toContain("Texto DXF recebido");
+    expect(inspector.textContent).toContain("Q-SINT-06");
+    expect(inspector.textContent).toContain(syntheticPublishedMap.id);
+    expect(container.querySelectorAll(".territory-map-feature")).toHaveLength(0);
+
+    clickElement(inspector.querySelector<HTMLButtonElement>(".territory-inspector-locate")!);
+
+    expect(container.querySelector('[aria-label^="Selecionar entidade DXF MTEXT"]')).not.toBeNull();
+    expect(container.querySelectorAll(".territory-map-feature--text")).toHaveLength(1);
+    expect(container.querySelector<HTMLInputElement>('[aria-label^="Exibir camada Anotações sintéticas"]')?.checked).toBe(true);
+    expect(getRow(container, "synthetic-lot-001")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("renderiza áreas, linhas, pontos e textos observados como feições acessíveis", () => {
+    const container = renderWorkspace();
+    clickElement(container.querySelector(".integrated-lots-layer-control summary")!);
+    for (const name of ["Sistema Viário", "Edificações", "Ponto de referência sintético", "Camada desconhecida sintética", "Anotações sintéticas"]) {
+      clickElement(container.querySelector<HTMLInputElement>(`[aria-label^="Exibir camada ${name}"]`)!);
+    }
+
+    expect(container.querySelectorAll(".territory-map-feature--area")).toHaveLength(1);
+    expect(container.querySelectorAll(".territory-map-feature--line")).toHaveLength(2);
+    expect(container.querySelectorAll(".territory-map-feature--point")).toHaveLength(1);
+    expect(container.querySelectorAll(".territory-map-feature--text")).toHaveLength(1);
+    expect(container.querySelectorAll(".integrated-lots-dxf-overlays circle")).toHaveLength(0);
+    expect([...container.querySelectorAll<SVGElement>(".territory-map-feature")].every((feature) => feature.getAttribute("role") === "button")).toBe(true);
+  });
+
+  it("mantém entidades de camada sem geometria inspecionáveis e desabilita localização sem ponto recebido", () => {
+    const unsupported: DxfMapEntity = {
+      entity_index: 900,
+      entity_type: "HATCH",
+      layer_name: "Camada sem desenho sintética",
+      geometry: null,
+      insertion_point: null,
+    };
+    const container = renderWorkspace({
+      dxfEntityState: { status: "ready", data: [...syntheticPublishedEntities, unsupported], error: null },
+    });
+    const layerSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Selecionar camada para inspeção"]')!;
+    const unsupportedLayer = [...layerSelect.options].find((option) => option.textContent?.startsWith("Camada sem desenho sintética"))!;
+    setSelectValue(layerSelect, unsupportedLayer.value);
+
+    expect(container.querySelector(".territory-layer-availability")?.textContent).toContain("não há geometria suportada para desenhar");
+    const featureSelect = container.querySelector<HTMLSelectElement>('select[aria-label="Selecionar feição para inspeção"]')!;
+    const unsupportedFeature = [...featureSelect.options].find((option) => option.textContent?.includes("HATCH · entidade 900"))!;
+    setSelectValue(featureSelect, unsupportedFeature.value);
+    expect(container.querySelector(".integrated-lots-dossier")?.textContent).toContain("Geometria/localização indisponível");
+    expect(container.querySelector<HTMLButtonElement>(".territory-inspector-locate")?.disabled).toBe(true);
   });
 
   it("mantém o contorno normal do lote fino sem reduzir o destaque acessível ou a seleção", async () => {
@@ -628,7 +701,7 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
     expect(svg.getAttribute("style")).toBe(before);
   });
 
-  it("ignora CIRCLE e INSERT indevidos tanto no desenho quanto na extensão total do DXF", () => {
+  it("ignora geometrias presumidas de CIRCLE/INSERT e usa somente o ponto de inserção recebido", () => {
     const hugeGeometry = [[1_000_000, 1_000_000], [1_001_000, 1_000_000], [1_001_000, 1_001_000], [1_000_000, 1_001_000]] as const;
     const invalidEntities: DxfMapEntity[] = [
       { entity_index: 997, entity_type: "CIRCLE", layer_name: "Camada de círculos inválidos", geometry: [...hugeGeometry], insertion_point: [1_000_500, 1_000_500] },
@@ -644,11 +717,13 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
       clickElement(toggle);
     }
 
-    expect([...container.querySelectorAll<SVGPathElement>(".integrated-lots-dxf-overlays path")]
-      .some((path) => path.getAttribute("d")?.includes("1000000"))).toBe(false);
+    expect(container.querySelector('[aria-label^="Selecionar entidade DXF CIRCLE"]')).toBeNull();
+    expect(container.querySelector('[aria-label^="Selecionar entidade DXF INSERT"]')).not.toBeNull();
+    expect(container.querySelectorAll(".territory-map-feature--insertion")).toHaveLength(1);
+    expect(container.querySelectorAll(".integrated-lots-dxf-overlays circle")).toHaveLength(0);
     clickElement(container.querySelector<HTMLButtonElement>('button[aria-label="Mostrar extensão completa do DXF"]')!);
     const viewBoxWidth = Number(container.querySelector(".integrated-lots-map-svg")?.getAttribute("viewBox")?.split(" ")[2]);
-    expect(viewBoxWidth).toBeLessThan(1_000);
+    expect(viewBoxWidth).toBeGreaterThan(1_000_000);
   });
 
   it("não exibe ações de cadastro nem vaza dados contaminados na interface cartográfica", () => {
@@ -675,7 +750,8 @@ describe("workspace de Lotes com fixtures sintéticas", () => {
 
     expect(container.querySelectorAll(".integrated-lots-new-button")).toHaveLength(0);
     expect(container.querySelectorAll(".integrated-lot-registry-dialog, .integrated-lot-registry-actions, .integrated-lots-registry-actions, .integrated-lots-link-existing")).toHaveLength(0);
-    expect(container.querySelectorAll("select")).toHaveLength(0);
+    expect(container.querySelectorAll('select[aria-label*="cadastro" i]')).toHaveLength(0);
+    expect(container.querySelectorAll('select[aria-label="Selecionar camada para inspeção"], select[aria-label="Selecionar feição para inspeção"]')).toHaveLength(2);
     expect(visibleText).not.toMatch(/Novo lote|Cadastrar e vincular|Salvar cadastro|Vincular cadastro|Gerir cadastro|Classificação|Tipo de uso|Cadastro municipal|Autorização municipal|Exportar|ferramentas de gestão|CODIGO-CADASTRAL-CONTAMINADO|CLASSIFICACAO-CONTAMINADA|NUMERO-CADASTRAL-CONTAMINADO/);
     expect(getRow(container, contaminatedLot.id)?.textContent).toContain("Conferido");
     expect(getRow(container, contaminatedLot.id)?.querySelector(".integrated-lot-status")?.getAttribute("aria-label"))

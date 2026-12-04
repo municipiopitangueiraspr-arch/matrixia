@@ -59,7 +59,9 @@ function geometryPoint(value: unknown): Point | null {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 function geometryPoints(value: unknown): Point[] {
-  return Array.isArray(value) ? value.map(geometryPoint).filter((point): point is Point => Boolean(point)) : [];
+  if (!Array.isArray(value)) return [];
+  const points = value.map(geometryPoint);
+  return points.every((point): point is Point => Boolean(point)) ? points : [];
 }
 async function fetchPublishedLots(importId: string) {
   const rows: Array<Record<string, unknown>> = [];
@@ -74,11 +76,15 @@ async function fetchPublishedLots(importId: string) {
     if (page.length < TERRITORY_PAGE_SIZE) return rows;
   }
 }
-async function fetchPublishedDxfEntities(importId: string): Promise<DxfMapEntity[]> {
+async function fetchPublishedDxfEntities(
+  importId: string,
+  onPageLoaded?: (pagesLoaded: number, entitiesLoaded: number) => void,
+): Promise<DxfMapEntity[]> {
   const entities: DxfMapEntity[] = [];
+  let pagesLoaded = 0;
   for (let offset = 0; ; offset += TERRITORY_PAGE_SIZE) {
     const { data, error } = await supabase.from("census_map_dxf_entities")
-      .select("entity_index,entity_type,layer_name,geometry,insertion_point")
+      .select("entity_index,entity_type,layer_name,handle,text_content,metadata,geometry,insertion_point")
       .eq("import_id", importId).order("entity_index", { ascending: true })
       .range(offset, offset + TERRITORY_PAGE_SIZE - 1);
     if (error) throw new Error(`Não foi possível carregar as camadas da versão publicada: ${error.message}`);
@@ -86,14 +92,24 @@ async function fetchPublishedDxfEntities(importId: string): Promise<DxfMapEntity
     entities.push(...page.map(row => {
       const geometry = geometryPoints(row.geometry).map(({ x, y }) => [x, y] as const);
       const insertion = geometryPoint(row.insertion_point);
+      const rawMetadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+        ? row.metadata as Record<string, unknown>
+        : null;
       return {
         entity_index: Number(row.entity_index),
         entity_type: String(row.entity_type || "UNKNOWN"),
         layer_name: typeof row.layer_name === "string" ? row.layer_name : null,
+        handle: typeof row.handle === "string" ? row.handle : null,
+        text_content: typeof row.text_content === "string" ? row.text_content : null,
+        metadata: rawMetadata
+          ? { closed: typeof rawMetadata.closed === "boolean" ? rawMetadata.closed : undefined }
+          : null,
         geometry: geometry.length ? geometry : null,
         insertion_point: insertion ? [insertion.x, insertion.y] as const : null,
       };
     }).filter(entity => Number.isSafeInteger(entity.entity_index) && entity.entity_index >= 0));
+    pagesLoaded += 1;
+    onPageLoaded?.(pagesLoaded, entities.length);
     if (page.length < TERRITORY_PAGE_SIZE) return entities;
   }
 }
@@ -231,8 +247,12 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
       publishedAt: typeof publishedRow.published_at === "string" ? publishedRow.published_at : null,
       divisionSavedAt: typeof publishedRow.division_saved_at === "string" ? publishedRow.division_saved_at : null,
     });
+    let dxfProgress = { pagesLoaded: 0, entitiesLoaded: 0 };
     const [lotRowsResult, dxfRowsResult] = await Promise.all([
-      captureAsync(fetchPublishedLots(importId)), captureAsync(fetchPublishedDxfEntities(importId)),
+      captureAsync(fetchPublishedLots(importId)), captureAsync(fetchPublishedDxfEntities(importId, (pagesLoaded, entitiesLoaded) => {
+        dxfProgress = { pagesLoaded, entitiesLoaded };
+        if (isCurrentLoad()) setDxfEntityState({ status: "loading", data: null, error: null, progress: dxfProgress });
+      })),
     ]);
     if (!isCurrentLoad()) return;
     const lotRows = lotRowsResult.data || [], rawDxfEntities = dxfRowsResult.data || [];
@@ -252,8 +272,8 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
         displayGeometry: geometry.map(point => toDisplayPoint(point, bounds)),
       };
     }));
-    if (dxfRowsResult.error) setDxfEntityState({ status: "error", data: null, error: dxfRowsResult.error });
-    else setDxfEntityState({ status: "ready", error: null, data: rawDxfEntities.map(entity => ({
+    if (dxfRowsResult.error) setDxfEntityState({ status: "error", data: null, error: dxfRowsResult.error, progress: dxfProgress });
+    else setDxfEntityState({ status: "ready", error: null, progress: dxfProgress, data: rawDxfEntities.map(entity => ({
       ...entity,
       geometry: entity.geometry?.map(([x, y]) => { const point = toDisplayPoint({ x, y }, bounds); return [point.x, point.y] as MapLotPoint; }) || null,
       insertion_point: entity.insertion_point ? (() => { const point = toDisplayPoint({ x: entity.insertion_point[0], y: entity.insertion_point[1] }, bounds); return [point.x, point.y] as MapLotPoint; })() : null,

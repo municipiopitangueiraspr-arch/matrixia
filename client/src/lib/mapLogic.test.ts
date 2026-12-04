@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fitMapFeatureToViewport,
   fitGeometryToViewport,
   getMapWheelZoomFactor,
   getDxfLayerKey,
@@ -167,6 +168,35 @@ describe("enquadramento pelo viewport", () => {
     expect(screenBounds.bottom).toBeCloseTo(68);
   });
 
+  it("enquadra uma linha horizontal real sem exigir polígono e mantém seu centro no viewport", () => {
+    const line: readonly MapLotPoint[] = [[20, 40], [80, 40]];
+    const viewport = { width: 744, height: 553 };
+    const result = fitMapFeatureToViewport(line, fullMapBounds, viewport, { targetOccupancy: 0.45 });
+
+    expect(result).not.toBeNull();
+    const bounds = getGeometryBounds(line)!;
+    const mapCenterX = (fullMapBounds.minX + fullMapBounds.maxX) / 2;
+    const mapCenterY = (fullMapBounds.minY + fullMapBounds.maxY) / 2;
+    const scale = Math.min(viewport.width / 100, viewport.height / 100) * result!.zoom;
+    const centerX = viewport.width / 2 + ((bounds.minX + bounds.maxX) / 2 - mapCenterX) * scale + result!.pan.x;
+    const centerY = viewport.height / 2 + ((bounds.minY + bounds.maxY) / 2 - mapCenterY) * scale + result!.pan.y;
+    expect(centerX).toBeCloseTo(viewport.width / 2);
+    expect(centerY).toBeCloseTo(viewport.height / 2);
+    expect(scale * (bounds.maxX - bounds.minX)).toBeGreaterThan(100);
+  });
+
+  it("localiza um ponto isolado sem fabricar contorno e limita o zoom", () => {
+    const point: readonly MapLotPoint[] = [[75, 25]];
+    const result = fitMapFeatureToViewport(point, fullMapBounds, { width: 480, height: 320 }, { targetOccupancy: 0.45 });
+
+    expect(result).not.toBeNull();
+    expect(result!.zoom).toBeGreaterThan(0.65);
+    expect(result!.zoom).toBeLessThanOrEqual(64);
+    const screen = getScreenBoundsAfterFit(point, fullMapBounds, { width: 480, height: 320 }, result!);
+    expect(screen.centerX).toBeCloseTo(240);
+    expect(screen.centerY).toBeCloseTo(160);
+  });
+
   it("não retorna transformação para viewport, bounds ou geometria inválidos", () => {
     expect(fitGeometryToViewport(undefined, fullMapBounds, { width: 100, height: 100 })).toBeNull();
     expect(fitGeometryToViewport([[0, 0], [1, 1]], fullMapBounds, { width: 100, height: 100 })).toBeNull();
@@ -175,6 +205,9 @@ describe("enquadramento pelo viewport", () => {
     expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { marginPx: 50 })).toBeNull();
     expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { targetOccupancy: 0 })).toBeNull();
     expect(fitGeometryToViewport(focusedRectangle, fullMapBounds, { width: 100, height: 100 }, { targetOccupancy: 1.1 })).toBeNull();
+    expect(fitMapFeatureToViewport(undefined, fullMapBounds, { width: 100, height: 100 })).toBeNull();
+    expect(fitMapFeatureToViewport([[0, 0], [1, 1]], null, { width: 100, height: 100 })).toBeNull();
+    expect(fitMapFeatureToViewport([[0, 0]], fullMapBounds, { width: 0, height: 100 })).toBeNull();
   });
 
   it("mantém zoom e pan finitos diante de entradas inválidas e limita extremos", () => {

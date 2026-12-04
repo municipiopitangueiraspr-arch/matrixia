@@ -1,15 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefCallback } from "react";
 import { CheckCircle2, CircleAlert, Layers3, List, LoaderCircle, Map as MapIcon, Maximize2, Minus, Plus, RotateCcw, Search } from "lucide-react";
 import {
+  fitMapFeatureToViewport,
   fitGeometryToViewport,
-  getDxfLayerKey,
   getDxfLayerPresentationLabel,
   getGeometryBounds,
   getLotGeometryBounds,
   getMapWheelZoomFactor,
   normalizeDxfLayerName,
   zoomMapViewAtOffset,
-  type DxfLayerState,
   type DxfMapEntity,
   type FocusedLotId,
   type MapLoadState,
@@ -17,6 +16,17 @@ import {
   type MapViewState,
   type PublishedMapVersion,
 } from "./mapLogic";
+import { TerritoryFeatureInspector } from "./TerritoryFeatureInspector";
+import { TerritoryMapRenderer } from "./TerritoryMapRenderer";
+import {
+  createTerritoryMapFeatureLoadState,
+  createTerritoryDxfMapFeatures,
+  createTerritoryMapLayers,
+  getTerritoryFeatureCoordinates,
+  type TerritoryDxfMapFeature,
+  type TerritoryMapFeatureSelection,
+  type TerritoryMapFocusRequest,
+} from "./territoryMapFeatures";
 
 type LotStatus = "Conferido" | "Pendente";
 type Point = { x: number; y: number };
@@ -43,12 +53,10 @@ type IntegratedLotsWorkspaceProps = {
   onReload: () => void;
   isVisible: boolean;
   focusedLotId: FocusedLotId;
-  onFocusLot: (lotId: string) => void;
+  onFocusLot: (lotId: FocusedLotId) => void;
   search: string;
   onSearchChange: (value: string) => void;
 };
-type IntegratedDxfLayer = DxfLayerState & { normalizedName: string; color: string };
-type DxfOverlayPath = { key: string; color: string; linePath: string; pointPath: string };
 type LotListRowProps = { lot: IntegratedLot; isFocused: boolean; rowRef: RefCallback<HTMLButtonElement>; onSelect: (lotId: string) => void };
 type LotMapPolygonProps = { lot: IntegratedLot; points: string; isFocused: boolean; isDimmed: boolean; tabIndex: number; polygonRef: RefCallback<SVGPolygonElement>; onFocusLot: (lotId: string) => void; onKeyDown: (event: KeyboardEvent<SVGPolygonElement>, index: number) => void; index: number };
 type LotMapLayerProps = { renderableLots: ProjectedLot[]; focusedLotId: FocusedLotId; filteredLotIds: ReadonlySet<string>; hasActiveSearch: boolean; hasFocusedGeometry: boolean; mapTabStopId: string | null; getPolygonRef: (lotId: string) => RefCallback<SVGPolygonElement>; onFocusLot: (lotId: string) => void; onKeyDown: (event: KeyboardEvent<SVGPolygonElement>, index: number) => void };
@@ -67,9 +75,6 @@ const DXF_LAYER_COLORS: Record<string, string> = {
   "perimetro urbano 2025": "#dc2626",
 };
 const FALLBACK_LAYER_COLORS = ["#475569", "#4f46e5", "#0f766e", "#b45309", "#be123c", "#0369a1", "#7c3aed", "#15803d"];
-const NON_VISUAL_ENTITY_TYPES = new Set(["HATCH", "MTEXT", "TEXT", "ATTRIB", "ATTDEF", "DIMENSION"]);
-const LINE_ENTITY_TYPES = new Set(["LINE", "LWPOLYLINE", "POLYLINE", "ARC", "SPLINE"]);
-const POINT_ENTITY_TYPES = new Set(["POINT"]);
 
 function getLayerColor(layerName: string) {
   const normalized = normalizeDxfLayerName(layerName);
@@ -86,47 +91,6 @@ function formatCount(count: number) {
 function formatDxfElementCount(count: number) {
   return `${formatCount(count)} ${count === 1 ? "elemento" : "elementos"} DXF`;
 }
-
-function buildDxfOverlayPaths(entities: DxfMapEntity[], layerByKey: ReadonlyMap<string, IntegratedDxfLayer>, zoom: number): DxfOverlayPath[] {
-  const groups = new Map<string, { key: string; color: string; linePaths: string[]; pointPaths: string[] }>();
-  for (const entity of entities) {
-    const entityType = entity.entity_type.toUpperCase();
-    if (NON_VISUAL_ENTITY_TYPES.has(entityType)) continue;
-    const key = getDxfLayerKey(entity.layer_name);
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, color: layerByKey.get(key)?.color || getLayerColor(entity.layer_name || "Camada sem nome"), linePaths: [], pointPaths: [] };
-      groups.set(key, group);
-    }
-    const geometry = entity.geometry || [];
-    const firstPoint = geometry[0];
-    const hasLineExtent = LINE_ENTITY_TYPES.has(entityType) && geometry.length >= 2 && geometry.some(([x, y]) => x !== firstPoint[0] || y !== firstPoint[1]);
-    if (hasLineExtent) {
-      group.linePaths.push(`M${geometry.map(([x, y]) => `${x},${y}`).join("L")}`);
-      continue;
-    }
-    const point = entity.insertion_point || (geometry.length === 1 ? firstPoint : null);
-    if (point && POINT_ENTITY_TYPES.has(entityType)) {
-      const [x, y] = point;
-      const radius = 0.35 / Math.max(zoom, 0.01);
-      group.pointPaths.push(`M${x + radius},${y}a${radius},${radius} 0 1 0 ${-2 * radius},0a${radius},${radius} 0 1 0 ${2 * radius},0`);
-    }
-  }
-  return [...groups.values()].map(({ key, color, linePaths, pointPaths }) => ({ key, color, linePath: linePaths.join(" "), pointPath: pointPaths.join(" ") }));
-}
-
-const DxfOverlayGroup = memo(function DxfOverlayGroup({ paths, isFocusContext }: { paths: DxfOverlayPath[]; isFocusContext: boolean }) {
-  return (
-    <g className={`integrated-lots-dxf-overlays${isFocusContext ? " is-focus-context" : ""}`} pointerEvents="none" aria-hidden="true">
-      {paths.map(({ key, color, linePath, pointPath }) => (
-        <g key={key}>
-          {linePath && <path d={linePath} fill="none" stroke={color} strokeWidth="0.65" strokeLinecap="round" strokeLinejoin="round" opacity="0.82" vectorEffect="non-scaling-stroke" />}
-          {pointPath && <path d={pointPath} fill={color} opacity="0.85" />}
-        </g>
-      ))}
-    </g>
-  );
-});
 
 const LotListRow = memo(function LotListRow({ lot, isFocused, rowRef, onSelect }: LotListRowProps) {
   const geometryId = lot.mapLotId || lot.id;
@@ -205,6 +169,9 @@ export function IntegratedLotsWorkspace({
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [mapView, setMapView] = useState<MapViewState>(INITIAL_VIEW);
   const [visibleLayerKeys, setVisibleLayerKeys] = useState<Set<string>>(() => new Set());
+  const [selectedLayerId, setSelectedLayerId] = useState("");
+  const [selectedDxfFeatureId, setSelectedDxfFeatureId] = useState("");
+  const [focusedDxfFeatureId, setFocusedDxfFeatureId] = useState("");
   const [compactView, setCompactView] = useState<"list" | "map">("list");
   const [showFullExtent, setShowFullExtent] = useState(false);
   const [layerDialogMode, setLayerDialogMode] = useState<"loading" | "loaded" | "empty" | "error" | null>(() => dxfEntityState.status === "loading" ? "loading" : null);
@@ -214,6 +181,14 @@ export function IntegratedLotsWorkspace({
   const layerDialogActionRef = useRef<HTMLButtonElement | null>(null);
 
   const dxfEntities = dxfEntityState.status === "ready" ? dxfEntityState.data : EMPTY_DXF_ENTITIES;
+  const mapFeatures = useMemo(
+    () => createTerritoryDxfMapFeatures(publishedMap?.id || "", dxfEntities),
+    [dxfEntities, publishedMap?.id],
+  );
+  const featureLoad = useMemo(
+    () => createTerritoryMapFeatureLoadState(publishedMap?.id || null, dxfEntityState, mapFeatures),
+    [dxfEntityState, mapFeatures, publishedMap?.id],
+  );
   const projectedLots = useMemo<ProjectedLot[]>(() => lots.map((lot) => {
     const geometry = lot.displayGeometry.map(({ x, y }) => [x, y] as const);
     return { lot, geometry, points: geometry.map(([x, y]) => `${x},${y}`).join(" ") };
@@ -224,52 +199,18 @@ export function IntegratedLotsWorkspace({
   );
   const projectedLotById = useMemo(() => new Map(projectedLots.map((item) => [item.lot.id, item] as const)), [projectedLots]);
   const lotById = useMemo(() => new Map(lots.map((lot) => [lot.id, lot] as const)), [lots]);
-  const layerCatalog = useMemo(() => {
-    const groups = new Map<string, { key: string; label: string; normalizedName: string; entityCount: number; hasDrawableEntities: boolean }>();
-    for (const entity of dxfEntities) {
-      const normalizedName = normalizeDxfLayerName(entity.layer_name);
-      if (normalizedName === "lotes urbanos") continue;
-      const key = getDxfLayerKey(entity.layer_name);
-        const entityType = entity.entity_type.toUpperCase();
-        const hasLineExtent = LINE_ENTITY_TYPES.has(entityType) && Boolean(entity.geometry && entity.geometry.length >= 2 && entity.geometry.some(([x, y]) => x !== entity.geometry![0][0] || y !== entity.geometry![0][1]));
-        const hasDrawableEntity = !NON_VISUAL_ENTITY_TYPES.has(entityType) && (hasLineExtent || (POINT_ENTITY_TYPES.has(entityType) && (Boolean(entity.insertion_point) || entity.geometry?.length === 1)));
-      const current = groups.get(key);
-      if (current) {
-        current.entityCount += 1;
-        current.hasDrawableEntities ||= hasDrawableEntity;
-      } else groups.set(key, { key, label: entity.layer_name?.trim() || "Camada sem nome", normalizedName, entityCount: 1, hasDrawableEntities: hasDrawableEntity });
-    }
-    return [...groups.values()]
-      .sort((left, right) => left.label.localeCompare(right.label, "pt-BR", { sensitivity: "base" }))
-      .map((layer) => ({ ...layer, visible: false, color: getLayerColor(layer.label) }));
-  }, [dxfEntities]);
-  const layers = useMemo(
-    () => layerCatalog.map((layer) => ({ ...layer, visible: visibleLayerKeys.has(layer.key) })),
-    [layerCatalog, visibleLayerKeys],
+  const layerCatalog = useMemo(
+    () => createTerritoryMapLayers(dxfEntities, mapFeatures, visibleLayerKeys, getLayerColor),
+    [dxfEntities, mapFeatures, visibleLayerKeys],
   );
-  const layerByKey = useMemo(() => new Map(layerCatalog.map((layer) => [layer.key, layer])), [layerCatalog]);
-  const overlayPathCatalog = useMemo(() => buildDxfOverlayPaths(dxfEntities, layerByKey, mapView.zoom), [dxfEntities, layerByKey, mapView.zoom]);
-  const overlayPaths = useMemo(() => overlayPathCatalog.filter(({ key }) => visibleLayerKeys.has(key)), [overlayPathCatalog, visibleLayerKeys]);
-  const dxfCoordinates = useMemo(() => {
-    const coordinates: MapLotPoint[] = [];
-    for (const entity of dxfEntities) {
-      if (normalizeDxfLayerName(entity.layer_name) === "lotes urbanos") continue;
-      const entityType = entity.entity_type.toUpperCase();
-      const geometry = entity.geometry || [];
-      const firstPoint = geometry[0];
-      if (
-        LINE_ENTITY_TYPES.has(entityType) &&
-        geometry.length >= 2 &&
-        geometry.some(([x, y]) => x !== firstPoint[0] || y !== firstPoint[1])
-      ) {
-        coordinates.push(...geometry);
-      } else if (POINT_ENTITY_TYPES.has(entityType)) {
-        const point = entity.insertion_point || (geometry.length === 1 ? firstPoint : null);
-        if (point) coordinates.push(point);
-      }
-    }
-    return coordinates;
-  }, [dxfEntities]);
+  const layers = layerCatalog;
+  const featureById = useMemo(() => new Map(mapFeatures.map((feature) => [feature.id, feature] as const)), [mapFeatures]);
+  const selectedDxfFeature = selectedDxfFeatureId ? featureById.get(selectedDxfFeatureId) || null : null;
+  const focusedDxfFeature = focusedDxfFeatureId ? featureById.get(focusedDxfFeatureId) || null : null;
+  const dxfCoordinates = useMemo(
+    () => mapFeatures.flatMap((feature) => [...(getTerritoryFeatureCoordinates(feature) || [])]),
+    [mapFeatures],
+  );
   const lotBounds = useMemo(
     () => getGeometryBounds(renderableLots.flatMap(({ geometry }) => [...geometry])),
     [renderableLots],
@@ -282,11 +223,22 @@ export function IntegratedLotsWorkspace({
     () => showFullExtent ? fullMapBounds : lotBounds || fullMapBounds,
     [fullMapBounds, lotBounds, showFullExtent],
   );
-  const hasGeometricLayerEntities = useMemo(() => layerCatalog.some((layer) => layer.hasDrawableEntities), [layerCatalog]);
-  const hasDrawableOverlay = useMemo(() => layerCatalog.some((layer) => layer.hasDrawableEntities && visibleLayerKeys.has(layer.key)), [layerCatalog, visibleLayerKeys]);
+  const hasGeometricLayerEntities = useMemo(() => layerCatalog.some((layer) => layer.availability === "ready"), [layerCatalog]);
+  const hasDrawableOverlay = useMemo(() => layerCatalog.some((layer) => layer.availability === "ready" && layer.visible), [layerCatalog]);
   const hasMapContent = Boolean(mapBounds) && (renderableLots.length > 0 || hasDrawableOverlay);
   const filteredLotIds = useMemo(() => new Set(filteredLots.map((lot) => lot.id)), [filteredLots]);
   const focusedLot = focusedLotId ? lotById.get(focusedLotId) || null : null;
+  const selection: TerritoryMapFeatureSelection = selectedDxfFeature
+    ? {
+        kind: "dxf",
+        featureId: selectedDxfFeature.id,
+        versionId: selectedDxfFeature.versionId,
+        entityIndex: selectedDxfFeature.entityIndex,
+        layerId: selectedDxfFeature.layerId,
+      }
+    : focusedLot
+      ? { kind: "lot", featureId: focusedLot.mapLotId || focusedLot.id, versionId: publishedMap?.id || "", lotId: focusedLot.id }
+      : null;
   const focusedGeometry = focusedLotId ? projectedLotById.get(focusedLotId)?.geometry : undefined;
   const hasFocusedGeometry = Boolean(getLotGeometryBounds(focusedGeometry));
   const focusedLotIsFiltered = !focusedLotId || filteredLotIds.has(focusedLotId);
@@ -294,6 +246,34 @@ export function IntegratedLotsWorkspace({
   const mapViewBox = mapBounds
     ? `${mapBounds.minX} ${mapBounds.minY} ${Math.max(1, mapBounds.maxX - mapBounds.minX)} ${Math.max(1, mapBounds.maxY - mapBounds.minY)}`
     : "0 0 100 100";
+
+  useEffect(() => {
+    setVisibleLayerKeys(new Set());
+    setSelectedLayerId("");
+    setSelectedDxfFeatureId("");
+    setFocusedDxfFeatureId("");
+  }, [publishedMap?.id]);
+
+  useEffect(() => {
+    if (!layerCatalog.some((layer) => layer.id === selectedLayerId)) {
+      setSelectedLayerId(layerCatalog[0]?.id || "");
+    }
+  }, [layerCatalog, selectedLayerId]);
+
+  useEffect(() => {
+    if (selectedDxfFeatureId && !featureById.has(selectedDxfFeatureId)) setSelectedDxfFeatureId("");
+  }, [featureById, selectedDxfFeatureId]);
+
+  useEffect(() => {
+    if (focusedDxfFeatureId && !featureById.has(focusedDxfFeatureId)) setFocusedDxfFeatureId("");
+  }, [featureById, focusedDxfFeatureId]);
+
+  useEffect(() => {
+    if (focusedLotId) {
+      setSelectedDxfFeatureId("");
+      setFocusedDxfFeatureId("");
+    }
+  }, [focusedLotId]);
 
   useEffect(() => {
     if (dxfEntityState.status === "loading") {
@@ -344,12 +324,18 @@ export function IntegratedLotsWorkspace({
       setMapView(INITIAL_VIEW);
       return;
     }
-    if (!focusedLotId || viewport.width <= 0 || viewport.height <= 0 || !mapBounds) return;
+    if (viewport.width <= 0 || viewport.height <= 0 || !mapBounds) return;
+    if (!focusedLotId && focusedDxfFeature) {
+      const coordinates = getTerritoryFeatureCoordinates(focusedDxfFeature);
+      if (coordinates) setMapView(fitMapFeatureToViewport(coordinates, mapBounds, viewport, { targetOccupancy: FOCUSED_LOT_TARGET_OCCUPANCY }) || INITIAL_VIEW);
+      return;
+    }
+    if (!focusedLotId) return;
     const fittedView = focusedGeometry
       ? fitGeometryToViewport(focusedGeometry, mapBounds, viewport, { targetOccupancy: FOCUSED_LOT_TARGET_OCCUPANCY })
       : null;
     setMapView(fittedView || INITIAL_VIEW);
-  }, [focusedGeometry, focusedLotId, mapBounds, showFullExtent, viewport]);
+  }, [focusedDxfFeature, focusedGeometry, focusedLotId, mapBounds, showFullExtent, viewport]);
 
   useEffect(() => {
     if (compactView !== "map" || window.innerWidth > 768) return;
@@ -395,13 +381,47 @@ export function IntegratedLotsWorkspace({
     return callback;
   }, []);
   const focusMapLot = useCallback((lotId: string) => {
+    setSelectedDxfFeatureId("");
+    setFocusedDxfFeatureId("");
     setShowFullExtent(false);
     onFocusLot(lotId);
   }, [onFocusLot]);
   const selectListLot = useCallback((lotId: string) => {
+    setSelectedDxfFeatureId("");
+    setFocusedDxfFeatureId("");
     setShowFullExtent(false);
     onFocusLot(lotId);
     setCompactView("map");
+  }, [onFocusLot]);
+  const selectDxfFeature = useCallback((featureId: string) => {
+    const feature = featureById.get(featureId);
+    if (!feature) return;
+    setSelectedLayerId(feature.layerId);
+    setSelectedDxfFeatureId(feature.id);
+    setFocusedDxfFeatureId("");
+    setMapView(INITIAL_VIEW);
+    onFocusLot(null);
+  }, [featureById, onFocusLot]);
+  const locateDxfFeature = useCallback((request: TerritoryMapFocusRequest) => {
+    const feature = featureById.get(request.featureId);
+    if (!feature || feature.versionId !== request.versionId || feature.layerId !== request.layerId) return;
+    selectDxfFeature(feature.id);
+    setFocusedDxfFeatureId(feature.id);
+    setVisibleLayerKeys((current) => new Set(current).add(feature.layerId));
+    setShowFullExtent(false);
+    setCompactView("map");
+    const coordinates = getTerritoryFeatureCoordinates(feature) || (request.location ? [request.location] : null);
+    if (coordinates && viewport.width > 0 && viewport.height > 0 && mapBounds) {
+      const fittedView = fitMapFeatureToViewport(coordinates, mapBounds, viewport, { targetOccupancy: FOCUSED_LOT_TARGET_OCCUPANCY });
+      if (fittedView) setMapView(fittedView);
+    }
+  }, [featureById, mapBounds, selectDxfFeature, viewport]);
+  const selectLayer = useCallback((layerId: string) => {
+    setSelectedLayerId(layerId);
+    setSelectedDxfFeatureId("");
+    setFocusedDxfFeatureId("");
+    setMapView(INITIAL_VIEW);
+    onFocusLot(null);
   }, [onFocusLot]);
   const handleMapWheel = useCallback((event: WheelEvent) => {
     if (!hasMapContent) return;
@@ -539,11 +559,11 @@ export function IntegratedLotsWorkspace({
         )}
       </section>
 
-      <section ref={mapPanelRef} id="integrated-lots-map-panel" className={`integrated-lots-map-panel${compactView === "map" ? " is-compact-active" : " is-compact-hidden"}`} aria-label="Mapa e detalhe do lote" tabIndex={-1}>
+      <section ref={mapPanelRef} id="integrated-lots-map-panel" className={`integrated-lots-map-panel${compactView === "map" ? " is-compact-active" : " is-compact-hidden"}`} aria-label="Mapa e inspetor cartográfico" tabIndex={-1}>
         <header className="integrated-lots-map-heading">
           <div>
             <span className="integrated-lots-eyebrow">Território</span>
-            <h2>Mapa de lotes</h2>
+            <h2>Mapa cartográfico</h2>
             <small>{formatCount(renderableLots.length)} geometrias · {publishedMap ? publishedMap.fileName || "Versão publicada atual" : "Versão publicada indisponível"}</small>
           </div>
           <div className="integrated-lots-map-controls" role="group" aria-label="Controles do mapa">
@@ -556,21 +576,21 @@ export function IntegratedLotsWorkspace({
               <div className="integrated-lots-layer-menu">
                 {layerAvailabilityMessage && <p className="integrated-lots-layer-menu-status" role="status">{layerAvailabilityMessage}</p>}
                 {layers.map((layer) => (
-                  <label key={layer.key} className="integrated-lots-layer-option">
+                  <label key={layer.id} className="integrated-lots-layer-option">
                     <input
                       type="checkbox"
-                      aria-label={`Exibir camada ${layer.label}, ${formatDxfElementCount(layer.entityCount)}`}
+                      aria-label={`Exibir camada ${layer.label}, ${formatDxfElementCount(layer.entityCount)}${layer.availability === "ready" ? `, ${formatCount(layer.renderableFeatureCount)} feições representáveis` : ", sem geometria representável"}`}
                       checked={layer.visible}
                       onChange={(event) => setVisibleLayerKeys((current) => {
                         const next = new Set(current);
-                        if (event.target.checked) next.add(layer.key);
-                        else next.delete(layer.key);
+                        if (event.target.checked) next.add(layer.id);
+                        else next.delete(layer.id);
                         return next;
                       })}
                     />
                     <i style={{ backgroundColor: layer.color }} aria-hidden="true" />
                     <span>{layer.label}</span>
-                    <small>{formatCount(layer.entityCount)}</small>
+                    <small title={layer.availability === "ready" ? `${formatCount(layer.renderableFeatureCount)} feições desenháveis` : "As entidades podem ser inspecionadas, mas não há geometria suportada para desenhar."}>{formatCount(layer.entityCount)} · {layer.availability === "ready" ? `${formatCount(layer.renderableFeatureCount)} no mapa` : "sem desenho"}</small>
                   </label>
                 ))}
               </div>
@@ -610,7 +630,20 @@ export function IntegratedLotsWorkspace({
               role="group"
               aria-label="Mapa cartográfico com camadas de referência e polígonos dos lotes; use as setas para navegar e Enter ou espaço para focar"
             >
-              <DxfOverlayGroup paths={overlayPaths} isFocusContext={hasFocusedGeometry} />
+              <TerritoryMapRenderer
+                versionId={publishedMap?.id || null}
+                features={mapFeatures}
+                layers={layers}
+                selection={selection}
+                zoom={mapView.zoom}
+                isFocusContext={hasFocusedGeometry}
+                onSelectFeature={(feature) => locateDxfFeature({
+                  versionId: feature.versionId,
+                  featureId: feature.id,
+                  layerId: feature.layerId,
+                  location: feature.location,
+                })}
+              />
               <LotMapLayer
                 renderableLots={renderableLots}
                 focusedLotId={focusedLotId}
@@ -635,7 +668,7 @@ export function IntegratedLotsWorkspace({
             <span><i className="is-focused" /> Lote em foco</span>
             <span className="integrated-lots-map-legend-hint">Visibilidade das camadas no controle Camadas acima.</span>
             {layers.filter((layer) => layer.visible).map((layer) => (
-              <span key={layer.key}>
+              <span key={layer.id}>
                 <i className="integrated-lots-map-legend-layer" style={{ backgroundColor: layer.color, borderColor: layer.color }} />
                 {getDxfLayerPresentationLabel(layer.label)} · {formatDxfElementCount(layer.entityCount)}
               </span>
@@ -643,39 +676,30 @@ export function IntegratedLotsWorkspace({
           </div>
         </div>
 
-        <aside className="integrated-lots-dossier" aria-live="polite" aria-label="Inspeção da feição em foco">
-          {focusedLot ? (
-            <>
-              <div className="integrated-lots-dossier-heading">
-                <div>
-                  <span className="integrated-lots-eyebrow">Inspeção da feição</span>
-                  <h3>{focusedLot.label || "Lote sem identificação"}</h3>
-                </div>
-                <span className={`integrated-lot-status${focusedLot.status === "Pendente" ? " is-pending" : ""}`} aria-label={`Verificação geométrica: ${focusedLot.status}`}>
-                  {focusedLot.status}
-                </span>
-              </div>
-              <dl className="integrated-lots-dossier-grid">
-                <div><dt>Identificador da geometria</dt><dd>{focusedLot.mapLotId || focusedLot.id}</dd></div>
-                <div><dt>Origem DXF / handle</dt><dd>{focusedLot.sourceHandle || "Não informado"}</dd></div>
-                <div><dt>Camada DXF</dt><dd>{focusedLot.layerName || "Não informada"}</dd></div>
-                <div><dt>Versão publicada</dt><dd>{publishedMap ? `${publishedMap.fileName || "Versão publicada"} · ${publishedMap.id}` : "Indisponível"}</dd></div>
-                <div><dt>Verificação geométrica</dt><dd>{focusedLot.status}</dd></div>
-                <div><dt>Quadra (origem DXF)</dt><dd>{focusedLot.block || "Não informada na origem DXF"}</dd></div>
-                <div><dt>Logradouro (origem DXF)</dt><dd>{focusedLot.street || "Não informado na origem DXF"}</dd></div>
-                <div><dt>Bairro (origem DXF)</dt><dd>{focusedLot.neighborhood || "Não informado na origem DXF"}</dd></div>
-              </dl>
-              {!hasFocusedGeometry && (
-                <p className="integrated-lots-geometry-note" role="status">Geometria indisponível para inspeção cartográfica.</p>
-              )}
-            </>
-          ) : (
-            <div className="integrated-lots-dossier-empty">
-              <strong>Selecione uma feição</strong>
-              <span>Escolha uma linha ou um polígono para abrir os detalhes e enquadrar o lote no mapa.</span>
-            </div>
-          )}
-        </aside>
+        <TerritoryFeatureInspector
+          version={publishedMap}
+          layers={layers}
+          features={mapFeatures}
+          featureLoad={featureLoad}
+          selection={selection}
+          selectedLayerId={selectedLayerId}
+          selectedFeatureId={selectedDxfFeatureId}
+          lot={focusedLot ? {
+            id: focusedLot.id,
+            mapLotId: focusedLot.mapLotId,
+            label: focusedLot.label,
+            block: focusedLot.block,
+            street: focusedLot.street,
+            neighborhood: focusedLot.neighborhood,
+            status: focusedLot.status,
+            sourceHandle: focusedLot.sourceHandle,
+            layerName: focusedLot.layerName,
+            hasGeometry: hasFocusedGeometry,
+          } : null}
+          onSelectLayer={selectLayer}
+          onSelectFeature={selectDxfFeature}
+          onLocateFeature={locateDxfFeature}
+        />
       </section>
       </div>
       {layerDialogMode && isVisible && <div className="integrated-lots-load-backdrop">
@@ -702,7 +726,9 @@ export function IntegratedLotsWorkspace({
               : layerDialogMode === "error"
                 ? `A lista e as geometrias disponíveis permanecem acessíveis, mas as camadas extras não foram liberadas. ${dxfEntityState.status === "error" ? dxfEntityState.error : "Nenhum rascunho será usado como alternativa."}`
                 : "Nenhuma camada adicional com representação cartográfica foi retornada. A lista e os polígonos publicados estão liberados; camadas de referência extras não foram habilitadas."}</p>
-          {layerDialogMode === "loading" ? <div className="integrated-lots-load-progress" role="status"><i /><span>Consultando as camadas da publicação atual…</span></div> : <button ref={layerDialogActionRef} className="integrated-lots-new-button" type="button" onClick={() => setLayerDialogMode(null)}>{layerDialogMode === "loaded" ? "Acessar mapa e lista" : "Continuar para o mapa"}</button>}
+          {layerDialogMode === "loading" ? <div className="integrated-lots-load-progress" role="status"><i /><span>{dxfEntityState.status === "loading" && dxfEntityState.progress
+            ? `Consultando a página ${formatCount(dxfEntityState.progress.pagesLoaded)} da publicação atual · ${formatCount(dxfEntityState.progress.entitiesLoaded)} entidades recebidas…`
+            : "Consultando as camadas da publicação atual…"}</span></div> : <button ref={layerDialogActionRef} className="integrated-lots-new-button" type="button" onClick={() => setLayerDialogMode(null)}>{layerDialogMode === "loaded" ? "Acessar mapa e lista" : "Continuar para o mapa"}</button>}
         </div>
       </div>}
     </div>

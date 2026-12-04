@@ -74,6 +74,8 @@ export const syntheticPublishedEntities: DxfMapEntity[] = [
     entity_index: 2,
     entity_type: "LWPOLYLINE",
     layer_name: "Edificações",
+    handle: "SYN-AREA-02",
+    metadata: { closed: true },
     geometry: [[50, 40], [70, 40], [70, 60], [50, 60], [50, 40]],
     insertion_point: null,
   },
@@ -97,6 +99,15 @@ export const syntheticPublishedEntities: DxfMapEntity[] = [
     layer_name: "Lotes Urbanos",
     geometry: [[5, 5], [8, 5], [8, 8]],
     insertion_point: null,
+  },
+  {
+    entity_index: 6,
+    entity_type: "MTEXT",
+    layer_name: "Anotações sintéticas",
+    handle: "SYN-TEXT-06",
+    text_content: "Q-SINT-06",
+    geometry: null,
+    insertion_point: [75, 45],
   },
 ];
 

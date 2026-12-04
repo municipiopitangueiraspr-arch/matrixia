@@ -14,13 +14,17 @@ export type DxfMapEntity = {
   entity_index: number
   entity_type: string
   layer_name: string | null
+  handle?: string | null
+  text_content?: string | null
+  metadata?: Readonly<{ closed?: boolean }> | null
   geometry: readonly MapLotPoint[] | null
   insertion_point: MapLotPoint | null
 }
 export type MapLoadState<T> =
-  | { status: 'idle' | 'loading'; data: null; error: null }
-  | { status: 'ready'; data: T; error: null }
-  | { status: 'error'; data: null; error: string }
+  | { status: 'idle'; data: null; error: null }
+  | { status: 'loading'; data: null; error: null; progress?: { pagesLoaded: number; entitiesLoaded: number } }
+  | { status: 'ready'; data: T; error: null; progress?: { pagesLoaded: number; entitiesLoaded: number } }
+  | { status: 'error'; data: null; error: string; progress?: { pagesLoaded: number; entitiesLoaded: number } }
 export type MapGeometryBounds = { minX: number; minY: number; maxX: number; maxY: number }
 export type MapViewportSize = { width: number; height: number }
 export type MapFitOptions = { marginPx?: number; minZoom?: number; maxZoom?: number; targetOccupancy?: number }
@@ -270,6 +274,49 @@ export function fitGeometryToViewport(
   const pan = {
     x: Object.is(panX, -0) ? 0 : panX,
     y: Object.is(panY, -0) ? 0 : panY,
+  }
+  return Number.isFinite(pan.x) && Number.isFinite(pan.y) ? { zoom, pan } : null
+}
+
+/** Enquadra uma feição cartográfica genérica, incluindo linhas e pontos isolados. */
+export function fitMapFeatureToViewport(
+  geometry: readonly MapLotPoint[] | null | undefined,
+  mapBounds: MapGeometryBounds | null | undefined,
+  viewport: MapViewportSize,
+  options: MapFitOptions & { minimumSpanRatio?: number } = {},
+): MapViewState | null {
+  const targetBounds = getGeometryBounds(geometry)
+  const mapDimensions = getBoundsDimensions(mapBounds)
+  if (!targetBounds || !mapBounds || !mapDimensions) return null
+  if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0) return null
+
+  const marginPx = options.marginPx ?? DEFAULT_MAP_FIT_MARGIN_PX
+  const minZoom = options.minZoom ?? MIN_MAP_ZOOM
+  const maxZoom = options.maxZoom ?? MAX_MAP_ZOOM
+  const targetOccupancy = options.targetOccupancy ?? 0.45
+  const minimumSpanRatio = options.minimumSpanRatio ?? 0.025
+  if (!Number.isFinite(marginPx) || marginPx < 0 || !Number.isFinite(minZoom) || !Number.isFinite(maxZoom) || !Number.isFinite(targetOccupancy) || targetOccupancy <= 0 || targetOccupancy > 1 || minZoom <= 0 || maxZoom < minZoom || !Number.isFinite(minimumSpanRatio) || minimumSpanRatio <= 0 || minimumSpanRatio > 1) return null
+
+  const availableWidth = viewport.width - marginPx * 2
+  const availableHeight = viewport.height - marginPx * 2
+  if (availableWidth <= 0 || availableHeight <= 0) return null
+
+  const minimumSpan = Math.max(Math.min(mapDimensions.width, mapDimensions.height) * minimumSpanRatio, Number.EPSILON)
+  const targetWidth = Math.max(targetBounds.maxX - targetBounds.minX, minimumSpan)
+  const targetHeight = Math.max(targetBounds.maxY - targetBounds.minY, minimumSpan)
+  const baseScale = Math.min(viewport.width / mapDimensions.width, viewport.height / mapDimensions.height)
+  const targetScale = Math.min(availableWidth / targetWidth, availableHeight / targetHeight)
+  const desiredZoom = (targetScale / baseScale) * targetOccupancy
+  if (!Number.isFinite(baseScale) || baseScale <= 0 || !Number.isFinite(desiredZoom) || desiredZoom <= 0) return null
+
+  const zoom = Math.min(maxZoom, Math.max(minZoom, desiredZoom))
+  const mapCenterX = (mapBounds.minX + mapBounds.maxX) / 2
+  const mapCenterY = (mapBounds.minY + mapBounds.maxY) / 2
+  const targetCenterX = (targetBounds.minX + targetBounds.maxX) / 2
+  const targetCenterY = (targetBounds.minY + targetBounds.maxY) / 2
+  const pan = {
+    x: -(targetCenterX - mapCenterX) * baseScale * zoom,
+    y: -(targetCenterY - mapCenterY) * baseScale * zoom,
   }
   return Number.isFinite(pan.x) && Number.isFinite(pan.y) ? { zoom, pan } : null
 }
