@@ -149,3 +149,16 @@
 - [x] O atalho abre a Central existente e, ao voltar, restaura o catálogo de origem; voltar ao dashboard e logout permanecem funcionais. Nenhuma operação da Central foi duplicada e não houve alteração de Supabase, tabelas, migrations, dados ou integrações.
 - [x] Validação final: `pnpm check`, `pnpm test` (75 testes em 12 arquivos), `pnpm build:static` e `git diff --check` passaram; revisão estática independente confirmou os onze catálogos e breakpoints responsivos. O build mantém o aviso não bloqueante de chunk acima de 500 kB.
 - [x] Publicação: commit `099dbc0d5c127dccb1ad5354a78c34bffd878d80` enviado a `main`; workflow GitHub Pages `46777688484` concluiu com sucesso (build e deploy). Página, JavaScript e CSS responderam HTTP 200; o bundle contém os textos do grupo/atalho e “18 acessos”, e o CSS contém o grupo compartilhado e breakpoints responsivos. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+
+## Gestão de Saldos, Pedidos e Entregas — jornadas operacionais assistidas — 10/12/2026
+- [x] Criar o contrato serializável das jornadas de compras (`procurementJourney.ts`), com onze jornadas, trilha de passos, persistência em `sessionStorage`, expiração de 120 minutos e evento de retomada.
+- [x] Implementar as regras puras: saldo do item com piso (reservas ativas + consumo conciliado) e teto (contratado), divergência entre saldo armazenado e fórmula, progresso por item (entregue, consumido, pendências), riscos por finalidade (aprovação, entrega, consumo, encerramento, estorno, cancelamento), `canCloseOrder`, resumo da mesa, buscas sem acento e tradução das mensagens reais das RPCs em causa, solução e atalho.
+- [x] Isolar as RPCs existentes em `procurementService.ts` (`gestao_atas_*`, `compras_*`) por trás de uma interface injetável, sem criar ou alterar funções no Supabase.
+- [x] Construir o console conversacional com bolhas de agente/operadora, ficha lateral, cartões de restrição com solução e atalho, confirmação com efeito explícito, recibo com protocolo e próximo passo, e tradução de erro sem perder o contexto.
+- [x] Construir a Mesa de trabalho com situação do dia (saldos críticos, decisões, entregas atrasadas, pendências bloqueantes, estornos), cartões de jornada, banner de retomada e atalhos para a retaguarda; a Central e a Home passam a abrir nessa tela.
+- [x] Migrar as entradas sensíveis: ajuste e reconciliação de saldo, aprovar/devolver/rejeitar pedido, registrar entrega, conciliar consumo, encerrar, solicitar/aprovar estorno, cancelar pedido e abrir/resolver pendência — todos abrem a jornada correspondente, sem `window.prompt`/`window.confirm`.
+- [x] Pré-preencher as quantidades sugeridas na devolução com o mínimo entre solicitado e saldo disponível, evitando devolver quantidade acima do saldo.
+- [x] Testes novos: `procurementJourney.test.ts` (21 casos) e `ProcurementJourneyConsole.test.tsx` (4 casos: ajuste com recibo, bloqueio de saldo na aprovação, devolução com sugestão e erro de piso traduzido).
+- [x] Validar com `pnpm check`, `pnpm test -- --run` (255 testes em 28 arquivos), `pnpm build:static` e `git diff --check`.
+- [x] Documentar o contexto, o mapa de jornadas, as regras traduzidas, os erros e as lacunas em `docs/central-compras-jornadas-operacionais.md`.

@@ -1,9 +1,10 @@
-import { Activity, AlertTriangle, BarChart3, BookOpen, ClipboardList, FilePlus2, Heart, LayoutDashboard, PackageCheck, RefreshCw, ShoppingCart, Truck, WalletCards, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, BookOpen, ClipboardList, FilePlus2, Heart, LayoutDashboard, PackageCheck, RefreshCw, ShoppingCart, Sparkles, Truck, WalletCards, type LucideIcon } from "lucide-react";
 import type { ProcurementOperationsScreen } from "../CentralFluxosComprasModule";
 
 export type { ProcurementOperationsScreen };
 
 export const procurementNav: Array<{ id: ProcurementOperationsScreen; label: string; icon: LucideIcon }> = [
+  { id: "balcao", label: "Mesa de trabalho", icon: Sparkles },
   { id: "inicio", label: "Visão geral", icon: LayoutDashboard },
   { id: "consulta", label: "Consulta de Atas", icon: ClipboardList },
   { id: "cadastro", label: "Cadastrar Ata", icon: FilePlus2 },

@@ -1,0 +1,383 @@
+// Camada única de acesso às RPCs transacionais usadas pelas jornadas da Central
+// de Gestão de Saldos, Pedidos e Entregas. A interface permite injetar uma versão
+// simulada em testes e na prévia visual, sem duplicar regra de negócio.
+
+import { callAtaRpc, callAtaRpcWithRetry } from "./atasOperations";
+
+export type BalanceSnapshotItem = {
+  item_ata_id: number;
+  ata_id: number;
+  contratado_qtd: number;
+  saldo_armazenado_qtd: number;
+  saldo_armazenado_valor: number;
+  reservado_qtd: number;
+  consumido_qtd: number;
+  consumido_valor: number;
+  reservado_qtd_consulta: number;
+  consumido_qtd_consulta: number;
+  consumo_periodo_qtd: number;
+  consumo_periodo_valor: number;
+  consumos_periodo: number;
+  divergencia_qtd: number;
+  divergencia_valor: number;
+  reconciliacao_status: string;
+  formula_aplicada: string;
+};
+
+export type BalanceSnapshot = {
+  status?: string;
+  itens?: BalanceSnapshotItem[];
+  resumo?: {
+    itens_total?: number;
+    itens_pendentes?: number;
+    itens_divergentes?: number;
+    consumo_periodo_qtd?: number;
+    consumo_periodo_valor?: number;
+  };
+  formula?: string;
+};
+
+export type OrderDecision = "aprovar" | "devolver" | "rejeitar";
+
+export type DeliveryInput = {
+  pedidoId: number;
+  itens: Array<{ item_pedido_id: number; quantidade: number }>;
+  dataEntrega?: string | null;
+  documento?: string | null;
+  observacao?: string | null;
+  ocorrencia?: {
+    tipo: string;
+    descricao: string;
+    severidade: string;
+    bloqueante: boolean;
+  } | null;
+};
+
+export type ConsumptionInput = {
+  pedidoId: number;
+  lancamentos: Array<{
+    item_pedido_id: number;
+    quantidade: number;
+    entrega_item_id: string | null;
+  }>;
+  observacao?: string | null;
+  dataConsumo?: string | null;
+};
+
+export type NewOrderInput = {
+  numero: string;
+  ataId: number;
+  fornecedorId: number | null;
+  orgaoId: number;
+  unidadeId: string;
+  unidadeLegado?: string | null;
+  localEntrega?: string | null;
+  dataPrevistaEntrega?: string | null;
+  itens: Array<{ item_ata_id: number; quantidade: number }>;
+};
+
+export type NewOrderResult = {
+  ok?: boolean;
+  pedidos?: Array<{ id: number }>;
+  pedidos_criados?: number;
+};
+
+export type ProcurementService = {
+  consultarSaldos: (filters: {
+    ataId: number | null;
+    itemId: number | null;
+    orgaoId: number | null;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    limite?: number;
+  }) => Promise<BalanceSnapshot>;
+  ajustarSaldo: (
+    itemId: number,
+    novoSaldo: number,
+    justificativa: string
+  ) => Promise<Record<string, unknown>>;
+  reconciliar: (ataId: number | null) => Promise<BalanceSnapshot>;
+  enviarAprovacao: (pedidoId: number) => Promise<unknown>;
+  decidirPedido: (
+    pedidoId: number,
+    decisao: OrderDecision,
+    input: {
+      justificativa?: string | null;
+      itens?: Array<{ item_pedido_id: number; quantidade_sugerida: number }>;
+    }
+  ) => Promise<unknown>;
+  registrarEntrega: (input: DeliveryInput) => Promise<Record<string, unknown>>;
+  conciliarConsumo: (
+    input: ConsumptionInput
+  ) => Promise<Record<string, unknown>>;
+  encerrarPedido: (
+    pedidoId: number,
+    observacao: string | null
+  ) => Promise<Record<string, unknown>>;
+  solicitarEstorno: (input: {
+    pedidoId: number;
+    itens: Array<{ item_pedido_id: number; quantidade: number }>;
+    justificativa: string;
+  }) => Promise<unknown>;
+  decidirEstorno: (
+    estornoId: number,
+    aprovar: boolean,
+    observacao: string | null
+  ) => Promise<unknown>;
+  registrarOcorrencia: (input: {
+    pedidoId: number;
+    tipo: string;
+    descricao: string;
+    severidade: string;
+    entregaId?: string | null;
+  }) => Promise<unknown>;
+  resolverOcorrencia: (
+    ocorrenciaId: number,
+    resolucao: string
+  ) => Promise<unknown>;
+  cancelarPedido: (
+    pedidoId: number,
+    justificativa: string
+  ) => Promise<unknown>;
+  criarPedido: (input: NewOrderInput) => Promise<NewOrderResult>;
+};
+
+export class ProcurementServiceError extends Error {
+  code: string | null;
+  constructor(message: string, code: string | null = null) {
+    super(message);
+    this.name = "ProcurementServiceError";
+    this.code = code;
+  }
+}
+
+function unwrap<T>(
+  result: { data: T | null; error: { message?: string; code?: string } | null },
+  fallback: string
+): T {
+  if (result.error)
+    throw new ProcurementServiceError(
+      result.error.message || fallback,
+      result.error.code ?? null
+    );
+  return result.data as T;
+}
+
+async function run<T>(
+  name: string,
+  args: Record<string, unknown>,
+  fallback: string,
+  options: { retry?: boolean } = {}
+): Promise<T> {
+  try {
+    return options.retry
+      ? await callAtaRpcWithRetry<T>(name, args)
+      : await callAtaRpc<T>(name, args);
+  } catch (error) {
+    const failure = error as { message?: unknown; code?: unknown } | null;
+    throw new ProcurementServiceError(
+      typeof failure?.message === "string" ? failure.message : fallback,
+      typeof failure?.code === "string" ? failure.code : null
+    );
+  }
+}
+
+export const supabaseProcurementService: ProcurementService = {
+  consultarSaldos(filters) {
+    return run<BalanceSnapshot>(
+      "gestao_atas_consulta_saldos",
+      {
+        p_ata_id: filters.ataId,
+        p_item_ata_id: filters.itemId,
+        p_orgao_id: filters.orgaoId,
+        p_periodo_inicio: filters.periodoInicio,
+        p_periodo_fim: filters.periodoFim,
+        p_limite: filters.limite ?? 2000,
+      },
+      "Não foi possível consultar o saldo canônico."
+    ).then(result => result ?? {});
+  },
+
+  ajustarSaldo(itemId, novoSaldo, justificativa) {
+    return run<Record<string, unknown>>(
+      "gestao_atas_ajustar_saldo",
+      {
+        p_item_ata_id: itemId,
+        p_saldo_novo: novoSaldo,
+        p_justificativa: justificativa,
+      },
+      "O ajuste de saldo foi recusado."
+    );
+  },
+
+  reconciliar(ataId) {
+    return run<BalanceSnapshot>(
+      "gestao_atas_reconciliacao",
+      { p_ata_id: ataId, p_limite: 2000 },
+      "A reconciliação foi recusada."
+    ).then(result => result ?? {});
+  },
+
+  enviarAprovacao(pedidoId) {
+    return run(
+      "compras_enviar_pedido_aprovacao",
+      { p_pedido_id: pedidoId },
+      "O envio para aprovação foi recusado."
+    );
+  },
+
+  decidirPedido(pedidoId, decisao, input) {
+    if (decisao === "aprovar")
+      return run(
+        "compras_aprovar_pedido",
+        { p_pedido_id: pedidoId },
+        "A aprovação foi recusada."
+      );
+    if (decisao === "devolver")
+      return run(
+        "compras_devolver_pedido",
+        {
+          p_pedido_id: pedidoId,
+          p_itens: input.itens ?? [],
+          p_justificativa: input.justificativa ?? "",
+        },
+        "A devolução foi recusada."
+      );
+    return run(
+      "compras_rejeitar_pedido",
+      {
+        p_pedido_id: pedidoId,
+        p_justificativa: input.justificativa ?? "",
+      },
+      "A rejeição foi recusada."
+    );
+  },
+
+  registrarEntrega(input) {
+    return run<Record<string, unknown>>(
+      "compras_registrar_entrega",
+      {
+        p_pedido_id: input.pedidoId,
+        p_itens: input.itens,
+        p_tipo: "PARCIAL",
+        p_data_entrega: input.dataEntrega ?? null,
+        p_documento: input.documento ?? null,
+        p_observacao: input.observacao ?? null,
+        p_ocorrencia: input.ocorrencia ?? null,
+      },
+      "A entrega foi recusada.",
+      { retry: true }
+    );
+  },
+
+  conciliarConsumo(input) {
+    return run<Record<string, unknown>>(
+      "compras_conciliar_consumo_pedido",
+      {
+        p_pedido_id: input.pedidoId,
+        p_lancamentos: input.lancamentos,
+        p_observacao: input.observacao ?? null,
+        p_data_consumo: input.dataConsumo ?? null,
+      },
+      "A conciliação de consumo foi recusada.",
+      { retry: true }
+    );
+  },
+
+  encerrarPedido(pedidoId, observacao) {
+    return run<Record<string, unknown>>(
+      "compras_encerrar_pedido",
+      { p_pedido_id: pedidoId, p_observacao: observacao ?? null },
+      "O encerramento foi recusado.",
+      { retry: true }
+    );
+  },
+
+  solicitarEstorno(input) {
+    return run(
+      "compras_solicitar_estorno",
+      {
+        p_pedido_id: input.pedidoId,
+        p_itens: input.itens,
+        p_justificativa: input.justificativa,
+      },
+      "A solicitação de estorno foi recusada."
+    );
+  },
+
+  decidirEstorno(estornoId, aprovar, observacao) {
+    return run(
+      "compras_aprovar_estorno",
+      {
+        p_estorno_id: estornoId,
+        p_aprovar: aprovar,
+        p_observacao: observacao ?? null,
+      },
+      "A decisão do estorno foi recusada."
+    );
+  },
+
+  registrarOcorrencia(input) {
+    return run(
+      "compras_registrar_ocorrencia",
+      {
+        p_pedido_id: input.pedidoId,
+        p_tipo: input.tipo,
+        p_descricao: input.descricao,
+        p_severidade: input.severidade,
+        p_entrega_id: input.entregaId ?? null,
+      },
+      "A pendência não pôde ser aberta."
+    );
+  },
+
+  resolverOcorrencia(ocorrenciaId, resolucao) {
+    return run(
+      "compras_resolver_ocorrencia",
+      { p_ocorrencia_id: ocorrenciaId, p_resolucao: resolucao },
+      "A resolução da pendência foi recusada."
+    );
+  },
+
+  cancelarPedido(pedidoId, justificativa) {
+    return run(
+      "compras_cancelar_pedido",
+      { p_pedido_id: pedidoId, p_justificativa: justificativa },
+      "O cancelamento foi recusado."
+    );
+  },
+
+  criarPedido(input) {
+    return run<NewOrderResult>(
+      "compras_finalizar_carrinho",
+      {
+        p_pedidos: [
+          {
+            numero_pedido: input.numero,
+            ata_id: input.ataId,
+            orgao_solicitante_id: input.orgaoId,
+            fornecedor_id: input.fornecedorId,
+            data_solicitacao: new Date().toISOString().slice(0, 10),
+            unidade_id: input.unidadeLegado || input.unidadeId,
+            unidade_organizacional_id: input.unidadeId,
+            itens: input.itens.map(item => ({
+              item_ata_id: item.item_ata_id,
+              quantidade: item.quantidade,
+              lote_numero: null,
+            })),
+            local_entrega: input.localEntrega?.trim() || null,
+            data_prevista_entrega: input.dataPrevistaEntrega || null,
+          },
+        ],
+      },
+      "O pedido não pôde ser criado."
+    );
+  },
+};
+
+/** Lança o erro de serviço sem perder a mensagem original da RPC. */
+export function procurementErrorText(error: unknown): string {
+  if (error instanceof ProcurementServiceError) return error.message;
+  if (error instanceof Error) return error.message;
+  return String(error ?? "");
+}

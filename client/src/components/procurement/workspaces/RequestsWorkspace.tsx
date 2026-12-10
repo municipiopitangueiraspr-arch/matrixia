@@ -1,6 +1,10 @@
-import { RequestFlow } from "../flows/RequestFlow";
+import { ProcurementOrdersPage } from "../ProcurementOrdersPage";
 import type { WorkspaceProps } from "./types";
 
-export function RequestsWorkspace(props: WorkspaceProps) {
-  return <RequestFlow {...props} />;
+type Props = WorkspaceProps & {
+  initialQueue?: "all" | "requests" | "approvals" | "receipts";
+};
+
+export function RequestsWorkspace({ initialQueue = "requests", ...props }: Props) {
+  return <ProcurementOrdersPage {...props} initialQueue={initialQueue} />;
 }
