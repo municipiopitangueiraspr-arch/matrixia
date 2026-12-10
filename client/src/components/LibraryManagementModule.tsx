@@ -6,7 +6,7 @@ import type { JourneyRequest, JourneyType } from "@/components/LibraryServiceDes
 import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
-import { filterAuditRows, filterNotificationRows, getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
+import { getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
 import { buildSearchPattern, createLibraryPage, pageRange } from "@/lib/libraryPagination";
 
@@ -1823,24 +1823,80 @@ function AuditPanel(p: any) {
   const [notificationFilter, setNotificationFilter] = useState<"TODAS" | "NAO_LIDAS" | "LIDAS">("TODAS");
   const [auditPage, setAuditPage] = useState(1);
   const [notificationPage, setNotificationPage] = useState(1);
-  const auditRows = (p.audit || []) as Row[];
-  const notificationRows = (p.notifications || []) as Row[];
-  const query = String(p.search ?? "");
-  const filteredAudit = filterAuditRows(auditRows, query) as Row[];
-  const filteredNotifications = filterNotificationRows(notificationRows, query, notificationFilter) as Row[];
-  const unreadCount = notificationRows.filter((row) => !isNotificationRead(row)).length;
+  const [auditRows, setAuditRows] = useState<Row[]>([]);
+  const [notificationRows, setNotificationRows] = useState<Row[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [notificationTotal, setNotificationTotal] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const query = String(p.search ?? "").trim();
   const pageSize = 25;
-  const auditPageCount = Math.max(1, Math.ceil(filteredAudit.length / pageSize));
-  const notificationPageCount = Math.max(1, Math.ceil(filteredNotifications.length / pageSize));
-  const currentAuditPage = Math.min(auditPage, auditPageCount);
-  const currentNotificationPage = Math.min(notificationPage, notificationPageCount);
-  const visibleAudit = filteredAudit.slice((currentAuditPage - 1) * pageSize, currentAuditPage * pageSize);
-  const visibleNotifications = filteredNotifications.slice((currentNotificationPage - 1) * pageSize, currentNotificationPage * pageSize);
 
   useEffect(() => {
     setAuditPage(1);
     setNotificationPage(1);
   }, [query, notificationFilter]);
+
+  useEffect(() => {
+    let active = true;
+    const auditRange = pageRange({ page: auditPage, pageSize });
+    const notificationRange = pageRange({ page: notificationPage, pageSize });
+    const pattern = buildSearchPattern(query);
+    setLoading(true);
+    setError(null);
+
+    let auditQuery = supabase
+      .from("bib_auditoria")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(auditRange.from, auditRange.to);
+    if (pattern) auditQuery = auditQuery.or(`acao.ilike.${pattern},operacao.ilike.${pattern},entidade.ilike.${pattern}`);
+
+    let notificationsQuery = supabase
+      .from("bib_notificacoes")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(notificationRange.from, notificationRange.to);
+    if (pattern) notificationsQuery = notificationsQuery.or(`titulo.ilike.${pattern},mensagem.ilike.${pattern},tipo.ilike.${pattern},prioridade.ilike.${pattern}`);
+    if (notificationFilter === "LIDAS") notificationsQuery = notificationsQuery.or("lida_em.not.is.null,lida.eq.true");
+    if (notificationFilter === "NAO_LIDAS") notificationsQuery = notificationsQuery.is("lida_em", null).or("lida.is.null,lida.eq.false");
+
+    const unreadQuery = supabase
+      .from("bib_notificacoes")
+      .select("id", { count: "exact", head: true })
+      .is("lida_em", null)
+      .or("lida.is.null,lida.eq.false");
+
+    void Promise.all([auditQuery, notificationsQuery, unreadQuery]).then(([auditResult, notificationResult, unreadResult]) => {
+      if (!active) return;
+      if (auditResult.error || notificationResult.error || unreadResult.error) {
+        setError("Não foi possível consultar auditoria e notificações agora. Tente novamente.");
+        setAuditRows([]);
+        setNotificationRows([]);
+        setAuditTotal(0);
+        setNotificationTotal(0);
+        setUnreadCount(0);
+      } else {
+        setAuditRows((auditResult.data || []) as Row[]);
+        setNotificationRows((notificationResult.data || []) as Row[]);
+        setAuditTotal(auditResult.count || 0);
+        setNotificationTotal(notificationResult.count || 0);
+        setUnreadCount(unreadResult.count || 0);
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [auditPage, notificationFilter, notificationPage, pageSize, query]);
+
+  const currentAuditPage = auditPage;
+  const currentNotificationPage = notificationPage;
+  const filteredAudit = auditRows;
+  const filteredNotifications = notificationRows;
+  const visibleAudit = filteredAudit;
+  const visibleNotifications = filteredNotifications;
 
   const priorityLabel: Record<string, string> = { normal: "Normal", alta: "Alta", critica: "Crítica" };
 
@@ -1857,9 +1913,9 @@ function AuditPanel(p: any) {
       <section className="library-audit-section" aria-labelledby="library-audit-history-title">
         <div className="library-audit-section-heading">
           <div><h2 id="library-audit-history-title">Histórico de operações</h2></div>
-          <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditRows.length} registros</span>
+          <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditTotal} registros</span>
         </div>
-        {visibleAudit.length ? (
+        {loading ? <div className="library-audit-empty" role="status">Consultando o histórico…</div> : error ? <div className="library-audit-empty" role="alert">{error}</div> : visibleAudit.length ? (
           <>
             <Table headers={["Data e hora", "Ação", "Entidade", "Usuário", "Dados registrados"]}>
               {visibleAudit.map((row) => {
@@ -1875,7 +1931,7 @@ function AuditPanel(p: any) {
                 );
               })}
             </Table>
-            <Pagination page={currentAuditPage} total={filteredAudit.length} onChange={setAuditPage} pageSize={pageSize} />
+            <Pagination page={currentAuditPage} total={auditTotal} onChange={setAuditPage} pageSize={pageSize} />
           </>
         ) : (
           <div className="library-audit-empty" role="status">
@@ -1899,9 +1955,9 @@ function AuditPanel(p: any) {
             <option value="NAO_LIDAS">Não lidas</option>
             <option value="LIDAS">Lidas</option>
           </select>
-          <span role="status" aria-live="polite">{filteredNotifications.length} de {notificationRows.length} notificações</span>
+          <span role="status" aria-live="polite">{filteredNotifications.length} de {notificationTotal} notificações</span>
         </div>
-        {visibleNotifications.length ? (
+        {loading ? <div className="library-audit-empty" role="status">Consultando as notificações…</div> : error ? <div className="library-audit-empty" role="alert">{error}</div> : visibleNotifications.length ? (
           <>
             <Table headers={["Data e hora", "Notificação", "Mensagem", "Prioridade", "Leitura"]}>
               {visibleNotifications.map((row) => {
@@ -1919,12 +1975,12 @@ function AuditPanel(p: any) {
                 );
               })}
             </Table>
-            <Pagination page={currentNotificationPage} total={filteredNotifications.length} onChange={setNotificationPage} pageSize={pageSize} />
+            <Pagination page={currentNotificationPage} total={notificationTotal} onChange={setNotificationPage} pageSize={pageSize} />
           </>
         ) : (
           <div className="library-audit-empty" role="status">
             <Bell size={24} aria-hidden="true" />
-            <strong>{query ? "Nenhuma notificação corresponde aos filtros." : notificationRows.length ? "Não há notificações neste filtro." : "Nenhuma notificação disponível."}</strong>
+            <strong>{query ? "Nenhuma notificação corresponde aos filtros." : notificationTotal ? "Não há notificações neste filtro." : "Nenhuma notificação disponível."}</strong>
             <p>{query ? "Tente outro termo ou limpe a busca para consultar os avisos." : "Quando houver avisos para a Biblioteca, eles serão exibidos nesta lista."}</p>
             {query && <button type="button" onClick={() => p.setSearch("")}><X size={14} /> Limpar busca</button>}
           </div>
