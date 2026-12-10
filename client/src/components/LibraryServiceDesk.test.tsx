@@ -373,4 +373,18 @@ describe("jornada de reserva no balcão", () => {
     expect(retirarReserva).toHaveBeenCalledWith(7, 11, 14);
     expect(container.textContent).toContain("RETIRADA REGISTRADA");
   });
+
+  it("abre o atendimento do leitor já identificado pela ficha 360°", async () => {
+    const rendered = renderDesk({
+      request: { id: 9, type: "leitor", readerId: 1 },
+    });
+    root = rendered.root;
+    container = rendered.container;
+
+    await settle(30);
+
+    expect(container.textContent).toContain("Atendimento do leitor");
+    expect(container.textContent).toContain("Ana Souza");
+    expect(container.textContent).toContain("ATENDIMENTO CONFERIDO");
+  });
 });
