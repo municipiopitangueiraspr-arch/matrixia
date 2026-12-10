@@ -187,7 +187,7 @@ function HealthModules({ user, onBack, onLogout, onTerritory, onObligations, onQ
 
 function AdministrationModules({ user, onBack, onMinutes, onLogout }: { user: User; onBack: () => void; onMinutes: (screen?: ProcurementOperationsScreen) => void; onLogout: () => void }) {
   const { alert } = useDialog();
-  return <AdministrationFinanceModules user={user} onBack={onBack} onMinutes={() => onMinutes("inicio")} onModuleNotice={(moduleName) => alert(`${moduleName} ainda não está ativado nesta entrega.`, { kind: "info", title: "Disponibilidade futura" })} onLogout={onLogout} />;
+  return <AdministrationFinanceModules user={user} onBack={onBack} onMinutes={() => onMinutes("balcao")} onModuleNotice={(moduleName) => alert(`${moduleName} ainda não está ativado nesta entrega.`, { kind: "info", title: "Disponibilidade futura" })} onLogout={onLogout} />;
 }
 
 function CultureModules({ user, onBack, onLibrary, onMinutesShortcut, onModuleNotice, onLogout }: {

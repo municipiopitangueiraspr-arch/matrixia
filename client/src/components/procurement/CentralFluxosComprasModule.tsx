@@ -55,7 +55,9 @@ export function CentralFluxosComprasModule({
   onLogout,
   initialScreen = "balcao",
 }: Props) {
-  const [screen, setScreen] = useState<ProcurementOperationsScreen>(initialScreen);
+  const [screen, setScreen] = useState<ProcurementOperationsScreen>(
+    initialScreen === "inicio" ? "balcao" : initialScreen
+  );
   const [data, setData] = useState<AtasWorkspaceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
