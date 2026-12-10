@@ -14,6 +14,193 @@ export type LibraryConfig = {
   permite_reserva?: boolean | null;
 };
 
+export type LibraryJourneyType =
+  | "emprestimo"
+  | "devolucao"
+  | "renovacao"
+  | "reserva"
+  | "retirada_reserva"
+  | "leitor"
+  | "bloqueio"
+  | "inventario";
+
+export type LibraryJourneyStatus =
+  | "aguardando_entrada"
+  | "consultando"
+  | "restricao_encontrada"
+  | "aguardando_confirmacao"
+  | "executando"
+  | "concluida"
+  | "falha_recuperavel"
+  | "cancelada";
+
+export type LibraryJourneyEventName =
+  | "iniciada"
+  | "etapa_concluida"
+  | "restricao_exibida"
+  | "solucao_iniciada"
+  | "navegacao"
+  | "retomada"
+  | "confirmacao_exibida"
+  | "confirmacao_aceita"
+  | "confirmacao_cancelada"
+  | "sucesso"
+  | "erro"
+  | "abandono";
+
+export type LibraryJourneyEvent = {
+  name: LibraryJourneyEventName;
+  at: string;
+  step?: string;
+  detail?: string;
+};
+
+export type LibraryJourneyContext = {
+  journeyId: string;
+  type: LibraryJourneyType;
+  origin: string;
+  operatorId: string | null;
+  step: string;
+  ids: Record<string, number | string | null>;
+  data: Record<string, unknown>;
+  restrictions: string[];
+  confirmations: string[];
+  queryVersion: string | null;
+  status: LibraryJourneyStatus;
+  expiresAt: string;
+  events: LibraryJourneyEvent[];
+};
+
+export function createLibraryJourney(
+  type: LibraryJourneyType,
+  origin: string,
+  options: {
+    journeyId?: string;
+    operatorId?: string | null;
+    now?: Date;
+    ttlMinutes?: number;
+  } = {}
+): LibraryJourneyContext {
+  const now = options.now ?? new Date();
+  const ttl = Math.max(5, options.ttlMinutes ?? 120);
+  const journeyId =
+    options.journeyId ??
+    `bib-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
+  const context: LibraryJourneyContext = {
+    journeyId,
+    type,
+    origin,
+    operatorId: options.operatorId ?? null,
+    step: "inicio",
+    ids: {},
+    data: {},
+    restrictions: [],
+    confirmations: [],
+    queryVersion: null,
+    status: "aguardando_entrada",
+    expiresAt: new Date(now.getTime() + ttl * 60_000).toISOString(),
+    events: [],
+  };
+  return recordLibraryJourneyEvent(context, "iniciada", { at: now });
+}
+
+export function recordLibraryJourneyEvent(
+  context: LibraryJourneyContext,
+  name: LibraryJourneyEventName,
+  details: { step?: string; detail?: string; at?: Date } = {}
+): LibraryJourneyContext {
+  const event: LibraryJourneyEvent = {
+    name,
+    at: (details.at ?? new Date()).toISOString(),
+    ...(details.step ? { step: details.step } : {}),
+    ...(details.detail ? { detail: details.detail } : {}),
+  };
+  return { ...context, events: [...context.events, event] };
+}
+
+export function updateLibraryJourney(
+  context: LibraryJourneyContext,
+  patch: Partial<
+    Pick<
+      LibraryJourneyContext,
+      | "step"
+      | "ids"
+      | "data"
+      | "restrictions"
+      | "confirmations"
+      | "queryVersion"
+      | "status"
+    >
+  >,
+  event?: LibraryJourneyEventName
+): LibraryJourneyContext {
+  const next = { ...context, ...patch };
+  return event
+    ? recordLibraryJourneyEvent(next, event, { step: patch.step })
+    : next;
+}
+
+export function isLibraryJourneyExpired(
+  context: LibraryJourneyContext,
+  now: Date = new Date()
+): boolean {
+  return new Date(context.expiresAt).getTime() <= now.getTime();
+}
+
+export function serializeLibraryJourney(
+  context: LibraryJourneyContext
+): string {
+  return JSON.stringify(context);
+}
+
+export function restoreLibraryJourney(
+  serialized: string,
+  now: Date = new Date()
+): LibraryJourneyContext | null {
+  try {
+    const parsed = JSON.parse(serialized) as LibraryJourneyContext;
+    if (
+      !parsed ||
+      typeof parsed.journeyId !== "string" ||
+      typeof parsed.type !== "string" ||
+      !Array.isArray(parsed.events) ||
+      isLibraryJourneyExpired(parsed, now)
+    ) {
+      return null;
+    }
+    return recordLibraryJourneyEvent(parsed, "retomada", { at: now });
+  } catch {
+    return null;
+  }
+}
+
+export const LIBRARY_JOURNEY_STORAGE_KEY = "matrixia:biblioteca:jornada-ativa";
+
+export function saveLibraryJourney(context: LibraryJourneyContext): void {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(
+    LIBRARY_JOURNEY_STORAGE_KEY,
+    serializeLibraryJourney(context)
+  );
+}
+
+export function loadLibraryJourney(
+  now: Date = new Date()
+): LibraryJourneyContext | null {
+  if (typeof window === "undefined") return null;
+  const serialized = window.sessionStorage.getItem(LIBRARY_JOURNEY_STORAGE_KEY);
+  if (!serialized) return null;
+  const context = restoreLibraryJourney(serialized, now);
+  if (!context) window.sessionStorage.removeItem(LIBRARY_JOURNEY_STORAGE_KEY);
+  return context;
+}
+
+export function clearLibraryJourney(): void {
+  if (typeof window !== "undefined") {
+    window.sessionStorage.removeItem(LIBRARY_JOURNEY_STORAGE_KEY);
+  }
+}
+
 export type ReaderSnapshot = {
   id: number;
   pessoaId: string | null;

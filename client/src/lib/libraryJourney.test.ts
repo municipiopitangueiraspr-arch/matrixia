@@ -4,6 +4,7 @@ import {
   activeReservationFor,
   analyzeReader,
   clampLoanDays,
+  createLibraryJourney,
   daysLate,
   describeReader,
   formatDateBR,
@@ -11,6 +12,8 @@ import {
   isOverdue,
   loanReceiptFromRpc,
   readerFromDetail,
+  restoreLibraryJourney,
+  serializeLibraryJourney,
   searchBooks,
   type BookRow,
   type CopyRow,
@@ -38,6 +41,53 @@ const reader = (overrides: Partial<ReaderSnapshot> = {}): ReaderSnapshot => ({
   motivoBloqueio: null,
   limite: 3,
   ...overrides,
+});
+
+describe("contexto serializável das jornadas", () => {
+  it("cria uma jornada com expiração e evento de início", () => {
+    const context = createLibraryJourney("emprestimo", "balcao", {
+      journeyId: "bib-teste-1",
+      now: new Date("2026-12-10T10:00:00Z"),
+      ttlMinutes: 60,
+    });
+
+    expect(context.journeyId).toBe("bib-teste-1");
+    expect(context.status).toBe("aguardando_entrada");
+    expect(context.expiresAt).toBe("2026-12-10T11:00:00.000Z");
+    expect(context.events[0].name).toBe("iniciada");
+  });
+
+  it("serializa e retoma um contexto válido", () => {
+    const context = createLibraryJourney("reserva", "balcao", {
+      journeyId: "bib-teste-2",
+      now: new Date("2026-12-10T10:00:00Z"),
+    });
+    const restored = restoreLibraryJourney(
+      serializeLibraryJourney({
+        ...context,
+        step: "confirmar_reserva",
+        status: "aguardando_confirmacao",
+      }),
+      new Date("2026-12-10T10:30:00Z")
+    );
+
+    expect(restored?.step).toBe("confirmar_reserva");
+    expect(restored?.events.at(-1)?.name).toBe("retomada");
+  });
+
+  it("recusa contexto expirado ou inválido", () => {
+    const expired = createLibraryJourney("devolucao", "balcao", {
+      now: new Date("2026-12-10T10:00:00Z"),
+      ttlMinutes: 5,
+    });
+    expect(
+      restoreLibraryJourney(
+        serializeLibraryJourney(expired),
+        new Date("2026-12-10T10:06:00Z")
+      )
+    ).toBeNull();
+    expect(restoreLibraryJourney("não é JSON")).toBeNull();
+  });
 });
 
 describe("reservas ativas", () => {
