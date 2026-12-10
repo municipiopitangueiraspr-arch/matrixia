@@ -1766,15 +1766,37 @@ function ConfigPanel(p: any) {
   );
 }
 
+async function fetchLibraryReportRows(
+  table: string,
+  configure: (query: any) => any = (query) => query,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  const pageSize = 500;
+  for (let page = 1; page <= 20; page++) {
+    const range = pageRange({ page, pageSize });
+    let query = supabase.from(table).select("*").order("id", { ascending: true }).range(range.from, range.to);
+    query = configure(query);
+    const result = await query;
+    if (result.error) throw result.error;
+    const pageRows = (result.data || []) as Row[];
+    rows.push(...pageRows);
+    if (pageRows.length < pageSize) return rows;
+  }
+  throw new Error("O relatório excede o limite seguro de registros consultados. Reduza o período e tente novamente.");
+}
+
 function ReportsPanel(p: any) {
   const [period, setPeriod] = useState("30");
   const [status, setStatus] = useState("TODOS");
+  const [reportRows, setReportRows] = useState<{ loans: Row[]; loanItems: Row[]; copies: Row[]; overdue: Row[] }>({ loans: [], loanItems: [], copies: [], overdue: [] });
+  const [reportLoading, setReportLoading] = useState(true);
+  const [reportError, setReportError] = useState<string | null>(null);
   const periodDays = Number(period);
   const report = getLibraryReportData({
-    loans: p.loans,
-    loanItems: p.loanItems,
-    copies: p.copies,
-    overdue: p.overdue,
+    loans: reportRows.loans,
+    loanItems: reportRows.loanItems,
+    copies: reportRows.copies,
+    overdue: reportRows.overdue,
     periodDays,
     status,
   });
@@ -1786,6 +1808,33 @@ function ReportsPanel(p: any) {
     ATRASADO: "Atrasado",
     DEVOLVIDO: "Devolvido",
   };
+
+  useEffect(() => {
+    let active = true;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - (Number.isFinite(periodDays) && periodDays > 0 ? periodDays : 30));
+    setReportLoading(true);
+    setReportError(null);
+    void Promise.all([
+      fetchLibraryReportRows("bib_emprestimos", (query) => query.gte("data_retirada", cutoff.toISOString())),
+      fetchLibraryReportRows("bib_emprestimo_itens", (query) => query.or(`data_devolucao.gte.${cutoff.toISOString()},data_devolucao.is.null`)),
+      fetchLibraryReportRows("bib_exemplares"),
+    ]).then(([loans, loanItems, copies]) => {
+      if (!active) return;
+      const now = new Date();
+      const overdue = loans.filter((loan) => ["ABERTO", "PARCIAL"].includes(String(loan.status)) && loan.prazo_devolucao && new Date(String(loan.prazo_devolucao)) < now);
+      setReportRows({ loans, loanItems, copies, overdue });
+      setReportLoading(false);
+    }).catch((error) => {
+      if (!active) return;
+      setReportRows({ loans: [], loanItems: [], copies: [], overdue: [] });
+      setReportError(text(error));
+      setReportLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [periodDays]);
 
   useEffect(() => {
     const clearPrintMode = () => document.body.classList.remove("library-report-print-mode");
@@ -1837,7 +1886,7 @@ function ReportsPanel(p: any) {
           <option value="DEVOLVIDO">Devolvido</option>
         </select>
         <div className="library-report-actions">
-          <button className="library-primary" type="button" disabled={!report.filteredLoans.length} onClick={exportCsv} title={!report.filteredLoans.length ? "Não há empréstimos para exportar com estes filtros." : undefined}>
+          <button className="library-primary" type="button" disabled={reportLoading || !!reportError || !report.filteredLoans.length} onClick={exportCsv} title={reportLoading ? "Consultando dados do relatório." : !report.filteredLoans.length ? "Não há empréstimos para exportar com estes filtros." : undefined}>
             <FileText size={15} /> Exportar CSV
           </button>
           <button type="button" onClick={printReport}><Printer size={15} /> Imprimir relatório</button>
@@ -1846,6 +1895,8 @@ function ReportsPanel(p: any) {
       <div className="library-report-context" role="status" aria-live="polite">
         <strong>{periodLabel}</strong><span aria-hidden="true">·</span><span>{statusLabels[status]}</span>
       </div>
+      {reportLoading && <div className="library-report-empty" role="status">Consultando os dados do relatório em páginas server-side…</div>}
+      {reportError && <div className="library-report-empty" role="alert">{reportError}</div>}
       <p className="library-report-note"><Info size={15} /> Empréstimos são agrupados pela data de retirada; devoluções, pela data em que cada item foi devolvido. Cada retirada e devolução conta como uma movimentação, e o filtro de status é aplicado aos dois indicadores.</p>
       <div className="library-shortcuts library-report-metrics" role="group" aria-label="Indicadores do período">
         <Shortcut icon={BarChart3} title="Empréstimos" value={`${report.filteredLoans.length} no período`} />
