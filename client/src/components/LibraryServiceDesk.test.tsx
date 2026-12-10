@@ -92,6 +92,9 @@ const service: LibraryService = {
   async registrarReserva() {
     /* simulado */
   },
+  async retirarReserva() {
+    return { exemplar_id: 11, emprestimo: { id: 51, codigo: "EMP-0051", prazo_devolucao: "2026-12-24", itens: 1 } };
+  },
 };
 
 const loans = [
@@ -348,5 +351,26 @@ describe("jornada de reserva no balcão", () => {
     expect(registrarReserva).toHaveBeenCalledWith(1, 1);
     expect(container.textContent).toContain("RESERVA REGISTRADA");
     expect(rendered.onReload).toHaveBeenCalled();
+  });
+
+  it("registra a retirada da reserva vinculando o exemplar ao empréstimo", async () => {
+    const retirarReserva = vi.fn(async () => ({
+      exemplar_id: 11,
+      emprestimo: { id: 51, codigo: "EMP-0051", prazo_devolucao: "2026-12-24", itens: 1 },
+    }));
+    const rendered = renderDesk({
+      request: { id: 8, type: "retirada_reserva", reservationId: 7 },
+      reservations: [{ id: 7, livro_id: 1, leitor_id: 1, status: "AGUARDANDO_RETIRADA" }],
+      service: { ...service, retirarReserva },
+    });
+    root = rendered.root;
+    container = rendered.container;
+
+    expect(container.textContent).toContain("Dom Casmurro");
+    clickByText(container, "Confirmar retirada");
+    await settle(30);
+
+    expect(retirarReserva).toHaveBeenCalledWith(7, 11, 14);
+    expect(container.textContent).toContain("RETIRADA REGISTRADA");
   });
 });

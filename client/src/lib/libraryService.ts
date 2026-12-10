@@ -63,6 +63,11 @@ export type LibraryService = {
     leitorId: number,
     observacoes?: string | null
   ) => Promise<void>;
+  retirarReserva: (
+    reservaId: number,
+    exemplarId?: number | null,
+    dias?: number | null
+  ) => Promise<{ reserva?: Record<string, unknown>; emprestimo?: LoanRpcResult; exemplar_id?: number }>;
 };
 
 export class LibraryServiceError extends Error {
@@ -197,5 +202,17 @@ export const supabaseLibraryService: LibraryService = {
       }),
       "Não foi possível registrar a reserva."
     );
+  },
+
+  async retirarReserva(reservaId, exemplarId = null, dias = null) {
+    const data = unwrap(
+      await supabase.rpc("bib_retirar_reserva", {
+        p_reserva_id: reservaId,
+        p_exemplar_id: exemplarId,
+        p_dias: dias,
+      }),
+      "Não foi possível registrar a retirada da reserva."
+    );
+    return data as { reserva?: Record<string, unknown>; emprestimo?: LoanRpcResult; exemplar_id?: number };
   },
 };

@@ -198,6 +198,13 @@ const copies = [
     ativo: true,
   },
   {
+    id: 17,
+    livro_id: 3,
+    codigo: "GS-002",
+    situacao: "DISPONIVEL",
+    ativo: true,
+  },
+  {
     id: 15,
     livro_id: 4,
     codigo: "HE-001",
@@ -212,7 +219,7 @@ const copies = [
     ativo: true,
   },
 ];
-const reservations = [{ livro_id: 3, leitor_id: 9, status: "ATIVA" }];
+const reservations = [{ id: 55, livro_id: 3, leitor_id: 9, status: "AGUARDANDO_RETIRADA", data_expiracao: "2026-12-20" }];
 
 export default function JourneyPreview() {
   const [request, setRequest] = useState<JourneyRequest>(null);
@@ -280,6 +287,18 @@ export default function JourneyPreview() {
       },
       async registrarReserva() {
         /* simulado */
+      },
+      async retirarReserva(reservaId, exemplarId, dias) {
+        return {
+          reserva: { id: reservaId, status: "RETIRADA" },
+          exemplar_id: exemplarId ?? 14,
+          emprestimo: {
+            id: 100 + clock,
+            codigo: `EMP-${100 + clock}`,
+            prazo_devolucao: new Date(Date.now() + (dias ?? 14) * 86400000).toISOString().slice(0, 10),
+            itens: 1,
+          },
+        };
       },
     }),
     [clock]
@@ -434,6 +453,14 @@ export default function JourneyPreview() {
               }
             >
               prévia: reserva do Grande Sertão
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setRequest({ id: Date.now(), type: "retirada_reserva", reservationId: 55 })
+              }
+            >
+              prévia: retirada de reserva
             </button>
           </div>
         </div>
