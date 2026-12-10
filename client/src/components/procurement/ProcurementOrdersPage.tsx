@@ -23,6 +23,7 @@ import {
   pedidoEstado,
   pedidoEstadoLabel,
 } from "@/lib/procurementStates";
+import type { StartJourney } from "./workspaces/types";
 
 type OrderQueue = "all" | "requests" | "approvals" | "receipts";
 type Props = {
@@ -31,6 +32,7 @@ type Props = {
   onRefresh: () => void;
   onFeedback: (message: string, error?: boolean) => void;
   initialQueue?: OrderQueue;
+  onStartJourney?: StartJourney;
 };
 type LateRow = {
   pedido: Pedido;
@@ -59,6 +61,7 @@ export function ProcurementOrdersPage({
   onRefresh,
   onFeedback,
   initialQueue = "all",
+  onStartJourney,
 }: Props) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("TODOS");
@@ -250,93 +253,9 @@ export function ProcurementOrdersPage({
       );
     }
   };
-  const approvePedido = (pedido: Pedido) => {
-    const number = pedido.numero_pedido || `Pedido #${pedido.id}`;
-    if (
-      !window.confirm(
-        `Aprovar ${number}? O backend validará o saldo e criará uma reserva ativa. A aprovação não reduz o saldo nem registra consumo; o consumo e o encerramento dependem de uma etapa posterior. Prossiga somente com um pedido de teste autorizado.`
-      )
-    )
-      return;
-    void action(
-      pedido.id,
-      "compras_aprovar_pedido",
-      {},
-      "Pedido aprovado; reserva ativa registrada, sem baixa de saldo."
-    );
-  };
   const justify = (label: string) => {
     const value = window.prompt(label);
     return value?.trim() || null;
-  };
-  const delivery = async (
-    pedidoId: number,
-    items: typeof data.itensPedidos
-  ) => {
-    const deliveryRows = items
-      .map(item => ({
-        item_pedido_id: item.id,
-        quantidade: Number(
-          window.prompt(
-            `Quantidade entregue para o item ${item.item_ata_id}`,
-            "0"
-          ) || 0
-        ),
-      }))
-      .filter(item => item.quantidade > 0);
-    if (!deliveryRows.length) return;
-    const document =
-      window.prompt("Documento de referência (opcional)") || null;
-    const observation =
-      window.prompt("Observação da entrega (opcional)") || null;
-    const hasIssue = window.confirm(
-      "Registrar uma divergência nesta mesma conferência? Clique em Cancelar para concluir sem pendência."
-    );
-    let occurrence: Record<string, unknown> | null = null;
-    if (hasIssue) {
-      const type =
-        window
-          .prompt(
-            "Tipo: DIVERGENCIA, AVARIA, ATRASO, RECUSA, DEVOLUCAO ou OUTRA",
-            "DIVERGENCIA"
-          )
-          ?.trim()
-          .toUpperCase() || "DIVERGENCIA";
-      const description = window
-        .prompt("Descrição da divergência (mínimo de 5 caracteres)")
-        ?.trim();
-      if (!description || description.length < 5)
-        return onFeedback(
-          "A descrição da divergência deve possuir pelo menos 5 caracteres.",
-          true
-        );
-      const severity =
-        window
-          .prompt("Severidade: NORMAL, ALTA ou CRITICA", "ALTA")
-          ?.trim()
-          .toUpperCase() || "ALTA";
-      occurrence = {
-        tipo: type,
-        severidade: severity,
-        descricao: description,
-        bloqueante: true,
-      };
-    }
-    await action(
-      pedidoId,
-      "compras_registrar_entrega",
-      {
-        p_itens: deliveryRows,
-        p_tipo: "PARCIAL",
-        p_data_entrega: new Date().toISOString().slice(0, 10),
-        p_documento: document,
-        p_observacao: observation,
-        p_ocorrencia: occurrence,
-      },
-      occurrence
-        ? "Entrega registrada e divergência aberta na fila de pendências."
-        : "Entrega registrada."
-    );
   };
   const adjustItems = async (
     pedidoId: number,
@@ -408,127 +327,6 @@ export function ProcurementOrdersPage({
         ? "Devolução aceita; pedido voltou para aprovação."
         : "Devolução contestada; pedido voltou para aprovação."
     );
-  };
-  const requestReversal = async (
-    pedidoId: number,
-    items: typeof data.itensPedidos
-  ) => {
-    const justification = justify(
-      "Justificativa do estorno (mínimo de 10 caracteres)"
-    );
-    if (!justification || justification.length < 10)
-      return onFeedback(
-        "A justificativa do estorno deve ter pelo menos 10 caracteres.",
-        true
-      );
-    const reversalRows = items
-      .map(item => ({
-        item_pedido_id: item.id,
-        quantidade: Number(
-          window.prompt(
-            `Quantidade a estornar para o item ${item.item_ata_id}`,
-            String(item.quantidade_solicitada)
-          ) || 0
-        ),
-      }))
-      .filter(item => item.quantidade > 0);
-    if (reversalRows.length)
-      await action(
-        pedidoId,
-        "compras_solicitar_estorno",
-        { p_itens: reversalRows, p_justificativa: justification },
-        "Solicitação de estorno enviada."
-      );
-  };
-  const reconcileConsumption = async (
-    pedidoId: number,
-    items: typeof data.itensPedidos
-  ) => {
-    const rows = items
-      .map(item => {
-        const delivered = data.entregasItens
-          .filter(
-            delivery =>
-              delivery.pedido_id === pedidoId &&
-              delivery.item_pedido_id === item.id
-          )
-          .reduce((sum, delivery) => sum + Number(delivery.quantidade || 0), 0);
-        const consumed = data.consumos
-          .filter(
-            consumo =>
-              consumo.pedido_id === pedidoId &&
-              consumo.item_pedido_id === item.id
-          )
-          .reduce((sum, consumo) => sum + Number(consumo.quantidade || 0), 0);
-        const remaining = Math.max(
-          0,
-          Math.min(delivered, Number(item.quantidade_solicitada || 0)) -
-            consumed
-        );
-        if (!remaining) return null;
-        const quantity = Number(
-          window.prompt(
-            `Quantidade consumida para o item ${item.item_ata_id} (restante: ${remaining})`,
-            String(remaining)
-          ) || 0
-        );
-        if (quantity <= 0) return null;
-        const latestDeliveryItem = data.entregasItens
-          .filter(
-            delivery =>
-              delivery.pedido_id === pedidoId &&
-              delivery.item_pedido_id === item.id
-          )
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .at(-1);
-        return {
-          item_pedido_id: item.id,
-          quantidade: quantity,
-          entrega_item_id: latestDeliveryItem?.id || null,
-        };
-      })
-      .filter(
-        (
-          item
-        ): item is {
-          item_pedido_id: number;
-          quantidade: number;
-          entrega_item_id: string | null;
-        } => Boolean(item)
-      );
-    if (!rows.length) return;
-    const observation =
-      window.prompt("Observação da conciliação (opcional)") || null;
-    await action(
-      pedidoId,
-      "compras_conciliar_consumo_pedido",
-      {
-        p_lancamentos: rows,
-        p_observacao: observation,
-        p_data_consumo: new Date().toISOString().slice(0, 10),
-      },
-      "Consumo conciliado com pedido e entrega."
-    );
-  };
-  const approveReversal = async (estornoId: number) => {
-    const observation =
-      window.prompt("Observação da decisão (opcional)") || null;
-    try {
-      await callAtaRpc("compras_aprovar_estorno", {
-        p_estorno_id: estornoId,
-        p_aprovar: true,
-        p_observacao: observation,
-      });
-      onFeedback("Estorno aprovado.");
-      onRefresh();
-    } catch (error) {
-      onFeedback(
-        error instanceof Error
-          ? error.message
-          : "A aprovação do estorno foi recusada.",
-        true
-      );
-    }
   };
   const visibleRows = showLateOnly
     ? rows.filter(pedido => lateRows.some(row => row.pedido.id === pedido.id))
@@ -1069,36 +867,14 @@ export function ProcurementOrdersPage({
                   <>
                     <button
                       className="proc-button proc-button--small proc-button--success"
-                      onClick={() => approvePedido(pedido)}
+                      onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
                       disabled={busy}
                     >
                       <CheckCircle2 size={14} /> Aprovar
                     </button>
                     <button
                       className="proc-button proc-button--small"
-                      onClick={() => {
-                        const text = justify(
-                          "Justificativa da devolução (mínimo de 10 caracteres)"
-                        );
-                        if (text && text.length >= 10)
-                          void action(
-                            pedido.id,
-                            "compras_devolver_pedido",
-                            {
-                              p_itens: items.map(item => ({
-                                item_pedido_id: item.id,
-                                quantidade_sugerida: item.quantidade_solicitada,
-                              })),
-                              p_justificativa: text,
-                            },
-                            "Pedido devolvido para ajuste."
-                          );
-                        else if (text)
-                          onFeedback(
-                            "A justificativa da devolução deve ter pelo menos 10 caracteres.",
-                            true
-                          );
-                      }}
+onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
                       disabled={busy}
                     >
                       <Undo2 size={14} /> Devolver
@@ -1112,18 +888,7 @@ export function ProcurementOrdersPage({
                     </button>
                     <button
                       className="proc-button proc-button--small proc-button--danger"
-                      onClick={() => {
-                        const text = justify(
-                          "Justificativa da reprovação (mínimo de 10 caracteres)"
-                        );
-                        if (text && text.length >= 10)
-                          void action(
-                            pedido.id,
-                            "compras_rejeitar_pedido",
-                            { p_justificativa: text },
-                            "Pedido rejeitado."
-                          );
-                      }}
+onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
                       disabled={busy}
                     >
                       <XCircle size={14} /> Reprovar
@@ -1141,7 +906,7 @@ export function ProcurementOrdersPage({
                     {state !== "RECEBIDO" && (
                       <button
                         className="proc-button proc-button--small"
-                        onClick={() => void delivery(pedido.id, items)}
+                        onClick={() => onStartJourney?.("entrega", { pedidoId: pedido.id })}
                         disabled={busy}
                       >
                         <Truck size={14} /> Registrar entrega
@@ -1150,9 +915,7 @@ export function ProcurementOrdersPage({
                     {["PARCIALMENTE_RECEBIDO", "RECEBIDO"].includes(state) && (
                       <button
                         className="proc-button proc-button--small proc-button--success"
-                        onClick={() =>
-                          void reconcileConsumption(pedido.id, items)
-                        }
+                        onClick={() => onStartJourney?.("consumo", { pedidoId: pedido.id })}
                         disabled={busy}
                       >
                         <CheckCircle2 size={14} /> Conciliar consumo
@@ -1161,7 +924,7 @@ export function ProcurementOrdersPage({
                     {state === "APROVADO" && (
                       <button
                         className="proc-button proc-button--small"
-                        onClick={() => void requestReversal(pedido.id, items)}
+                        onClick={() => onStartJourney?.("estorno", { pedidoId: pedido.id })}
                         disabled={busy}
                       >
                         <Undo2 size={14} /> Solicitar estorno
@@ -1170,16 +933,7 @@ export function ProcurementOrdersPage({
                     {state === "RECEBIDO" && (
                       <button
                         className="proc-button proc-button--small"
-                        onClick={() => {
-                          const text = justify("Observação de encerramento");
-                          if (text !== null)
-                            void action(
-                              pedido.id,
-                              "compras_encerrar_pedido",
-                              { p_observacao: text },
-                              "Pedido encerrado."
-                            );
-                        }}
+onClick={() => onStartJourney?.("encerramento", { pedidoId: pedido.id })}
                         disabled={
                           busy ||
                           data.reservas.some(
@@ -1209,7 +963,7 @@ export function ProcurementOrdersPage({
                     <button
                       key={item.id}
                       className="proc-button proc-button--small proc-button--success"
-                      onClick={() => void approveReversal(item.id)}
+                      onClick={() => onStartJourney?.("estorno", { pedidoId: pedido.id })}
                       disabled={busy}
                     >
                       <CheckCircle2 size={14} /> Aprovar estorno #{item.id}
@@ -1223,18 +977,7 @@ export function ProcurementOrdersPage({
                 ].includes(state) && (
                   <button
                     className="proc-button proc-button--small proc-button--danger"
-                    onClick={() => {
-                      const text = justify(
-                        "Justificativa do cancelamento (mínimo de 10 caracteres)"
-                      );
-                      if (text && text.length >= 10)
-                        void action(
-                          pedido.id,
-                          "compras_cancelar_pedido",
-                          { p_justificativa: text },
-                          "Pedido cancelado."
-                        );
-                    }}
+onClick={() => onStartJourney?.("cancelamento", { pedidoId: pedido.id })}
                     disabled={busy}
                   >
                     <XCircle size={14} /> Cancelar

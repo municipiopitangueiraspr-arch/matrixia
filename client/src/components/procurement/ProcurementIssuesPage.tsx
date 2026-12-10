@@ -9,14 +9,15 @@ import {
 import { useMemo, useState } from "react";
 import type { AtasWorkspaceData, PedidoOcorrencia } from "@/lib/atas";
 import { formatDate, formatNumber } from "@/lib/atas";
-import { callAtaRpc } from "@/lib/atasOperations";
 import { pedidoEstado, pedidoEstadoLabel } from "@/lib/procurementStates";
+import type { StartJourney } from "./workspaces/types";
 
 type Props = {
   data: AtasWorkspaceData;
   busy: boolean;
   onRefresh: () => void;
   onFeedback: (message: string, error?: boolean) => void;
+  onStartJourney?: StartJourney;
 };
 
 export function ProcurementIssuesPage({
@@ -24,6 +25,7 @@ export function ProcurementIssuesPage({
   busy,
   onRefresh,
   onFeedback,
+  onStartJourney,
 }: Props) {
   const [search, setSearch] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(true);
@@ -46,67 +48,6 @@ export function ProcurementIssuesPage({
       }),
     [data, onlyOpen, search, severity]
   );
-  const run = async (
-    name: string,
-    args: Record<string, unknown>,
-    message: string
-  ) => {
-    try {
-      await callAtaRpc(name, args);
-      onFeedback(message);
-      onRefresh();
-    } catch (error) {
-      onFeedback(
-        error instanceof Error
-          ? error.message
-          : "A operação foi recusada pelo Supabase.",
-        true
-      );
-    }
-  };
-  const openIssue = async (pedidoId: number) => {
-    const type = window
-      .prompt(
-        "Tipo da pendência: DIVERGENCIA, AVARIA, ATRASO, RECUSA ou DEVOLUCAO",
-        "DIVERGENCIA"
-      )
-      ?.trim()
-      .toUpperCase();
-    const description = window
-      .prompt("Descreva a divergência (mínimo de 5 caracteres)")
-      ?.trim();
-    if (!description || description.length < 5) return;
-    const severityValue =
-      window
-        .prompt("Severidade: NORMAL, ALTA ou CRITICA", "ALTA")
-        ?.trim()
-        .toUpperCase() || "ALTA";
-    const latestDelivery = data.entregas
-      .filter(row => row.pedido_id === pedidoId)
-      .sort((a, b) => b.numero - a.numero)[0];
-    await run(
-      "compras_registrar_ocorrencia",
-      {
-        p_pedido_id: pedidoId,
-        p_tipo: type || "DIVERGENCIA",
-        p_descricao: description,
-        p_severidade: severityValue,
-        p_entrega_id: latestDelivery?.id || null,
-      },
-      "Pendência aberta e pedido encaminhado para análise de divergência."
-    );
-  };
-  const resolve = async (issue: PedidoOcorrencia) => {
-    const resolution = window
-      .prompt("Descreva a resolução aplicada (mínimo de 5 caracteres)")
-      ?.trim();
-    if (!resolution || resolution.length < 5) return;
-    await run(
-      "compras_resolver_ocorrencia",
-      { p_ocorrencia_id: issue.id, p_resolucao: resolution },
-      "Pendência resolvida e estado do pedido recalculado pelo backend."
-    );
-  };
   return (
     <div className="proc-page">
       <div className="proc-page-heading">
@@ -227,7 +168,13 @@ export function ProcurementIssuesPage({
                   </div>
                   <button
                     className="proc-button proc-button--small proc-button--danger"
-                    onClick={() => void openIssue(pedido.id)}
+                    onClick={() =>
+                      onStartJourney?.(
+                        "pendencia",
+                        { pedidoId: pedido.id },
+                        { pendenciaModo: "abrir" }
+                      )
+                    }
                     disabled={busy}
                   >
                     <TriangleAlert size={14} /> Abrir pendência
@@ -286,7 +233,13 @@ export function ProcurementIssuesPage({
                   {!issue.resolvida && (
                     <button
                       className="proc-button proc-button--small proc-button--success"
-                      onClick={() => void resolve(issue)}
+                      onClick={() =>
+                        onStartJourney?.(
+                          "pendencia",
+                          { pedidoId: issue.pedido_id, ocorrenciaId: issue.id },
+                          { pendenciaModo: "resolver" }
+                        )
+                      }
                       disabled={busy}
                     >
                       <CheckCircle2 size={14} /> Resolver pendência
