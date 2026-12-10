@@ -162,3 +162,4 @@
 - [x] Testes novos: `procurementJourney.test.ts` (21 casos) e `ProcurementJourneyConsole.test.tsx` (4 casos: ajuste com recibo, bloqueio de saldo na aprovação, devolução com sugestão e erro de piso traduzido).
 - [x] Validar com `pnpm check`, `pnpm test -- --run` (255 testes em 28 arquivos), `pnpm build:static` e `git diff --check`.
 - [x] Documentar o contexto, o mapa de jornadas, as regras traduzidas, os erros e as lacunas em `docs/central-compras-jornadas-operacionais.md`.
+- [x] Publicado no GitHub Pages pelo PR #15 (commit de merge `46f79a3`); workflow [Deploy MatrixIA to GitHub Pages #48650593914](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/48650593914) concluiu build e deploy com sucesso. Página e bundle `index-BequuqTC.js` responderam HTTP 200 e o bundle contém a mesa de trabalho, as jornadas e a chave de retomada. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.

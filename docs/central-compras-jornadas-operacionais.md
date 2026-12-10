@@ -85,3 +85,9 @@ Próximo checkpoint: jornada de entrega e conciliação homologadas com dados re
 - O ajuste de itens de pedido (rascunho e análise) permanece na retaguarda, com o mesmo efeito das RPCs.
 - A resposta a devolução (aceitar/contestar) permanece na retaguarda até a jornada de devolução formal.
 - Nenhuma migration, tabela ou RPC nova foi criada.
+
+## Publicação
+
+- PR #15 mesclado em `main` no commit `46f79a3`.
+- Workflow GitHub Pages `48650593914` concluiu build e deploy com sucesso.
+- Página e bundle `index-BequuqTC.js` responderam HTTP 200; o bundle publicado contém a mesa de trabalho, os textos das jornadas e a chave de retomada.
