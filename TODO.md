@@ -163,3 +163,11 @@
 - [x] Validar com `pnpm check`, `pnpm test -- --run` (255 testes em 28 arquivos), `pnpm build:static` e `git diff --check`.
 - [x] Documentar o contexto, o mapa de jornadas, as regras traduzidas, os erros e as lacunas em `docs/central-compras-jornadas-operacionais.md`.
 - [x] Publicado no GitHub Pages pelo PR #15 (commit de merge `46f79a3`); workflow [Deploy MatrixIA to GitHub Pages #48650593914](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/48650593914) concluiu build e deploy com sucesso. Página e bundle `index-BequuqTC.js` responderam HTTP 200 e o bundle contém a mesa de trabalho, as jornadas e a chave de retomada. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+
+## Central de Compras — entrada na Mesa de trabalho e plano de ação — 10/12/2026
+- [x] Corrigir a entrada pelo cartão de Administração e Finanças, que chamava `onMinutes("inicio")` e abria a Visão geral; a Central agora normaliza `"inicio"` para `"balcao"` e a Visão geral fica na navegação lateral como retaguarda.
+- [x] Abrir a reconciliação da página Saúde das Atas pela jornada (`reconciliacao`), com confirmação, no lugar da chamada direta à RPC.
+- [x] Testes novos: `CentralFluxosComprasModule.test.tsx` (3 casos: abre na mesa, trata `"inicio"` como mesa, Visão geral acessível) e `ProcurementDeskPage.test.tsx` (6 casos: grupos, abertura do console, entrega atrasada, retomada, descarte e retaguarda).
+- [x] Documentar a cobertura atual, as lacunas (envio para aprovação, ajuste de itens, resposta a devolução, carrinho duplicado, cadastro de ata) e as ondas 1 a 5 em `docs/central-compras-plano-de-acao-jornadas.md`.
+- [x] Validar com `pnpm check`, `pnpm test -- --run` (264 testes em 31 arquivos), `pnpm build:static` e `git diff --check`.
