@@ -1367,9 +1367,16 @@ export function InventoryPanel(p: any) {
   const [listPage, setListPage] = useState(1);
   const [itemPage, setItemPage] = useState(1);
   const [pending, setPending] = useState(false);
+  const [queryLoading, setQueryLoading] = useState(false);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [inventoryRows, setInventoryRows] = useState<Row[]>(p.inventories || []);
+  const [inventoryTotal, setInventoryTotal] = useState((p.inventories || []).length);
+  const [progressByInventory, setProgressByInventory] = useState<Record<string, { total: number; reviewed: number; pending: number; percent: number }>>({});
+  const [itemRows, setItemRows] = useState<Row[]>([]);
+  const [itemTotal, setItemTotal] = useState(0);
   const actionLock = useRef(false);
   const active = p.inventories.find((inventory: Row) => inventory.id === selectedId);
-  const items: Row[] = p.inventoryItems.filter((item: Row) => item.inventario_id === selectedId);
+  const items: Row[] = itemRows;
   const progress = getInventoryProgress(items);
   const copyFor = (item: Row) => p.copies.find((copy: Row) => copy.id === item.exemplar_id);
   const copyCode = (item: Row) => item.codigo_informado || copyFor(item)?.codigo || `Exemplar #${item.exemplar_id}`;
@@ -1378,16 +1385,66 @@ export function InventoryPanel(p: any) {
     return copy ? p.bookTitle(copy.livro_id) : "";
   };
   const inventoryTitle = (inventory: Row) => inventory.codigo || inventory.nome || `Inventário #${inventory.id}`;
-  const listView = getInventoryPage<Row>(p.inventories, p.search, listPage, (inventory) => [
-    inventoryTitle(inventory), inventory.nome, statusLabel(inventory.status), inventory.status,
-    inventory.observacoes, inventory.escopo?.descricao, date(inventory.created_at || inventory.data_inicio),
-  ].join(" "));
-  const itemView = getInventoryPage<Row>(items, p.search, itemPage, (item) => [
-    copyCode(item), copyTitle(item), statusLabel(item.situacao_encontrada),
-    item.lido_em ? "Conferido" : "Pendente", item.observacao,
-  ].join(" "));
+  const listView = { rows: inventoryRows, total: inventoryTotal, currentPage: listPage, query: String(p.search ?? "").trim() };
+  const itemView = { rows: itemRows, total: itemTotal, currentPage: itemPage, query: String(p.search ?? "").trim() };
 
   useEffect(() => { setListPage(1); setItemPage(1); }, [p.search, selectedId]);
+
+  useEffect(() => {
+    let activeRequest = true;
+    const pattern = buildSearchPattern(String(p.search ?? ""));
+    setQueryLoading(true);
+    setQueryError(null);
+    if (selectedId !== null) {
+      const range = pageRange({ page: itemPage, pageSize: 25 });
+      let itemQuery = supabase
+        .from("bib_inventario_itens")
+        .select("*", { count: "exact" })
+        .eq("inventario_id", selectedId)
+        .order("id", { ascending: true })
+        .range(range.from, range.to);
+      if (pattern) itemQuery = itemQuery.or(`codigo_informado.ilike.${pattern},situacao_encontrada.ilike.${pattern},observacao.ilike.${pattern}`);
+      void itemQuery.then(result => {
+        if (!activeRequest) return;
+        if (result.error) setQueryError("Não foi possível consultar os itens deste inventário.");
+        else {
+          setItemRows((result.data || []) as Row[]);
+          setItemTotal(result.count || 0);
+        }
+        setQueryLoading(false);
+      });
+    } else {
+      const range = pageRange({ page: listPage, pageSize: 25 });
+      let inventoryQuery = supabase
+        .from("bib_inventarios")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(range.from, range.to);
+      if (pattern) inventoryQuery = inventoryQuery.or(`codigo.ilike.${pattern},nome.ilike.${pattern},status.ilike.${pattern},observacoes.ilike.${pattern}`);
+      void inventoryQuery.then(async result => {
+        if (!activeRequest) return;
+        if (result.error) setQueryError("Não foi possível consultar os inventários.");
+        else {
+          const rows = (result.data || []) as Row[];
+          setInventoryRows(rows);
+          setInventoryTotal(result.count || 0);
+          const progressEntries = await Promise.all(rows.map(async (inventory) => {
+            const base = supabase.from("bib_inventario_itens").select("id", { count: "exact", head: true }).eq("inventario_id", inventory.id);
+            const reviewed = supabase.from("bib_inventario_itens").select("id", { count: "exact", head: true }).eq("inventario_id", inventory.id).not("lido_em", "is", null);
+            const [totalResult, reviewedResult] = await Promise.all([base, reviewed]);
+            const total = totalResult.count || 0;
+            const reviewedCount = reviewedResult.count || 0;
+            return [String(inventory.id), { total, reviewed: reviewedCount, pending: Math.max(0, total - reviewedCount), percent: total ? Math.round(reviewedCount / total * 100) : 0 }] as const;
+          }));
+          if (activeRequest) setProgressByInventory(Object.fromEntries(progressEntries));
+        }
+        setQueryLoading(false);
+      });
+    }
+    return () => {
+      activeRequest = false;
+    };
+  }, [itemPage, listPage, p.search, selectedId]);
 
   const perform = async (action: () => Promise<void>) => {
     if (actionLock.current) return;
@@ -1518,7 +1575,11 @@ export function InventoryPanel(p: any) {
             <button className="library-primary" disabled={pending || !items.length} type="submit"><Check size={15} /> {pending ? "Processando..." : "Registrar leitura"}</button>
           </form>
           <p id="inventory-scan-help" className="library-muted library-inventory-note">Informe o código e confirme em Registrar leitura. A busca da tabela não altera o total nem o progresso do inventário.</p>
-          {itemView.rows.length ? (
+          {queryLoading ? (
+            <div className="library-empty" role="status">Consultando os itens do inventário…</div>
+          ) : queryError ? (
+            <div className="library-empty" role="alert">{queryError}</div>
+          ) : itemView.rows.length ? (
             <Table headers={["Exemplar", "Situação", "Leitura", "Observação"]}>
               {itemView.rows.map((item: Row) => (
                 <tr key={item.id}>
@@ -1540,11 +1601,14 @@ export function InventoryPanel(p: any) {
         </div>
       ) : (
         <>
-          {listView.rows.length ? (
+          {queryLoading ? (
+            <div className="library-empty" role="status">Consultando os inventários…</div>
+          ) : queryError ? (
+            <div className="library-empty" role="alert">{queryError}</div>
+          ) : listView.rows.length ? (
             <Table headers={["Inventário", "Status", "Início", "Progresso", "Ações"]}>
               {listView.rows.map((inventory: Row) => {
-                const total = p.inventoryItems.filter((item: Row) => item.inventario_id === inventory.id);
-                const inventoryProgress = getInventoryProgress(total);
+                const inventoryProgress = progressByInventory[String(inventory.id)] || { reviewed: 0, total: 0, pending: 0, percent: 0 };
                 return (
                   <tr key={inventory.id}>
                     <td><strong>{inventoryTitle(inventory)}</strong><small>{inventory.observacoes || inventory.escopo?.descricao || "Conferência do acervo ativo"}</small></td>
