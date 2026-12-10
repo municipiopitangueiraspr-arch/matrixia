@@ -50,6 +50,8 @@ Depois da confirmação, `registrarReserva` chama a RPC `bib_registrar_reserva` 
 
 O painel de reservas completa o ciclo operacional. **Liberar próximas reservas** encontra a primeira solicitação da fila quando há exemplar disponível e muda o status para `AGUARDANDO_RETIRADA`, com prazo de retirada. **Registrar retirada** abre uma conversa que escolhe o exemplar e chama `bib_retirar_reserva`; a RPC cria o empréstimo, encerra a reserva como `RETIRADA` e registra a auditoria na mesma transação. **Expirar vencidas** encerra reservas que não foram retiradas até a data limite. O cancelamento exige motivo e usa `bib_cancelar_reserva`. Cada ação atualiza a fila e deixa o próximo leitor apto a ser atendido.
 
+A fila agora também é automática no banco: quando uma devolução muda `data_devolucao` de nula para preenchida, um trigger libera somente a primeira reserva ativa da obra, registra auditoria e cria uma notificação persistida para a equipe. Cancelamentos, expirações e retiradas têm o mesmo tratamento. A rotina diária `bib_reservas_rotina_diaria`, agendada no `pg_cron`, expira reservas vencidas, envia um lembrete no dia anterior e reavalia obras com fila; locks transacionais evitam duplicidade em execuções concorrentes.
+
 ## Como criar uma jornada em outra secretaria
 
 O padrão é reutilizável sem dependências da Biblioteca: a regra de negócio fica em um módulo puro (sem React e sem Supabase), o acesso ao banco fica atrás de uma interface injetável e o componente só desenha a conversa. Para uma nova jornada:
