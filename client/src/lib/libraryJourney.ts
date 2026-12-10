@@ -81,9 +81,13 @@ export type BookRow = {
 };
 
 export type ReservationRow = {
+  id?: number;
   livro_id: number;
   leitor_id: number;
   status?: string | null;
+  data_reserva?: string | null;
+  data_expiracao?: string | null;
+  observacoes?: string | null;
 };
 
 export type BookMatch = {
@@ -103,6 +107,21 @@ const ACTIVE_RESERVATION = new Set([
   "AGUARDANDO_RETIRADA",
   "PENDENTE",
 ]);
+
+export function activeReservationFor(
+  reservations: ReservationRow[],
+  livroId: number,
+  leitorId: number
+): ReservationRow | null {
+  return (
+    reservations.find(
+      reservation =>
+        Number(reservation.livro_id) === Number(livroId) &&
+        Number(reservation.leitor_id) === Number(leitorId) &&
+        ACTIVE_RESERVATION.has(String(reservation.status ?? "").toUpperCase())
+    ) ?? null
+  );
+}
 
 export function normalize(value: unknown): string {
   return String(value ?? "")

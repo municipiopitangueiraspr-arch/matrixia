@@ -427,6 +427,14 @@ export default function JourneyPreview() {
             >
               prévia: renovação
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                setRequest({ id: Date.now(), type: "reserva", readerId: 1 })
+              }
+            >
+              prévia: reserva do Grande Sertão
+            </button>
           </div>
         </div>
       </main>

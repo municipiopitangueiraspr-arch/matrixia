@@ -4,7 +4,7 @@
 
 O balcão da Biblioteca deixou de ser uma coleção de telas de cadastro. Cada tarefa do atendimento é uma **jornada de trabalho**: o sistema conduz o servidor passo a passo, faz uma pergunta por vez, mostra o resultado da conferência em linguagem de conversa e só grava no banco quando o atendente confirma. A referência de implementação é `client/src/components/LibraryServiceDesk.tsx`, com as regras em `client/src/lib/libraryJourney.ts` e o acesso às RPCs em `client/src/lib/libraryService.ts`.
 
-A aba **Balcão** é a porta de entrada do módulo. Ela mostra a "Situação do dia" (empréstimos abertos, devoluções previstas para hoje, atrasados, reservas aguardando retirada) e os cartões de jornada: iniciar empréstimo, registrar devolução, renovar empréstimo, além de atalhos para criar inscrição e abrir bloqueios. O mesmo console também pode ser aberto já contextualizado a partir da ficha do leitor (aba Leitores) e da lista de empréstimos, com o leitor pré-selecionado.
+A aba **Balcão** é a porta de entrada do módulo. Ela mostra a "Situação do dia" (empréstimos abertos, devoluções previstas para hoje, atrasados, reservas aguardando retirada) e os cartões de jornada: iniciar empréstimo, registrar devolução, renovar empréstimo e reservar um livro, além de atalhos para criar inscrição e abrir bloqueios. O mesmo console também pode ser aberto já contextualizado a partir da ficha do leitor (aba Leitores), da lista de empréstimos e do painel de reservas, com o leitor pré-selecionado.
 
 ## Anatomia de uma jornada
 
@@ -42,6 +42,12 @@ Nada é gravado antes da confirmação. O último passo resume leitor, livro(s),
 
 A jornada de **renovação** reaproveita a mesma mecânica: escolhe o empréstimo, confere o vencimento e as renovações já usadas, oferece o novo prazo e, se o empréstimo estiver vencido ou no limite de renovações, explica o motivo e troca o caminho para a devolução. A jornada de **devolução** permite filtrar por leitor, devolver todos os itens ou apenas alguns, e mostra o que ainda fica pendente.
 
+### Jornada de reserva
+
+A jornada de **reserva** identifica o leitor, confere sua inscrição e seus bloqueios, pesquisa a obra e mostra a situação da fila antes de pedir a confirmação. Ela aceita uma obra sem exemplar disponível e informa que a reserva será atendida quando houver devolução. Se já existir uma reserva ativa do mesmo leitor para a obra, a conversa impede a duplicidade e mostra o caminho para consultar ou cancelar a reserva existente. Uma obra com exemplar disponível também fica identificada na conversa para que o atendente possa orientar o empréstimo imediato.
+
+Depois da confirmação, `registrarReserva` chama a RPC `bib_registrar_reserva` com o livro, o leitor e as observações opcionais. O recibo informa a obra, o leitor e a orientação de aguardar a disponibilidade. A gravação só acontece no último passo, depois que o atendente confirma os dados.
+
 ## Como criar uma jornada em outra secretaria
 
 O padrão é reutilizável sem dependências da Biblioteca: a regra de negócio fica em um módulo puro (sem React e sem Supabase), o acesso ao banco fica atrás de uma interface injetável e o componente só desenha a conversa. Para uma nova jornada:
@@ -53,4 +59,4 @@ O padrão é reutilizável sem dependências da Biblioteca: a regra de negócio 
 
 ## Testes e prévia
 
-`libraryJourney.test.ts` cobre limites, prazos, datas, busca de acervo, as quatro restrições, os atalhos e a tradução de cada erro conhecido. `LibraryServiceDesk.test.tsx` percorre a conversa completa (leitor, livro, prazo, confirmação e recibo), o atraso com devolução inline e a abertura já contextualizada com um leitor. A rota `/preview-atendimento` (`client/src/pages/JourneyPreview.tsx`) só existe em desenvolvimento e usa um serviço simulado, para revisar a conversa sem login e sem gravar no banco.
+`libraryJourney.test.ts` cobre limites, prazos, datas, busca de acervo, as quatro restrições, os atalhos, a detecção de reserva duplicada e a tradução de cada erro conhecido. `LibraryServiceDesk.test.tsx` percorre a conversa completa de empréstimo, o atraso com devolução inline, a reserva de uma obra indisponível e a abertura já contextualizada com um leitor. A rota `/preview-atendimento` (`client/src/pages/JourneyPreview.tsx`) só existe em desenvolvimento e usa um serviço simulado, para revisar a conversa sem login e sem gravar no banco.

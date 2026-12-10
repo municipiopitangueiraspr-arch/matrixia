@@ -291,3 +291,62 @@ describe("jornada de empréstimo no balcão", () => {
     expect(container.textContent).toContain("Qual é o livro?");
   });
 });
+
+
+describe("jornada de reserva no balcão", () => {
+  let root: Root | null = null;
+  let container: HTMLElement | null = null;
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = null;
+    container = null;
+  });
+
+  it("identifica o leitor, encontra obra indisponível e grava a reserva", async () => {
+    const registrarReserva = vi.fn(async () => undefined);
+    const rendered = renderDesk({
+      copies: [
+        {
+          id: 11,
+          livro_id: 1,
+          codigo: "DC-001",
+          codigo_tombo: "2024/010",
+          situacao: "EMPRESTADO",
+          ativo: true,
+        },
+      ],
+      service: { ...service, registrarReserva },
+    });
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Reservar um livro");
+    await settle();
+    typeInto(
+      container.querySelector<HTMLInputElement>(".library-search-field input")!,
+      "Ana"
+    );
+    await settle(420);
+    clickByText(container, "Ana Souza");
+    await settle(30);
+    typeInto(
+      container.querySelector<HTMLInputElement>(".library-search-field input")!,
+      "casmurro"
+    );
+    await settle(30);
+    clickByText(container, "Dom Casmurro");
+    await settle(30);
+
+    expect(container.textContent).toContain("Aguardando devolução");
+    clickByText(container, "Confirmar reserva");
+    await settle(30);
+
+    expect(registrarReserva).toHaveBeenCalledWith(1, 1);
+    expect(container.textContent).toContain("RESERVA REGISTRADA");
+    expect(rendered.onReload).toHaveBeenCalled();
+  });
+});
