@@ -8,6 +8,7 @@ import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryVi
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
 import { filterAuditRows, filterNotificationRows, getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
+import { buildSearchPattern, createLibraryPage, pageRange } from "@/lib/libraryPagination";
 
 type Row = Record<string, any>;
 type Tab = "balcao" | "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -312,15 +313,44 @@ function Pagination({ page, total, onChange, pageSize = 25 }: { page: number; to
 function BooksPanel(p: any) {
   const [page, setPage] = useState(1);
   const query = String(p.search ?? "").trim().toLowerCase();
-  const filtered = p.books.filter((x: Row) =>
-    `${x.titulo ?? ""} ${x.isbn ?? ""}`.toLowerCase().includes(query)
-  );
+  const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setPage(1), [query]);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
-  const currentPage = Math.min(page, pageCount);
-  const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  useEffect(() => {
+    let active = true;
+    const request = { page, pageSize: 25 };
+    const { from, to } = pageRange(request);
+    const pattern = buildSearchPattern(query);
+    setLoading(true);
+    setError(null);
+    let queryBuilder = supabase
+      .from("bib_livros")
+      .select("*", { count: "exact" })
+      .order("titulo", { ascending: true })
+      .range(from, to);
+    if (pattern) queryBuilder = queryBuilder.or(`titulo.ilike.${pattern},isbn.ilike.${pattern}`);
+    void queryBuilder.then(result => {
+      if (!active) return;
+      if (result.error) {
+        setRows([]);
+        setTotal(0);
+        setError("Não foi possível consultar o catálogo agora. Tente novamente.");
+        setLoading(false);
+        return;
+      }
+      const pageResult = createLibraryPage((result.data || []) as Row[], result.count || 0, request);
+      setRows(pageResult.rows);
+      setTotal(pageResult.total);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [page, query]);
 
   return (
     <section className="library-panel library-books-panel">
@@ -337,7 +367,11 @@ function BooksPanel(p: any) {
           <BookForm {...p} />
         </LibraryModal>
       )}
-      {filtered.length > 0 ? (
+      {loading ? (
+        <div className="library-empty" role="status">Consultando o catálogo…</div>
+      ) : error ? (
+        <div className="library-empty" role="alert">{error}</div>
+      ) : rows.length > 0 ? (
         <div className="library-card-grid">
           {rows.map((x: Row) => (
             <article className="library-record-card" key={x.id}>
@@ -368,7 +402,7 @@ function BooksPanel(p: any) {
           action={p.openNew}
         />
       )}
-      <Pagination page={currentPage} total={filtered.length} onChange={setPage} />
+      <Pagination page={page} total={total} onChange={setPage} />
     </section>
   );
 }
