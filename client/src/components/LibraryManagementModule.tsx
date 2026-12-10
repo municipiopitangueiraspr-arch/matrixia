@@ -6,8 +6,9 @@ import type { JourneyRequest, JourneyType } from "@/components/LibraryServiceDes
 import { supabase } from "@/lib/supabase";
 import { getInventoryPage, getInventoryProgress } from "@/lib/libraryInventoryView";
 import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryReportView";
-import { filterAuditRows, filterNotificationRows, getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
+import { getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
+import { buildSearchPattern, createLibraryPage, pageRange } from "@/lib/libraryPagination";
 
 type Row = Record<string, any>;
 type Tab = "balcao" | "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -312,15 +313,44 @@ function Pagination({ page, total, onChange, pageSize = 25 }: { page: number; to
 function BooksPanel(p: any) {
   const [page, setPage] = useState(1);
   const query = String(p.search ?? "").trim().toLowerCase();
-  const filtered = p.books.filter((x: Row) =>
-    `${x.titulo ?? ""} ${x.isbn ?? ""}`.toLowerCase().includes(query)
-  );
+  const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => setPage(1), [query]);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
-  const currentPage = Math.min(page, pageCount);
-  const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  useEffect(() => {
+    let active = true;
+    const request = { page, pageSize: 25 };
+    const { from, to } = pageRange(request);
+    const pattern = buildSearchPattern(query);
+    setLoading(true);
+    setError(null);
+    let queryBuilder = supabase
+      .from("bib_livros")
+      .select("*", { count: "exact" })
+      .order("titulo", { ascending: true })
+      .range(from, to);
+    if (pattern) queryBuilder = queryBuilder.or(`titulo.ilike.${pattern},isbn.ilike.${pattern}`);
+    void queryBuilder.then(result => {
+      if (!active) return;
+      if (result.error) {
+        setRows([]);
+        setTotal(0);
+        setError("Não foi possível consultar o catálogo agora. Tente novamente.");
+        setLoading(false);
+        return;
+      }
+      const pageResult = createLibraryPage((result.data || []) as Row[], result.count || 0, request);
+      setRows(pageResult.rows);
+      setTotal(pageResult.total);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [page, query]);
 
   return (
     <section className="library-panel library-books-panel">
@@ -337,7 +367,11 @@ function BooksPanel(p: any) {
           <BookForm {...p} />
         </LibraryModal>
       )}
-      {filtered.length > 0 ? (
+      {loading ? (
+        <div className="library-empty" role="status">Consultando o catálogo…</div>
+      ) : error ? (
+        <div className="library-empty" role="alert">{error}</div>
+      ) : rows.length > 0 ? (
         <div className="library-card-grid">
           {rows.map((x: Row) => (
             <article className="library-record-card" key={x.id}>
@@ -368,7 +402,7 @@ function BooksPanel(p: any) {
           action={p.openNew}
         />
       )}
-      <Pagination page={currentPage} total={filtered.length} onChange={setPage} />
+      <Pagination page={page} total={total} onChange={setPage} />
     </section>
   );
 }
@@ -1333,9 +1367,16 @@ export function InventoryPanel(p: any) {
   const [listPage, setListPage] = useState(1);
   const [itemPage, setItemPage] = useState(1);
   const [pending, setPending] = useState(false);
+  const [queryLoading, setQueryLoading] = useState(false);
+  const [queryError, setQueryError] = useState<string | null>(null);
+  const [inventoryRows, setInventoryRows] = useState<Row[]>(p.inventories || []);
+  const [inventoryTotal, setInventoryTotal] = useState((p.inventories || []).length);
+  const [progressByInventory, setProgressByInventory] = useState<Record<string, { total: number; reviewed: number; pending: number; percent: number }>>({});
+  const [itemRows, setItemRows] = useState<Row[]>([]);
+  const [itemTotal, setItemTotal] = useState(0);
   const actionLock = useRef(false);
   const active = p.inventories.find((inventory: Row) => inventory.id === selectedId);
-  const items: Row[] = p.inventoryItems.filter((item: Row) => item.inventario_id === selectedId);
+  const items: Row[] = itemRows;
   const progress = getInventoryProgress(items);
   const copyFor = (item: Row) => p.copies.find((copy: Row) => copy.id === item.exemplar_id);
   const copyCode = (item: Row) => item.codigo_informado || copyFor(item)?.codigo || `Exemplar #${item.exemplar_id}`;
@@ -1344,16 +1385,66 @@ export function InventoryPanel(p: any) {
     return copy ? p.bookTitle(copy.livro_id) : "";
   };
   const inventoryTitle = (inventory: Row) => inventory.codigo || inventory.nome || `Inventário #${inventory.id}`;
-  const listView = getInventoryPage<Row>(p.inventories, p.search, listPage, (inventory) => [
-    inventoryTitle(inventory), inventory.nome, statusLabel(inventory.status), inventory.status,
-    inventory.observacoes, inventory.escopo?.descricao, date(inventory.created_at || inventory.data_inicio),
-  ].join(" "));
-  const itemView = getInventoryPage<Row>(items, p.search, itemPage, (item) => [
-    copyCode(item), copyTitle(item), statusLabel(item.situacao_encontrada),
-    item.lido_em ? "Conferido" : "Pendente", item.observacao,
-  ].join(" "));
+  const listView = { rows: inventoryRows, total: inventoryTotal, currentPage: listPage, query: String(p.search ?? "").trim() };
+  const itemView = { rows: itemRows, total: itemTotal, currentPage: itemPage, query: String(p.search ?? "").trim() };
 
   useEffect(() => { setListPage(1); setItemPage(1); }, [p.search, selectedId]);
+
+  useEffect(() => {
+    let activeRequest = true;
+    const pattern = buildSearchPattern(String(p.search ?? ""));
+    setQueryLoading(true);
+    setQueryError(null);
+    if (selectedId !== null) {
+      const range = pageRange({ page: itemPage, pageSize: 25 });
+      let itemQuery = supabase
+        .from("bib_inventario_itens")
+        .select("*", { count: "exact" })
+        .eq("inventario_id", selectedId)
+        .order("id", { ascending: true })
+        .range(range.from, range.to);
+      if (pattern) itemQuery = itemQuery.or(`codigo_informado.ilike.${pattern},situacao_encontrada.ilike.${pattern},observacao.ilike.${pattern}`);
+      void itemQuery.then(result => {
+        if (!activeRequest) return;
+        if (result.error) setQueryError("Não foi possível consultar os itens deste inventário.");
+        else {
+          setItemRows((result.data || []) as Row[]);
+          setItemTotal(result.count || 0);
+        }
+        setQueryLoading(false);
+      });
+    } else {
+      const range = pageRange({ page: listPage, pageSize: 25 });
+      let inventoryQuery = supabase
+        .from("bib_inventarios")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(range.from, range.to);
+      if (pattern) inventoryQuery = inventoryQuery.or(`codigo.ilike.${pattern},nome.ilike.${pattern},status.ilike.${pattern},observacoes.ilike.${pattern}`);
+      void inventoryQuery.then(async result => {
+        if (!activeRequest) return;
+        if (result.error) setQueryError("Não foi possível consultar os inventários.");
+        else {
+          const rows = (result.data || []) as Row[];
+          setInventoryRows(rows);
+          setInventoryTotal(result.count || 0);
+          const progressEntries = await Promise.all(rows.map(async (inventory) => {
+            const base = supabase.from("bib_inventario_itens").select("id", { count: "exact", head: true }).eq("inventario_id", inventory.id);
+            const reviewed = supabase.from("bib_inventario_itens").select("id", { count: "exact", head: true }).eq("inventario_id", inventory.id).not("lido_em", "is", null);
+            const [totalResult, reviewedResult] = await Promise.all([base, reviewed]);
+            const total = totalResult.count || 0;
+            const reviewedCount = reviewedResult.count || 0;
+            return [String(inventory.id), { total, reviewed: reviewedCount, pending: Math.max(0, total - reviewedCount), percent: total ? Math.round(reviewedCount / total * 100) : 0 }] as const;
+          }));
+          if (activeRequest) setProgressByInventory(Object.fromEntries(progressEntries));
+        }
+        setQueryLoading(false);
+      });
+    }
+    return () => {
+      activeRequest = false;
+    };
+  }, [itemPage, listPage, p.search, selectedId]);
 
   const perform = async (action: () => Promise<void>) => {
     if (actionLock.current) return;
@@ -1484,7 +1575,11 @@ export function InventoryPanel(p: any) {
             <button className="library-primary" disabled={pending || !items.length} type="submit"><Check size={15} /> {pending ? "Processando..." : "Registrar leitura"}</button>
           </form>
           <p id="inventory-scan-help" className="library-muted library-inventory-note">Informe o código e confirme em Registrar leitura. A busca da tabela não altera o total nem o progresso do inventário.</p>
-          {itemView.rows.length ? (
+          {queryLoading ? (
+            <div className="library-empty" role="status">Consultando os itens do inventário…</div>
+          ) : queryError ? (
+            <div className="library-empty" role="alert">{queryError}</div>
+          ) : itemView.rows.length ? (
             <Table headers={["Exemplar", "Situação", "Leitura", "Observação"]}>
               {itemView.rows.map((item: Row) => (
                 <tr key={item.id}>
@@ -1506,11 +1601,14 @@ export function InventoryPanel(p: any) {
         </div>
       ) : (
         <>
-          {listView.rows.length ? (
+          {queryLoading ? (
+            <div className="library-empty" role="status">Consultando os inventários…</div>
+          ) : queryError ? (
+            <div className="library-empty" role="alert">{queryError}</div>
+          ) : listView.rows.length ? (
             <Table headers={["Inventário", "Status", "Início", "Progresso", "Ações"]}>
               {listView.rows.map((inventory: Row) => {
-                const total = p.inventoryItems.filter((item: Row) => item.inventario_id === inventory.id);
-                const inventoryProgress = getInventoryProgress(total);
+                const inventoryProgress = progressByInventory[String(inventory.id)] || { reviewed: 0, total: 0, pending: 0, percent: 0 };
                 return (
                   <tr key={inventory.id}>
                     <td><strong>{inventoryTitle(inventory)}</strong><small>{inventory.observacoes || inventory.escopo?.descricao || "Conferência do acervo ativo"}</small></td>
@@ -1668,15 +1766,37 @@ function ConfigPanel(p: any) {
   );
 }
 
+async function fetchLibraryReportRows(
+  table: string,
+  configure: (query: any) => any = (query) => query,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  const pageSize = 500;
+  for (let page = 1; page <= 20; page++) {
+    const range = pageRange({ page, pageSize });
+    let query = supabase.from(table).select("*").order("id", { ascending: true }).range(range.from, range.to);
+    query = configure(query);
+    const result = await query;
+    if (result.error) throw result.error;
+    const pageRows = (result.data || []) as Row[];
+    rows.push(...pageRows);
+    if (pageRows.length < pageSize) return rows;
+  }
+  throw new Error("O relatório excede o limite seguro de registros consultados. Reduza o período e tente novamente.");
+}
+
 function ReportsPanel(p: any) {
   const [period, setPeriod] = useState("30");
   const [status, setStatus] = useState("TODOS");
+  const [reportRows, setReportRows] = useState<{ loans: Row[]; loanItems: Row[]; copies: Row[]; overdue: Row[] }>({ loans: [], loanItems: [], copies: [], overdue: [] });
+  const [reportLoading, setReportLoading] = useState(true);
+  const [reportError, setReportError] = useState<string | null>(null);
   const periodDays = Number(period);
   const report = getLibraryReportData({
-    loans: p.loans,
-    loanItems: p.loanItems,
-    copies: p.copies,
-    overdue: p.overdue,
+    loans: reportRows.loans,
+    loanItems: reportRows.loanItems,
+    copies: reportRows.copies,
+    overdue: reportRows.overdue,
     periodDays,
     status,
   });
@@ -1688,6 +1808,33 @@ function ReportsPanel(p: any) {
     ATRASADO: "Atrasado",
     DEVOLVIDO: "Devolvido",
   };
+
+  useEffect(() => {
+    let active = true;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - (Number.isFinite(periodDays) && periodDays > 0 ? periodDays : 30));
+    setReportLoading(true);
+    setReportError(null);
+    void Promise.all([
+      fetchLibraryReportRows("bib_emprestimos", (query) => query.gte("data_retirada", cutoff.toISOString())),
+      fetchLibraryReportRows("bib_emprestimo_itens", (query) => query.or(`data_devolucao.gte.${cutoff.toISOString()},data_devolucao.is.null`)),
+      fetchLibraryReportRows("bib_exemplares"),
+    ]).then(([loans, loanItems, copies]) => {
+      if (!active) return;
+      const now = new Date();
+      const overdue = loans.filter((loan) => ["ABERTO", "PARCIAL"].includes(String(loan.status)) && loan.prazo_devolucao && new Date(String(loan.prazo_devolucao)) < now);
+      setReportRows({ loans, loanItems, copies, overdue });
+      setReportLoading(false);
+    }).catch((error) => {
+      if (!active) return;
+      setReportRows({ loans: [], loanItems: [], copies: [], overdue: [] });
+      setReportError(text(error));
+      setReportLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [periodDays]);
 
   useEffect(() => {
     const clearPrintMode = () => document.body.classList.remove("library-report-print-mode");
@@ -1739,7 +1886,7 @@ function ReportsPanel(p: any) {
           <option value="DEVOLVIDO">Devolvido</option>
         </select>
         <div className="library-report-actions">
-          <button className="library-primary" type="button" disabled={!report.filteredLoans.length} onClick={exportCsv} title={!report.filteredLoans.length ? "Não há empréstimos para exportar com estes filtros." : undefined}>
+          <button className="library-primary" type="button" disabled={reportLoading || !!reportError || !report.filteredLoans.length} onClick={exportCsv} title={reportLoading ? "Consultando dados do relatório." : !report.filteredLoans.length ? "Não há empréstimos para exportar com estes filtros." : undefined}>
             <FileText size={15} /> Exportar CSV
           </button>
           <button type="button" onClick={printReport}><Printer size={15} /> Imprimir relatório</button>
@@ -1748,6 +1895,8 @@ function ReportsPanel(p: any) {
       <div className="library-report-context" role="status" aria-live="polite">
         <strong>{periodLabel}</strong><span aria-hidden="true">·</span><span>{statusLabels[status]}</span>
       </div>
+      {reportLoading && <div className="library-report-empty" role="status">Consultando os dados do relatório em páginas server-side…</div>}
+      {reportError && <div className="library-report-empty" role="alert">{reportError}</div>}
       <p className="library-report-note"><Info size={15} /> Empréstimos são agrupados pela data de retirada; devoluções, pela data em que cada item foi devolvido. Cada retirada e devolução conta como uma movimentação, e o filtro de status é aplicado aos dois indicadores.</p>
       <div className="library-shortcuts library-report-metrics" role="group" aria-label="Indicadores do período">
         <Shortcut icon={BarChart3} title="Empréstimos" value={`${report.filteredLoans.length} no período`} />
@@ -1789,24 +1938,80 @@ function AuditPanel(p: any) {
   const [notificationFilter, setNotificationFilter] = useState<"TODAS" | "NAO_LIDAS" | "LIDAS">("TODAS");
   const [auditPage, setAuditPage] = useState(1);
   const [notificationPage, setNotificationPage] = useState(1);
-  const auditRows = (p.audit || []) as Row[];
-  const notificationRows = (p.notifications || []) as Row[];
-  const query = String(p.search ?? "");
-  const filteredAudit = filterAuditRows(auditRows, query) as Row[];
-  const filteredNotifications = filterNotificationRows(notificationRows, query, notificationFilter) as Row[];
-  const unreadCount = notificationRows.filter((row) => !isNotificationRead(row)).length;
+  const [auditRows, setAuditRows] = useState<Row[]>([]);
+  const [notificationRows, setNotificationRows] = useState<Row[]>([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [notificationTotal, setNotificationTotal] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const query = String(p.search ?? "").trim();
   const pageSize = 25;
-  const auditPageCount = Math.max(1, Math.ceil(filteredAudit.length / pageSize));
-  const notificationPageCount = Math.max(1, Math.ceil(filteredNotifications.length / pageSize));
-  const currentAuditPage = Math.min(auditPage, auditPageCount);
-  const currentNotificationPage = Math.min(notificationPage, notificationPageCount);
-  const visibleAudit = filteredAudit.slice((currentAuditPage - 1) * pageSize, currentAuditPage * pageSize);
-  const visibleNotifications = filteredNotifications.slice((currentNotificationPage - 1) * pageSize, currentNotificationPage * pageSize);
 
   useEffect(() => {
     setAuditPage(1);
     setNotificationPage(1);
   }, [query, notificationFilter]);
+
+  useEffect(() => {
+    let active = true;
+    const auditRange = pageRange({ page: auditPage, pageSize });
+    const notificationRange = pageRange({ page: notificationPage, pageSize });
+    const pattern = buildSearchPattern(query);
+    setLoading(true);
+    setError(null);
+
+    let auditQuery = supabase
+      .from("bib_auditoria")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(auditRange.from, auditRange.to);
+    if (pattern) auditQuery = auditQuery.or(`acao.ilike.${pattern},operacao.ilike.${pattern},entidade.ilike.${pattern}`);
+
+    let notificationsQuery = supabase
+      .from("bib_notificacoes")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(notificationRange.from, notificationRange.to);
+    if (pattern) notificationsQuery = notificationsQuery.or(`titulo.ilike.${pattern},mensagem.ilike.${pattern},tipo.ilike.${pattern},prioridade.ilike.${pattern}`);
+    if (notificationFilter === "LIDAS") notificationsQuery = notificationsQuery.or("lida_em.not.is.null,lida.eq.true");
+    if (notificationFilter === "NAO_LIDAS") notificationsQuery = notificationsQuery.is("lida_em", null).or("lida.is.null,lida.eq.false");
+
+    const unreadQuery = supabase
+      .from("bib_notificacoes")
+      .select("id", { count: "exact", head: true })
+      .is("lida_em", null)
+      .or("lida.is.null,lida.eq.false");
+
+    void Promise.all([auditQuery, notificationsQuery, unreadQuery]).then(([auditResult, notificationResult, unreadResult]) => {
+      if (!active) return;
+      if (auditResult.error || notificationResult.error || unreadResult.error) {
+        setError("Não foi possível consultar auditoria e notificações agora. Tente novamente.");
+        setAuditRows([]);
+        setNotificationRows([]);
+        setAuditTotal(0);
+        setNotificationTotal(0);
+        setUnreadCount(0);
+      } else {
+        setAuditRows((auditResult.data || []) as Row[]);
+        setNotificationRows((notificationResult.data || []) as Row[]);
+        setAuditTotal(auditResult.count || 0);
+        setNotificationTotal(notificationResult.count || 0);
+        setUnreadCount(unreadResult.count || 0);
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [auditPage, notificationFilter, notificationPage, pageSize, query]);
+
+  const currentAuditPage = auditPage;
+  const currentNotificationPage = notificationPage;
+  const filteredAudit = auditRows;
+  const filteredNotifications = notificationRows;
+  const visibleAudit = filteredAudit;
+  const visibleNotifications = filteredNotifications;
 
   const priorityLabel: Record<string, string> = { normal: "Normal", alta: "Alta", critica: "Crítica" };
 
@@ -1823,9 +2028,9 @@ function AuditPanel(p: any) {
       <section className="library-audit-section" aria-labelledby="library-audit-history-title">
         <div className="library-audit-section-heading">
           <div><h2 id="library-audit-history-title">Histórico de operações</h2></div>
-          <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditRows.length} registros</span>
+          <span className="library-audit-result-count" role="status" aria-live="polite">{filteredAudit.length} de {auditTotal} registros</span>
         </div>
-        {visibleAudit.length ? (
+        {loading ? <div className="library-audit-empty" role="status">Consultando o histórico…</div> : error ? <div className="library-audit-empty" role="alert">{error}</div> : visibleAudit.length ? (
           <>
             <Table headers={["Data e hora", "Ação", "Entidade", "Usuário", "Dados registrados"]}>
               {visibleAudit.map((row) => {
@@ -1841,7 +2046,7 @@ function AuditPanel(p: any) {
                 );
               })}
             </Table>
-            <Pagination page={currentAuditPage} total={filteredAudit.length} onChange={setAuditPage} pageSize={pageSize} />
+            <Pagination page={currentAuditPage} total={auditTotal} onChange={setAuditPage} pageSize={pageSize} />
           </>
         ) : (
           <div className="library-audit-empty" role="status">
@@ -1865,9 +2070,9 @@ function AuditPanel(p: any) {
             <option value="NAO_LIDAS">Não lidas</option>
             <option value="LIDAS">Lidas</option>
           </select>
-          <span role="status" aria-live="polite">{filteredNotifications.length} de {notificationRows.length} notificações</span>
+          <span role="status" aria-live="polite">{filteredNotifications.length} de {notificationTotal} notificações</span>
         </div>
-        {visibleNotifications.length ? (
+        {loading ? <div className="library-audit-empty" role="status">Consultando as notificações…</div> : error ? <div className="library-audit-empty" role="alert">{error}</div> : visibleNotifications.length ? (
           <>
             <Table headers={["Data e hora", "Notificação", "Mensagem", "Prioridade", "Leitura"]}>
               {visibleNotifications.map((row) => {
@@ -1885,12 +2090,12 @@ function AuditPanel(p: any) {
                 );
               })}
             </Table>
-            <Pagination page={currentNotificationPage} total={filteredNotifications.length} onChange={setNotificationPage} pageSize={pageSize} />
+            <Pagination page={currentNotificationPage} total={notificationTotal} onChange={setNotificationPage} pageSize={pageSize} />
           </>
         ) : (
           <div className="library-audit-empty" role="status">
             <Bell size={24} aria-hidden="true" />
-            <strong>{query ? "Nenhuma notificação corresponde aos filtros." : notificationRows.length ? "Não há notificações neste filtro." : "Nenhuma notificação disponível."}</strong>
+            <strong>{query ? "Nenhuma notificação corresponde aos filtros." : notificationTotal ? "Não há notificações neste filtro." : "Nenhuma notificação disponível."}</strong>
             <p>{query ? "Tente outro termo ou limpe a busca para consultar os avisos." : "Quando houver avisos para a Biblioteca, eles serão exibidos nesta lista."}</p>
             {query && <button type="button" onClick={() => p.setSearch("")}><X size={14} /> Limpar busca</button>}
           </div>
