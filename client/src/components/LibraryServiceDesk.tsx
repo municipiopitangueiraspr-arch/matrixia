@@ -23,6 +23,7 @@ import {
 } from "@/lib/libraryService";
 import type { LibraryService, PessoaResult } from "@/lib/libraryService";
 import {
+  activeReservationFor,
   addDaysISO,
   analyzeReader,
   clampLoanDays,
@@ -56,7 +57,7 @@ import type {
 } from "@/lib/libraryJourney";
 
 type Row = Record<string, any>;
-export type JourneyType = "emprestimo" | "devolucao" | "renovacao";
+export type JourneyType = "emprestimo" | "devolucao" | "renovacao" | "reserva";
 
 export type JourneyRequest = {
   id: number;
@@ -93,6 +94,7 @@ const JOURNEY_LABEL: Record<JourneyType, string> = {
   emprestimo: "Empréstimo",
   devolucao: "Devolução",
   renovacao: "Renovação",
+  reserva: "Reserva",
 };
 
 function firstName(name: string) {
@@ -1635,6 +1637,198 @@ function LoanAside({
 // Jornada de devolução
 // ---------------------------------------------------------------------------
 
+
+type ReservationPhase = "reader" | "loading" | "no_reader" | "issues" | "book" | "confirm" | "done";
+
+type ReservationReceipt = {
+  title: string;
+  readerName: string;
+  queueNote: string;
+};
+
+function ReservationJourney({
+  props,
+  initialReaderId,
+}: {
+  props: ServiceDeskProps;
+  initialReaderId?: number | null;
+}) {
+  const service = props.service ?? supabaseLibraryService;
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: 1,
+      role: "agent",
+      text: initialReaderId
+        ? "Vamos registrar uma reserva. Já recebi o leitor da ficha e estou conferindo a inscrição."
+        : "Vamos registrar uma reserva. Quem é o leitor? Você pode digitar o nome, o CPF ou a carteirinha.",
+    },
+  ]);
+  const [phase, setPhase] = useState<ReservationPhase>(
+    initialReaderId ? "loading" : "reader"
+  );
+  const [reader, setReader] = useState<ReaderSnapshot | null>(null);
+  const [pessoa, setPessoa] = useState<PessoaResult | null>(null);
+  const [bookTerm, setBookTerm] = useState("");
+  const [selected, setSelected] = useState<(typeof matches)[number] | null>(null);
+  const [receipt, setReceipt] = useState<ReservationReceipt | null>(null);
+  const [error, setError] = useState<FriendlyError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nextId = useRef(2);
+  const push = (role: Message["role"], text: string) =>
+    setMessages(current => [...current, { id: nextId.current++, role, text }]);
+
+  const matches = useMemo(
+    () => searchBooks(props.books, props.copies, bookTerm, {
+      reservations: props.reservations,
+      authorNames: props.authorNames,
+      limit: 6,
+    }),
+    [props.books, props.copies, props.reservations, props.authorNames, bookTerm]
+  );
+  const readerIssues = reader
+    ? analyzeReader(reader, props.config).issues.filter(issue =>
+        issue.id === "inativa" || issue.id === "bloqueio"
+      )
+    : [];
+  const activeReservation = selected && reader
+    ? activeReservationFor(props.reservations, selected.book.id, reader.id)
+    : null;
+
+  const inspectReader = async (leitorId: number, announce = true) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const detail = await service.detalharLeitor(leitorId);
+      if (!detail) throw new LibraryServiceError("Leitor não encontrado.");
+      const snapshot = readerFromDetail(detail, props.config);
+      setReader(snapshot);
+      setPessoa(null);
+      const issues = analyzeReader(snapshot, props.config).issues.filter(issue =>
+        issue.id === "inativa" || issue.id === "bloqueio"
+      );
+      setPhase(issues.length ? "issues" : "book");
+      if (announce) {
+        push(
+          "agent",
+          issues.length
+            ? `Encontrei ${snapshot.nome}, mas preciso regularizar a inscrição antes de reservar. Veja a pendência abaixo.`
+            : `Encontrei ${snapshot.nome}${snapshot.carteirinha ? ` (carteirinha ${snapshot.carteirinha})` : ""}. A inscrição está apta para reserva. Qual livro você quer reservar?`
+        );
+      }
+    } catch (err) {
+      setError(friendlyError(err));
+      setPhase("issues");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (initialReaderId) void inspectReader(initialReaderId);
+    // Executa apenas na abertura da jornada com leitor pré-selecionado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialReaderId]);
+
+  const pickPessoa = (row: PessoaResult) => {
+    push("user", row.nome_exibicao);
+    if (!row.leitor_id) {
+      setPessoa(row);
+      setPhase("no_reader");
+      push(
+        "agent",
+        `Encontrei ${row.nome_exibicao}, mas ainda não existe inscrição na Biblioteca. Crie a inscrição na aba Leitores e volte para reservar.`
+      );
+      return;
+    }
+    void inspectReader(Number(row.leitor_id));
+  };
+
+  const pickBook = (match: (typeof matches)[number]) => {
+    if (!reader) return;
+    setSelected(match);
+    push("user", String(match.book.titulo ?? "Obra sem título"));
+    const title = String(match.book.titulo ?? "Obra sem título");
+    const current = activeReservationFor(props.reservations, match.book.id, reader.id);
+    if (current) {
+      push("agent", `O leitor já tem uma reserva ativa para “${title}”. Não vou duplicar a solicitação.`);
+      setPhase("confirm");
+      return;
+    }
+    if (match.available.length > 0) {
+      push("agent", `“${title}” tem ${match.available.length} exemplar${match.available.length > 1 ? "es" : ""} disponível${match.available.length > 1 ? "eis" : ""}. O caminho mais rápido é iniciar um empréstimo.`);
+    } else {
+      push("agent", `“${title}” está sem exemplar disponível. A reserva entra na fila e a equipe avisa quando houver uma devolução.`);
+    }
+    setPhase("confirm");
+  };
+
+  const confirmReservation = async () => {
+    if (!reader || !selected || activeReservation) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await service.registrarReserva(selected.book.id, reader.id);
+      const title = String(selected.book.titulo ?? "Obra sem título");
+      const nextReceipt = {
+        title,
+        readerName: reader.nome,
+        queueNote: selected.available.length > 0
+          ? "A obra tem exemplar disponível. Se a retirada for imediata, prefira iniciar um empréstimo."
+          : "A equipe avisará quando um exemplar estiver disponível para retirada.",
+      };
+      setReceipt(nextReceipt);
+      setPhase("done");
+      push("agent", `Reserva registrada para ${reader.nome} em “${title}”. A operação ficou gravada e auditada.`);
+      props.onNotice({ kind: "ok", text: `Reserva registrada para ${reader.nome}.` });
+      await props.onReload();
+    } catch (err) {
+      const friendly = friendlyError(err);
+      setError(friendly);
+      props.onNotice({ kind: "error", text: friendly.title });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = () => {
+    setMessages([{ id: nextId.current++, role: "agent", text: "Nova reserva. Quem é o leitor?" }]);
+    setPhase("reader");
+    setReader(null);
+    setPessoa(null);
+    setSelected(null);
+    setReceipt(null);
+    setBookTerm("");
+    setError(null);
+  };
+
+  const step = phase === "done" ? 3 : phase === "confirm" ? 3 : phase === "book" ? 2 : 1;
+  const aside = (
+    <>
+      <div className="library-aside-heading"><span>Ficha do atendimento</span><Badge tone={reader ? "blue" : "gray"}>{reader ? "Leitor identificado" : "Aguardando leitor"}</Badge></div>
+      {reader ? <div className="library-reader-mini"><strong>{reader.nome}</strong><small>{reader.carteirinha || "Sem carteirinha informada"}</small><small>{reader.status === "ATIVO" ? "Inscrição ativa" : statusLabel(reader.status)}</small></div> : <p className="library-aside-empty">A conversa começa identificando o leitor.</p>}
+      <div className="library-aside-section"><span>Livro da reserva</span>{selected ? <div className="library-aside-book"><BookOpen size={15} /><span><strong>{selected.book.titulo}</strong><small>{selected.available.length ? `${selected.available.length} disponível(is)` : "Sem exemplar disponível"}</small></span></div> : <p className="library-aside-empty">Nenhum livro escolhido.</p>}</div>
+      <div className="library-aside-section"><span>Situação</span><p className="library-aside-empty">{selected ? (selected.available.length ? "Disponível para empréstimo" : "Aguardando devolução") : "Aguardando escolha"}</p></div>
+    </>
+  );
+
+  let panel: ReactNode = null;
+  if (phase === "reader" || phase === "loading") {
+    panel = <AgentMessage prompt><p>Qual é o leitor da reserva?</p><ReaderSearch service={service} disabled={busy} onPick={pickPessoa} /><p className="library-hint">Busque pelo nome, CPF ou número da carteirinha.</p></AgentMessage>;
+  } else if (phase === "no_reader") {
+    panel = <AgentMessage prompt><p>{pessoa?.nome_exibicao} ainda não possui inscrição bibliotecária.</p><div className="library-issue library-issue--warning"><div className="library-issue-head"><span className="library-issue-icon"><CircleAlert size={16} /></span><strong>Antes de reservar, crie a inscrição</strong></div><p>O leitor precisa ter uma carteirinha ativa para entrar na fila de uma obra.</p><button type="button" className="library-primary" onClick={() => props.onGoTo("leitores")}>Abrir cadastro de leitores <ArrowRight size={15} /></button></div></AgentMessage>;
+  } else if (phase === "issues") {
+    panel = <AgentMessage prompt><p>Antes de reservar, preciso que você resolva esta pendência:</p>{readerIssues.map(issue => <IssueCard key={issue.id} issue={issue} busy={busy} />)}{error && <ErrorCard error={error} busy={busy} onDismiss={() => setError(null)} />}<div className="library-msg-actions"><button type="button" onClick={() => setPhase("reader")}>Trocar leitor</button></div></AgentMessage>;
+  } else if (phase === "book") {
+    panel = <AgentMessage prompt><p>Qual livro você quer reservar?</p><label className="library-search-field"><Search size={16} aria-hidden="true" /><input value={bookTerm} onChange={event => setBookTerm(event.target.value)} placeholder="Título, autor, ISBN ou tombo" aria-label="Buscar livro para reservar" autoComplete="off" />{bookTerm && <button type="button" aria-label="Limpar busca" onClick={() => setBookTerm("")}><X size={14} /></button>}</label>{bookTerm.trim().length < 2 && <p className="library-hint">Digite ao menos 2 letras. Mostro a disponibilidade e as reservas já existentes.</p>}{bookTerm.trim().length >= 2 && matches.length === 0 && <div className="library-issue library-issue--warning"><div className="library-issue-head"><span className="library-issue-icon"><CircleAlert size={16} /></span><strong>Nenhuma obra encontrada</strong></div><p>Confira o título, autor ou tombo. O acervo pode não ter essa obra cadastrada.</p><button type="button" onClick={() => props.onGoTo("livros")}>Abrir acervo</button></div>}{matches.length > 0 && <ul className="library-choice-list">{matches.map(match => { const duplicate = reader ? activeReservationFor(props.reservations, match.book.id, reader.id) : null; return <li key={match.book.id}><Choice title={String(match.book.titulo ?? "Obra sem título")} subtitle={`${match.authors.join(", ") || "Autor não informado"}${match.book.ano_publicacao ? ` · ${match.book.ano_publicacao}` : ""}`} meta={duplicate ? "Este leitor já tem uma reserva ativa" : match.available.length ? `${match.available.length} exemplar${match.available.length > 1 ? "es" : ""} disponível${match.available.length > 1 ? "eis" : ""} — use empréstimo para retirar agora` : match.reservedForOther ? "Sem exemplar livre — sua reserva entra na fila" : "Sem exemplar disponível — reserva recomendada"} icon={<BookOpen size={16} />} disabled={busy || Boolean(duplicate)} onClick={() => pickBook(match)} /></li>; })}</ul>}{error && <ErrorCard error={error} busy={busy} onDismiss={() => setError(null)} />}</AgentMessage>;
+  } else if (phase === "confirm" && selected && reader) {
+    panel = <AgentMessage prompt><p>Confira a reserva antes de gravar. A confirmação registra a solicitação no banco.</p><div className="library-summary"><div><span>Leitor</span><strong>{reader.nome}</strong><small>{reader.carteirinha || "Sem carteirinha"}</small></div><div><span>Livro</span><strong>{selected.book.titulo}</strong><small>{selected.authors.join(", ") || "Autor não informado"}</small></div><div><span>Fila</span><strong>{selected.available.length ? "Há exemplar disponível" : "Aguardando devolução"}</strong><small>{selected.reservedForOther ? "Já existe uma reserva anterior" : "A reserva será registrada para este leitor"}</small></div></div>{activeReservation ? <div className="library-issue library-issue--warning"><strong>Esta reserva já existe</strong><p>Não é necessário registrar outra solicitação para este livro.</p></div> : null}{error && <ErrorCard error={error} busy={busy} onDismiss={() => setError(null)} />}<div className="library-msg-actions"><button type="button" className="library-primary" disabled={busy || Boolean(activeReservation)} onClick={() => void confirmReservation()}><Check size={15} /> Confirmar reserva</button><button type="button" onClick={() => setPhase("book")}>Trocar livro</button></div></AgentMessage>;
+  } else if (phase === "done" && receipt) {
+    panel = <AgentMessage prompt><div className="library-receipt"><span className="library-receipt-icon" aria-hidden="true"><Check size={20} /></span><div><span>RESERVA REGISTRADA</span><strong>{receipt.title}</strong><small>Leitor: {receipt.readerName}</small></div></div><p className="library-hint">{receipt.queueNote}</p><div className="library-msg-actions"><button type="button" className="library-primary" onClick={reset}>Nova reserva</button><button type="button" onClick={() => props.onGoTo("reservas")}>Ver reservas</button></div></AgentMessage>;
+  }
+
+  return <JourneyFrame title="Reserva" steps={["Leitor", "Livro", "Confirmação"]} activeStep={step} onExit={() => props.onGoTo("balcao")} onRestart={reset} aside={aside}><ChatScroll>{messages.map(message => message.role === "agent" ? <AgentMessage key={message.id}>{message.text}</AgentMessage> : <UserMessage key={message.id}>{message.text}</UserMessage>)}{panel}</ChatScroll></JourneyFrame>;
+}
+
 function ReturnJourney({
   props,
   initialLoanId,
@@ -2255,6 +2449,15 @@ export function LibraryServiceDesk(props: ServiceDeskProps) {
         />
       );
     }
+    if (journey.type === "reserva") {
+      return (
+        <ReservationJourney
+          key={`reservation-${journey.readerId ?? "novo"}`}
+          props={deskProps}
+          initialReaderId={journey.readerId ?? null}
+        />
+      );
+    }
     if (journey.type === "devolucao") {
       return (
         <ReturnJourney
@@ -2322,6 +2525,24 @@ export function LibraryServiceDesk(props: ServiceDeskProps) {
               oficializo a retirada.
             </small>
             <em>Leitor → livro → prazo → confirmação</em>
+          </span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="library-journey-card"
+          onClick={() => setJourney({ type: "reserva" })}
+        >
+          <span className="library-journey-icon" aria-hidden="true">
+            <CalendarDays size={20} />
+          </span>
+          <span className="library-journey-body">
+            <strong>Reservar um livro</strong>
+            <small>
+              Identifico o leitor, consulto a fila e registro a reserva quando a
+              obra estiver indisponível.
+            </small>
+            <em>Leitor → livro → confirmação</em>
           </span>
           <ArrowRight size={18} aria-hidden="true" />
         </button>

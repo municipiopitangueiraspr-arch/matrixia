@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDaysISO,
+  activeReservationFor,
   analyzeReader,
   clampLoanDays,
   daysLate,
@@ -37,6 +38,19 @@ const reader = (overrides: Partial<ReaderSnapshot> = {}): ReaderSnapshot => ({
   motivoBloqueio: null,
   limite: 3,
   ...overrides,
+});
+
+describe("reservas ativas", () => {
+  it("encontra apenas a reserva ativa do mesmo leitor e obra", () => {
+    const reservations = [
+      { id: 1, livro_id: 10, leitor_id: 7, status: "CANCELADA" },
+      { id: 2, livro_id: 10, leitor_id: 8, status: "ATIVA" },
+      { id: 3, livro_id: 10, leitor_id: 7, status: "ATIVA" },
+    ];
+
+    expect(activeReservationFor(reservations, 10, 7)?.id).toBe(3);
+    expect(activeReservationFor(reservations, 11, 7)).toBeNull();
+  });
 });
 
 describe("checagem do leitor antes do empréstimo", () => {
