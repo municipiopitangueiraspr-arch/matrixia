@@ -22,6 +22,8 @@ const reservationStatusText = (value: any) => {
   const status = String(value ?? "").toUpperCase();
   if (status === "ATIVA") return "Ativa";
   if (status === "AGUARDANDO_RETIRADA") return "Aguardando retirada";
+  if (status === "RETIRADA") return "Retirada";
+  if (status === "EXPIRADA") return "Expirada";
   return statusLabel(value);
 };
 const nameOf = (u: any) => u?.user_metadata?.full_name || u?.user_metadata?.name || u?.email?.split("@")[0] || "Usuário";
@@ -133,8 +135,8 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
     setPendingPessoa(null);
     await load();
   };
-  const openNew = () => { setEditing(null); setPendingPessoa(null); setForm(tab); };   const launchJourney = (type: JourneyType, options?: { readerId?: number | null; loanId?: number | null }) => {
-    setJourneyRequest({ id: Date.now(), type, readerId: options?.readerId ?? null, loanId: options?.loanId ?? null });
+  const openNew = () => { setEditing(null); setPendingPessoa(null); setForm(tab); };   const launchJourney = (type: JourneyType, options?: { readerId?: number | null; loanId?: number | null; reservationId?: number | null }) => {
+    setJourneyRequest({ id: Date.now(), type, readerId: options?.readerId ?? null, loanId: options?.loanId ?? null, reservationId: options?.reservationId ?? null });
     setTab("balcao");
   };
   const authorNames: Record<number, string[]> = {};
@@ -1247,6 +1249,7 @@ function BlocksPanel(p: any) {
 
 function ReservationsPanel(p: any) {
   const [page, setPage] = useState(1);
+  const [actionId, setActionId] = useState<number | null>(null);
   const query = normalizeLibrarySearch(p.search);
   const filtered = p.reservations.filter((reservation: Row) => normalizeLibrarySearch([
     p.bookTitle(reservation.livro_id),
@@ -1262,6 +1265,29 @@ function ReservationsPanel(p: any) {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
   const currentPage = Math.min(page, pageCount);
   const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  const lifecycle = async (action: string, reservationId?: number) => {
+    setActionId(reservationId ?? 0);
+    const result = action === "processar"
+      ? await supabase.rpc("bib_processar_reservas", { p_dias_retirada: 7 })
+      : action === "expirar"
+        ? await supabase.rpc("bib_expirar_reservas")
+        : await supabase.rpc("bib_liberar_reserva", { p_reserva_id: reservationId, p_dias_retirada: 7 });
+    setActionId(null);
+    if (result.error) return p.setNotice({ kind: "error", text: text(result.error) });
+    const count = Number(result.data?.liberadas ?? result.data?.expiradas ?? 0);
+    p.setNotice({ kind: "ok", text: action === "processar" ? `${count} reserva(s) liberada(s) para retirada.` : action === "expirar" ? `${count} reserva(s) expirada(s).` : "Reserva liberada para retirada." });
+    await p.load({ background: true });
+  };
+  const cancel = async (reservation: Row) => {
+    const reason = window.prompt("Informe o motivo do cancelamento da reserva:", "Cancelamento solicitado pelo atendente")?.trim();
+    if (!reason || reason.length < 3) return;
+    setActionId(Number(reservation.id));
+    const result = await supabase.rpc("bib_cancelar_reserva", { p_reserva_id: Number(reservation.id), p_motivo: reason });
+    setActionId(null);
+    if (result.error) return p.setNotice({ kind: "error", text: text(result.error) });
+    p.setNotice({ kind: "ok", text: "Reserva cancelada e registrada na auditoria." });
+    await p.load({ background: true });
+  };
   const statusTone = (status: any) => {
     const value = String(status || "").toUpperCase();
     if (value === "ATIVA") return "blue";
@@ -1281,8 +1307,12 @@ function ReservationsPanel(p: any) {
         actionLabel="Nova reserva"
         actionIcon={CalendarDays}
       />
+      <div className="library-panel-actions" role="group" aria-label="Operações da fila de reservas">
+        <button type="button" disabled={actionId !== null} onClick={() => void lifecycle("processar")}><RefreshCw size={15} /> Liberar próximas reservas</button>
+        <button type="button" disabled={actionId !== null} onClick={() => void lifecycle("expirar")}><Clock3 size={15} /> Expirar vencidas</button>
+      </div>
       {rows.length ? (
-        <Table headers={["Livro", "Leitor", "Status", "Criada em", "Observações"]}>
+        <Table headers={["Livro", "Leitor", "Status", "Criada em", "Observações", "Ações"]}>
           {rows.map((reservation: Row) => (
             <tr key={reservation.id}>
               <td><strong>{p.bookTitle(reservation.livro_id)}</strong></td>
@@ -1290,6 +1320,11 @@ function ReservationsPanel(p: any) {
               <td><span className={`library-pill library-pill--${statusTone(reservation.status)}`}>{reservationStatusText(reservation.status)}</span></td>
               <td>{date(reservation.created_at)}</td>
               <td>{reservation.observacoes || "—"}</td>
+              <td><div className="library-table-actions">
+                {String(reservation.status).toUpperCase() === "ATIVA" && <button type="button" disabled={actionId !== null} onClick={() => void lifecycle("liberar", Number(reservation.id))}>Liberar</button>}
+                {String(reservation.status).toUpperCase() === "AGUARDANDO_RETIRADA" && <button type="button" className="library-primary" disabled={actionId !== null} onClick={() => p.launchJourney("retirada_reserva", { reservationId: Number(reservation.id) })}>Registrar retirada</button>}
+                {["ATIVA", "AGUARDANDO_RETIRADA"].includes(String(reservation.status).toUpperCase()) && <button type="button" disabled={actionId !== null} onClick={() => void cancel(reservation)}>Cancelar</button>}
+              </div></td>
             </tr>
           ))}
         </Table>

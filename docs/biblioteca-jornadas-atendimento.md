@@ -48,6 +48,8 @@ A jornada de **reserva** identifica o leitor, confere sua inscrição e seus blo
 
 Depois da confirmação, `registrarReserva` chama a RPC `bib_registrar_reserva` com o livro, o leitor e as observações opcionais. O recibo informa a obra, o leitor e a orientação de aguardar a disponibilidade. A gravação só acontece no último passo, depois que o atendente confirma os dados.
 
+O painel de reservas completa o ciclo operacional. **Liberar próximas reservas** encontra a primeira solicitação da fila quando há exemplar disponível e muda o status para `AGUARDANDO_RETIRADA`, com prazo de retirada. **Registrar retirada** abre uma conversa que escolhe o exemplar e chama `bib_retirar_reserva`; a RPC cria o empréstimo, encerra a reserva como `RETIRADA` e registra a auditoria na mesma transação. **Expirar vencidas** encerra reservas que não foram retiradas até a data limite. O cancelamento exige motivo e usa `bib_cancelar_reserva`. Cada ação atualiza a fila e deixa o próximo leitor apto a ser atendido.
+
 ## Como criar uma jornada em outra secretaria
 
 O padrão é reutilizável sem dependências da Biblioteca: a regra de negócio fica em um módulo puro (sem React e sem Supabase), o acesso ao banco fica atrás de uma interface injetável e o componente só desenha a conversa. Para uma nova jornada:
@@ -59,4 +61,4 @@ O padrão é reutilizável sem dependências da Biblioteca: a regra de negócio 
 
 ## Testes e prévia
 
-`libraryJourney.test.ts` cobre limites, prazos, datas, busca de acervo, as quatro restrições, os atalhos, a detecção de reserva duplicada e a tradução de cada erro conhecido. `LibraryServiceDesk.test.tsx` percorre a conversa completa de empréstimo, o atraso com devolução inline, a reserva de uma obra indisponível e a abertura já contextualizada com um leitor. A rota `/preview-atendimento` (`client/src/pages/JourneyPreview.tsx`) só existe em desenvolvimento e usa um serviço simulado, para revisar a conversa sem login e sem gravar no banco.
+`libraryJourney.test.ts` cobre limites, prazos, datas, busca de acervo, as quatro restrições, os atalhos, a detecção de reserva duplicada e a tradução de cada erro conhecido. `LibraryServiceDesk.test.tsx` percorre a conversa completa de empréstimo, o atraso com devolução inline, a criação de reserva, a retirada vinculada a empréstimo e a abertura já contextualizada com um leitor. A rota `/preview-atendimento` (`client/src/pages/JourneyPreview.tsx`) só existe em desenvolvimento e usa um serviço simulado, para revisar a conversa sem login e sem gravar no banco.
