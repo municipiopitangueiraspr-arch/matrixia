@@ -6,9 +6,10 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { DialogProvider } from "./contexts/DialogContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import JourneyPreview from "./pages/JourneyPreview";
 
 function Router() {
-  return <Switch><Route path="/" component={Home} /><Route path="/matrixia" component={Home} /><Route path="/matrixia/" component={Home} /><Route path="/matrixia/governanca" component={Home} /><Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch>;
+  return <Switch><Route path="/" component={Home} /><Route path="/matrixia" component={Home} /><Route path="/matrixia/" component={Home} /><Route path="/matrixia/governanca" component={Home} />{import.meta.env.DEV && <Route path="/preview-atendimento" component={JourneyPreview} />}<Route path="/404" component={NotFound} /><Route component={NotFound} /></Switch>;
 }
 
 export default function App() {
