@@ -197,11 +197,12 @@
 
 
 ## Central de Compras — Onda 3: escala e dados reais — 11/12/2026
-- [x] Implementar localmente duas fatias na branch `feat/compras-onda-3-escala`; o frontend ainda aguarda integração em `main` e publicação no Pages.
+- [x] Implementar duas fatias na branch `feat/compras-onda-3-escala` e integrá-las em `main` pelo PR #20, commit de merge `d66cece`; CI `48771753683` aprovado.
 - [x] Primeira fatia: tela de saldos com RPC paginada server-side, busca com debounce, resumo do recorte no servidor e consulta limitada aos dez consumos mais recentes do item selecionado; helpers e controles de paginação adicionados.
 - [x] Teste de tela usa fixture sintética de 9.310 itens (10× os 931 itens documentados); representa escala no mock, não desempenho real do Supabase ou da Mesa.
-- [x] `pnpm check`, suíte completa `pnpm test -- --run` (292 testes em 34 arquivos), `pnpm build:static` e `git diff --check` passaram. Build mantém avisos de bundle grande e imports do jsPDF.
-- [x] Aplicar a migration de saldos ao Supabase `qgkjnzcqjhhqdgxmvtew`; o Supabase registrou a versão `20261211111544_compras_saldos_paginacao_server_side`. A criação DDL passou e a inspeção read-only confirmou assinatura, `SECURITY DEFINER`, `search_path=pg_catalog, public, app_private`, grant a `authenticated` e ausência de execução por `anon`/`PUBLIC`; nenhum dado operacional foi criado ou alterado. O arquivo local foi alinhado ao número remoto.
+- [x] `pnpm check`, suíte completa `pnpm test -- --run` (295 testes em 35 arquivos), `pnpm build:static` e `git diff --check` passaram. Build mantém avisos de bundle grande e imports do jsPDF.
+- [x] Aplicada a migration de saldos ao Supabase `qgkjnzcqjhhqdgxmvtew`; o Supabase registrou a versão `20261211111544_compras_saldos_paginacao_server_side`. A criação DDL passou e a inspeção read-only confirmou assinatura, `SECURITY DEFINER`, `search_path=pg_catalog, public, app_private`, grant a `authenticated` e ausência de execução por `anon`/`PUBLIC`; nenhum dado operacional foi criado ou alterado. O arquivo local foi alinhado ao número remoto.
+- [x] Publicação no GitHub Pages pelo workflow `48771946257` concluída com sucesso. A página e os bundles JS/CSS responderam HTTP 200; o bundle inclui `gestao_atas_consulta_saldos_paginado` e a interface de pendências. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
 - [ ] Executar a RPC em sessão autenticada e conferir retorno, filtros, contagens, RLS/escopo e desempenho com dados reais; a criação da função e a inspeção do catálogo não equivalem a executar seu corpo SQL/PLpgSQL nem à homologação funcional.
 - [ ] Substituir snapshots limitados do carregador global que alimentam a Mesa e filtros; implementar paginação server-side para atas, itens, pedidos, reservas e entregas; migrar a lista auxiliar de pedidos elegíveis na fila de ocorrências.
 - [ ] Migrar indicadores globais da Mesa para contagens/agregações server-side, validar contagens contra dados reais e medir abertura/consultas com volume real 10× maior.
