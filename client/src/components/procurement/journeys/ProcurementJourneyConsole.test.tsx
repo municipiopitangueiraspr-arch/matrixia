@@ -116,6 +116,8 @@ const service: ProcurementService = {
   ajustarSaldo: vi.fn(async () => ({ saldo_novo: 60 })),
   reconciliar: vi.fn(async () => ({ itens: [], resumo: {} })),
   enviarAprovacao: vi.fn(async () => ({ ok: true })),
+  ajustarItensPedido: vi.fn(async () => ({ ok: true })),
+  responderDevolucao: vi.fn(async () => ({ ok: true })),
   decidirPedido: vi.fn(async () => ({ ok: true })),
   registrarEntrega: vi.fn(async () => ({ entrega_id: "e1" })),
   conciliarConsumo: vi.fn(async () => ({ consumos: 1 })),
@@ -131,14 +133,16 @@ const service: ProcurementService = {
 function Harness({
   initial,
   onChange,
+  workspaceData = data,
 }: {
   initial: ProcurementJourneyContext;
   onChange?: (journey: ProcurementJourneyContext) => void;
+  workspaceData?: AtasWorkspaceData;
 }) {
   const [journey, setJourney] = React.useState(initial);
   return (
     <ProcurementJourneyConsole
-      data={data}
+      data={workspaceData}
       journey={journey}
       operatorName="Ana Souza"
       service={service}
@@ -156,15 +160,38 @@ function Harness({
 
 function renderConsole(
   initial: ProcurementJourneyContext,
-  onChange?: (journey: ProcurementJourneyContext) => void
+  onChange?: (journey: ProcurementJourneyContext) => void,
+  workspaceData: AtasWorkspaceData = data
 ) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
   act(() => {
-    root.render(<Harness initial={initial} onChange={onChange} />);
+    root.render(<Harness initial={initial} onChange={onChange} workspaceData={workspaceData} />);
   });
   return { container, root };
+}
+
+function orderData(state: "RASCUNHO" | "DEVOLVIDO" | "ENVIADO_PARA_ANALISE", quantity = 10): AtasWorkspaceData {
+  return {
+    ...data,
+    pedidos: [
+      {
+        ...data.pedidos[0],
+        status: state,
+        status_aprovacao: state,
+        estado_fluxo: state,
+        valor_total: quantity * 10,
+      },
+    ],
+    itensPedidos: [
+      { ...data.itensPedidos[0], quantidade_solicitada: quantity, valor_total: quantity * 10 },
+    ],
+    reservas: [],
+    entregas: [],
+    entregasItens: [],
+    consumos: [],
+  };
 }
 
 async function settle(ms = 0) {
@@ -298,6 +325,184 @@ describe("console das jornadas de compras", () => {
     expect(input.justificativa).toContain("Reduza a quantidade");
     expect(input.itens?.[0]).toEqual({ item_pedido_id: 11, quantidade_sugerida: 30 });
     expect(container.textContent).toContain("devolvido para ajuste");
+  });
+
+  it("revisa e confirma o envio do rascunho para aprovação", async () => {
+    const draft = orderData("RASCUNHO", 10);
+    const journey = createProcurementJourney("enviar_pedido", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, draft);
+    root = rendered.root;
+    container = rendered.container;
+
+    expect(container.textContent).toContain("Conferência de PED-0001");
+    expect(container.textContent).toContain("saldo disponível 30");
+    clickByText(container, "Revisar envio");
+    await settle();
+    expect(container.textContent).toContain("Confirmar envio para aprovação");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.enviarAprovacao).toHaveBeenCalledWith(1);
+    expect(container.textContent).toContain("enviado para aprovação");
+    expect(container.textContent).toContain("PED-1");
+  });
+
+  it("bloqueia o envio quando o rascunho excede o saldo e não chama a RPC", () => {
+    const draft = orderData("RASCUNHO", 40);
+    const journey = createProcurementJourney("enviar_pedido", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, draft);
+    root = rendered.root;
+    container = rendered.container;
+
+    expect(container.textContent).toContain("O rascunho ainda não pode ser enviado");
+    expect(buttonByText(container, "Revisar envio").disabled).toBe(true);
+    expect(service.enviarAprovacao).not.toHaveBeenCalled();
+  });
+
+  it("mostra o diff e confirma o ajuste de itens do rascunho", async () => {
+    const draft = orderData("RASCUNHO", 10);
+    const journey = createProcurementJourney("ajustar_itens", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, draft);
+    root = rendered.root;
+    container = rendered.container;
+
+    const quantity = container.querySelector<HTMLInputElement>('input[type="number"]');
+    expect(quantity).not.toBeNull();
+    typeInto(quantity!, "20");
+    await settle();
+    clickByText(container, "Conferir diferenças");
+    await settle();
+    expect(container.textContent).toContain("10 → 20");
+    clickByText(container, "Revisar confirmação");
+    await settle();
+    expect(container.textContent).toContain("Confirmar ajuste dos itens");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.ajustarItensPedido).toHaveBeenCalledWith(
+      1,
+      true,
+      [{ itemPedidoId: 11, itemAtaId: 1, quantidade: 20 }],
+      null
+    );
+    expect(container.textContent).toContain("Quantidades de 1 item(ns) atualizadas");
+  });
+
+  it("exige justificativa e confirma o ajuste de itens fora de rascunho", async () => {
+    const active = orderData("ENVIADO_PARA_ANALISE", 10);
+    const journey = createProcurementJourney("ajustar_itens", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, active);
+    root = rendered.root;
+    container = rendered.container;
+
+    const quantity = container.querySelector<HTMLInputElement>('input[type="number"]');
+    typeInto(quantity!, "20");
+    await settle();
+    clickByText(container, "Conferir diferenças");
+    await settle();
+
+    const confirmAdjustment = buttonByText(container, "Revisar confirmação");
+    expect(confirmAdjustment.disabled).toBe(true);
+    typeInto(
+      container.querySelector<HTMLTextAreaElement>("textarea")!,
+      "Correção solicitada pela unidade após revisão do pedido."
+    );
+    await settle();
+    clickByText(container, "Revisar confirmação");
+    await settle();
+    expect(container.textContent).toContain("10 → 20");
+    expect(container.textContent).toContain("Confirmar ajuste dos itens");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.ajustarItensPedido).toHaveBeenCalledWith(
+      1,
+      false,
+      [{ itemPedidoId: 11, itemAtaId: 1, quantidade: 20 }],
+      "Correção solicitada pela unidade após revisão do pedido."
+    );
+  });
+
+  it("orienta a atualizar o pedido quando a conexão cai e não repete a RPC", async () => {
+    vi.mocked(service.enviarAprovacao).mockRejectedValueOnce(
+      new Error("Failed to fetch")
+    );
+    const draft = orderData("RASCUNHO", 10);
+    const journey = createProcurementJourney("enviar_pedido", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, draft);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Revisar envio");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.enviarAprovacao).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Não foi possível confirmar o resultado");
+    expect(container.textContent).toContain("A operação pode ter sido gravada");
+    expect(container.textContent).toContain("Atualize o pedido e confira a situação");
+  });
+
+  it("exige justificativa mínima antes de contestar uma devolução", async () => {
+    const returned = orderData("DEVOLVIDO", 10);
+    const journey = createProcurementJourney("responder_devolucao", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, returned);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Contestar a devolução");
+    await settle();
+    const textarea = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    typeInto(textarea, "Curto");
+    await settle();
+    expect(buttonByText(container, "Revisar contestação").disabled).toBe(true);
+
+    typeInto(textarea, "A justificativa explica a contestação do pedido.");
+    await settle();
+    clickByText(container, "Revisar contestação");
+    await settle();
+    expect(container.textContent).toContain("Confirmar contestação da devolução");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.responderDevolucao).toHaveBeenCalledWith(
+      1,
+      false,
+      "A justificativa explica a contestação do pedido."
+    );
+    expect(container.textContent).toContain("devolução contestada em PED-0001");
+  });
+
+  it("aceita a devolução sem solicitar justificativa", async () => {
+    const returned = orderData("DEVOLVIDO", 10);
+    const journey = createProcurementJourney("responder_devolucao", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, returned);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Aceitar a devolução");
+    await settle();
+    expect(container.textContent).toContain("Confirmar aceite da devolução");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.responderDevolucao).toHaveBeenCalledWith(1, true, null);
+    expect(container.textContent).toContain("devolução aceita");
   });
 
   it("traduz erro da RPC sem perder o contexto da jornada", async () => {

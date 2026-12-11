@@ -174,6 +174,9 @@ describe("mesa de trabalho da Central de Compras", () => {
       "Ajustar saldo",
       "Reconciliar saldos",
       "Abrir pedido",
+      "Enviar para aprovação",
+      "Ajustar itens do pedido",
+      "Responder devolução",
       "Decidir pedido",
       "Registrar entrega",
       "Conciliar consumo",
@@ -201,6 +204,19 @@ describe("mesa de trabalho da Central de Compras", () => {
 
     expect(rendered.container.textContent).toContain("Qual item terá o saldo ajustado?");
     expect(loadProcurementJourney()?.type).toBe("ajuste_saldo");
+  });
+
+  it("inicia a jornada de envio para aprovação pelo atalho da Mesa", async () => {
+    const rendered = renderDesk();
+    root = rendered.root;
+
+    act(() => {
+      buttonByText(rendered.container, "Enviar para aprovação").click();
+    });
+    await settle();
+
+    expect(rendered.container.textContent).toContain("Qual rascunho será encaminhado");
+    expect(loadProcurementJourney()?.type).toBe("enviar_pedido");
   });
 
   it("abre a jornada de entrega a partir da entrega atrasada", async () => {

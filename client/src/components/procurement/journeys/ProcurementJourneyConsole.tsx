@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { AtasWorkspaceData, ItemAta, Pedido } from "@/lib/atas";
 import { formatMoney, formatNumber } from "@/lib/atas";
+import { pedidoEstado } from "@/lib/procurementStates";
 import {
   analyzeBalanceAdjustment,
   ataLabel,
@@ -38,6 +39,7 @@ import {
   searchOrders,
   todayISO,
   updateProcurementJourney,
+  validateOrderItemAdjustment,
   visibleSteps,
   type ProcurementFriendlyError,
   type ProcurementIssue,
@@ -329,6 +331,12 @@ function greetingFor(type: ProcurementJourneyType, name: string) {
       return `Olá, ${who}. Vou recalcular os saldos a partir das reservas e do consumo conciliado e apresentar as divergências encontradas.`;
     case "pedido":
       return `Olá, ${who}. Vou montar o pedido com você: ata, itens dentro do saldo, órgão, unidade, prazo e, no final, a revisão antes de gravar o rascunho.`;
+    case "enviar_pedido":
+      return `Olá, ${who}. Vou revisar o rascunho, conferir os itens e o saldo disponível e só então encaminhar o pedido para aprovação, com sua confirmação.`;
+    case "ajustar_itens":
+      return `Olá, ${who}. Vou comparar as quantidades atuais e propostas, conferir o saldo e registrar a justificativa necessária antes de gravar o ajuste.`;
+    case "responder_devolucao":
+      return `Olá, ${who}. Vou apresentar a devolução para você escolher entre aceitar e contestar. Se contestar, registraremos o motivo antes da confirmação.`;
     case "aprovacao":
       return `Olá, ${who}. Vou trazer o pedido com os itens, o saldo disponível e as pendências antes de qualquer decisão. Nada é gravado sem a sua confirmação.`;
     case "entrega":
@@ -374,6 +382,26 @@ function promptFor(journey: ProcurementJourneyContext): string {
     if (step === "prazo") return "Informe o número do pedido, o local de entrega e o prazo previsto.";
     if (step === "confirmacao") return "Este é o pedido que será gravado em rascunho. Confira os itens e o total antes de confirmar.";
     return "Pedido criado em rascunho. Nenhuma reserva foi feita: o saldo só é reservado na aprovação.";
+  }
+  if (type === "enviar_pedido") {
+    if (step === "pedido") return "Qual rascunho será encaminhado para aprovação?";
+    if (step === "conferencia") return "Confira o pedido, os itens, o valor e o saldo. O banco revalida os dados antes de receber o envio.";
+    if (step === "confirmacao") return "Confirme o envio deste rascunho para a fila de aprovação.";
+    return "Pedido enviado. Confira o recibo e o próximo passo.";
+  }
+  if (type === "ajustar_itens") {
+    if (step === "pedido") return "Qual pedido terá as quantidades ajustadas?";
+    if (step === "itens") return "Revise a quantidade de cada item. Nenhuma mudança será gravada nesta etapa.";
+    if (step === "revisao") return "Confira o antes e depois; pedidos já enviados exigem justificativa de pelo menos 10 caracteres.";
+    if (step === "confirmacao") return "Confirme o ajuste e o registro de auditoria deste pedido.";
+    return "Ajuste concluído. Confira o recibo da operação.";
+  }
+  if (type === "responder_devolucao") {
+    if (step === "pedido") return "Qual pedido devolvido você quer responder?";
+    if (step === "decisao") return "Você quer aceitar a devolução ou contestá-la?";
+    if (step === "justificativa") return "Explique a contestação com pelo menos 10 caracteres. O motivo será enviado junto à resposta.";
+    if (step === "confirmacao") return "Revise a decisão e confirme a resposta à devolução.";
+    return "Resposta registrada. Confira o recibo e a situação atualizada do pedido.";
   }
   if (type === "aprovacao") {
     if (step === "pedido") return "Qual pedido você quer decidir? A fila mostra somente os pedidos enviados para análise.";
@@ -480,7 +508,19 @@ function answerFor(
         : null;
     case "pedido":
       return pedido ? `Pedido: ${orderLabel(pedido)}` : null;
+    case "conferencia":
+      return journey.type === "enviar_pedido" && pedido
+        ? `Conferência: ${orderLabel(pedido)} · ${values.itens?.length ?? 0} item(ns) · ${formatMoney(pedido.valor_total)}`
+        : null;
+    case "revisao":
+      return journey.type === "ajustar_itens"
+        ? `Revisão: ${values.itens?.length ?? 0} item(ns) · ${values.justificativa ? "justificativa informada" : "sem justificativa"}`
+        : null;
     case "decisao":
+      if (journey.type === "responder_devolucao")
+        return values.respostaDevolucao
+          ? `Resposta: ${values.respostaDevolucao === "aceitar" ? "aceitar a devolução" : "contestar a devolução"}`
+          : null;
       return values.decisao
         ? `Decisão: ${values.decisao === "aprovar" ? "aprovar" : values.decisao === "devolver" ? "devolver para ajuste" : "rejeitar"}`
         : null;
@@ -558,6 +598,23 @@ export function ProcurementJourneyConsole({
     ? orderIssues(pedido, data, issuePurpose)
     : [];
   const blocked = hasBlockingIssue(issues);
+  const sendBlockers = !pedido
+    ? ["O pedido selecionado não está disponível nos dados carregados."]
+    : [
+        ...(pedidoEstado(pedido) !== "RASCUNHO"
+          ? ["Somente pedidos em rascunho podem ser enviados para aprovação."]
+          : []),
+        ...(progress.length === 0 ? ["O rascunho não possui itens."] : []),
+        ...progress.flatMap(row => {
+          if (!row.ataItem) return [`O item ${row.item.item_ata_id} não foi localizado na ata.`];
+          if (!Number.isFinite(row.requested) || row.requested <= 0)
+            return [`A quantidade do item ${row.ataItem.item_numero} precisa ser maior que zero.`];
+          const available = itemBalance(row.ataItem, data).available;
+          return row.requested > available
+            ? [`O item ${row.ataItem.item_numero} tem saldo ${qty(available)} e o rascunho solicita ${qty(row.requested)}.`]
+            : [];
+        }),
+      ];
 
   useEffect(() => {
     if (logRef.current)
@@ -699,7 +756,11 @@ export function ProcurementJourneyConsole({
   // -- seleção de pedido -----------------------------------------------------
 
   const orderStates =
-    journey.type === "aprovacao"
+    journey.type === "enviar_pedido"
+      ? ["RASCUNHO"]
+      : journey.type === "responder_devolucao"
+        ? ["DEVOLVIDO"]
+        : journey.type === "aprovacao"
       ? APPROVAL_STATES
       : journey.type === "entrega"
         ? RECEIPT_STATES
@@ -718,12 +779,17 @@ export function ProcurementJourneyConsole({
 
   const chooseOrder = (chosen: Pedido) => {
     const nextStep =
-      journey.type === "aprovacao" ||
-      journey.type === "encerramento"
+      journey.type === "enviar_pedido"
         ? "conferencia"
-        : journey.type === "cancelamento"
-          ? "justificativa"
-          : "itens";
+        : journey.type === "ajustar_itens"
+          ? "itens"
+          : journey.type === "responder_devolucao"
+            ? "decisao"
+            : journey.type === "aprovacao" || journey.type === "encerramento"
+              ? "conferencia"
+              : journey.type === "cancelamento"
+                ? "justificativa"
+                : "itens";
     go(
       nextStep,
       {
@@ -732,7 +798,15 @@ export function ProcurementJourneyConsole({
           ataId: chosen.ata_id,
           orgaoId: chosen.orgao_solicitante_id,
         },
-        data: { itens: [], justificativa: null, decisao: null },
+        data: {
+          itens: orderProgress(chosen.id, data).map(row => ({
+            itemPedidoId: row.item.id,
+            quantidade: row.requested,
+          })),
+          justificativa: null,
+          decisao: null,
+          respostaDevolucao: null,
+        },
       },
       "etapa_concluida"
     );
@@ -764,6 +838,18 @@ export function ProcurementJourneyConsole({
     const found = rows.find(row => String(row.itemPedidoId) === key);
     return found ? found.quantidade : fallback;
   };
+
+  const adjustmentIsDraft = pedido ? pedidoEstado(pedido) === "RASCUNHO" : false;
+  const adjustmentCheck = validateOrderItemAdjustment(
+    progress.map(row => ({
+      itemPedidoId: row.item.id,
+      requested: row.requested,
+      quantity: selectedQty(String(row.item.id), row.requested),
+      available: row.ataItem ? itemBalance(row.ataItem, data).available : null,
+    })),
+    adjustmentIsDraft,
+    journey.data.justificativa ?? ""
+  );
 
   // -- pedido: montagem de itens ---------------------------------------------
 
@@ -890,6 +976,74 @@ export function ProcurementJourneyConsole({
           },
           `Pedido ${journey.data.numeroPedido} criado em rascunho com ${journey.data.pedidoItens?.length ?? 0} item(ns).`,
           created ? `PED-${created}` : "PED-GRAVADO"
+        );
+        return;
+      }
+
+      if (journey.type === "enviar_pedido" && pedido) {
+        if (sendBlockers.length) throw new Error(sendBlockers.join(" "));
+        await service.enviarAprovacao(pedido.id);
+        complete(
+          {
+            confirmations: [
+              ...journey.confirmations,
+              `${orderLabel(pedido)} enviado para aprovação`,
+            ],
+          },
+          `${orderLabel(pedido)} enviado para aprovação com ${progress.length} item(ns).`,
+          `PED-${pedido.id}`
+        );
+        return;
+      }
+
+      if (journey.type === "ajustar_itens" && pedido) {
+        if (!adjustmentCheck.ok)
+          throw new Error(adjustmentCheck.issues.map(issue => issue.detail).join(" "));
+        const items = progress.map(row => ({
+          itemPedidoId: row.item.id,
+          itemAtaId: row.item.item_ata_id,
+          quantidade: selectedQty(String(row.item.id), row.requested),
+        }));
+        await service.ajustarItensPedido(
+          pedido.id,
+          adjustmentIsDraft,
+          items,
+          journey.data.justificativa ?? null
+        );
+        complete(
+          {
+            confirmations: [
+              ...journey.confirmations,
+              `${orderLabel(pedido)} teve ${items.length} item(ns) revisado(s)`,
+            ],
+          },
+          `Quantidades de ${items.length} item(ns) atualizadas em ${orderLabel(pedido)}.`,
+          `PED-${pedido.id}`
+        );
+        return;
+      }
+
+      if (journey.type === "responder_devolucao" && pedido) {
+        const response = journey.data.respostaDevolucao;
+        if (!response) throw new Error("Escolha aceitar ou contestar a devolução.");
+        const justification = String(journey.data.justificativa ?? "").trim();
+        if (response === "contestar" && justification.length < 10)
+          throw new Error("A contestação deve ter pelo menos 10 caracteres.");
+        await service.responderDevolucao(
+          pedido.id,
+          response === "aceitar",
+          response === "contestar" ? justification : null
+        );
+        const outcome = response === "aceitar" ? "aceita" : "contestada";
+        complete(
+          {
+            confirmations: [
+              ...journey.confirmations,
+              `${orderLabel(pedido)}: devolução ${outcome}`,
+            ],
+          },
+          `Resposta registrada: devolução ${outcome} em ${orderLabel(pedido)}.`,
+          `PED-${pedido.id}`
         );
         return;
       }
@@ -1504,6 +1658,11 @@ export function ProcurementJourneyConsole({
   function renderReceiptStep() {
     const resumo = journey.data.resumo ?? "Operação concluída.";
     const protocolo = journey.data.protocolo ?? "—";
+    const recommendation = !pedido
+      ? { label: "Escolher a próxima tarefa", journey: null }
+      : journey.type === "enviar_pedido" || journey.type === "responder_devolucao"
+        ? { label: "Acompanhar na fila de aprovação", journey: "aprovacao" as const }
+        : nextStepForOrder(pedido, data);
     return (
       <>
         <Receipt
@@ -1517,7 +1676,7 @@ export function ProcurementJourneyConsole({
             {
               label: "Próximo passo",
               value: pedido
-                ? nextStepForOrder(pedido, data).label
+                ? recommendation.label
                 : item
                   ? "Consultar execução ou ajustar novamente"
                   : "Escolher a próxima tarefa",
@@ -1526,16 +1685,16 @@ export function ProcurementJourneyConsole({
           note="A gravação foi feita pela RPC transacional e registrada na auditoria do Supabase."
         />
         <div className="journey-actions">
-          {pedido && nextStepForOrder(pedido, data).journey && (
+          {pedido && recommendation.journey && (
             <button
               type="button"
               className="journey-primary"
               onClick={() => {
-                const next = nextStepForOrder(pedido, data).journey;
+                const next = recommendation.journey;
                 if (next) onStartJourney(next, { pedidoId: pedido.id });
               }}
             >
-              {nextStepForOrder(pedido, data).label}
+              {recommendation.label}
             </button>
           )}
           <button type="button" className="journey-secondary" onClick={onRestart}>
@@ -2039,6 +2198,274 @@ export function ProcurementJourneyConsole({
               busy={busy}
               onConfirm={() => void confirm()}
               onBack={() => go("prazo")}
+            />
+          );
+        }
+        return renderReceiptStep();
+
+      case "enviar_pedido":
+        if (journey.step === "pedido") return renderOrderStep();
+        if (journey.step === "conferencia" && pedido) {
+          return (
+            <>
+              <SummaryCard
+                title={`Conferência de ${orderLabel(pedido)}`}
+                rows={[
+                  { label: "Ata", value: ataLabel(data.atas.find(row => row.id === pedido.ata_id)) },
+                  { label: "Órgão", value: data.orgaos.find(row => row.id === pedido.orgao_solicitante_id)?.nome ?? "Não informado" },
+                  { label: "Situação", value: orderStateLabel(pedido) },
+                  { label: "Prazo", value: pedido.data_prevista_entrega ? formatDateBR(pedido.data_prevista_entrega) : "Não informado" },
+                  { label: "Itens", value: progress.length },
+                  { label: "Valor do pedido", value: formatMoney(pedido.valor_total) },
+                ]}
+                note="O saldo exibido é uma fotografia dos dados carregados; o Supabase revalida estado, permissões e regras ao receber o envio."
+              />
+              <div className="journey-items">
+                {progress.map(row => {
+                  const available = row.ataItem ? itemBalance(row.ataItem, data).available : 0;
+                  return (
+                    <div className={`journey-item-row${row.requested > available ? " is-warning" : ""}`} key={row.item.id}>
+                      <div>
+                        <strong>{row.ataItem?.item_numero ?? `#${row.item.item_ata_id}`} · {row.ataItem?.descricao ?? "Item não localizado"}</strong>
+                        <small>solicitado {qty(row.requested)} · saldo disponível {qty(available)}</small>
+                      </div>
+                      <span>{formatMoney(row.value)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {sendBlockers.length > 0 && (
+                <div className="journey-issue journey-issue--danger" role="alert">
+                  <strong>O rascunho ainda não pode ser enviado</strong>
+                  <ul>{sendBlockers.map(message => <li key={message}>{message}</li>)}</ul>
+                  <p>Atualize os dados ou ajuste os itens; depois, a RPC fará a validação final.</p>
+                </div>
+              )}
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={sendBlockers.length > 0} onClick={() => go("confirmacao")}>
+                  Revisar envio
+                </button>
+                <button type="button" className="journey-secondary" onClick={() => go("pedido", { ids: { pedidoId: null } })}>
+                  Trocar pedido
+                </button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "confirmacao" && pedido) {
+          return (
+            <Confirmation
+              title="Confirmar envio para aprovação"
+              rows={[
+                { label: "Pedido", value: orderLabel(pedido) },
+                { label: "Situação atual", value: orderStateLabel(pedido) },
+                { label: "Itens", value: progress.length },
+                { label: "Valor", value: formatMoney(pedido.valor_total) },
+                { label: "Prazo previsto", value: pedido.data_prevista_entrega ? formatDateBR(pedido.data_prevista_entrega) : "Não informado" },
+              ]}
+              effect="O rascunho será encaminhado à fila de aprovação. A RPC do Supabase revalida as permissões, o estado e a completude; nenhuma reserva é criada pelo envio."
+              busy={busy || sendBlockers.length > 0}
+              onConfirm={() => void confirm()}
+              onBack={() => go("conferencia")}
+            />
+          );
+        }
+        return renderReceiptStep();
+
+      case "ajustar_itens":
+        if (journey.step === "pedido") return renderOrderStep();
+        if (journey.step === "itens" && pedido) {
+          const blockingItemIssues = adjustmentCheck.issues.filter(issue => issue.id !== "justificativa");
+          return (
+            <>
+              <SummaryCard
+                title={`Itens atuais de ${orderLabel(pedido)}`}
+                rows={[
+                  { label: "Situação", value: orderStateLabel(pedido) },
+                  { label: "Quantidade de itens", value: progress.length },
+                ]}
+                note="O saldo é uma referência carregada agora; as regras e concorrências serão verificadas novamente pela RPC."
+              />
+              <div className="journey-items">
+                {progress.map(row => {
+                  const available = row.ataItem ? itemBalance(row.ataItem, data).available : null;
+                  return (
+                    <label className="journey-item-row" key={row.item.id}>
+                      <div>
+                        <strong>{row.ataItem?.item_numero ?? `#${row.item.item_ata_id}`} · {row.ataItem?.descricao ?? "Item"}</strong>
+                        <small>atual {qty(row.requested)}{available === null ? "" : ` · disponível ${qty(available)}`}</small>
+                      </div>
+                      <input
+                        type="number"
+                        min={0.0001}
+                        value={qtyFor(String(row.item.id), row.requested)}
+                        onChange={event => setQty(String(row.item.id), event.target.value)}
+                        aria-label={`Nova quantidade para ${row.ataItem?.descricao ?? `item ${row.item.item_ata_id}`}`}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              {blockingItemIssues.map(issue => (
+                <div className="journey-issue journey-issue--danger" role="alert" key={issue.id}>
+                  <strong>{issue.title}</strong><p>{issue.detail}</p>
+                </div>
+              ))}
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={blockingItemIssues.length > 0} onClick={() => go("revisao")}>
+                  Conferir diferenças
+                </button>
+                <button type="button" className="journey-secondary" onClick={() => go("pedido", { ids: { pedidoId: null }, data: { itens: [] } })}>
+                  Trocar pedido
+                </button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "revisao" && pedido) {
+          const proposedTotal = progress.reduce((sum, row) => {
+            const quantity = selectedQty(String(row.item.id), row.requested);
+            const unitPrice = Number(row.ataItem?.valor_unitario ?? (row.requested ? row.value / row.requested : 0));
+            return sum + quantity * unitPrice;
+          }, 0);
+          return (
+            <>
+              <SummaryCard
+                title={`Resumo do ajuste de ${orderLabel(pedido)}`}
+                rows={[
+                  { label: "Situação", value: orderStateLabel(pedido) },
+                  { label: "Valor atual", value: formatMoney(pedido.valor_total) },
+                  { label: "Valor estimado após ajuste", value: formatMoney(proposedTotal) },
+                ]}
+                note="A alteração fica pendente de confirmação. Os itens e a auditoria são gravados pela operação transacional existente."
+              >
+                <div className="journey-items">
+                  {progress.map(row => (
+                    <div className="journey-item-row" key={row.item.id}>
+                      <div><strong>{row.ataItem?.item_numero ?? `#${row.item.item_ata_id}`} · {row.ataItem?.descricao ?? "Item"}</strong></div>
+                      <span>{qty(row.requested)} → {qty(selectedQty(String(row.item.id), row.requested))}</span>
+                    </div>
+                  ))}
+                </div>
+              </SummaryCard>
+              {!adjustmentIsDraft && (
+                <Field label="Justificativa do ajuste" hint={`${(journey.data.justificativa ?? "").trim().length}/10 caracteres mínimos`}>
+                  <textarea
+                    rows={4}
+                    value={journey.data.justificativa ?? ""}
+                    onChange={event => onChange(updateProcurementJourney(journey, { data: { justificativa: event.target.value } }))}
+                    placeholder="Explique por que as quantidades do pedido precisam mudar."
+                  />
+                </Field>
+              )}
+              {adjustmentCheck.issues.map(issue => (
+                <div className="journey-issue journey-issue--danger" role="alert" key={issue.id}>
+                  <strong>{issue.title}</strong><p>{issue.detail}</p>
+                </div>
+              ))}
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={!adjustmentCheck.ok} onClick={() => go("confirmacao")}>
+                  Revisar confirmação
+                </button>
+                <button type="button" className="journey-secondary" onClick={() => go("itens")}>
+                  Voltar aos itens
+                </button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "confirmacao" && pedido) {
+          const diff = progress.map(row => `${row.ataItem?.item_numero ?? row.item.item_ata_id}: ${qty(row.requested)} → ${qty(selectedQty(String(row.item.id), row.requested))}`).join("; ");
+          return (
+            <Confirmation
+              title="Confirmar ajuste dos itens"
+              rows={[
+                { label: "Pedido", value: orderLabel(pedido) },
+                { label: "Situação", value: orderStateLabel(pedido) },
+                { label: "Antes → depois", value: diff || "Sem alterações" },
+                { label: "Justificativa", value: adjustmentIsDraft ? "Não exigida no rascunho" : journey.data.justificativa ?? "—" },
+              ]}
+              effect={adjustmentIsDraft ? "Substitui os itens do rascunho. O pedido continua em rascunho e ainda não reserva saldo." : "Ajusta os itens do pedido e registra a justificativa. A RPC revalida o estado atual antes de gravar."}
+              busy={busy || !adjustmentCheck.ok}
+              onConfirm={() => void confirm()}
+              onBack={() => go("revisao")}
+            />
+          );
+        }
+        return renderReceiptStep();
+
+      case "responder_devolucao":
+        if (journey.step === "pedido") return renderOrderStep();
+        if (journey.step === "decisao" && pedido) {
+          return (
+            <>
+              <SummaryCard
+                title={`Pedido devolvido: ${orderLabel(pedido)}`}
+                rows={[
+                  { label: "Situação", value: orderStateLabel(pedido) },
+                  { label: "Itens", value: progress.length },
+                  { label: "Valor", value: formatMoney(pedido.valor_total) },
+                  { label: "Última devolução", value: data.eventos.filter(event => event.pedido_id === pedido.id && /devol/i.test(event.evento)).sort((a, b) => b.ocorrido_em.localeCompare(a.ocorrido_em))[0]?.justificativa ?? "Consulte a timeline do pedido" },
+                ]}
+                note="Escolha como responder. A contestação exige justificativa; ambas as respostas são enviadas ao Supabase com confirmação."
+              />
+              <div className="journey-choices">
+                <Choice
+                  title="Aceitar a devolução"
+                  subtitle="Reconhecer as correções solicitadas e retornar o pedido ao fluxo de aprovação."
+                  onClick={() => go("confirmacao", { data: { respostaDevolucao: "aceitar", justificativa: null } })}
+                  icon={<Check size={16} />}
+                />
+                <Choice
+                  title="Contestar a devolução"
+                  subtitle="Registrar por que a devolução não deve ser aceita."
+                  meta="Justificativa obrigatória: mínimo de 10 caracteres."
+                  tone="warning"
+                  onClick={() => go("justificativa", { data: { respostaDevolucao: "contestar", justificativa: null } })}
+                  icon={<RotateCcw size={16} />}
+                />
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "justificativa" && pedido) {
+          const text = journey.data.justificativa ?? "";
+          return (
+            <>
+              <SummaryCard title={`Contestação de ${orderLabel(pedido)}`} rows={[{ label: "Decisão", value: "Contestar a devolução" }]} />
+              <Field label="Motivo da contestação" hint={`${text.trim().length}/10 caracteres mínimos`}>
+                <textarea
+                  rows={4}
+                  value={text}
+                  onChange={event => onChange(updateProcurementJourney(journey, { data: { justificativa: event.target.value } }))}
+                  placeholder="Explique com clareza por que a devolução não deve ser aceita."
+                />
+              </Field>
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={text.trim().length < 10} onClick={() => go("confirmacao")}>
+                  Revisar contestação
+                </button>
+                <button type="button" className="journey-secondary" onClick={() => go("decisao")}>
+                  Voltar à decisão
+                </button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "confirmacao" && pedido) {
+          const contest = journey.data.respostaDevolucao === "contestar";
+          return (
+            <Confirmation
+              title={contest ? "Confirmar contestação da devolução" : "Confirmar aceite da devolução"}
+              rows={[
+                { label: "Pedido", value: orderLabel(pedido) },
+                { label: "Resposta", value: contest ? "Contestar" : "Aceitar" },
+                { label: "Justificativa", value: contest ? journey.data.justificativa ?? "—" : "Não aplicável" },
+              ]}
+              effect="A resposta será gravada na operação de devolução já existente. Conforme o fluxo operacional atual, o pedido retorna à fila de aprovação; o Supabase valida se a devolução ainda está pendente."
+              busy={busy}
+              onConfirm={() => void confirm()}
+              onBack={() => go(contest ? "justificativa" : "decisao")}
             />
           );
         }

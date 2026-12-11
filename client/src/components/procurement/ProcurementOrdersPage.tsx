@@ -15,10 +15,6 @@ import { useEffect, useMemo, useState } from "react";
 import type { AtasWorkspaceData, Pedido } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
 import {
-  callAtaRpc,
-  callAtaRpcWithRetry,
-} from "@/lib/atasOperations";
-import {
   PEDIDO_ESTADOS,
   pedidoEstado,
   pedidoEstadoLabel,
@@ -59,7 +55,6 @@ export function ProcurementOrdersPage({
   data,
   busy,
   onRefresh,
-  onFeedback,
   initialQueue = "all",
   onStartJourney,
 }: Props) {
@@ -234,100 +229,6 @@ export function ProcurementOrdersPage({
       })),
     [filteredLateRows]
   );
-  const action = async (
-    id: number,
-    rpc: string,
-    args: Record<string, unknown>,
-    message: string
-  ) => {
-    try {
-      await callAtaRpcWithRetry(rpc, { p_pedido_id: id, ...args });
-      onFeedback(message);
-      onRefresh();
-    } catch (error) {
-      onFeedback(
-        error instanceof Error
-          ? error.message
-          : "A operação foi recusada pelo Supabase.",
-        true
-      );
-    }
-  };
-  const justify = (label: string) => {
-    const value = window.prompt(label);
-    return value?.trim() || null;
-  };
-  const adjustItems = async (
-    pedidoId: number,
-    items: typeof data.itensPedidos,
-    state: string
-  ) => {
-    const rows: Array<Record<string, unknown>> = [];
-    for (const item of items) {
-      const value = window.prompt(
-        `Quantidade para o item ${item.item_ata_id}`,
-        String(item.quantidade_solicitada)
-      );
-      if (value === null) return;
-      const quantity = Number(value);
-      if (!Number.isFinite(quantity) || quantity <= 0)
-        return onFeedback(
-          "Todas as quantidades devem ser maiores que zero.",
-          true
-        );
-      rows.push(
-        state === "RASCUNHO"
-          ? {
-              item_ata_id: item.item_ata_id,
-              quantidade: quantity,
-              lote_numero: null,
-            }
-          : { item_pedido_id: item.id, quantidade: quantity }
-      );
-    }
-    const justification =
-      state === "RASCUNHO"
-        ? null
-        : justify(
-            "Justificativa do ajuste dos itens (mínimo de 10 caracteres)"
-          );
-    if (state !== "RASCUNHO" && (!justification || justification.length < 10))
-      return onFeedback(
-        "A justificativa do ajuste deve ter pelo menos 10 caracteres.",
-        true
-      );
-    await action(
-      pedidoId,
-      state === "RASCUNHO"
-        ? "compras_substituir_itens_pedido"
-        : "compras_ajustar_itens_pedido",
-      {
-        p_itens: rows,
-        ...(state === "RASCUNHO" ? {} : { p_justificativa: justification }),
-      },
-      "Itens do pedido atualizados pelo Supabase."
-    );
-  };
-  const respondReturn = async (pedidoId: number, accept: boolean) => {
-    const justification = accept
-      ? null
-      : justify(
-          "Justificativa da contestação da devolução (mínimo de 10 caracteres)"
-        );
-    if (!accept && (!justification || justification.length < 10))
-      return onFeedback(
-        "A contestação deve ter pelo menos 10 caracteres.",
-        true
-      );
-    await action(
-      pedidoId,
-      "compras_responder_devolucao",
-      { p_aceitar: accept, p_justificativa: justification },
-      accept
-        ? "Devolução aceita; pedido voltou para aprovação."
-        : "Devolução contestada; pedido voltou para aprovação."
-    );
-  };
   const visibleRows = showLateOnly
     ? rows.filter(pedido => lateRows.some(row => row.pedido.id === pedido.id))
     : rows;
@@ -824,44 +725,28 @@ export function ProcurementOrdersPage({
                   <>
                     <button
                       className="proc-button proc-button--small"
-                      onClick={() => void adjustItems(pedido.id, items, state)}
-                      disabled={busy}
+                      onClick={() => onStartJourney?.("ajustar_itens", { pedidoId: pedido.id })}
+                      disabled={busy || !onStartJourney}
                     >
                       <PackageCheck size={14} /> Ajustar itens
                     </button>
                     <button
                       className="proc-button proc-button--small"
-                      onClick={() =>
-                        void action(
-                          pedido.id,
-                          "compras_enviar_pedido_aprovacao",
-                          {},
-                          "Pedido enviado para aprovação."
-                        )
-                      }
-                      disabled={busy}
+                      onClick={() => onStartJourney?.("enviar_pedido", { pedidoId: pedido.id })}
+                      disabled={busy || !onStartJourney}
                     >
                       <Check size={14} /> Enviar
                     </button>
                   </>
                 )}
                 {state === "DEVOLVIDO" && (
-                  <>
-                    <button
-                      className="proc-button proc-button--small proc-button--success"
-                      onClick={() => void respondReturn(pedido.id, true)}
-                      disabled={busy}
-                    >
-                      <Check size={14} /> Aceitar devolução
-                    </button>
-                    <button
-                      className="proc-button proc-button--small"
-                      onClick={() => void respondReturn(pedido.id, false)}
-                      disabled={busy}
-                    >
-                      <Undo2 size={14} /> Contestar devolução
-                    </button>
-                  </>
+                  <button
+                    className="proc-button proc-button--small proc-button--success"
+                    onClick={() => onStartJourney?.("responder_devolucao", { pedidoId: pedido.id })}
+                    disabled={busy || !onStartJourney}
+                  >
+                    <Undo2 size={14} /> Responder devolução
+                  </button>
                 )}
                 {["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state) && (
                   <>
@@ -881,8 +766,8 @@ onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
                     </button>
                     <button
                       className="proc-button proc-button--small"
-                      onClick={() => void adjustItems(pedido.id, items, state)}
-                      disabled={busy}
+                      onClick={() => onStartJourney?.("ajustar_itens", { pedidoId: pedido.id })}
+                      disabled={busy || !onStartJourney}
                     >
                       <PackageCheck size={14} /> Ajustar itens
                     </button>
