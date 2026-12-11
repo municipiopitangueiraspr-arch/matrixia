@@ -64,6 +64,8 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **Validação local:** 274 testes passaram em 30 arquivos; `pnpm check`, `pnpm build:static` e `git diff --check` passaram. O build ainda avisa que o bundle principal excede 500 kB.
 
+**Publicação:** PR [#17](https://github.com/municipiopitangueiraspr-arch/matrixia/pull/17), commit de merge `60a36c05cb116ebe178334d6d608e9aeecd84ad6`. O workflow [48679190218](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/48679190218) concluiu build e deploy; a página e o bundle com as três jornadas responderam HTTP 200.
+
 **Limites remanescentes:** o saldo apresentado vem do snapshot carregado no frontend e pode ficar desatualizado; a RPC continua sendo a autoridade final. As assinaturas constam na documentação local, mas não houve chamada autenticada ao Supabase nesta entrega. O payload jsonb de retorno não é usado para recibo real, e não há idempotência confirmada para essas três RPCs; as novas chamadas, portanto, não fazem retry automático. Se a conexão cair, a interface informa que o resultado é incerto e orienta atualizar o pedido antes de tentar novamente. Concorrência, auditoria e confirmação dos estados pós-RPC ficam para homologação e Onda 5.
 
 ### Onda 2 — Unificar carrinho e cadastrar ata
