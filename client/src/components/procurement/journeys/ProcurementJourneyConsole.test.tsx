@@ -273,8 +273,76 @@ describe("console das jornadas de compras", () => {
       "Recontagem documental após conferência do processo."
     );
     expect(container.textContent).toContain("ajustado para 60");
-    expect(container.textContent).toContain("Protocolo");
+    expect(container.textContent).toContain("Identificador retornado");
+    expect(container.textContent).toContain("Não fornecido pela RPC");
     expect(container.textContent).toContain("A gravação foi feita pela RPC transacional");
+  });
+
+  it("mostra e persiste o evento retornado pela RPC", async () => {
+    vi.mocked(service.ajustarSaldo).mockResolvedValueOnce({ evento_id: "evt-1", pedido_id: 1 });
+    let latest: ProcurementJourneyContext | undefined;
+    const journey = updateProcurementJourney(
+      createProcurementJourney("ajuste_saldo", "mesa", { ids: { itemId: 1 } }),
+      {
+        step: "justificativa",
+        data: { novoSaldo: 60, justificativa: "Recontagem documental após conferência do processo." },
+      }
+    );
+    const rendered = renderConsole(journey, next => {
+      latest = next;
+    });
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Revisar e confirmar");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(container.textContent).toContain("ID do evento");
+    expect(container.textContent).toContain("evt-1");
+    expect(latest?.data.resultadoOperacao).toEqual({ evento_id: "evt-1", pedido_id: 1 });
+    expect(latest?.data.eventoId).toBe("evt-1");
+    expect(latest?.data.entidadeId).toBe("1");
+  });
+
+  it("orienta atualização em conflito e não repete automaticamente a RPC", async () => {
+    vi.mocked(service.ajustarSaldo).mockRejectedValueOnce({
+      code: "40001",
+      message: "concurrent update detected",
+    });
+    const journey = updateProcurementJourney(
+      createProcurementJourney("ajuste_saldo", "mesa", { ids: { itemId: 1 } }),
+      {
+        step: "justificativa",
+        data: { novoSaldo: 60, justificativa: "Recontagem documental após conferência do processo." },
+      }
+    );
+    const telemetry: CustomEvent[] = [];
+    const onTelemetry = (event: Event) => telemetry.push(event as CustomEvent);
+    window.addEventListener("matrixia:journey-error", onTelemetry);
+    const rendered = renderConsole(journey);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Revisar e confirmar");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(container.textContent).toContain("Atualize a Mesa");
+    expect(container.textContent).toContain("Não repita");
+    expect(service.ajustarSaldo).toHaveBeenCalledTimes(1);
+    expect(telemetry).toHaveLength(1);
+    expect(telemetry[0].detail).toEqual({
+      journeyType: "ajuste_saldo",
+      step: "confirmacao",
+      code: "40001",
+      hasPedido: false,
+      hasItem: true,
+    });
+    expect(JSON.stringify(telemetry[0].detail)).not.toContain("concurrent update");
+    window.removeEventListener("matrixia:journey-error", onTelemetry);
   });
 
   it("explica o bloqueio de saldo e impede aprovar o pedido", async () => {
@@ -348,7 +416,8 @@ describe("console das jornadas de compras", () => {
 
     expect(service.enviarAprovacao).toHaveBeenCalledWith(1);
     expect(container.textContent).toContain("enviado para aprovação");
-    expect(container.textContent).toContain("PED-1");
+    expect(container.textContent).toContain("Identificador retornado");
+    expect(container.textContent).toContain("Não fornecido pela RPC");
   });
 
   it("bloqueia o envio quando o rascunho excede o saldo e não chama a RPC", () => {

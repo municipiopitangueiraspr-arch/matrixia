@@ -58,7 +58,6 @@ import {
   type ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 import {
-  procurementErrorText,
   supabaseProcurementService,
   type ProcurementService,
 } from "@/lib/procurementService";
@@ -111,6 +110,22 @@ function firstName(name?: string) {
 
 function qty(value: number | null | undefined) {
   return formatNumber(Number(value || 0));
+}
+
+function operationPayload(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function operationIdentifier(value: unknown, keys: string[]): string | null {
+  const payload = operationPayload(value);
+  for (const key of keys) {
+    const candidate = payload[key];
+    if (typeof candidate === "string" && candidate.trim()) return candidate;
+    if (typeof candidate === "number" && Number.isFinite(candidate)) return String(candidate);
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -659,7 +674,20 @@ export function ProcurementJourneyConsole({
   };
 
   const fail = (reason: unknown, context: ProcurementJourneyContext = journey) => {
-    setError(friendlyProcurementError(procurementErrorText(reason)));
+    const serviceError = reason as { code?: unknown } | null;
+    const code = typeof serviceError?.code === "string" ? serviceError.code : null;
+    setError(friendlyProcurementError(reason));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("matrixia:journey-error", {
+        detail: {
+          journeyType: context.type,
+          step: context.step,
+          code,
+          hasPedido: Boolean(context.ids.pedidoId),
+          hasItem: Boolean(context.ids.itemId),
+        },
+      }));
+    }
     onChange(
       updateProcurementJourney(context, {}, "erro")
     );
@@ -668,8 +696,15 @@ export function ProcurementJourneyConsole({
   const complete = (
     patch: Patch,
     resumo: string,
-    protocolo: string
+    result?: unknown
   ) => {
+    const payload = operationPayload(result);
+    const protocolo = operationIdentifier(payload, ["protocolo", "protocol", "request_id", "requestId"]);
+    const eventoId = operationIdentifier(payload, ["evento_id", "event_id", "eventoId"]);
+    const entidadeId = operationIdentifier(payload, [
+      "entidade_id", "entity_id", "pedido_id", "entrega_id", "consumo_id",
+      "ocorrencia_id", "estorno_id", "lista_id", "id",
+    ]);
     onChange(
       updateProcurementJourney(
         journey,
@@ -682,6 +717,9 @@ export function ProcurementJourneyConsole({
             ...(patch.data ?? {}),
             resumo,
             protocolo,
+            resultadoOperacao: Object.keys(payload).length ? payload : null,
+            eventoId,
+            entidadeId,
           },
         },
         "sucesso"
@@ -971,7 +1009,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Saldo do item ${item.item_numero} ajustado para ${qty(value)}.${reconciliationNote}`,
-          `AUD-SALDO-${item.id}-${Date.now().toString(36).toUpperCase()}`
+          adjustment
         );
         return;
       }
@@ -983,7 +1021,7 @@ export function ProcurementJourneyConsole({
         complete(
           { restrictions: [] },
           `Reconciliação concluída: ${divergences} divergência(s) e ${pending} item(ns) pendente(s).`,
-          `REC-${Date.now().toString(36).toUpperCase()}`
+          result
         );
         return;
       }
@@ -1048,14 +1086,14 @@ export function ProcurementJourneyConsole({
           snapshotCompleto
             ? `Lista ${journey.data.numeroPedido} criada com ${orders.length} pedido(s)-filho em ${groups.length} Ata(s).`
             : `Lista ${journey.data.numeroPedido} gravada, mas o snapshot oficial de itens veio incompleto. PDFs foram bloqueados; atualize a Mesa e reabra a lista para conferir o resultado persistido.`,
-          result?.lista_id ? `LISTA-${result.lista_id}` : `LISTA-${requestId}`
+          result
         );
         return;
       }
 
       if (journey.type === "enviar_pedido" && pedido) {
         if (sendBlockers.length) throw new Error(sendBlockers.join(" "));
-        await service.enviarAprovacao(pedido.id);
+        const sendResult = await service.enviarAprovacao(pedido.id);
         complete(
           {
             confirmations: [
@@ -1064,7 +1102,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `${orderLabel(pedido)} enviado para aprovação com ${progress.length} item(ns).`,
-          `PED-${pedido.id}`
+          sendResult
         );
         return;
       }
@@ -1077,7 +1115,7 @@ export function ProcurementJourneyConsole({
           itemAtaId: row.item.item_ata_id,
           quantidade: selectedQty(String(row.item.id), row.requested),
         }));
-        await service.ajustarItensPedido(
+        const itemsResult = await service.ajustarItensPedido(
           pedido.id,
           adjustmentIsDraft,
           items,
@@ -1091,7 +1129,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Quantidades de ${items.length} item(ns) atualizadas em ${orderLabel(pedido)}.`,
-          `PED-${pedido.id}`
+          itemsResult
         );
         return;
       }
@@ -1102,7 +1140,7 @@ export function ProcurementJourneyConsole({
         const justification = String(journey.data.justificativa ?? "").trim();
         if (response === "contestar" && justification.length < 10)
           throw new Error("A contestação deve ter pelo menos 10 caracteres.");
-        await service.responderDevolucao(
+        const returnResult = await service.responderDevolucao(
           pedido.id,
           response === "aceitar",
           response === "contestar" ? justification : null
@@ -1116,7 +1154,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Resposta registrada: devolução ${outcome} em ${orderLabel(pedido)}.`,
-          `PED-${pedido.id}`
+          returnResult
         );
         return;
       }
@@ -1124,7 +1162,7 @@ export function ProcurementJourneyConsole({
       if (journey.type === "aprovacao" && pedido) {
         const decision = journey.data.decisao;
         if (!decision) return;
-        await service.decidirPedido(pedido.id, decision, {
+        const decisionResult = await service.decidirPedido(pedido.id, decision, {
           justificativa: journey.data.justificativa ?? null,
           itens: progress.map(row => ({
             item_pedido_id: row.item.id,
@@ -1143,7 +1181,7 @@ export function ProcurementJourneyConsole({
             confirmations: [...journey.confirmations, `${orderLabel(pedido)} ${label}`],
           },
           `${orderLabel(pedido)} ${label}.`,
-          `PED-${pedido.id}`
+          decisionResult
         );
         return;
       }
@@ -1155,7 +1193,7 @@ export function ProcurementJourneyConsole({
             quantidade: selectedQty(String(row.item.id), row.pendingDelivery),
           }))
           .filter(row => row.quantidade > 0);
-        await service.registrarEntrega({
+        const deliveryResult = await service.registrarEntrega({
           pedidoId: pedido.id,
           itens: rows,
           dataEntrega: todayISO(),
@@ -1173,7 +1211,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Entrega registrada em ${orderLabel(pedido)} com ${rows.length} item(ns) conferido(s).`,
-          `ENT-${pedido.id}`
+          deliveryResult
         );
         return;
       }
@@ -1202,7 +1240,7 @@ export function ProcurementJourneyConsole({
               entrega_item_id: string | null;
             } => Boolean(row)
           );
-        await service.conciliarConsumo({
+        const consumptionResult = await service.conciliarConsumo({
           pedidoId: pedido.id,
           lancamentos,
           observacao: journey.data.observacao ?? null,
@@ -1216,13 +1254,13 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Consumo conciliado em ${orderLabel(pedido)}: ${lancamentos.length} item(ns).`,
-          `CNS-${pedido.id}`
+          consumptionResult
         );
         return;
       }
 
       if (journey.type === "encerramento" && pedido) {
-        await service.encerrarPedido(
+        const closingResult = await service.encerrarPedido(
           pedido.id,
           journey.data.observacao ?? null
         );
@@ -1234,7 +1272,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `${orderLabel(pedido)} encerrado.`,
-          `PED-${pedido.id}`
+          closingResult
         );
         return;
       }
@@ -1243,7 +1281,7 @@ export function ProcurementJourneyConsole({
         if (pendingReversal.length) {
           const estorno = pendingReversal[0];
           const aprovar = journey.data.decisao === "aprovar";
-          await service.decidirEstorno(
+          const reversalDecisionResult = await service.decidirEstorno(
             estorno.id,
             aprovar,
             journey.data.observacao ?? null
@@ -1256,7 +1294,7 @@ export function ProcurementJourneyConsole({
               ],
             },
             `Estorno #${estorno.id} ${aprovar ? "aprovado" : "recusado"}.`,
-            `EST-${estorno.id}`
+            reversalDecisionResult
           );
           return;
         }
@@ -1266,7 +1304,7 @@ export function ProcurementJourneyConsole({
             quantidade: selectedQty(String(row.item.id), 0),
           }))
           .filter(row => row.quantidade > 0);
-        await service.solicitarEstorno({
+        const reversalResult = await service.solicitarEstorno({
           pedidoId: pedido.id,
           itens: rows,
           justificativa: String(journey.data.justificativa ?? "").trim(),
@@ -1279,13 +1317,13 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Solicitação de estorno registrada em ${orderLabel(pedido)} com ${rows.length} item(ns).`,
-          `EST-${pedido.id}`
+          reversalResult
         );
         return;
       }
 
       if (journey.type === "cancelamento" && pedido) {
-        await service.cancelarPedido(
+        const cancelResult = await service.cancelarPedido(
           pedido.id,
           String(journey.data.justificativa ?? "").trim()
         );
@@ -1297,14 +1335,14 @@ export function ProcurementJourneyConsole({
             ],
           },
           `${orderLabel(pedido)} cancelado.`,
-          `PED-${pedido.id}`
+          cancelResult
         );
         return;
       }
 
       if (journey.type === "pendencia") {
         if (journey.data.pendenciaModo === "abrir") {
-          await service.registrarOcorrencia({
+          const occurrenceResult = await service.registrarOcorrencia({
             pedidoId: Number(journey.ids.pedidoId),
             tipo: journey.data.pendencia?.tipo ?? "DIVERGENCIA",
             descricao: journey.data.pendencia?.descricao ?? "",
@@ -1322,11 +1360,11 @@ export function ProcurementJourneyConsole({
               ],
             },
             `Pendência aberta no pedido #${journey.ids.pedidoId}.`,
-            `PEN-${journey.ids.pedidoId}`
+            occurrenceResult
           );
           return;
         }
-        await service.resolverOcorrencia(
+        const resolvedOccurrenceResult = await service.resolverOcorrencia(
           Number(journey.ids.ocorrenciaId),
           String(journey.data.justificativa ?? "").trim()
         );
@@ -1338,7 +1376,7 @@ export function ProcurementJourneyConsole({
             ],
           },
           `Pendência #${journey.ids.ocorrenciaId} resolvida.`,
-          `PEN-${journey.ids.ocorrenciaId}`
+          resolvedOccurrenceResult
         );
         return;
       }
@@ -1730,7 +1768,7 @@ export function ProcurementJourneyConsole({
 
   function renderReceiptStep() {
     const resumo = journey.data.resumo ?? "Operação concluída.";
-    const protocolo = journey.data.protocolo ?? "—";
+    const protocolo = journey.data.protocolo;
     const listOrders = journey.data.pedidosCriados ?? [];
     const listPdfInput: PurchaseListPdfInput | null = journey.type === "pedido" &&
       journey.data.snapshotCompleto === true &&
@@ -1762,7 +1800,10 @@ export function ProcurementJourneyConsole({
         <Receipt
           title={resumo}
           rows={[
-            { label: "Protocolo", value: protocolo },
+            {
+              label: journey.data.eventoId ? "ID do evento" : "Identificador retornado",
+              value: journey.data.eventoId ?? journey.data.entidadeId ?? protocolo ?? "Não fornecido pela RPC",
+            },
             ...(journey.type === "pedido"
               ? [
                   { label: "Lista de compra", value: journey.data.numeroPedido ?? "—" },
