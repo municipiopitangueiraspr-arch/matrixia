@@ -20,6 +20,11 @@ import type { AtasWorkspaceData, ItemAta, Pedido } from "@/lib/atas";
 import { formatMoney, formatNumber } from "@/lib/atas";
 import { pedidoEstado } from "@/lib/procurementStates";
 import {
+  downloadPurchaseOrderPdfs,
+  downloadUnifiedPurchaseListPdf,
+  type PurchaseListPdfInput,
+} from "@/lib/purchaseListPdf";
+import {
   analyzeBalanceAdjustment,
   ataLabel,
   formatDateBR,
@@ -37,6 +42,7 @@ import {
   searchAtas,
   searchItems,
   searchOrders,
+  saveProcurementJourney,
   todayISO,
   updateProcurementJourney,
   validateOrderItemAdjustment,
@@ -326,11 +332,11 @@ function greetingFor(type: ProcurementJourneyType, name: string) {
     case "saldo":
       return `Olá, ${who}. Vou consultar a execução de um item da ata e mostrar o saldo oficial, as reservas e o consumo conciliado.`;
     case "ajuste_saldo":
-      return `Olá, ${who}. Vou conduzir o ajuste documental de saldo: conferir o piso já comprometido, pedir a justificativa e mostrar o resumo antes de gravar.`;
+      return `Olá, ${who}. Vou conduzir o ajuste documental de saldo, conferir os limites aplicáveis, pedir a justificativa e mostrar o resumo antes de gravar.`;
     case "reconciliacao":
       return `Olá, ${who}. Vou recalcular os saldos a partir das reservas e do consumo conciliado e apresentar as divergências encontradas.`;
     case "pedido":
-      return `Olá, ${who}. Vou montar o pedido com você: ata, itens dentro do saldo, órgão, unidade, prazo e, no final, a revisão antes de gravar o rascunho.`;
+      return `Olá, ${who}. Vamos montar uma lista de compra pela descrição do item. Vou mostrar as opções com saldo, agrupar os pedidos por Ata e pedir órgão e unidade antes de revisar a gravação.`;
     case "enviar_pedido":
       return `Olá, ${who}. Vou revisar o rascunho, conferir os itens e o saldo disponível e só então encaminhar o pedido para aprovação, com sua confirmação.`;
     case "ajustar_itens":
@@ -363,7 +369,7 @@ function promptFor(journey: ProcurementJourneyContext): string {
   if (type === "ajuste_saldo") {
     if (step === "item") return "Qual item terá o saldo ajustado?";
     if (step === "novo_saldo")
-      return "Qual deve ser o novo saldo deste item? O piso considera reservas ativas e consumo conciliado.";
+      return "Informe o saldo. Em itens com abertura, o valor é líquido após reservas ainda não consumidas e consumo posterior; em itens legados, ajusta o saldo armazenado.";
     if (step === "justificativa")
       return "Descreva o motivo do ajuste. A justificativa fica na auditoria e precisa de pelo menos 10 caracteres.";
     if (step === "confirmacao") return "Revise o resumo. Ao confirmar, o saldo e a auditoria são gravados na mesma operação.";
@@ -375,13 +381,13 @@ function promptFor(journey: ProcurementJourneyContext): string {
     return "Reconciliação concluída. Veja abaixo o resultado por status.";
   }
   if (type === "pedido") {
-    if (step === "ata") return "De qual ata sai este pedido?";
-    if (step === "itens") return "Quais itens e quantidades entram no pedido? Só aceito quantidade dentro do saldo disponível.";
+    if (step === "ata") return "A seleção direta por Ata foi desativada. Busque o item para ver as opções disponíveis.";
+    if (step === "itens") return "O que você precisa comprar? Busque pela descrição e escolha a variante com especificação e saldo suficiente.";
     if (step === "orgao") return "Qual órgão solicita este pedido?";
     if (step === "unidade") return "Qual unidade organizacional vai receber?";
-    if (step === "prazo") return "Informe o número do pedido, o local de entrega e o prazo previsto.";
-    if (step === "confirmacao") return "Este é o pedido que será gravado em rascunho. Confira os itens e o total antes de confirmar.";
-    return "Pedido criado em rascunho. Nenhuma reserva foi feita: o saldo só é reservado na aprovação.";
+    if (step === "prazo") return "Informe o número da lista de compra, o local de entrega e o prazo previsto.";
+    if (step === "confirmacao") return "Confira a lista e a divisão automática por Ata. Ao confirmar, todos os pedidos-filhos serão gravados juntos em rascunho.";
+    return "Lista criada. Os pedidos-filhos foram agrupados por Ata em uma única transação; nenhuma reserva foi feita.";
   }
   if (type === "enviar_pedido") {
     if (step === "pedido") return "Qual rascunho será encaminhado para aprovação?";
@@ -645,10 +651,10 @@ export function ProcurementJourneyConsole({
     );
   };
 
-  const fail = (reason: unknown) => {
+  const fail = (reason: unknown, context: ProcurementJourneyContext = journey) => {
     setError(friendlyProcurementError(procurementErrorText(reason)));
     onChange(
-      updateProcurementJourney(journey, {}, "erro")
+      updateProcurementJourney(context, {}, "erro")
     );
   };
 
@@ -853,11 +859,22 @@ export function ProcurementJourneyConsole({
 
   // -- pedido: montagem de itens ---------------------------------------------
 
-  const ataItems = ata ? data.itens.filter(row => row.ata_id === ata.id) : [];
   const cartRows = (journey.data.pedidoItens ?? []).flatMap(row => {
     const ataItem = data.itens.find(itemRow => itemRow.id === row.itemAtaId);
-    return ataItem ? [{ row, ataItem, balance: itemBalance(ataItem, data) }] : [];
+    const itemAta = ataItem ? data.atas.find(ataRow => ataRow.id === ataItem.ata_id) : null;
+    const supplier = itemAta ? data.fornecedores.find(s => s.id === itemAta.fornecedor_id) : null;
+    return ataItem && itemAta
+      ? [{ row, ataItem, ata: itemAta, supplier, balance: itemBalance(ataItem, data) }]
+      : [];
   });
+  const cartGroups = Array.from(
+    cartRows.reduce((groups, entry) => {
+      const group = groups.get(entry.ata.id) ?? [];
+      group.push(entry);
+      groups.set(entry.ata.id, group);
+      return groups;
+    }, new Map<number, typeof cartRows>()).entries()
+  ).sort(([left], [right]) => left - right);
   const cartTotal = cartRows.reduce(
     (sum, entry) =>
       sum + entry.row.quantidade * Number(entry.ataItem.valor_unitario || 0),
@@ -887,7 +904,16 @@ export function ProcurementJourneyConsole({
     }
     const rows = [...(journey.data.pedidoItens ?? [])];
     const index = rows.findIndex(row => row.itemAtaId === ataItem.id);
-    if (index >= 0) rows[index] = { itemAtaId: ataItem.id, quantidade: quantity };
+    const nextQuantity = quantity + (index >= 0 ? rows[index].quantidade : 0);
+    if (nextQuantity > available) {
+      setError(
+        friendlyProcurementError(
+          `Saldo utilizável insuficiente para o item ${ataItem.item_numero}: disponível ${available}, total da lista ${nextQuantity}`
+        )
+      );
+      return;
+    }
+    if (index >= 0) rows[index] = { itemAtaId: ataItem.id, quantidade: nextQuantity };
     else rows.push({ itemAtaId: ataItem.id, quantidade: quantity });
     onChange(
       updateProcurementJourney(journey, {
@@ -916,14 +942,20 @@ export function ProcurementJourneyConsole({
   const confirm = async () => {
     setBusy(true);
     setError(null);
+    let operationContext = journey;
     try {
       if (journey.type === "ajuste_saldo" && item) {
         const value = Number(journey.data.novoSaldo ?? 0);
-        await service.ajustarSaldo(
+        const adjustment = await service.ajustarSaldo(
           item.id,
           value,
           String(journey.data.justificativa ?? "").trim()
         );
+        const canonical = Number(adjustment.saldo_canonico_depois);
+        const reconciliation = String(adjustment.reconciliacao_status_depois ?? "");
+        const reconciliationNote = Number.isFinite(canonical)
+          ? ` Saldo canônico após a gravação: ${qty(canonical)}${reconciliation ? ` (${reconciliation.replaceAll("_", " ").toLowerCase()})` : ""}.`
+          : " Confira a reconciliação atualizada antes de considerar o saldo conciliado.";
         complete(
           {
             confirmations: [
@@ -931,7 +963,7 @@ export function ProcurementJourneyConsole({
               `Ajuste de saldo do item ${item.item_numero} para ${qty(value)}`,
             ],
           },
-          `Saldo do item ${item.item_numero} ajustado para ${qty(value)}.`,
+          `Saldo do item ${item.item_numero} ajustado para ${qty(value)}.${reconciliationNote}`,
           `AUD-SALDO-${item.id}-${Date.now().toString(36).toUpperCase()}`
         );
         return;
@@ -949,33 +981,67 @@ export function ProcurementJourneyConsole({
         return;
       }
 
-      if (journey.type === "pedido" && ata) {
+      if (journey.type === "pedido") {
         const unidade = data.unidades.find(row => row.id === journey.ids.unidadeId);
-        const result = await service.criarPedido({
+        const requestId = journey.data.requestId || crypto.randomUUID();
+        if (!journey.data.requestId) {
+          operationContext = updateProcurementJourney(
+            journey,
+            { data: { requestId } },
+            "confirmacao_exibida"
+          );
+          saveProcurementJourney(operationContext);
+          onChange(operationContext);
+        }
+        const groups = cartGroups.map(([ataId, entries]) => ({
+          ataId,
+          fornecedorId: entries[0].ata.fornecedor_id,
+          itens: entries.map(entry => ({
+            item_ata_id: entry.ataItem.id,
+            quantidade: entry.row.quantidade,
+          })),
+        }));
+        const result = await service.criarListaCompra({
+          requestId,
           numero: String(journey.data.numeroPedido ?? "").trim(),
-          ataId: ata.id,
-          fornecedorId: ata.fornecedor_id,
           orgaoId: Number(journey.ids.orgaoId),
           unidadeId: String(journey.ids.unidadeId),
           unidadeLegado: unidade?.legacy_unidade_id ?? null,
           localEntrega: journey.data.localEntrega ?? null,
           dataPrevistaEntrega: journey.data.dataPrevistaEntrega ?? null,
-          itens: (journey.data.pedidoItens ?? []).map(row => ({
-            item_ata_id: row.itemAtaId,
-            quantidade: row.quantidade,
-          })),
+          groups,
         });
-        const created = result?.pedidos?.[0]?.id;
+        const orders = (result?.pedidos ?? []).map((createdOrder, index) => ({
+          id: Number(createdOrder.id),
+          ataId: groups[index]?.ataId ?? 0,
+          numero: String(createdOrder.numero_pedido ?? `${String(journey.data.numeroPedido ?? "").trim()}-${String(index + 1).padStart(2, "2")}`),
+        }));
+        const serverItemSnapshots = (result?.pedidos ?? []).flatMap(
+          createdOrder => createdOrder.itensPedidoSnapshot ?? []
+        );
+        const snapshotCompleto = orders.length === groups.length &&
+          serverItemSnapshots.length === cartRows.length &&
+          groups.every(group => serverItemSnapshots.some(row => Number(row.ataId) === group.ataId));
         complete(
           {
-            ids: { pedidoId: created ?? null },
+            data: {
+              requestId,
+              listaCompraId: result?.lista_id ?? null,
+              orgaoNome: result?.orgaoNome ?? data.orgaos.find(row => row.id === journey.ids.orgaoId)?.nome ?? null,
+              unidadeNome: result?.unidadeNome ?? unidade?.nome ?? null,
+              pedidosCriados: orders,
+              itensPedidoSnapshot: snapshotCompleto ? serverItemSnapshots : [],
+              snapshotCompleto,
+            },
             confirmations: [
               ...journey.confirmations,
-              `Pedido ${journey.data.numeroPedido} criado em rascunho`,
+              `Lista ${journey.data.numeroPedido} gravada com ${orders.length} pedido(s)-filho`,
             ],
           },
-          `Pedido ${journey.data.numeroPedido} criado em rascunho com ${journey.data.pedidoItens?.length ?? 0} item(ns).`,
-          created ? `PED-${created}` : "PED-GRAVADO"
+          snapshotCompleto
+            ? `Lista ${journey.data.numeroPedido} criada com ${orders.length} pedido(s)-filho em ${groups.length} Ata(s).`
+            : `Lista ${journey.data.numeroPedido} gravada, mas o snapshot oficial de itens veio incompleto. PDFs foram bloqueados; atualize a Mesa e reabra a lista para conferir o resultado persistido.`,
+          result?.lista_id ? `LISTA-${result.lista_id}` : `LISTA-${requestId}`
         );
         return;
       }
@@ -1276,7 +1342,7 @@ export function ProcurementJourneyConsole({
         )
       );
     } catch (reason) {
-      fail(reason);
+      fail(reason, operationContext);
     } finally {
       setBusy(false);
     }
@@ -1658,6 +1724,18 @@ export function ProcurementJourneyConsole({
   function renderReceiptStep() {
     const resumo = journey.data.resumo ?? "Operação concluída.";
     const protocolo = journey.data.protocolo ?? "—";
+    const listOrders = journey.data.pedidosCriados ?? [];
+    const listPdfInput: PurchaseListPdfInput | null = journey.type === "pedido" &&
+      journey.data.snapshotCompleto === true &&
+      (journey.data.itensPedidoSnapshot?.length ?? 0) > 0
+      ? {
+          lista: String(journey.data.numeroPedido ?? "Lista"),
+          orgao: journey.data.orgaoNome ?? data.orgaos.find(row => row.id === journey.ids.orgaoId)?.nome ?? "",
+          unidade: journey.data.unidadeNome ?? data.unidades.find(row => row.id === journey.ids.unidadeId)?.nome ?? "",
+          pedidos: listOrders,
+          itens: journey.data.itensPedidoSnapshot ?? [],
+        }
+      : null;
     const recommendation = !pedido
       ? { label: "Escolher a próxima tarefa", journey: null }
       : journey.type === "enviar_pedido" || journey.type === "responder_devolucao"
@@ -1669,6 +1747,13 @@ export function ProcurementJourneyConsole({
           title={resumo}
           rows={[
             { label: "Protocolo", value: protocolo },
+            ...(journey.type === "pedido"
+              ? [
+                  { label: "Lista de compra", value: journey.data.numeroPedido ?? "—" },
+                  { label: "Pedidos-filhos", value: String(listOrders.length) },
+                  { label: "Atas", value: [...new Set((journey.data.itensPedidoSnapshot ?? []).map(row => row.numeroAta))].join(", ") || "—" },
+                ]
+              : []),
             ...(pedido
               ? [{ label: "Pedido", value: orderLabel(pedido) }]
               : []),
@@ -1685,6 +1770,24 @@ export function ProcurementJourneyConsole({
           note="A gravação foi feita pela RPC transacional e registrada na auditoria do Supabase."
         />
         <div className="journey-actions">
+          {listPdfInput && listOrders.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="journey-primary"
+                onClick={() => void downloadPurchaseOrderPdfs(listPdfInput)}
+              >
+                Baixar PDFs separados por Ata
+              </button>
+              <button
+                type="button"
+                className="journey-secondary"
+                onClick={() => void downloadUnifiedPurchaseListPdf(listPdfInput)}
+              >
+                Baixar PDF unificado
+              </button>
+            </>
+          )}
           {pedido && recommendation.journey && (
             <button
               type="button"
@@ -1732,8 +1835,10 @@ export function ProcurementJourneyConsole({
                 </div>
               </div>
               <Field
-                label="Novo saldo"
-                hint={`Piso ${qty(check.floor)} (reservas + consumo) · teto ${qty(check.ceiling)} (contratado)`}
+                label={item.saldo_abertura_quantidade != null ? "Novo saldo disponível" : "Novo saldo armazenado"}
+                hint={item.saldo_abertura_quantidade != null
+                  ? `Valor líquido após reservas ainda não consumidas e consumo posterior · máximo ${qty(check.ceiling)}`
+                  : `Saldo legado · mínimo ${qty(check.floor)} (reservas ativas) · máximo ${qty(check.ceiling)} (contratado)`}
               >
                 <input
                   type="number"
@@ -1915,102 +2020,106 @@ export function ProcurementJourneyConsole({
         return renderReceiptStep();
 
       case "pedido":
-        if (journey.step === "ata") {
-          const ataOptions = searchAtas(data.atas, term, 8);
+        if (journey.step === "itens" || journey.step === "ata") {
+          const selectedItem = data.itens.find(row => row.id === Number(newItemId));
+          const selectedAta = selectedItem
+            ? data.atas.find(row => row.id === selectedItem.ata_id)
+            : null;
+          const selectedSupplier = selectedAta
+            ? data.fornecedores.find(row => row.id === selectedAta.fornecedor_id)
+            : null;
           return (
             <>
-              <Field label="Buscar ata" hint="Número, processo ou objeto">
+              <Field label="Buscar item" hint="Busque na descrição, especificação, número da Ata ou fornecedor">
                 <input
                   value={term}
                   onChange={event => setTerm(event.target.value)}
-                  placeholder="Ex.: 045 · papel · pregão"
+                  placeholder="Ex.: papel higiênico, 30 m, fornecedor..."
                   autoFocus
                 />
               </Field>
               <div className="journey-choices">
-                {ataOptions.map(row => (
-                  <Choice
-                    key={row.id}
-                    title={ataLabel(row)}
-                    subtitle={row.objeto ?? "Objeto não informado"}
-                    meta={`${data.itens.filter(itemRow => itemRow.ata_id === row.id).length} item(ns) · vigência até ${formatDateBR(row.data_fim_vigencia)}`}
-                    onClick={() => {
-                      go("itens", { ids: { ataId: row.id }, data: { pedidoItens: [] } });
-                      setTerm("");
-                    }}
-                    icon={<ClipboardList size={16} />}
-                  />
-                ))}
-                {!ataOptions.length && (
+                {itemResults.map(row => {
+                  const resultAta = data.atas.find(ataRow => ataRow.id === row.ata_id);
+                  const resultSupplier = resultAta
+                    ? data.fornecedores.find(s => s.id === resultAta.fornecedor_id)
+                    : null;
+                  const resultBalance = itemBalance(row, data).available;
+                  return (
+                    <Choice
+                      key={row.id}
+                      title={`${row.item_numero} · ${row.descricao}`}
+                      subtitle={`${row.descricao_detalhada || row.especificacao_tecnica || "Especificação não informada"} · ${row.unidade_medida}`}
+                      meta={`${ataLabel(resultAta)} · ${resultSupplier?.razao_social ?? "Fornecedor não informado"} · saldo ${qty(resultBalance)} · ${formatMoney(row.valor_unitario)}`}
+                      onClick={() => setNewItemId(String(row.id))}
+                      icon={<ClipboardList size={16} />}
+                    />
+                  );
+                })}
+                {!itemResults.length && (
                   <p className="journey-hint">
-                    Nenhuma ata ativa encontrada para esta busca.
+                    Nenhum item ativo com saldo disponível corresponde à busca.
                   </p>
                 )}
               </div>
-            </>
-          );
-        }
-        if (journey.step === "itens" && ata) {
-          return (
-            <>
-              <div className="journey-items">
-                {cartRows.map(entry => (
-                  <div className="journey-item-row" key={entry.ataItem.id}>
-                    <div>
-                      <strong>{itemLabel(entry.ataItem)}</strong>
-                      <small>
-                        saldo {qty(entry.balance.available)} · {formatMoney(entry.ataItem.valor_unitario)}
-                      </small>
-                    </div>
-                    <span>
-                      {qty(entry.row.quantidade)} {entry.ataItem.unidade_medida}
-                    </span>
-                    <button
-                      type="button"
-                      className="journey-icon-button"
-                      aria-label={`Remover ${entry.ataItem.descricao}`}
-                      onClick={() => removeCartItem(entry.ataItem.id)}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-                {!cartRows.length && (
-                  <p className="journey-hint">
-                    Nenhum item no pedido. Escolha o primeiro abaixo.
-                  </p>
-                )}
-              </div>
+              {selectedItem && selectedAta && (
+                <div className="journey-summary">
+                  <strong>Selecionado: {selectedItem.item_numero} · {selectedItem.descricao}</strong>
+                  <span>{ataLabel(selectedAta)} · {selectedSupplier?.razao_social ?? "Fornecedor não informado"} · saldo {qty(itemBalance(selectedItem, data).available)}</span>
+                </div>
+              )}
               <div className="journey-inline">
-                <Field label="Item da ata">
-                  <select
-                    value={newItemId}
-                    onChange={event => setNewItemId(event.target.value)}
-                  >
-                    <option value="">Selecione um item</option>
-                    {ataItems.map(row => (
-                      <option key={row.id} value={row.id}>
-                        {row.item_numero} · {row.descricao} · saldo {formatNumber(itemBalance(row, data).available)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
                 <Field label="Quantidade">
                   <input
                     type="number"
-                    min={1}
+                    min={0.0001}
+                    max={selectedItem ? itemBalance(selectedItem, data).available : undefined}
+                    step="any"
                     value={newItemQty}
                     onChange={event => setNewItemQty(event.target.value)}
+                    disabled={!selectedItem}
                   />
                 </Field>
                 <button
                   type="button"
                   className="journey-secondary"
                   onClick={addCartItem}
-                  disabled={!newItemId}
+                  disabled={!selectedItem}
                 >
-                  Incluir item
+                  Incluir item na lista
                 </button>
+              </div>
+              <div className="journey-items">
+                {cartGroups.map(([ataId, entries]) => (
+                  <section className="journey-order-group" key={ataId}>
+                    <header>
+                      <strong>{ataLabel(entries[0].ata)}</strong>
+                      <small>{entries[0].supplier?.razao_social ?? "Fornecedor não informado"}</small>
+                    </header>
+                    {entries.map(entry => (
+                      <div className="journey-item-row" key={entry.ataItem.id}>
+                        <div>
+                          <strong>{itemLabel(entry.ataItem)}</strong>
+                          <small>saldo {qty(entry.balance.available)} · {formatMoney(entry.ataItem.valor_unitario)}</small>
+                        </div>
+                        <span>{qty(entry.row.quantidade)} {entry.ataItem.unidade_medida}</span>
+                        <button
+                          type="button"
+                          className="journey-icon-button"
+                          aria-label={`Remover ${entry.ataItem.descricao}`}
+                          onClick={() => removeCartItem(entry.ataItem.id)}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                ))}
+                {!cartRows.length && (
+                  <p className="journey-hint">
+                    A lista está vazia. Busque um item para começar.
+                  </p>
+                )}
               </div>
               <div className="journey-actions">
                 <button
@@ -2021,13 +2130,7 @@ export function ProcurementJourneyConsole({
                 >
                   Continuar · {formatMoney(cartTotal)}
                 </button>
-                <button
-                  type="button"
-                  className="journey-secondary"
-                  onClick={() => go("ata", { ids: { ataId: null }, data: { pedidoItens: [] } })}
-                >
-                  Trocar ata
-                </button>
+                <button type="button" className="journey-secondary" onClick={() => onChange(updateProcurementJourney(journey, { data: { pedidoItens: [] } }))} disabled={!cartRows.length}>Limpar lista</button>
               </div>
             </>
           );
@@ -2176,8 +2279,9 @@ export function ProcurementJourneyConsole({
             <Confirmation
               title="Confirmar criação do rascunho"
               rows={[
-                { label: "Ata", value: ataLabel(ata) },
-                { label: "Pedido", value: journey.data.numeroPedido ?? "—" },
+                { label: "Lista de compra", value: journey.data.numeroPedido ?? "—" },
+                { label: "Pedidos-filhos", value: String(cartGroups.length) },
+                { label: "Atas", value: cartGroups.map(([, entries]) => ataLabel(entries[0].ata)).join(" · ") },
                 {
                   label: "Órgão",
                   value: data.orgaos.find(row => row.id === journey.ids.orgaoId)?.nome ?? "—",
@@ -2192,7 +2296,8 @@ export function ProcurementJourneyConsole({
                     ? formatDateBR(journey.data.dataPrevistaEntrega)
                     : "Não informado",
                 },
-                { label: "Itens", value: `${cartRows.length} · ${formatMoney(cartTotal)}` },
+                { label: "Itens e total", value: `${cartRows.length} · ${formatMoney(cartTotal)}` },
+                { label: "Identificador da operação", value: journey.data.requestId ?? "Será gerado ao confirmar" },
               ]}
               effect="Grava um rascunho com os itens em uma chamada transacional. Nenhuma reserva é criada antes da aprovação."
               busy={busy}

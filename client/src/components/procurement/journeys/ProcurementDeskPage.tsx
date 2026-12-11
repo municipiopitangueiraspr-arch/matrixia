@@ -31,6 +31,7 @@ import {
   nextStepForOrder,
   orderLabel,
   orderProgress,
+  restorePersistedPurchaseList,
   saveProcurementJourney,
   todayISO,
   type ProcurementJourneyContext,
@@ -215,6 +216,7 @@ export function ProcurementDeskPage({
 }: Props) {
   const [journey, setJourney] = useState<ProcurementJourneyContext | null>(null);
   const [resume, setResume] = useState<ProcurementJourneyContext | null>(null);
+  const [readOnlyReceipt, setReadOnlyReceipt] = useState(false);
   const summary = useMemo(() => deskSummary(data), [data]);
   const groups = useMemo(() => buildCards(data), [data]);
 
@@ -234,6 +236,7 @@ export function ProcurementDeskPage({
       }
     );
     setJourney(context);
+    setReadOnlyReceipt(false);
     saveProcurementJourney(context);
     onRequestHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,6 +262,7 @@ export function ProcurementDeskPage({
     });
     setJourney(context);
     setResume(null);
+    setReadOnlyReceipt(false);
     saveProcurementJourney(context);
   };
 
@@ -272,8 +276,9 @@ export function ProcurementDeskPage({
   };
 
   const close = () => {
-    clearProcurementJourney();
+    if (!readOnlyReceipt) clearProcurementJourney();
     setJourney(null);
+    setReadOnlyReceipt(false);
   };
 
   const restart = () => {
@@ -383,6 +388,7 @@ export function ProcurementDeskPage({
             onClick={() => {
               setJourney(resume);
               setResume(null);
+              setReadOnlyReceipt(false);
             }}
           >
             <PlayCircle size={15} /> Retomar
@@ -526,6 +532,42 @@ export function ProcurementDeskPage({
             </p>
           )}
         </article>
+      </section>
+
+      <section className="journey-card-group" aria-label="Listas recentes">
+        <header>
+          <span>Listas recentes · recibos e PDFs</span>
+        </header>
+        <div className="journey-card-grid">
+          {(data.listasCompra ?? []).filter(list => list.resultado).map(list => {
+            const receipt = restorePersistedPurchaseList(list);
+            const childCount = receipt?.data.pedidosCriados?.length ?? 0;
+            const itemCount = receipt?.data.itensPedidoSnapshot?.length ?? 0;
+            return (
+              <button
+                type="button"
+                key={list.id}
+                className="journey-card"
+                disabled={!receipt}
+                onClick={() => {
+                  if (!receipt) return;
+                  setJourney(receipt);
+                  setReadOnlyReceipt(true);
+                }}
+              >
+                <span className="journey-card-icon"><ClipboardList size={17} /></span>
+                <span className="journey-card-body">
+                  <strong>Lista {list.numero_lista}</strong>
+                  <small>{new Date(list.created_at).toLocaleString("pt-BR")} · {childCount} pedido(s)-filho · {itemCount} item(ns)</small>
+                </span>
+                <ArrowRight size={15} />
+              </button>
+            );
+          })}
+          {!(data.listasCompra ?? []).some(list => list.resultado) && (
+            <p className="journey-hint">As listas gravadas aparecerão aqui para reabrir recibos e reconstruir PDFs.</p>
+          )}
+        </div>
       </section>
 
       <section className="journey-retaguarda" aria-label="Retaguarda administrativa">

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   AtasWorkspaceData,
+  CompraListaPersistida,
   Consumo,
   Entrega,
   EntregaItem,
@@ -32,6 +33,7 @@ import {
   orderProgress,
   PROCUREMENT_JOURNEY_STORAGE_KEY,
   restoreProcurementJourney,
+  restorePersistedPurchaseList,
   saveProcurementJourney,
   searchAtas,
   searchItems,
@@ -343,6 +345,7 @@ describe("contrato da jornada de compras", () => {
       expect(steps.length).toBeGreaterThanOrEqual(2);
       expect(visibleSteps(type).length).toBeGreaterThan(0);
     }
+    expect(journeySteps("pedido")[0].id).toBe("itens");
 
     const journey = createProcurementJourney("aprovacao", "mesa", { now: NOW });
     const progress = journeyProgress(journey);
@@ -390,11 +393,11 @@ describe("saldo do item", () => {
     expect(balance.critical).toBe(true);
   });
 
-  it("recusa ajuste abaixo do comprometido e acima do contratado", () => {
+  it("recusa ajuste abaixo das reservas ativas e acima do contratado para item legado", () => {
     const data = workspace();
-    const below = analyzeBalanceAdjustment(data.itens[0], data, 25);
+    const below = analyzeBalanceAdjustment(data.itens[0], data, 10);
     expect(below.ok).toBe(false);
-    expect(below.floor).toBe(30);
+    expect(below.floor).toBe(20);
     expect(below.ceiling).toBe(100);
     expect(below.issues.map(issue => issue.id)).toContain("abaixo_comprometido");
 
@@ -406,6 +409,132 @@ describe("saldo do item", () => {
     expect(ok.ok).toBe(true);
     expect(ok.delta).toBe(-10);
     expect(ok.suggestion).toBe(70);
+  });
+
+  it("parte do saldo de abertura e desconta apenas reservas e consumos posteriores à extração", () => {
+    const data = workspace({
+      itens: [item({
+        quantidade_contratada: 20,
+        saldo_quantidade: 5,
+        saldo_abertura_quantidade: 8,
+        data_saldo_abertura: "2026-09-22",
+        quantidade_executada_legada: 12,
+      })],
+      reservas: [reserva({ quantidade: 2 })],
+      consumos: [consumo({ quantidade: 3, data_consumo: "2026-10-03" })],
+    });
+    const result = itemBalance(data.itens[0], data);
+    expect(result.consumed).toBe(3);
+    expect(result.available).toBe(5);
+    expect(result.divergent).toBe(false);
+    expect(data.consumos).toHaveLength(1);
+  });
+
+  it("não desconta duas vezes o consumo parcial de uma reserva na abertura", () => {
+    const data = workspace({
+      itens: [item({
+        quantidade_contratada: 20,
+        saldo_quantidade: 16,
+        saldo_abertura_quantidade: 20,
+        data_saldo_abertura: "2026-12-01",
+        quantidade_executada_legada: 0,
+      })],
+      reservas: [reserva({ quantidade: 10 })],
+      consumos: [consumo({ quantidade: 4, data_consumo: "2026-12-06" })],
+    });
+    const result = itemBalance(data.itens[0], data);
+    expect(result.consumed).toBe(4);
+    expect(result.reserved).toBe(6);
+    expect(result.available).toBe(10);
+    expect(result.divergent).toBe(false);
+  });
+
+  it("prioriza saldo derivado e reconciliação do servidor após ajuste auditado", () => {
+    const data = workspace({
+      itens: [item({
+        saldo_quantidade: 15,
+        saldo_abertura_quantidade: 20,
+        data_saldo_abertura: "2026-12-01",
+      })],
+      saldosCanonicos: [{
+        item_ata_id: 1,
+        saldo_armazenado_qtd: 15,
+        reservado_qtd: 3,
+        consumido_qtd_operacional: 2,
+        saldo_derivado_qtd: 12,
+        divergencia_qtd: 0,
+        reconciliacao_status: "CANDIDATO_RECONCILIADO",
+      }],
+    });
+    const result = itemBalance(data.itens[0], data);
+    expect(result.available).toBe(12);
+    expect(result.reserved).toBe(3);
+    expect(result.consumed).toBe(2);
+    expect(result.divergent).toBe(false);
+  });
+});
+
+describe("recuperação de listas de compra persistidas", () => {
+  const list: CompraListaPersistida = {
+    id: "list-1",
+    numero_lista: "LC-2026-01",
+    request_id: "request-1",
+    orgao_solicitante_id: 7,
+    unidade_id: "unit-1",
+    unidade_organizacional_id: "org-unit-1",
+    local_entrega: "Almoxarifado",
+    data_prevista_entrega: "2026-12-20",
+    created_at: "2026-12-10T12:00:00Z",
+    resultado: {
+      orgaoNome: "Secretaria",
+      unidadeNome: "Almoxarifado Central",
+      pedidos: [{
+        id: 21,
+        ata_id: 11,
+        numero_pedido: "LC-2026-01-01",
+        itensPedidoSnapshot: [{
+          itemAtaId: 31,
+          ataId: 11,
+          quantidade: 3,
+          descricao: "Papel A4",
+          itemNumero: "1",
+          unidade: "caixa",
+          valorUnitario: 20,
+          fornecedor: "Fornecedor Ltda.",
+          numeroAta: "045/2026",
+        }],
+      }],
+    },
+  };
+
+  it("reconstrói recibo e snapshots sem depender do estado da sessão", () => {
+    const receipt = restorePersistedPurchaseList(list);
+    expect(receipt?.step).toBe("resultado");
+    expect(receipt?.status).toBe("completed");
+    expect(receipt?.data.pedidosCriados).toEqual([
+      { id: 21, ataId: 11, numero: "LC-2026-01-01" },
+    ]);
+    expect(receipt?.data.itensPedidoSnapshot?.[0]).toMatchObject({
+      itemAtaId: 31,
+      quantidade: 3,
+      numeroAta: "045/2026",
+      fornecedor: "Fornecedor Ltda.",
+    });
+    expect(receipt?.data.orgaoNome).toBe("Secretaria");
+  });
+
+  it("não inventa recibo/PDF quando o resultado não tem snapshots recuperáveis", () => {
+    expect(restorePersistedPurchaseList({ ...list, resultado: { pedidos: [] } })).toBeNull();
+    expect(restorePersistedPurchaseList({
+      ...list,
+      resultado: {
+        pedidos_criados: 2,
+        pedidos: [
+          (list.resultado as { pedidos: unknown[] }).pedidos[0],
+          { id: 22, ata_id: 12, numero_pedido: "LC-2026-01-02", itensPedidoSnapshot: [] },
+        ],
+      },
+    })).toBeNull();
   });
 });
 
@@ -582,6 +711,29 @@ describe("buscas e rótulos", () => {
     expect(formatDateBR(null)).toBe("Não informada");
     expect(formatDateBR("2026-12-10")).toBe("10/12/2026");
     expect(formatDateBR("invalida")).toBe("Data inválida");
+  });
+
+  it("busca variantes globais por especificação, fornecedor e Ata sem selecionar uma Ata", () => {
+    const base = workspace();
+    const data = workspace({
+      atas: [
+        ...base.atas,
+        { ...base.atas[0], id: 11, numero_ata: "046/2026", fornecedor_id: 2 },
+      ],
+      fornecedores: [
+        ...base.fornecedores,
+        { id: 2, razao_social: "Distribuidora Vale", nome_fantasia: null, cnpj: "11.111.111/0001-11" },
+      ],
+      itens: [
+        item({ id: 1, ata_id: 10, descricao_detalhada: "folha dupla de 30 metros" }),
+        item({ id: 2, ata_id: 11, descricao: "Papel higiênico", especificacao_tecnica: "folha dupla, 30 m", saldo_quantidade: 40 }),
+      ],
+      reservas: [],
+      consumos: [],
+    });
+    expect(searchItems(data, "folha dupla", null).map(row => row.id)).toEqual([1, 2]);
+    expect(searchItems(data, "distribuidora vale", null).map(row => row.id)).toEqual([2]);
+    expect(searchItems(data, "046/2026", null).map(row => row.id)).toEqual([2]);
   });
 });
 

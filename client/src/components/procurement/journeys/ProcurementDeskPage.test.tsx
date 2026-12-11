@@ -275,6 +275,59 @@ describe("mesa de trabalho da Central de Compras", () => {
     clearProcurementJourney();
   });
 
+  it("reabre recibo e PDFs de lista persistida preservando a jornada em andamento", async () => {
+    saveProcurementJourney(createProcurementJourney("pedido", "mesa-de-trabalho", {}));
+    const rendered = renderDesk({
+      data: {
+        ...data,
+        listasCompra: [{
+          id: "list-1",
+          numero_lista: "LC-2026-01",
+          request_id: "request-1",
+          orgao_solicitante_id: 1,
+          unidade_id: "unit-1",
+          unidade_organizacional_id: "unit-1",
+          local_entrega: null,
+          data_prevista_entrega: null,
+          created_at: "2026-12-10T12:00:00Z",
+          resultado: {
+            orgaoNome: "Secretaria de Educação",
+            unidadeNome: "Almoxarifado Central",
+            pedidos: [{
+              id: 21,
+              ata_id: 11,
+              numero_pedido: "LC-2026-01-01",
+              itensPedidoSnapshot: [{
+                itemAtaId: 31,
+                ataId: 11,
+                quantidade: 2,
+                descricao: "Papel A4",
+                itemNumero: "1",
+                unidade: "caixa",
+                valorUnitario: 20,
+                fornecedor: "Papelaria Central",
+                numeroAta: "045/2026",
+              }],
+            }],
+          },
+        }],
+      },
+    });
+    root = rendered.root;
+    await settle();
+
+    act(() => buttonByText(rendered.container, "Lista LC-2026-01").click());
+    await settle();
+    expect(rendered.container.textContent).toContain("já gravada com 1 pedido(s)-filho");
+    expect(rendered.container.textContent).toContain("Baixar PDFs separados por Ata");
+    expect(rendered.container.textContent).toContain("Baixar PDF unificado");
+
+    act(() => buttonByText(rendered.container, "Voltar à mesa de trabalho").click());
+    await settle();
+    expect(loadProcurementJourney()?.type).toBe("pedido");
+    expect(rendered.container.textContent).toContain("Listas recentes");
+  });
+
   it("mantém a retaguarda acessível a partir da mesa", () => {
     const rendered = renderDesk();
     root = rendered.root;

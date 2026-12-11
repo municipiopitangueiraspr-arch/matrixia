@@ -78,8 +78,42 @@ export type NewOrderInput = {
 
 export type NewOrderResult = {
   ok?: boolean;
-  pedidos?: Array<{ id: number }>;
+  lista_id?: string;
+  numero_lista?: string;
+  orgaoNome?: string;
+  unidadeNome?: string;
+  pedidos?: Array<{
+    id: number;
+    numero_pedido?: string;
+    ata_id?: number;
+    itensPedidoSnapshot?: Array<{
+      itemAtaId: number;
+      ataId: number;
+      quantidade: number;
+      descricao: string;
+      itemNumero: string;
+      unidade: string;
+      valorUnitario: number;
+      fornecedor: string;
+      numeroAta: string;
+    }>;
+  }>;
   pedidos_criados?: number;
+};
+
+export type NewPurchaseListInput = {
+  requestId: string;
+  numero: string;
+  orgaoId: number;
+  unidadeId: string;
+  unidadeLegado?: string | null;
+  localEntrega?: string | null;
+  dataPrevistaEntrega?: string | null;
+  groups: Array<{
+    ataId: number;
+    fornecedorId: number | null;
+    itens: Array<{ item_ata_id: number; quantidade: number }>;
+  }>;
 };
 
 export type ProcurementService = {
@@ -155,6 +189,7 @@ export type ProcurementService = {
     justificativa: string
   ) => Promise<unknown>;
   criarPedido: (input: NewOrderInput) => Promise<NewOrderResult>;
+  criarListaCompra: (input: NewPurchaseListInput) => Promise<NewOrderResult>;
 };
 
 export class ProcurementServiceError extends Error {
@@ -423,6 +458,39 @@ export const supabaseProcurementService: ProcurementService = {
         ],
       },
       "O pedido não pôde ser criado."
+    );
+  },
+
+  criarListaCompra(input) {
+    const groups = [...input.groups].sort((left, right) => left.ataId - right.ataId);
+    return run<NewOrderResult>(
+      "compras_finalizar_lista_compra",
+      {
+        p_request_id: input.requestId,
+        p_numero_lista: input.numero.trim(),
+        p_orgao_solicitante_id: input.orgaoId,
+        p_unidade_id: input.unidadeLegado || input.unidadeId,
+        p_unidade_organizacional_id: input.unidadeId,
+        p_local_entrega: input.localEntrega?.trim() || null,
+        p_data_prevista_entrega: input.dataPrevistaEntrega || null,
+        p_pedidos: groups.map((group, index) => ({
+          numero_pedido: `${input.numero.trim()}-${String(index + 1).padStart(2, "2")}`,
+          ata_id: group.ataId,
+          fornecedor_id: group.fornecedorId,
+          data_solicitacao: new Date().toISOString().slice(0, 10),
+          unidade_id: input.unidadeLegado || input.unidadeId,
+          unidade_organizacional_id: input.unidadeId,
+          itens: group.itens.map(item => ({
+            item_ata_id: item.item_ata_id,
+            quantidade: item.quantidade,
+            lote_numero: null,
+          })),
+          local_entrega: input.localEntrega?.trim() || null,
+          data_prevista_entrega: input.dataPrevistaEntrega || null,
+        })),
+      },
+      "A lista de compra não pôde ser criada.",
+      { retry: true }
     );
   },
 };
