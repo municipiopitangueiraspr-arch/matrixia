@@ -21,16 +21,16 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | Solicitar/decidir estorno | console com segregação de funções | `estorno` | pronto |
 | Cancelar pedido | console com motivo e checagem de entrega | `cancelamento` | pronto |
 | Abrir/resolver pendência | console com tipo, severidade e bloqueio | `pendencia` | pronto |
-| **Enviar pedido para aprovação** | botão chama `compras_enviar_pedido_aprovacao` direto | — | **lacuna** |
-| **Ajustar itens do pedido** | `window.prompt` por item, em rascunho e em análise | — | **lacuna** |
-| **Responder devolução** (aceitar/contestar) | `window.prompt` + chamada direta | — | **lacuna** |
+| **Enviar pedido para aprovação** | conferência do rascunho, itens, total, prazo e saldo; confirmação e recibo | `enviar_pedido` | pronto na Onda 1 |
+| **Ajustar itens do pedido** | quantidades com saldo disponível; diff; justificativa fora de rascunho; confirmação | `ajustar_itens` | pronto na Onda 1 |
+| **Responder devolução** (aceitar/contestar) | escolha explícita; contestação exige justificativa; confirmação e recibo | `responder_devolucao` | pronto na Onda 1 |
 | **Carrinho de compras** | tela paralela que chama `finalizeCart` e duplica a jornada de pedido | `pedido` | **duplicado** |
 | **Cadastrar/importar ata** | formulário + revisão com `window.confirm` na publicação | — | **lacuna** |
 | Consulta de atas, todos os pedidos, relatórios, FAQ | leitura e retaguarda | — | ok |
 
 ## 3. Lacunas priorizadas
 
-**P0 — fechar o ciclo do pedido.** Sem isso, o operador sai da jornada no meio do caminho: envia para aprovação por botão solto, ajusta itens por prompt e responde devolução por prompt. São três operações sensíveis que hoje não têm resumo, confirmação nem tradução de erro.
+**P0 — fechar o ciclo do pedido (concluído na Onda 1).** As três operações sensíveis agora passam por jornadas com resumo, validações locais, confirmação explícita, recibo e tratamento de erro. A retaguarda abre as jornadas, sem prompts ou chamadas diretas dessas operações.
 
 **P1 — remover duplicidades e cobrir o cadastro.** O carrinho repete a jornada de pedido com outro código e outro comportamento de erro; o cadastro de ata (importação, revisão e publicação) continua formulário puro. Enquanto os dois existirem, a mesma regra tem dois lugares para divergir.
 
@@ -50,20 +50,21 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 ## 5. Ondas de desenvolvimento
 
-### Onda 1 — Fechar o ciclo do pedido (próxima)
+### Onda 1 — Fechar o ciclo do pedido (implementada)
 
 **Objetivo:** nenhuma operação sensível de pedido fora de jornada.
 
 **Escopo:**
-- Jornada `envio` (ou etapa final da `pedido`): conferir rascunho, itens, total e prazo; confirmar envio para análise; tratar erro de estado.
-- Jornada `ajuste_itens`: quantidades por item com saldo disponível, justificativa quando o pedido já está em análise, confirmação com diff (antes → depois).
-- Jornada `devolucao`: aceitar (volta para aprovação) ou contestar com justificativa; mostrar o que o solicitante pediu e o que foi sugerido.
-- Serviço: `enviarAprovacao`, `ajustarItens`, `responderDevolucao` em `procurementService.ts`.
-- Retaguarda: botões das três operações passam a abrir jornada; prompts removidos.
+- Jornada `enviar_pedido`: confere rascunho, itens, total, prazo e saldo; exige confirmação para enviar.
+- Jornada `ajustar_itens`: valida quantidades por item e saldo disponível; exige justificativa fora de rascunho; mostra diff antes/depois e pede confirmação.
+- Jornada `responder_devolucao`: permite aceitar ou contestar; exige justificativa para contestação e confirmação para ambas as respostas.
+- Serviço: `enviarAprovacao`, `ajustarItensPedido` e `responderDevolucao` em `procurementService.ts`; as três chamadas não fazem retry automático.
+- Retaguarda: botões das três operações abrem as jornadas; `window.prompt` e chamadas diretas foram removidos desta página.
+- Mesa: atalhos para as jornadas e rótulos que permitem retomá-las com o pedido selecionado.
 
-**Aceite:** três fluxos com bloqueio, confirmação, recibo e erro traduzido; testes de regra e de console; `pnpm check`, `pnpm test`, `pnpm build:static`.
+**Validação local:** 274 testes passaram em 30 arquivos; `pnpm check`, `pnpm build:static` e `git diff --check` passaram. O build ainda avisa que o bundle principal excede 500 kB.
 
-**Risco:** a RPC de ajuste pode recusar itens já reservados; a jornada precisa explicar antes, não depois.
+**Limites remanescentes:** o saldo apresentado vem do snapshot carregado no frontend e pode ficar desatualizado; a RPC continua sendo a autoridade final. As assinaturas constam na documentação local, mas não houve chamada autenticada ao Supabase nesta entrega. O payload jsonb de retorno não é usado para recibo real, e não há idempotência confirmada para essas três RPCs; as novas chamadas, portanto, não fazem retry automático. Se a conexão cair, a interface informa que o resultado é incerto e orienta atualizar o pedido antes de tentar novamente. Concorrência, auditoria e confirmação dos estados pós-RPC ficam para homologação e Onda 5.
 
 ### Onda 2 — Unificar carrinho e cadastrar ata
 

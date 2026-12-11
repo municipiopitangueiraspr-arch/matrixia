@@ -73,6 +73,8 @@ type Card = {
 
 function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card[] }> {
   const summary = deskSummary(data);
+  const drafts = data.pedidos.filter(pedido => pedidoEstado(pedido) === "RASCUNHO").length;
+  const returned = data.pedidos.filter(pedido => pedidoEstado(pedido) === "DEVOLVIDO").length;
   return [
     {
       group: "Saldos e execução contratual",
@@ -107,6 +109,28 @@ function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card
           text: "Montar o pedido item a item, com saldo conferido e revisão antes de gravar.",
           icon: <ClipboardList size={17} />,
           primary: true,
+        },
+        {
+          type: "enviar_pedido",
+          title: "Enviar para aprovação",
+          text: "Revisar pedido, itens e valor antes de encaminhar o rascunho.",
+          icon: <ClipboardCheck size={17} />,
+          count: drafts,
+          primary: drafts > 0,
+        },
+        {
+          type: "ajustar_itens",
+          title: "Ajustar itens do pedido",
+          text: "Comparar quantidades atuais e propostas; justificar ajustes após o rascunho.",
+          icon: <PackageCheck size={17} />,
+        },
+        {
+          type: "responder_devolucao",
+          title: "Responder devolução",
+          text: "Escolher aceitar ou contestar; a contestação exige justificativa registrada.",
+          icon: <RotateCcw size={17} />,
+          count: returned,
+          primary: returned > 0,
         },
         {
           type: "aprovacao",
@@ -330,19 +354,25 @@ export function ProcurementDeskPage({
                     ? "Reconciliação"
                     : resume.type === "pedido"
                       ? "Abertura de pedido"
-                      : resume.type === "aprovacao"
-                        ? "Decisão de pedido"
-                        : resume.type === "entrega"
-                          ? "Registro de entrega"
-                          : resume.type === "consumo"
-                            ? "Conciliação de consumo"
-                            : resume.type === "encerramento"
-                              ? "Encerramento de pedido"
-                              : resume.type === "estorno"
-                                ? "Estorno"
-                                : resume.type === "cancelamento"
-                                  ? "Cancelamento"
-                                  : "Pendência"}{" "}
+                      : resume.type === "enviar_pedido"
+                        ? "Envio para aprovação"
+                        : resume.type === "ajustar_itens"
+                          ? "Ajuste de itens"
+                          : resume.type === "responder_devolucao"
+                            ? "Resposta à devolução"
+                            : resume.type === "aprovacao"
+                              ? "Decisão de pedido"
+                              : resume.type === "entrega"
+                                ? "Registro de entrega"
+                                : resume.type === "consumo"
+                                  ? "Conciliação de consumo"
+                                  : resume.type === "encerramento"
+                                    ? "Encerramento de pedido"
+                                    : resume.type === "estorno"
+                                      ? "Estorno"
+                                      : resume.type === "cancelamento"
+                                        ? "Cancelamento"
+                                        : "Pendência"}{" "}
               · etapa {resume.step.replaceAll("_", " ")} · salva em{" "}
               {new Date(resume.events.at(-1)?.at ?? resume.expiresAt).toLocaleString("pt-BR")}
             </span>

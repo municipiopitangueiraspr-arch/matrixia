@@ -171,3 +171,13 @@
 - [x] Testes novos: `CentralFluxosComprasModule.test.tsx` (3 casos: abre na mesa, trata `"inicio"` como mesa, Visão geral acessível) e `ProcurementDeskPage.test.tsx` (6 casos: grupos, abertura do console, entrega atrasada, retomada, descarte e retaguarda).
 - [x] Documentar a cobertura atual, as lacunas (envio para aprovação, ajuste de itens, resposta a devolução, carrinho duplicado, cadastro de ata) e as ondas 1 a 5 em `docs/central-compras-plano-de-acao-jornadas.md`.
 - [x] Validar com `pnpm check`, `pnpm test -- --run` (264 testes em 31 arquivos), `pnpm build:static` e `git diff --check`.
+
+
+## Central de Compras — Onda 1: fechar o ciclo do pedido — 10/12/2026
+- [x] Adicionar as jornadas `enviar_pedido`, `ajustar_itens` e `responder_devolucao`, com seleção contextual, validações, revisão, confirmação explícita, recibo e próxima ação.
+- [x] Migrar os três botões da retaguarda para abrir jornadas; remover `window.prompt` e as chamadas diretas dessas operações da página de pedidos.
+- [x] Implementar chamadas de serviço para as RPCs documentadas `compras_enviar_pedido_aprovacao`, `compras_substituir_itens_pedido`/`compras_ajustar_itens_pedido` e `compras_responder_devolucao`, sem retry automático.
+- [x] Cobrir regras de ajuste de itens, incluindo ajuste fora de rascunho, atalhos da Mesa, bloqueios, confirmações, recibos, resposta à devolução e erros com testes. Suíte completa: 274 testes em 30 arquivos.
+- [x] `pnpm check`, `pnpm test`, `pnpm build:static` e `git diff --check` passaram. O build mantém o aviso do bundle principal acima de 500 kB.
+- [x] Atualizar `docs/central-compras-plano-de-acao-jornadas.md` com entrega e limites. Não houve alteração ou chamada ao Supabase remoto nesta onda; os payloads jsonb não são usados nos recibos, concorrência e auditoria aguardam homologação, e a idempotência das três RPCs não foi confirmada. Em perda de conexão, a interface não declara rollback: orienta conferir o pedido antes de repetir.
+- [ ] Publicar a branch e integrar via PR; acompanhar o GitHub Pages e confirmar HTTP 200 da página e dos bundles após deploy.

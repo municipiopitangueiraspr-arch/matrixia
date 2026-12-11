@@ -38,6 +38,7 @@ import {
   searchOrders,
   serializeProcurementJourney,
   visibleSteps,
+  validateOrderItemAdjustment,
   type ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 
@@ -326,6 +327,9 @@ describe("contrato da jornada de compras", () => {
       "ajuste_saldo",
       "reconciliacao",
       "pedido",
+      "enviar_pedido",
+      "ajustar_itens",
+      "responder_devolucao",
       "aprovacao",
       "entrega",
       "consumo",
@@ -344,6 +348,18 @@ describe("contrato da jornada de compras", () => {
     const progress = journeyProgress(journey);
     expect(progress.current).toBe(0);
     expect(progress.total).toBe(visibleSteps("aprovacao").length);
+  });
+
+  it("abre a etapa de ação ao receber um pedido da retaguarda", () => {
+    expect(
+      createProcurementJourney("enviar_pedido", "retaguarda", { ids: { pedidoId: 1 } }).step
+    ).toBe("conferencia");
+    expect(
+      createProcurementJourney("ajustar_itens", "retaguarda", { ids: { pedidoId: 1 } }).step
+    ).toBe("itens");
+    expect(
+      createProcurementJourney("responder_devolucao", "retaguarda", { ids: { pedidoId: 1 } }).step
+    ).toBe("decisao");
   });
 });
 
@@ -394,6 +410,34 @@ describe("saldo do item", () => {
 });
 
 describe("execução do pedido", () => {
+  it("valida diff, saldo e justificativa para ajuste de itens", () => {
+    const proposal = [{ itemPedidoId: 11, requested: 10, quantity: 20, available: 30 }];
+    expect(validateOrderItemAdjustment(proposal, true).ok).toBe(true);
+
+    const missingReason = validateOrderItemAdjustment(proposal, false);
+    expect(missingReason.ok).toBe(false);
+    expect(missingReason.issues.map(issue => issue.id)).toContain("justificativa");
+
+    const excess = validateOrderItemAdjustment(
+      [{ ...proposal[0], quantity: 40 }],
+      true
+    );
+    expect(excess.issues.map(issue => issue.id)).toContain("saldo_11");
+
+    const unchanged = validateOrderItemAdjustment(
+      [{ ...proposal[0], quantity: 10 }],
+      true
+    );
+    expect(unchanged.issues.map(issue => issue.id)).toContain("sem_alteracao");
+
+    const justified = validateOrderItemAdjustment(
+      proposal,
+      false,
+      "Ajuste por correção de quantitativo solicitado"
+    );
+    expect(justified.ok).toBe(true);
+  });
+
   it("calcula pendências de entrega e de consumo por item", () => {
     const data = workspace();
     const [row] = orderProgress(1, data);

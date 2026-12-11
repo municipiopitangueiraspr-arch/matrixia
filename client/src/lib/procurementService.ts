@@ -98,6 +98,21 @@ export type ProcurementService = {
   ) => Promise<Record<string, unknown>>;
   reconciliar: (ataId: number | null) => Promise<BalanceSnapshot>;
   enviarAprovacao: (pedidoId: number) => Promise<unknown>;
+  ajustarItensPedido: (
+    pedidoId: number,
+    rascunho: boolean,
+    itens: Array<{
+      itemPedidoId: number;
+      itemAtaId: number;
+      quantidade: number;
+    }>,
+    justificativa?: string | null
+  ) => Promise<unknown>;
+  responderDevolucao: (
+    pedidoId: number,
+    aceitar: boolean,
+    justificativa?: string | null
+  ) => Promise<unknown>;
   decidirPedido: (
     pedidoId: number,
     decisao: OrderDecision,
@@ -223,6 +238,43 @@ export const supabaseProcurementService: ProcurementService = {
       "compras_enviar_pedido_aprovacao",
       { p_pedido_id: pedidoId },
       "O envio para aprovação foi recusado."
+    );
+  },
+
+  ajustarItensPedido(pedidoId, rascunho, itens, justificativa) {
+    return run(
+      rascunho
+        ? "compras_substituir_itens_pedido"
+        : "compras_ajustar_itens_pedido",
+      {
+        p_pedido_id: pedidoId,
+        p_itens: itens.map(item =>
+          rascunho
+            ? {
+                item_ata_id: item.itemAtaId,
+                quantidade: item.quantidade,
+                lote_numero: null,
+              }
+            : {
+                item_pedido_id: item.itemPedidoId,
+                quantidade: item.quantidade,
+              }
+        ),
+        ...(rascunho ? {} : { p_justificativa: justificativa?.trim() ?? null }),
+      },
+      "O ajuste dos itens foi recusado."
+    );
+  },
+
+  responderDevolucao(pedidoId, aceitar, justificativa) {
+    return run(
+      "compras_responder_devolucao",
+      {
+        p_pedido_id: pedidoId,
+        p_aceitar: aceitar,
+        p_justificativa: aceitar ? null : justificativa?.trim() ?? null,
+      },
+      "A resposta à devolução foi recusada."
     );
   },
 

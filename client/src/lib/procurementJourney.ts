@@ -24,6 +24,9 @@ export type ProcurementJourneyType =
   | "ajuste_saldo"
   | "reconciliacao"
   | "pedido"
+  | "enviar_pedido"
+  | "ajustar_itens"
+  | "responder_devolucao"
   | "aprovacao"
   | "entrega"
   | "consumo"
@@ -74,8 +77,10 @@ export type ProcurementJourneyData = {
   justificativa?: string | null;
   observacao?: string | null;
   decisao?: "aprovar" | "devolver" | "rejeitar" | null;
+  respostaDevolucao?: "aceitar" | "contestar" | null;
   itens?: Array<{ itemPedidoId: number; quantidade: number }>;
   pedidoItens?: Array<{ itemAtaId: number; quantidade: number }>;
+  indiceItemAjuste?: number;
   numeroPedido?: string | null;
   localEntrega?: string | null;
   dataPrevistaEntrega?: string | null;
@@ -122,12 +127,20 @@ export function createProcurementJourney(
     options.journeyId ??
     `cmp-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`;
   const steps = journeySteps(type);
+  const contextualStep: Partial<Record<ProcurementJourneyType, string>> = {
+    enviar_pedido: "conferencia",
+    ajustar_itens: "itens",
+    responder_devolucao: "decisao",
+  };
   const context: ProcurementJourneyContext = {
     journeyId,
     type,
     origin,
     operatorId: options.operatorId ?? null,
-    step: steps[0]?.id ?? "inicio",
+    step:
+      options.ids?.pedidoId && contextualStep[type]
+        ? contextualStep[type]!
+        : steps[0]?.id ?? "inicio",
     ids: { ...(options.ids ?? {}) },
     data: { ...(options.data ?? {}) },
     restrictions: [],
@@ -249,6 +262,9 @@ export const JOURNEY_LABEL: Record<ProcurementJourneyType, string> = {
   ajuste_saldo: "Ajustar saldo com justificativa",
   reconciliacao: "Reconciliar saldos das atas",
   pedido: "Abrir pedido",
+  enviar_pedido: "Enviar pedido para aprovação",
+  ajustar_itens: "Ajustar itens do pedido",
+  responder_devolucao: "Responder devolução",
   aprovacao: "Decidir pedido",
   entrega: "Registrar entrega",
   consumo: "Conciliar consumo",
@@ -288,6 +304,29 @@ export function journeySteps(type: ProcurementJourneyType): JourneyStep[] {
         { id: "orgao", label: "Órgão" },
         { id: "unidade", label: "Unidade" },
         { id: "prazo", label: "Prazo" },
+        { id: "confirmacao", label: "Confirmação" },
+        { id: "resultado", label: "Recibo" },
+      ];
+    case "enviar_pedido":
+      return [
+        { id: "pedido", label: "Pedido" },
+        { id: "conferencia", label: "Conferência" },
+        { id: "confirmacao", label: "Confirmação" },
+        { id: "resultado", label: "Recibo" },
+      ];
+    case "ajustar_itens":
+      return [
+        { id: "pedido", label: "Pedido" },
+        { id: "itens", label: "Itens" },
+        { id: "revisao", label: "Revisão" },
+        { id: "confirmacao", label: "Confirmação" },
+        { id: "resultado", label: "Recibo" },
+      ];
+    case "responder_devolucao":
+      return [
+        { id: "pedido", label: "Pedido" },
+        { id: "decisao", label: "Resposta" },
+        { id: "justificativa", label: "Justificativa" },
         { id: "confirmacao", label: "Confirmação" },
         { id: "resultado", label: "Recibo" },
       ];
@@ -497,6 +536,69 @@ export type OrderItemProgress = {
   pendingConsumption: number;
   value: number;
 };
+
+export type OrderItemAdjustmentInput = {
+  itemPedidoId: number;
+  requested: number;
+  quantity: number;
+  available?: number | null;
+};
+
+export type OrderItemAdjustmentCheck = {
+  ok: boolean;
+  changed: boolean;
+  issues: Array<{ id: string; title: string; detail: string }>;
+};
+
+export function validateOrderItemAdjustment(
+  items: OrderItemAdjustmentInput[],
+  draft: boolean,
+  justification = ""
+): OrderItemAdjustmentCheck {
+  const issues: OrderItemAdjustmentCheck["issues"] = [];
+  if (!items.length) {
+    issues.push({
+      id: "sem_itens",
+      title: "O pedido não tem itens para ajustar",
+      detail: "Atualize os dados do pedido ou encaminhe a inconsistência ao suporte.",
+    });
+  }
+  for (const item of items) {
+    if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+      issues.push({
+        id: `quantidade_${item.itemPedidoId}`,
+        title: "A quantidade precisa ser maior que zero",
+        detail: `Revise a quantidade do item ${item.itemPedidoId}.`,
+      });
+    } else if (
+      item.available !== undefined &&
+      item.available !== null &&
+      item.quantity > item.available
+    ) {
+      issues.push({
+        id: `saldo_${item.itemPedidoId}`,
+        title: "A quantidade proposta supera o saldo disponível",
+        detail: `O item ${item.itemPedidoId} tem ${item.available} unidade(s) disponíveis. Reduza a quantidade ou atualize a consulta de saldo.`,
+      });
+    }
+  }
+  const changed = items.some(item => item.quantity !== item.requested);
+  if (items.length && !changed) {
+    issues.push({
+      id: "sem_alteracao",
+      title: "Nenhuma quantidade foi alterada",
+      detail: "Altere ao menos um item ou encerre a jornada sem gravar.",
+    });
+  }
+  if (!draft && justification.trim().length < 10) {
+    issues.push({
+      id: "justificativa",
+      title: "A justificativa está incompleta",
+      detail: "Ajustes fora do rascunho exigem justificativa com pelo menos 10 caracteres.",
+    });
+  }
+  return { ok: issues.length === 0, changed, issues };
+}
 
 export function orderProgress(
   pedidoId: number,
@@ -1368,10 +1470,11 @@ export function friendlyProcurementError(
   if (NETWORK_PATTERN.test(message)) {
     return {
       title: "Perdemos a conexão com o sistema",
-      detail: "A operação não foi concluída e nada foi gravado.",
+      detail:
+        "Não foi possível confirmar o resultado. A operação pode ter sido gravada antes da perda de conexão.",
       solution:
-        "Verifique a internet e tente novamente. Se o problema continuar, avise a TI com o horário da operação.",
-      action: null,
+        "Atualize o pedido e confira a situação antes de tentar novamente. Se o problema continuar, avise a TI com o horário da operação.",
+      action: "atualizar",
       permission: false,
     };
   }
