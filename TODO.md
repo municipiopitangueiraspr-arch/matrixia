@@ -192,5 +192,5 @@
 - [x] Documentar o estado e o roteiro em `docs/central-compras-plano-de-acao-jornadas.md` e `docs/central-compras-onda-2-homologacao.md`.
 - [x] Aplicar e reconciliar no Supabase de homologação `qgkjnzcqjhhqdgxmvtew` as versões `20261211024220`, `20261211024246`, `20261211024304` e `20261211024424`; pós-check read-only confirmou ACL, RLS, trigger e MIME JSON. Nenhum registro operacional/fixture foi criado.
 - [ ] Testar fluxos autenticados de RLS, upload, transação, idempotência e concorrência; a aplicação das migrations e os pós-checks não equivalem à homologação funcional integral. Fixtures sintéticas aguardam autorização específica.
-- [ ] Atualizar PR #19 com nomes reconciliados, repetir validações e aguardar CI; depois tirar do rascunho e integrar em `main` para publicar no Pages público. O bundle atual aponta para o backend acima; a API do GitHub negou acesso às variáveis (403). Não há preview isolado.
-- [ ] Após deploy, confirmar run do Pages, HTTP 200 da página e dos bundles, e smoke test sem gravar dados.
+- [x] Atualizar PR #19 com nomes reconciliados; validações locais e CI `48701375866` passaram. PR #19 integrado em `main` pelo merge `12a2d30d6af9d53a673d31ebf522c9f7e612eb59`; deploy Pages `48701574328` concluído com sucesso. O bundle público aponta para `qgkjnzcqjhhqdgxmvtew`; não há preview isolado.
+- [x] Smoke test pós-deploy sem gravações: página e assets JS/CSS responderam HTTP 200; bundle contém o ref Supabase de homologação e as rotas da Onda 2. Nenhum dado operacional foi criado.

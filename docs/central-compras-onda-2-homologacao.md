@@ -2,7 +2,7 @@
 
 ## Estado
 
-A implementação está no branch `feat/compras-onda-2`; PR #19 permanece em rascunho. As validações locais anteriores passaram (288 testes em 32 arquivos), e o CI anterior #48699465343 passou; ambos serão repetidos/confirmados após alinhar os nomes das migrations. O Pages público ainda não recebeu esta versão.
+A implementação foi integrada em `main` pelo PR #19, commit de merge `12a2d30d6af9d53a673d31ebf522c9f7e612eb59`. As 288 validações locais passaram, o CI do PR `48701375866` concluiu com sucesso e o deploy de Pages `48701574328` também. A página pública e os bundles JS/CSS responderam HTTP 200.
 
 As quatro migrations foram aplicadas ao Supabase `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`), identificado pela documentação do repositório como ambiente de teste/homologação e também referenciado pelo bundle atualmente publicado no Pages:
 
@@ -21,16 +21,16 @@ O workflow `.github/workflows/deploy-pages.yml` executa build em `push` para `ma
 
 O workflow usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do repositório. A API do GitHub retornou 403 ao tentar ler essas variáveis; a evidência disponível é o bundle público atual, que referencia `qgkjnzcqjhhqdgxmvtew`. As migrations foram aplicadas nesse mesmo projeto. Não foi alterada nenhuma chave/configuração do Pages.
 
-## Sequência recomendada
+## Sequência e estado da homologação
 
 1. **Alvo e ledger (concluído):** projeto `qgkjnzcqjhhqdgxmvtew`, bundle público atual aponta para o mesmo ref, e o ledger confirma as quatro versões listadas acima.
 2. **Aplicação (concluída):** migrations aplicadas individualmente pelo MCP Supabase; a quarta foi criada após detectar falta de EXECUTE para `authenticated` em `compras_publicar_ata_importacao(uuid,boolean,jsonb)`.
 3. **Pós-check read-only (concluído):** sete RPCs têm EXECUTE para `authenticated` e não para `anon`; `compras_listas_compra` e `compras_lista_pedidos` têm RLS e policies de leitura; trigger `trg_compras_consumo_baixar_saldo_abertura` está habilitado; bucket `compras-documentos` permite `application/json`.
 4. **Limites técnicos ainda pendentes:** teste autenticado ponta a ponta de RLS, upload e confirmação de JSON, transação/rollback, idempotência, revisão/publicação e concorrência. `apply_migration` e os pós-checks não certificam esses fluxos. Não usar `db push` indiscriminado, pois o repositório tem lacunas históricas no ledger.
 5. **Fixtures:** nenhum registro operacional foi criado. Não criar fixtures, pedidos ou consumos sem autorização específica para dados sintéticos; não fabricar histórico legado.
-6. **Publicação do frontend (autorizada e pendente):** atualizar PR #19 com os nomes reconciliados, aguardar CI, retirar do rascunho e integrar em `main`. O push publicará o site público existente usando as variáveis atuais; monitorar o workflow e verificar HTTP 200 da página e dos bundles.
-7. **Smoke test pós-publicação:** validar carregamento, Mesa de Trabalho e navegação de leitura, sem gravar registros. Fluxos que gravam aguardam autorização para fixture ou dados de teste dedicados.
-8. **Registrar evidência:** commit, versões remotas, alvo utilizado, run de Actions e resultado HTTP; declarar cenários não executados. Não marcar homologação funcional integral antes dos testes autenticados.
+6. **Publicação do frontend (concluída):** PR #19 foi integrado em `main`; deploy de Pages [48701574328](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/48701574328) concluiu com sucesso. O destino é o site público existente, sem preview isolado.
+7. **Smoke test pós-publicação (concluído, somente leitura):** página, JS e CSS responderam HTTP 200. O bundle publicado contém o ref `qgkjnzcqjhhqdgxmvtew` e os marcadores das RPCs da Onda 2. Nenhuma sessão autenticada nem operação que grave dados foi executada.
+8. **Evidência registrada:** merge `12a2d30d6af9d53a673d31ebf522c9f7e612eb59`, CI `48701375866`, deploy `48701574328`, versões remotas e resultado HTTP. RLS ponta a ponta, upload, transação, idempotência e concorrência permanecem fora da homologação executada.
 
 ## Limites de autorização e segurança
 
