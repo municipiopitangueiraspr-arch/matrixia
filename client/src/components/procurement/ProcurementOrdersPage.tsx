@@ -29,6 +29,7 @@ type Props = {
   onFeedback: (message: string, error?: boolean) => void;
   initialQueue?: OrderQueue;
   onStartJourney?: StartJourney;
+  onOpenReceipts?: () => void;
 };
 type LateRow = {
   pedido: Pedido;
@@ -57,6 +58,7 @@ export function ProcurementOrdersPage({
   onRefresh,
   initialQueue = "all",
   onStartJourney,
+  onOpenReceipts,
 }: Props) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("TODOS");
@@ -788,13 +790,13 @@ onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
                   "RECEBIDO",
                 ].includes(state) && (
                   <>
-                    {state !== "RECEBIDO" && (
+                    {onOpenReceipts && (
                       <button
                         className="proc-button proc-button--small"
-                        onClick={() => onStartJourney?.("entrega", { pedidoId: pedido.id })}
+                        onClick={onOpenReceipts}
                         disabled={busy}
                       >
-                        <Truck size={14} /> Registrar entrega
+                        <Truck size={14} /> Acompanhar recebimento
                       </button>
                     )}
                     {["PARCIALMENTE_RECEBIDO", "RECEBIDO"].includes(state) && (

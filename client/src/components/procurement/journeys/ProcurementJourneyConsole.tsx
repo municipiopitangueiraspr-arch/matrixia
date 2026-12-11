@@ -33,12 +33,14 @@ import {
   itemBalance,
   itemLabel,
   JOURNEY_LABEL,
+  nextQueuedOrder,
   nextStepForOrder,
   orderIssues,
   orderLabel,
   orderProgress,
   orderStateLabel,
   pendingReversalsOf,
+  procurementJourneyUrl,
   searchAtas,
   searchItems,
   searchOrders,
@@ -67,6 +69,8 @@ type Props = {
   journey: ProcurementJourneyContext;
   operatorName?: string;
   service?: ProcurementService;
+  allowedApprovalOrderIds?: number[];
+  completedApprovalOrderIds?: number[];
   onChange: (journey: ProcurementJourneyContext) => void;
   onClose: () => void;
   onRestart: () => void;
@@ -562,6 +566,8 @@ export function ProcurementJourneyConsole({
   journey,
   operatorName,
   service = supabaseProcurementService,
+  allowedApprovalOrderIds = [],
+  completedApprovalOrderIds = [],
   onChange,
   onClose,
   onRestart,
@@ -575,6 +581,7 @@ export function ProcurementJourneyConsole({
   const [busy, setBusy] = useState(false);
   const [newItemId, setNewItemId] = useState("");
   const [newItemQty, setNewItemQty] = useState("1");
+  const [linkCopyStatus, setLinkCopyStatus] = useState("");
   const logRef = useRef<HTMLDivElement | null>(null);
 
   const steps = visibleSteps(journey.type);
@@ -1738,9 +1745,18 @@ export function ProcurementJourneyConsole({
       : null;
     const recommendation = !pedido
       ? { label: "Escolher a próxima tarefa", journey: null }
-      : journey.type === "enviar_pedido" || journey.type === "responder_devolucao"
-        ? { label: "Acompanhar na fila de aprovação", journey: "aprovacao" as const }
-        : nextStepForOrder(pedido, data);
+      : journey.type === "aprovacao"
+        ? { label: "Aguardar a próxima etapa do pedido", journey: null }
+        : journey.type === "enviar_pedido" || journey.type === "responder_devolucao"
+          ? { label: "Aguardando decisão da Secretaria responsável", journey: null }
+          : nextStepForOrder(pedido, data);
+    const queuedOrder = pedido
+      ? nextQueuedOrder(data, pedido.id, journey.type, allowedApprovalOrderIds, completedApprovalOrderIds)
+      : null;
+    const hasDeepLinkContext = Boolean(
+      journey.ids.pedidoId || journey.ids.itemId || journey.ids.ataId ||
+      journey.ids.estornoId || journey.ids.ocorrenciaId
+    );
     return (
       <>
         <Receipt
@@ -1770,6 +1786,24 @@ export function ProcurementJourneyConsole({
           note="A gravação foi feita pela RPC transacional e registrada na auditoria do Supabase."
         />
         <div className="journey-actions">
+          {hasDeepLinkContext && journey.type !== "entrega" && (
+            <button
+              type="button"
+              className="journey-secondary"
+              onClick={async () => {
+                try {
+                  const basePath = window.location.pathname.startsWith("/matrixia/") ? "/matrixia/" : "/";
+                  const url = new URL(procurementJourneyUrl(journey.type, journey.ids, basePath), window.location.origin).toString();
+                  await navigator.clipboard.writeText(url);
+                  setLinkCopyStatus("Link da jornada copiado.");
+                } catch {
+                  setLinkCopyStatus("Não foi possível copiar o link neste navegador.");
+                }
+              }}
+            >
+              Copiar link direto
+            </button>
+          )}
           {listPdfInput && listOrders.length > 0 && (
             <>
               <button
@@ -1800,12 +1834,22 @@ export function ProcurementJourneyConsole({
               {recommendation.label}
             </button>
           )}
+          {queuedOrder && journey.type === "aprovacao" && (
+            <button
+              type="button"
+              className="journey-primary"
+              onClick={() => onStartJourney(journey.type, { pedidoId: queuedOrder.id })}
+            >
+              Próxima decisão: {orderLabel(queuedOrder)}
+            </button>
+          )}
           <button type="button" className="journey-secondary" onClick={onRestart}>
             Nova jornada
           </button>
           <button type="button" className="journey-secondary" onClick={onClose}>
             Voltar à mesa de trabalho
           </button>
+          {linkCopyStatus && <span className="journey-link-copy-status" role="status" aria-live="polite">{linkCopyStatus}</span>}
         </div>
       </>
     );

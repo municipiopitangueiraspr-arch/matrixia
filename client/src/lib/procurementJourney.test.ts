@@ -28,10 +28,13 @@ import {
   journeyProgress,
   journeySteps,
   loadProcurementJourney,
+  nextQueuedOrder,
   nextStepForOrder,
   orderIssues,
   orderProgress,
   PROCUREMENT_JOURNEY_STORAGE_KEY,
+  parseProcurementJourneyUrl,
+  procurementJourneyUrl,
   restoreProcurementJourney,
   restorePersistedPurchaseList,
   saveProcurementJourney,
@@ -247,6 +250,29 @@ function workspace(over: Partial<AtasWorkspaceData> = {}): AtasWorkspaceData {
 }
 
 describe("contrato da jornada de compras", () => {
+  it("abre links diretos válidos e recusa IDs malformados", () => {
+    expect(procurementJourneyUrl("aprovacao", { pedidoId: 12 })).toBe(
+      "/matrixia/compras/aprovacao?pedido=12"
+    );
+    expect(procurementJourneyUrl("entrega", { pedidoId: 12 })).toBe(
+      "/matrixia/compras/recebimentos?pedido=12"
+    );
+    expect(parseProcurementJourneyUrl("/matrixia/compras/aprovacao", "?pedido=12")).toEqual({
+      type: "aprovacao",
+      ids: { pedidoId: 12 },
+    });
+    expect(parseProcurementJourneyUrl("/matrixia/compras/recebimentos", "?pedido=12")).toEqual({
+      type: "entrega",
+      ids: { pedidoId: 12 },
+    });
+    expect(parseProcurementJourneyUrl("/compras/entrega", "?pedido=12")).toEqual({
+      type: "entrega",
+      ids: { pedidoId: 12 },
+    });
+    expect(parseProcurementJourneyUrl("/compras/entrega/", "?pedido=abc")).toBeNull();
+    expect(parseProcurementJourneyUrl("/matrixia/compras/nao_existe", "")).toBeNull();
+  });
+
   it("cria a jornada no primeiro passo, ativa e com prazo de retomada", () => {
     const journey = createProcurementJourney("entrega", "mesa", {
       journeyId: "cmp-1",
@@ -639,8 +665,8 @@ describe("execução do pedido", () => {
   it("recomenda o próximo passo conforme o estado do pedido", () => {
     const data = workspace();
     expect(nextStepForOrder(data.pedidos[0], data)).toEqual({
-      label: "Registrar entrega",
-      journey: "entrega",
+      label: "Acompanhar recebimento no módulo do almoxarifado",
+      journey: null,
     });
 
     const approvedToReceive = workspace({
@@ -658,6 +684,43 @@ describe("execução do pedido", () => {
 });
 
 describe("mesa de trabalho", () => {
+  it("seleciona o próximo pedido pendente da mesma fila em ordem cronológica", () => {
+    const data = workspace({
+      pedidos: [
+        pedido({ id: 1, estado_fluxo: "ENVIADO_PARA_ANALISE", created_at: "2026-12-02T10:00:00Z" }),
+        pedido({ id: 2, estado_fluxo: "EM_ANALISE", created_at: "2026-12-03T10:00:00Z" }),
+        pedido({ id: 3, estado_fluxo: "APROVADO", created_at: "2026-12-01T10:00:00Z" }),
+      ],
+    });
+    expect(nextQueuedOrder(data, 1, "aprovacao", [1, 2])?.id).toBe(2);
+    expect(nextQueuedOrder(data, 1, "aprovacao", [1, 3])).toBeNull();
+    expect(nextQueuedOrder(data, 1, "pedido")).toBeNull();
+  });
+
+  it("avança por dez decisões sem repetir pedidos já concluídos", () => {
+    const pedidos = Array.from({ length: 10 }, (_, index) =>
+      pedido({
+        id: index + 1,
+        estado_fluxo: "EM_ANALISE",
+        created_at: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z`,
+      })
+    );
+    const data = workspace({ pedidos });
+    const allowed = pedidos.map(row => row.id);
+    const completed = [1];
+    let current = 1;
+
+    for (let decisions = 1; decisions < 10; decisions += 1) {
+      const next = nextQueuedOrder(data, current, "aprovacao", allowed, completed);
+      expect(next).not.toBeNull();
+      current = next!.id;
+      completed.push(current);
+    }
+
+    expect(current).toBe(10);
+    expect(nextQueuedOrder(data, current, "aprovacao", allowed, completed)).toBeNull();
+  });
+
   it("resume saldos críticos, filas e pendências do dia", () => {
     const data = workspace({
       itens: [

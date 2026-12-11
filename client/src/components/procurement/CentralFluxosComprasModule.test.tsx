@@ -70,6 +70,7 @@ describe("entrada da Central de Compras", () => {
     act(() => root?.unmount());
     root = null;
     container = null;
+    workspace.pedidos = [];
   });
 
   function render(
@@ -122,5 +123,43 @@ describe("entrada da Central de Compras", () => {
     expect(rendered.textContent).not.toContain(
       "Escolha a tarefa que você quer concluir"
     );
+  });
+
+  it("leva o botão da tabela de pedidos ao monitor somente para consulta", async () => {
+    workspace.pedidos = [{
+      id: 1,
+      numero_pedido: "PED-0001",
+      ata_id: 10,
+      fornecedor_id: 1,
+      status: "APROVADO",
+      status_aprovacao: "APROVADO",
+      estado_fluxo: "APROVADO",
+      prioridade: null,
+      responsavel_id: null,
+      correlacao_id: null,
+      versao: 1,
+      valor_total: 300,
+      data_solicitacao: "2026-12-01",
+      data_prevista_entrega: "2026-12-10",
+      orgao_solicitante_id: 1,
+      unidade_organizacional_id: null,
+      unidade_id: null,
+      created_at: "2026-12-01T10:00:00Z",
+    }];
+    const rendered = render();
+    await settle(30);
+
+    act(() => {
+      rendered.querySelector<HTMLButtonElement>('button[aria-label="Todos os pedidos"]')?.click();
+    });
+    await settle();
+    expect(rendered.textContent).toContain("PED-0001");
+
+    act(() => buttonByText(rendered, "Acompanhar recebimento").click());
+    await settle();
+
+    expect(rendered.textContent).toContain("Registros de recebimento");
+    expect(rendered.textContent).toContain("Esta tela não registra entrada nem altera estoque");
+    expect(rendered.textContent).not.toContain("Registrar entrega");
   });
 });

@@ -115,6 +115,7 @@ const service: ProcurementService = {
   consultarSaldos: vi.fn(async () => ({ itens: [], resumo: {} })),
   ajustarSaldo: vi.fn(async () => ({ saldo_novo: 60 })),
   reconciliar: vi.fn(async () => ({ itens: [], resumo: {} })),
+  pedidosAprovaveis: vi.fn(async () => [1]),
   enviarAprovacao: vi.fn(async () => ({ ok: true })),
   ajustarItensPedido: vi.fn(async () => ({ ok: true })),
   responderDevolucao: vi.fn(async () => ({ ok: true })),

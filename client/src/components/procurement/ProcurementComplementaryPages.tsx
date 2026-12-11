@@ -32,7 +32,7 @@ const faq = [
   },
   {
     q: "Como registro um recebimento ou uma divergência?",
-    a: "No pedido, use o fluxo de registrar entrega e informe data e quantidades recebidas. A interface examinada envia o tipo PARCIAL; não presuma que isso homologue todos os estados finais. Uma divergência pode ser registrada na conferência ou pela fila de Pendências.",
+    a: "O registro da entrega, da entrada e das divergências pertence ao módulo do almoxarifado. Na Central de Compras, consulte os lançamentos em Recebimentos; esta tela não registra entrada nem altera estoque.",
   },
   {
     q: "Como resolvo uma ocorrência e encerro o pedido?",

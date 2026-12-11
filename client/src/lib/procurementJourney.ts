@@ -36,6 +36,11 @@ export type ProcurementJourneyType =
   | "cancelamento"
   | "pendencia";
 
+export type ProcurementJourneyRequest = {
+  type: ProcurementJourneyType;
+  ids: ProcurementJourneyIds;
+};
+
 export type ProcurementJourneyStatus =
   | "active"
   | "awaiting_confirmation"
@@ -149,14 +154,20 @@ export function createProcurementJourney(
     enviar_pedido: "conferencia",
     ajustar_itens: "itens",
     responder_devolucao: "decisao",
+    aprovacao: "conferencia",
+  };
+  const contextualItemStep: Partial<Record<ProcurementJourneyType, string>> = {
+    saldo: "resultado",
+    ajuste_saldo: "novo_saldo",
   };
   const context: ProcurementJourneyContext = {
     journeyId,
     type,
     origin,
     operatorId: options.operatorId ?? null,
-    step:
-      options.ids?.pedidoId && contextualStep[type]
+    step: options.ids?.itemId && contextualItemStep[type]
+      ? contextualItemStep[type]!
+      : options.ids?.pedidoId && contextualStep[type]
         ? contextualStep[type]!
         : steps[0]?.id ?? "inicio",
     ids: { ...(options.ids ?? {}) },
@@ -342,6 +353,55 @@ export function loadProcurementJourney(
 export function clearProcurementJourney(): void {
   if (typeof window === "undefined") return;
   window.sessionStorage.removeItem(PROCUREMENT_JOURNEY_STORAGE_KEY);
+}
+
+const URL_JOURNEY_TYPES = new Set<ProcurementJourneyType>([
+  "saldo", "ajuste_saldo", "reconciliacao", "pedido", "enviar_pedido",
+  "ajustar_itens", "responder_devolucao", "aprovacao", "entrega",
+  "consumo", "encerramento", "estorno", "cancelamento", "pendencia",
+]);
+
+export function parseProcurementJourneyUrl(
+  pathname: string,
+  search: string
+): ProcurementJourneyRequest | null {
+  const match = pathname.match(/(?:^|\/)compras\/([a-z_]+)\/?$/);
+  const routeType = match?.[1];
+  const type = (routeType === "recebimentos" ? "entrega" : routeType) as
+    | ProcurementJourneyType
+    | undefined;
+  if (!type || !URL_JOURNEY_TYPES.has(type)) return null;
+  const params = new URLSearchParams(search);
+  const ids: ProcurementJourneyIds = {};
+  for (const key of ["pedido", "ata", "item", "estorno", "ocorrencia"] as const) {
+    const value = params.get(key);
+    if (value === null) continue;
+    if (!/^\d+$/.test(value) || Number(value) <= 0) return null;
+    const id = Number(value);
+    if (key === "pedido") ids.pedidoId = id;
+    if (key === "ata") ids.ataId = id;
+    if (key === "item") ids.itemId = id;
+    if (key === "estorno") ids.estornoId = id;
+    if (key === "ocorrencia") ids.ocorrenciaId = id;
+  }
+  return { type, ids };
+}
+
+export function procurementJourneyUrl(
+  type: ProcurementJourneyType,
+  ids: ProcurementJourneyIds = {},
+  basePath = "/matrixia/"
+): string {
+  const params = new URLSearchParams();
+  if (ids.pedidoId) params.set("pedido", String(ids.pedidoId));
+  if (ids.ataId) params.set("ata", String(ids.ataId));
+  if (ids.itemId) params.set("item", String(ids.itemId));
+  if (ids.estornoId) params.set("estorno", String(ids.estornoId));
+  if (ids.ocorrenciaId) params.set("ocorrencia", String(ids.ocorrenciaId));
+  const root = basePath.endsWith("/") ? basePath : `${basePath}/`;
+  const routeType = type === "entrega" ? "recebimentos" : type;
+  const query = params.toString();
+  return `${root}compras/${routeType}${query ? `?${query}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1120,11 +1180,10 @@ export function nextStepForOrder(
     case "EM_ANALISE":
       return { label: "Decidir pedido", journey: "aprovacao" };
     case "APROVADO":
-      return { label: "Registrar entrega", journey: "entrega" };
     case "EM_RECEBIMENTO":
     case "PARCIALMENTE_RECEBIDO":
     case "COM_DIVERGENCIA":
-      return { label: "Conferir entrega", journey: "entrega" };
+      return { label: "Acompanhar recebimento no módulo do almoxarifado", journey: null };
     case "RECEBIDO":
       return canCloseOrder(pedido, data)
         ? { label: "Encerrar pedido", journey: "encerramento" }
@@ -1132,6 +1191,28 @@ export function nextStepForOrder(
     default:
       return { label: "Consultar situação", journey: null };
   }
+}
+
+export function nextQueuedOrder(
+  data: AtasWorkspaceData,
+  currentOrderId: number,
+  journeyType: ProcurementJourneyType,
+  allowedOrderIds: number[] = [],
+  completedOrderIds: number[] = []
+): Pedido | null {
+  if (journeyType !== "aprovacao" || allowedOrderIds.length === 0) return null;
+  return data.pedidos
+    .filter(pedido =>
+      pedido.id !== currentOrderId &&
+      !completedOrderIds.includes(pedido.id) &&
+      allowedOrderIds.includes(pedido.id) &&
+      APPROVAL_STATES.includes(pedidoEstado(pedido))
+    )
+    .sort((a, b) => {
+      const left = a.created_at ?? a.data_solicitacao ?? "";
+      const right = b.created_at ?? b.data_solicitacao ?? "";
+      return left.localeCompare(right) || a.id - b.id;
+    })[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------

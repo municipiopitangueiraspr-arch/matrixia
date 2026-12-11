@@ -33,15 +33,15 @@ export function ProcurementCentralOverview({ data, onNavigate, onRefresh }: Prop
       : ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state)
         ? "aprovacoes"
         : state === "ESTADO_DESCONHECIDO" ? "pedidos" : "recebimentos";
-    const label = state === "RASCUNHO" ? "Rascunho a concluir" : state === "DEVOLVIDO" ? "Correção solicitada" : ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state) ? "Decisão pendente" : state === "COM_DIVERGENCIA" ? "Divergência a resolver" : state === "RECEBIDO" ? "Recebido; encerramento pendente" : ["EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO"].includes(state) ? "Conferência de entrega" : state === "ESTADO_DESCONHECIDO" ? "Estado não reconhecido" : "Recebimento a acompanhar";
-    const nextStep = state === "RASCUNHO" ? "Revisar e enviar" : state === "DEVOLVIDO" ? "Corrigir solicitação" : state === "ENVIADO_PARA_ANALISE" ? "Analisar pedido" : state === "EM_ANALISE" ? "Acompanhar análise" : state === "COM_DIVERGENCIA" ? "Resolver divergência" : state === "RECEBIDO" ? "Conferir e encerrar" : ["EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO"].includes(state) ? "Conferir itens pendentes" : state === "ESTADO_DESCONHECIDO" ? "Revisar estado" : "Conferir recebimento";
+    const label = state === "RASCUNHO" ? "Rascunho a concluir" : state === "DEVOLVIDO" ? "Correção solicitada" : ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state) ? "Decisão pendente" : state === "COM_DIVERGENCIA" ? "Divergência registrada" : state === "RECEBIDO" ? "Recebido; encerramento pendente" : ["EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO"].includes(state) ? "Recebimento em acompanhamento" : state === "ESTADO_DESCONHECIDO" ? "Estado não reconhecido" : "Recebimento a acompanhar";
+    const nextStep = state === "RASCUNHO" ? "Revisar e enviar" : state === "DEVOLVIDO" ? "Corrigir solicitação" : state === "ENVIADO_PARA_ANALISE" ? "Analisar pedido" : state === "EM_ANALISE" ? "Acompanhar análise" : state === "COM_DIVERGENCIA" ? "Consultar divergência" : state === "RECEBIDO" ? "Conferir e encerrar" : ["EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO"].includes(state) ? "Acompanhar recebimento" : state === "ESTADO_DESCONHECIDO" ? "Revisar estado" : "Acompanhar recebimento";
     return [{ id: pedido.id, state, label, nextStep, destination, priority: pedido.prioridade || "NORMAL", dueDate: pedido.data_prevista_entrega, number: pedido.numero_pedido || `Pedido #${pedido.id}`, ata: ata?.numero_ata || "Ata não localizada", unit, responsible: pedido.responsavel_id ? `#${pedido.responsavel_id}` : "Não atribuído", correlation: pedido.correlacao_id, version: pedido.versao, value: Number(pedido.valor_total || 0), createdAt: pedido.data_solicitacao || pedido.created_at }];
   }).sort((a, b) => (priorityRank[a.priority] ?? 2) - (priorityRank[b.priority] ?? 2) || (a.dueDate || "9999-12-31").localeCompare(b.dueDate || "9999-12-31") || b.createdAt.localeCompare(a.createdAt));
 
   const actions: Array<{ title: string; text: string; icon: typeof FilePlus2; destination: Destination; count?: number }> = [
     { title: "Nova solicitação", text: "Escolher uma ata e um item para iniciar um rascunho.", icon: FilePlus2, destination: "consulta" },
     { title: "Aprovações", text: "Revisar pedidos enviados para decisão.", icon: ClipboardCheck, destination: "aprovacoes", count: approvals },
-    { title: "Recebimentos", text: "Conferir entregas, divergências e pedidos recebidos.", icon: Truck, destination: "recebimentos", count: receipts },
+    { title: "Recebimentos", text: "Acompanhar os lançamentos feitos pelo módulo do almoxarifado.", icon: Truck, destination: "recebimentos", count: receipts },
     { title: "Saldos e execução", text: "Consultar disponibilidade, consumo e reservas.", icon: WalletCards, destination: "saldos" },
   ];
 

@@ -131,6 +131,7 @@ export type ProcurementService = {
     justificativa: string
   ) => Promise<Record<string, unknown>>;
   reconciliar: (ataId: number | null) => Promise<BalanceSnapshot>;
+  pedidosAprovaveis: (pedidoIds: number[]) => Promise<number[]>;
   enviarAprovacao: (pedidoId: number) => Promise<unknown>;
   ajustarItensPedido: (
     pedidoId: number,
@@ -233,6 +234,15 @@ async function run<T>(
 }
 
 export const supabaseProcurementService: ProcurementService = {
+  pedidosAprovaveis(pedidoIds) {
+    if (!pedidoIds.length) return Promise.resolve([]);
+    return run<number[]>(
+      "compras_pedidos_aprovaveis",
+      { p_pedido_ids: pedidoIds },
+      "Não foi possível verificar a autorização para decidir pedidos."
+    ).then(result => result ?? []);
+  },
+
   consultarSaldos(filters) {
     return run<BalanceSnapshot>(
       "gestao_atas_consulta_saldos",

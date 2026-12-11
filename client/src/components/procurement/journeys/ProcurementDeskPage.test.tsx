@@ -11,6 +11,7 @@ import {
   loadProcurementJourney,
   saveProcurementJourney,
 } from "@/lib/procurementJourney";
+import type { ProcurementService } from "@/lib/procurementService";
 
 (
   globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -102,6 +103,12 @@ const data: AtasWorkspaceData = {
   estornos: [],
 };
 
+function approvalService(allow: boolean): ProcurementService {
+  return {
+    pedidosAprovaveis: vi.fn(async ids => allow ? ids : []),
+  } as unknown as ProcurementService;
+}
+
 function renderDesk(
   props: Partial<React.ComponentProps<typeof ProcurementDeskPage>> = {}
 ) {
@@ -178,7 +185,7 @@ describe("mesa de trabalho da Central de Compras", () => {
       "Ajustar itens do pedido",
       "Responder devolução",
       "Decidir pedido",
-      "Registrar entrega",
+      "Acompanhar recebimentos",
       "Conciliar consumo",
       "Encerrar pedido",
       "Resolver pendência",
@@ -206,6 +213,16 @@ describe("mesa de trabalho da Central de Compras", () => {
     expect(loadProcurementJourney()?.type).toBe("ajuste_saldo");
   });
 
+  it("permite iniciar solicitação sem exigir o papel de aprovador", async () => {
+    const rendered = renderDesk();
+    root = rendered.root;
+
+    act(() => buttonByText(rendered.container, "Abrir pedido").click());
+    await settle();
+
+    expect(loadProcurementJourney()?.type).toBe("pedido");
+  });
+
   it("inicia a jornada de envio para aprovação pelo atalho da Mesa", async () => {
     const rendered = renderDesk();
     root = rendered.root;
@@ -219,28 +236,112 @@ describe("mesa de trabalho da Central de Compras", () => {
     expect(loadProcurementJourney()?.type).toBe("enviar_pedido");
   });
 
-  it("abre a jornada de entrega a partir da entrega atrasada", async () => {
+  it("abre o acompanhamento de recebimentos sem iniciar uma jornada de baixa", async () => {
     const rendered = renderDesk();
     root = rendered.root;
 
-    expect(rendered.container.textContent).toContain("Entregas atrasadas");
+    expect(rendered.container.textContent).toContain("Recebimentos atrasados");
     act(() => {
       buttonByText(rendered.container, "PED-0001").click();
     });
     await settle();
 
-    expect(rendered.container.textContent).toContain("Qual pedido recebeu mercadoria?");
-    expect(loadProcurementJourney()?.ids.pedidoId).toBe(1);
+    expect(rendered.onNavigate).toHaveBeenCalledWith("recebimentos");
+    expect(loadProcurementJourney()).toBeNull();
+  });
+
+  it("redireciona um link legado de entrega ao monitor sem abrir a jornada de registro", async () => {
+    const rendered = renderDesk({
+      initialRequest: { type: "entrega", ids: { pedidoId: 1 } },
+    });
+    root = rendered.root;
+    await settle();
+
+    expect(rendered.onNavigate).toHaveBeenCalledWith("recebimentos");
+    expect(loadProcurementJourney()).toBeNull();
+    expect(rendered.container.textContent).not.toContain("Confirmar entrega");
+  });
+
+  it("explica e permite descartar jornada antiga de recebimento sem retomá-la", async () => {
+    saveProcurementJourney(createProcurementJourney("entrega", "mesa-de-trabalho", {
+      ids: { pedidoId: 1 },
+    }));
+    const rendered = renderDesk();
+    root = rendered.root;
+    await settle();
+
+    expect(rendered.container.textContent).toContain("Jornada antiga de recebimento");
+    expect(rendered.container.textContent).toContain(
+      "Esta jornada antiga não pode ser retomada na Central"
+    );
+    expect(buttonByText(rendered.container, "Retomar").disabled).toBe(true);
+
+    act(() => buttonByText(rendered.container, "Descartar").click());
+    await settle();
+    expect(loadProcurementJourney()).toBeNull();
+  });
+
+  it("abre a busca por Ctrl+K, foca o campo e devolve o foco ao fechar", async () => {
+    const rendered = renderDesk();
+    root = rendered.root;
+    const trigger = buttonByText(rendered.container, "Buscar");
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+    });
+    await settle();
+
+    const searchInput = rendered.container.querySelector<HTMLInputElement>(
+      '[aria-label="Buscar pedido, Ata ou item"]'
+    );
+    expect(rendered.container.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.activeElement).toBe(searchInput);
+
+    act(() => {
+      searchInput?.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "Tab",
+        bubbles: true,
+        cancelable: true,
+      }));
+    });
+    expect(document.activeElement).toBe(
+      rendered.container.querySelector('[aria-label="Fechar busca"]')
+    );
+
+    act(() => {
+      rendered.container.querySelector('[aria-label="Fechar busca"]')?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Tab",
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+    expect(document.activeElement).toBe(searchInput);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await settle();
+
+    expect(rendered.container.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("oferece retomar a jornada salva na sessão e descarta quando pedido", async () => {
+    const pendingData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], estado_fluxo: "EM_ANALISE", status: "EM_ANALISE", status_aprovacao: "AGUARDANDO_APROVACAO" }],
+    };
     saveProcurementJourney(
       createProcurementJourney("aprovacao", "mesa-de-trabalho", {
         ids: { pedidoId: 1 },
       })
     );
-    const rendered = renderDesk();
+    const rendered = renderDesk({ data: pendingData, service: approvalService(true) });
     root = rendered.root;
+    await settle();
 
     expect(rendered.container.textContent).toContain(
       "Você tem uma jornada em andamento"
@@ -252,7 +353,41 @@ describe("mesa de trabalho da Central de Compras", () => {
     });
     await settle();
 
-    expect(rendered.container.textContent).toContain("Qual pedido você quer decidir?");
+    expect(rendered.container.textContent).toContain("Conferência de PED-0001");
+  });
+
+  it("abre link direto de aprovação somente quando o servidor autoriza", async () => {
+    const pendingData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], estado_fluxo: "EM_ANALISE", status: "EM_ANALISE", status_aprovacao: "AGUARDANDO_APROVACAO" }],
+    };
+    const rendered = renderDesk({
+      data: pendingData,
+      service: approvalService(true),
+      initialRequest: { type: "aprovacao", ids: { pedidoId: 1 } },
+    });
+    root = rendered.root;
+    await settle();
+
+    expect(loadProcurementJourney()?.ids.pedidoId).toBe(1);
+    expect(rendered.container.textContent).toContain("Conferência de PED-0001");
+  });
+
+  it("explica a restrição e não abre link direto de aprovação sem autorização", async () => {
+    const pendingData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], estado_fluxo: "EM_ANALISE", status: "EM_ANALISE", status_aprovacao: "AGUARDANDO_APROVACAO" }],
+    };
+    const rendered = renderDesk({
+      data: pendingData,
+      service: approvalService(false),
+      initialRequest: { type: "aprovacao", ids: { pedidoId: 1 } },
+    });
+    root = rendered.root;
+    await settle();
+
+    expect(loadProcurementJourney()).toBeNull();
+    expect(rendered.container.textContent).toContain("Secretaria responsável pelo departamento");
   });
 
   it("descarta a jornada salva sem abrir o console", async () => {

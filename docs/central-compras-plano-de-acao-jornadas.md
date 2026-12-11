@@ -15,7 +15,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | Reconciliar saldos | console com escopo e confirmação | `reconciliacao` | pronto |
 | Abrir pedido | busca item-first, carrinho multi-Ata e pedidos-filhos por Ata | `pedido` | pronto na Onda 2 |
 | Decidir pedido (aprovar/devolver/rejeitar) | console com riscos e quantidades sugeridas | `aprovacao` | pronto |
-| Registrar entrega | console com divergência e documento | `entrega` | pronto |
+| Acompanhar recebimentos | monitor de consulta dos lançamentos feitos pelo almoxarifado | — | implementado localmente na Onda 4; não registra entrada nem altera estoque |
 | Conciliar consumo | console limitado ao entregue | `consumo` | pronto |
 | Encerrar pedido | console com pré-condições completas | `encerramento` | pronto |
 | Solicitar/decidir estorno | console com segregação de funções | `estorno` | pronto |
@@ -27,6 +27,14 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | **Carrinho de compras** | busca global por item; grava lista-mãe com pedidos-filhos por Ata | `pedido` | pronto localmente na Onda 2 |
 | **Cadastrar/importar ata** | formulário ou JSON em staging, revisão e publicação explícita | `cadastro_ata` | pronto localmente; falta homologação |
 | Consulta de atas, todos os pedidos, relatórios, FAQ | leitura e retaguarda | — | ok |
+
+## 2.1 Regras de operação definidas para a Onda 4
+
+- Qualquer pessoa usuária do sistema pode iniciar uma solicitação de compra. A jornada não restringe a abertura do pedido à Secretaria solicitante.
+- A decisão de aprovação pertence à Secretaria responsável pelo departamento do pedido.
+- Nesta Central, recebimentos são apenas consultados e acompanhados. Registro de entrada, baixa de estoque e gestão da entrega pertencem ao módulo do almoxarifado.
+- As jornadas legadas e seus contratos permanecem no código para compatibilidade; os pontos de entrada da Central encaminham recebimentos ao monitor e não abrem a jornada antiga de registro.
+- Conforme confirmado pela usuária, `ADMIN` também pode aprovar pedidos, além de `SECRETARIO`; ambos dependem da ação granular e do escopo de unidade/departamento. A pré-verificação da Onda 4 respeita essa regra e a RPC de aprovação continua sendo a autoridade final na gravação.
 
 ## 3. Lacunas priorizadas
 
@@ -40,7 +48,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 ## 4. Melhorias de experiência propostas
 
-1. **Modo fila**: depois do recibo, "próximo da fila" já abre a próxima decisão/entrega sem voltar à mesa. É o maior ganho de produtividade para quem trabalha em lote.
+1. **Modo fila**: depois do recibo, "próxima decisão" já abre o próximo pedido aguardando aprovação sem voltar à mesa. É o maior ganho de produtividade para quem trabalha em lote.
 2. **Link direto e retomada após recarregar**: hoje a jornada vive em `sessionStorage`. Endereço por jornada (`/compras/aprovacao?pedido=12`) permite favoritar, compartilhar com a equipe e recuperar depois de um F5.
 3. **Permissão antes da jornada**: desabilitar o cartão sem permissão, com explicação, em vez de descobrir na confirmação. Reduz frustração e chamado para a TI.
 4. **Recibo verificável**: protocolo real da RPC, data/hora, operador e link "ver auditoria" (eventos do pedido/ata).
@@ -104,9 +112,21 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **Objetivo:** transformar a mesa em posto de trabalho diário.
 
-**Escopo:** modo fila, link direto e retomada após recarregar, permissões antes da jornada, busca global, acessibilidade e layout mobile.
+**Escopo:** modo fila, link direto e retomada após recarregar, permissões antes da jornada, busca global, acessibilidade e layout mobile. A solicitação continua aberta a qualquer pessoa usuária; decisões de aprovação passam por pré-verificação para o pedido e o escopo autorizados.
 
 **Aceite:** operadora conclui dez decisões sem voltar à mesa; jornada sobrevive ao F5; cartões sem permissão explicam o motivo; navegação por teclado completa.
+
+**Implementado localmente em `feat/compras-onda-4-experiencia`:**
+- A fila de aprovação avança após cada decisão e guarda os pedidos concluídos em `sessionStorage`, evitando repeti-los com o snapshot atual da sessão.
+- URLs diretas são geradas para jornadas; rotas antigas de entrega levam ao monitor de recebimentos. Contextos ativos da jornada continuam persistidos em `sessionStorage` e podem ser retomados após recarregar a página.
+- A entrada em aprovação consulta a RPC de pedidos autorizados antes de abrir o console. A RPC de aprovação permanece a autoridade final na gravação.
+- A busca `Ctrl+K` localiza pedidos, Atas e itens do snapshot carregado. O diálogo recebe foco, mantém Tab/Shift+Tab dentro dele, fecha com Esc e devolve o foco ao acionador ao fechar sem navegar.
+- O layout inclui regras responsivas para a Mesa, o console e o monitor de recebimentos.
+- A tela Recebimentos permite consulta e acompanhamento. Não oferece ação para registrar entrada, alterar estoque ou iniciar entrega na Central. Jornadas salvas da versão antiga são identificadas e podem ser descartadas, mas não retomadas.
+
+**Limites e autorização:** busca, fila e monitor usam os registros carregados pela Central, que ainda tem limites de snapshot definidos na Onda 3. A interface informa esse recorte e não declara cobertura completa. A usuária confirmou que `ADMIN` também pode aprovar; a RPC `compras_aprovar_pedido` e a pré-verificação aceitam `ADMIN` e `SECRETARIO`, condicionados à ação granular e ao escopo organizacional do pedido. A migration `20261211130000_compras_onda4_preflight_aprovacao.sql` foi aplicada ao Supabase `qgkjnzcqjhhqdgxmvtew` e registrada como `20261211135824` (`compras_onda4_preflight_aprovacao`). O pós-check confirmou `SECURITY DEFINER`, `search_path` fixo, execução permitida a `authenticated` e negada a `anon`.
+
+**Validação em 11/12/2026:** `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm exec vitest run` (306 testes em 36 arquivos), `pnpm build:static` e `git diff --check` passaram. O build mantém avisos não bloqueantes de imports mistos do jsPDF e do bundle principal (2,61 MB minificado; 667 kB gzip). Os testes do servidor registram avisos de configuração OAuth ausente, mas passam. A migration acima foi aplicada e verificada no projeto Supabase informado. Não foram criados nem alterados pedidos, recebimentos ou estoque.
 
 ### Onda 5 — Confiança e auditoria
 
@@ -114,7 +134,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **Escopo:** protocolo real da RPC, trilha de auditoria visível, teste de concorrência e teste ponta a ponta contra o Supabase, telemetria de erros de jornada.
 
-**Aceite:** recibo mostra id/evento retornado; dois usuários no mesmo pedido recebem erro tratado; E2E cobre ajuste, aprovação, entrega e encerramento.
+**Aceite:** recibo mostra id/evento retornado; dois usuários no mesmo pedido recebem erro tratado; E2E cobre ajuste, aprovação, conciliação de consumo e encerramento. O registro de recebimento é validado no módulo próprio do almoxarifado.
 
 ## 6. Ordem sugerida
 
@@ -123,6 +143,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 3. Onda 4 (experiência), com modo fila, retomada e acessibilidade.
 4. Onda 5 (confiança), com auditoria e testes de concorrência/E2E.
 
-## 7. Decisões que dependem do responsável
+## 7. Decisões e limites operacionais
 
-- Quem são os perfis que podem aprovar, entregar e encerrar, para a mesa esconder o que não é permitido?
+- A usuária confirmou que o override de `ADMIN` na decisão de pedidos deve ser mantido, condicionado à ação granular e ao escopo organizacional do pedido.
+- A Central não registra recebimentos nem altera estoques. A gestão de entrega deve ser implementada no módulo próprio do almoxarifado.

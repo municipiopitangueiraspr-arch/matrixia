@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   PlayCircle,
   RefreshCw,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Truck,
@@ -31,6 +32,9 @@ import {
   nextStepForOrder,
   orderLabel,
   orderProgress,
+  searchAtas,
+  searchItems,
+  searchOrders,
   restorePersistedPurchaseList,
   saveProcurementJourney,
   todayISO,
@@ -48,6 +52,8 @@ export type DeskJourneyRequest = {
   ids?: ProcurementJourneyIds;
   data?: ProcurementJourneyData;
 } | null;
+
+const COMPLETED_APPROVALS_STORAGE_KEY = "matrixia:compras:aprovacoes-concluidas";
 
 type Props = {
   data: AtasWorkspaceData;
@@ -70,6 +76,17 @@ type Card = {
   primary?: boolean;
   ids?: ProcurementJourneyIds;
   data?: ProcurementJourneyData;
+  screen?: string;
+};
+
+type DeskSearchResult = {
+  key: string;
+  category: string;
+  title: string;
+  detail: string;
+  type: ProcurementJourneyType;
+  ids: ProcurementJourneyIds;
+  screen?: string;
 };
 
 function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card[] }> {
@@ -153,10 +170,11 @@ function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card
       cards: [
         {
           type: "entrega",
-          title: "Registrar entrega",
-          text: "Conferir quantidades pendentes e abrir divergência na mesma operação.",
+          title: "Acompanhar recebimentos",
+          text: "Consultar os registros de recebimento feitos pelo módulo responsável pelo almoxarifado.",
           icon: <Truck size={17} />,
           count: summary.receipts,
+          screen: "recebimentos",
         },
         {
           type: "consumo",
@@ -217,29 +235,174 @@ export function ProcurementDeskPage({
   const [journey, setJourney] = useState<ProcurementJourneyContext | null>(null);
   const [resume, setResume] = useState<ProcurementJourneyContext | null>(null);
   const [readOnlyReceipt, setReadOnlyReceipt] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [approvalAllowedIds, setApprovalAllowedIds] = useState<number[] | null>(null);
+  const [approvalPermissionMessage, setApprovalPermissionMessage] = useState("");
+  const [completedApprovalOrderIds, setCompletedApprovalOrderIds] = useState<number[]>(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(COMPLETED_APPROVALS_STORAGE_KEY) || "[]");
+      return Array.isArray(saved) ? saved.filter((id): id is number => Number.isSafeInteger(id) && id > 0) : [];
+    } catch {
+      return [];
+    }
+  });
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
   const summary = useMemo(() => deskSummary(data), [data]);
   const groups = useMemo(() => buildCards(data), [data]);
+  const pendingApprovalIds = useMemo(
+    () => data.pedidos
+      .filter(pedido => ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(pedidoEstado(pedido)))
+      .map(pedido => pedido.id),
+    [data.pedidos]
+  );
+
+  useEffect(() => {
+    let active = true;
+    setApprovalAllowedIds(null);
+    setApprovalPermissionMessage("");
+    if (!pendingApprovalIds.length) {
+      setApprovalAllowedIds([]);
+      return () => { active = false; };
+    }
+    if (!service) {
+      setApprovalAllowedIds([]);
+      setApprovalPermissionMessage("Não foi possível consultar a autorização para aprovar. Atualize a mesa ou acione a equipe responsável.");
+      return () => { active = false; };
+    }
+    void service.pedidosAprovaveis(pendingApprovalIds).then(ids => {
+      if (active) setApprovalAllowedIds(ids);
+    }).catch(() => {
+      if (!active) return;
+      setApprovalAllowedIds([]);
+      setApprovalPermissionMessage("Não foi possível verificar a autorização para decidir pedidos. Nenhuma jornada de aprovação foi liberada.");
+    });
+    return () => { active = false; };
+  }, [service, pendingApprovalIds]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === "Escape" && searchOpen) {
+        event.preventDefault();
+        setSearchOpen(false);
+        window.setTimeout(() => searchTriggerRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
+
+  const searchResults = useMemo<DeskSearchResult[]>(() => {
+    const query = searchTerm.trim();
+    if (!query) return [];
+    const atas = searchAtas(data.atas, query, 5).flatMap(ata => {
+      const firstItem = data.itens.find(item => item.ata_id === ata.id);
+      return firstItem ? [{
+        key: `ata-${ata.id}`,
+        category: "Ata",
+        title: ata.numero_ata || `Ata #${ata.id}`,
+        detail: ata.objeto || "Objeto não informado",
+        type: "saldo" as const,
+        ids: { ataId: ata.id, itemId: firstItem.id },
+      }] : [];
+    });
+    const items = searchItems(data, query, null, 5).map(item => ({
+      key: `item-${item.id}`,
+      category: "Item",
+      title: item.descricao,
+      detail: `Item ${item.item_numero} · ${data.atas.find(ata => ata.id === item.ata_id)?.numero_ata ?? "Ata"}`,
+      type: "saldo" as const,
+      ids: { ataId: item.ata_id, itemId: item.id },
+    }));
+    const orders = searchOrders(data, query, null, 8).flatMap(pedido => {
+      const state = pedidoEstado(pedido);
+      const monitoringState = ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"].includes(state);
+      const type = state === "RASCUNHO"
+        ? "enviar_pedido"
+        : state === "DEVOLVIDO"
+          ? "responder_devolucao"
+          : monitoringState
+            ? null
+            : nextStepForOrder(pedido, data).journey;
+      return type || monitoringState ? [{
+        key: `pedido-${pedido.id}`,
+        category: "Pedido",
+        title: orderLabel(pedido),
+        detail: monitoringState ? "Acompanhar recebimento" : nextStepForOrder(pedido, data).label,
+        type: type ?? "entrega",
+        screen: monitoringState ? "recebimentos" : undefined,
+        ids: { pedidoId: pedido.id },
+      }] : [];
+    });
+    return [...orders, ...items, ...atas].slice(0, 10);
+  }, [data, searchTerm]);
 
   useEffect(() => {
     if (!initialRequest) return;
-    const context = createProcurementJourney(
-      initialRequest.type,
-      "mesa-de-trabalho",
-      {
+    let active = true;
+    const launch = (ids: ProcurementJourneyIds) => {
+      const context = createProcurementJourney(initialRequest.type, "mesa-de-trabalho", {
         operatorId: null,
-        ids: initialRequest.ids ?? {},
+        ids,
         data:
           initialRequest.data ??
           (initialRequest.type === "pendencia"
             ? { pendenciaModo: "resolver" }
             : {}),
+      });
+      setJourney(context);
+      setReadOnlyReceipt(false);
+      saveProcurementJourney(context);
+      onRequestHandled?.();
+    };
+    if (initialRequest.type === "entrega") {
+      onNavigate("recebimentos");
+      onRequestHandled?.();
+      return () => { active = false; };
+    }
+    if (initialRequest.type !== "aprovacao") {
+      launch(initialRequest.ids ?? {});
+      return () => { active = false; };
+    }
+    if (!initialRequest.ids?.pedidoId) {
+      setCompletedApprovalOrderIds([]);
+      window.sessionStorage.removeItem(COMPLETED_APPROVALS_STORAGE_KEY);
+    }
+    const candidates = initialRequest.ids?.pedidoId
+      ? [initialRequest.ids.pedidoId]
+      : pendingApprovalIds;
+    if (!service || !candidates.length) {
+      setApprovalPermissionMessage(!candidates.length
+        ? "Não há pedidos pendentes de decisão no snapshot carregado."
+        : "Não foi possível verificar a autorização para decidir pedidos.");
+      onRequestHandled?.();
+      return () => { active = false; };
+    }
+    void service.pedidosAprovaveis(candidates).then(ids => {
+      if (!active) return;
+      setApprovalAllowedIds(current => Array.from(new Set([...(current ?? []), ...ids])));
+      const selectedId = initialRequest.ids?.pedidoId ?? ids[0];
+      if (!selectedId || !ids.includes(selectedId)) {
+        setApprovalPermissionMessage("A aprovação é restrita à Secretaria responsável pelo departamento do pedido. Este usuário não tem permissão para decidir o registro.");
+        onRequestHandled?.();
+        return;
       }
-    );
-    setJourney(context);
-    setReadOnlyReceipt(false);
-    saveProcurementJourney(context);
-    onRequestHandled?.();
+      launch({ ...(initialRequest.ids ?? {}), pedidoId: selectedId });
+    }).catch(() => {
+      if (!active) return;
+      setApprovalPermissionMessage("Não foi possível verificar a autorização para decidir pedidos. Nenhuma jornada de aprovação foi aberta.");
+      onRequestHandled?.();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { active = false; };
   }, [initialRequest]);
 
   useEffect(() => {
@@ -254,6 +417,26 @@ export function ProcurementDeskPage({
     ids?: ProcurementJourneyIds,
     data?: ProcurementJourneyData
   ) => {
+    if (type === "entrega") {
+      onNavigate("recebimentos");
+      return;
+    }
+    if (type === "aprovacao") {
+      if (!ids?.pedidoId) {
+        setCompletedApprovalOrderIds([]);
+        window.sessionStorage.removeItem(COMPLETED_APPROVALS_STORAGE_KEY);
+      }
+      const targetId = ids?.pedidoId ?? approvalAllowedIds?.[0];
+      if (approvalAllowedIds === null) {
+        setApprovalPermissionMessage("Verificando a autorização para decidir pedidos. Aguarde e tente novamente.");
+        return;
+      }
+      if (!targetId || !approvalAllowedIds.includes(targetId)) {
+        setApprovalPermissionMessage("A aprovação é restrita à Secretaria responsável pelo departamento do pedido. Você não tem permissão para decidir este registro.");
+        return;
+      }
+      ids = { ...(ids ?? {}), pedidoId: targetId };
+    }
     const context = createProcurementJourney(type, "mesa-de-trabalho", {
       ids: ids ?? {},
       data:
@@ -263,13 +446,28 @@ export function ProcurementDeskPage({
     setJourney(context);
     setResume(null);
     setReadOnlyReceipt(false);
+    setSearchOpen(false);
+    setSearchTerm("");
+      setApprovalPermissionMessage("");
     saveProcurementJourney(context);
+  };
+
+  const closeSearch = (restoreFocus = true) => {
+    setSearchOpen(false);
+    if (restoreFocus) window.setTimeout(() => searchTriggerRef.current?.focus(), 0);
   };
 
   const handleChange = (next: ProcurementJourneyContext) => {
     setJourney(next);
     if (["completed", "cancelled"].includes(next.status)) {
       clearProcurementJourney();
+      if (next.status === "completed" && next.type === "aprovacao" && next.ids.pedidoId) {
+        setCompletedApprovalOrderIds(current => {
+          const updated = Array.from(new Set([...current, next.ids.pedidoId!]));
+          window.sessionStorage.setItem(COMPLETED_APPROVALS_STORAGE_KEY, JSON.stringify(updated));
+          return updated;
+        });
+      }
     } else {
       saveProcurementJourney(next);
     }
@@ -293,6 +491,8 @@ export function ProcurementDeskPage({
         journey={journey}
         operatorName={operatorName}
         service={service}
+        allowedApprovalOrderIds={approvalAllowedIds ?? []}
+        completedApprovalOrderIds={completedApprovalOrderIds}
         onChange={handleChange}
         onClose={close}
         onRestart={restart}
@@ -340,10 +540,87 @@ export function ProcurementDeskPage({
             retaguarda.
           </p>
         </div>
-        <button className="proc-button" onClick={onRefresh} disabled={busy}>
-          <RefreshCw size={15} /> Atualizar situação
-        </button>
+        <div className="journey-desk-heading-actions">
+          <button ref={searchTriggerRef} type="button" className="journey-secondary" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
+            <Search size={15} /> Buscar <kbd>Ctrl K</kbd>
+          </button>
+          <button className="proc-button" onClick={onRefresh} disabled={busy}>
+            <RefreshCw size={15} /> Atualizar situação
+          </button>
+        </div>
       </div>
+
+      {searchOpen && (
+        <div className="journey-search-backdrop" onMouseDown={event => {
+          if (event.target === event.currentTarget) closeSearch();
+        }}>
+          <section className="journey-search" role="dialog" aria-modal="true" aria-labelledby="journey-search-title" aria-describedby="journey-search-disclosure" onKeyDown={event => {
+            if (event.key !== "Tab") return;
+            const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])")];
+            const first = focusable[0];
+            const last = focusable.at(-1);
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }}>
+            <header>
+              <div>
+                <span>Busca operacional</span>
+                <h2 id="journey-search-title">Pedido, Ata ou item</h2>
+              </div>
+              <button type="button" className="journey-icon-button" aria-label="Fechar busca" onClick={() => closeSearch()}>×</button>
+            </header>
+            <label className="journey-search-field">
+              <Search size={17} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                autoComplete="off"
+                value={searchTerm}
+                onChange={event => setSearchTerm(event.target.value)}
+                placeholder="Digite número, descrição ou objeto"
+                aria-label="Buscar pedido, Ata ou item"
+              />
+            </label>
+            <p id="journey-search-disclosure" className="journey-search-disclosure">
+              A busca cobre os registros carregados nesta sessão. Listagens maiores que os limites atuais podem exigir atualização pela retaguarda.
+            </p>
+            <div className="journey-search-results" role="list" aria-live="polite">
+              {searchResults.map(result => (
+                <button
+                  type="button"
+                  role="listitem"
+                  key={result.key}
+                  onClick={() => {
+                    if (result.screen) {
+                      closeSearch(false);
+                      onNavigate(result.screen);
+                    } else start(result.type, result.ids);
+                  }}
+                >
+                  <span className="journey-search-category">{result.category}</span>
+                  <span><strong>{result.title}</strong><small>{result.detail}</small></span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              ))}
+              {searchTerm.trim() && searchResults.length === 0 && (
+                <p className="journey-hint">Nenhum resultado acionável encontrado nos registros carregados.</p>
+              )}
+              {!searchTerm.trim() && <p className="journey-hint">Digite para localizar e abrir uma jornada com o registro selecionado.</p>}
+            </div>
+            <div className="journey-search-footer"><span>Use Tab e Shift+Tab para navegar; Enter para abrir</span><kbd>Esc</kbd></div>
+          </section>
+        </div>
+      )}
+
+      {approvalPermissionMessage && (
+        <p className="journey-access-note" role="status" aria-live="polite">
+          <ShieldCheck size={15} aria-hidden="true" /> {approvalPermissionMessage}
+        </p>
+      )}
 
       {resume && (
         <section className="journey-resume" aria-label="Jornada salva">
@@ -368,7 +645,7 @@ export function ProcurementDeskPage({
                             : resume.type === "aprovacao"
                               ? "Decisão de pedido"
                               : resume.type === "entrega"
-                                ? "Registro de entrega"
+                                ? "Jornada antiga de recebimento"
                                 : resume.type === "consumo"
                                   ? "Conciliação de consumo"
                                   : resume.type === "encerramento"
@@ -381,15 +658,32 @@ export function ProcurementDeskPage({
               · etapa {resume.step.replaceAll("_", " ")} · salva em{" "}
               {new Date(resume.events.at(-1)?.at ?? resume.expiresAt).toLocaleString("pt-BR")}
             </span>
+            {resume.type === "entrega" && (
+              <small role="status">
+                A entrada é registrada no módulo do almoxarifado. Esta jornada antiga não pode ser retomada na Central.
+              </small>
+            )}
           </div>
           <button
             type="button"
             className="journey-primary"
             onClick={() => {
+              if (resume.type === "entrega") {
+                clearProcurementJourney();
+                setResume(null);
+                return;
+              }
+              if (resume.type === "aprovacao" && !approvalAllowedIds?.includes(resume.ids.pedidoId ?? -1)) {
+                setApprovalPermissionMessage(approvalAllowedIds === null
+                  ? "Verificando a autorização para retomar esta decisão. Tente novamente em instantes."
+                  : "A aprovação é restrita à Secretaria responsável pelo departamento do pedido. Esta jornada salva não foi retomada.");
+                return;
+              }
               setJourney(resume);
               setResume(null);
               setReadOnlyReceipt(false);
             }}
+            disabled={resume.type === "entrega" || (resume.type === "aprovacao" && approvalAllowedIds === null)}
           >
             <PlayCircle size={15} /> Retomar
           </button>
@@ -413,16 +707,16 @@ export function ProcurementDeskPage({
           <small>{summary.totalItems} itens · saldo abaixo de 20%</small>
           <ArrowRight size={15} />
         </button>
-        <button type="button" onClick={() => start("aprovacao")}>
+        <button type="button" onClick={() => start("aprovacao")} disabled={!approvalAllowedIds?.length}>
           <span>Decisões pendentes</span>
-          <strong>{summary.approvals}</strong>
-          <small>Pedidos enviados para análise</small>
+          <strong>{approvalAllowedIds?.length ?? "—"}</strong>
+          <small>Pedidos autorizados para sua Secretaria</small>
           <ArrowRight size={15} />
         </button>
-        <button type="button" onClick={() => start("entrega")}>
-          <span>Entregas atrasadas</span>
+        <button type="button" onClick={() => onNavigate("recebimentos")}>
+          <span>Recebimentos atrasados</span>
           <strong>{summary.lateDeliveries}</strong>
-          <small>{summary.receipts} pedidos em recebimento</small>
+          <small>Acompanhar registros do almoxarifado</small>
           <ArrowRight size={15} />
         </button>
         <button type="button" onClick={() => start("pendencia")}>
@@ -439,28 +733,39 @@ export function ProcurementDeskPage({
             <span>{group.group}</span>
           </header>
           <div className="journey-card-grid">
-            {group.cards.map(card => (
+            {group.cards.map(card => {
+              const approvalBlocked = card.type === "aprovacao" && !approvalAllowedIds?.length;
+              const approvalReason = approvalAllowedIds === null
+                ? "Verificando autorização da Secretaria responsável…"
+                : pendingApprovalIds.length === 0
+                  ? "Não há pedidos aguardando decisão no snapshot carregado."
+                  : approvalPermissionMessage || "A decisão é restrita à Secretaria responsável pelo departamento do pedido.";
+              const descriptionId = `journey-card-reason-${card.type}-${group.group.replaceAll(" ", "-")}`;
+              return (
               <button
                 type="button"
                 key={`${card.type}-${card.title}`}
                 className={`journey-card${card.primary ? " is-primary" : ""}`}
-                onClick={() =>
-                  start(card.type, card.ids, card.data)
-                }
+                disabled={Boolean(approvalBlocked)}
+                aria-describedby={approvalBlocked ? descriptionId : undefined}
+                onClick={() => card.screen ? onNavigate(card.screen) : start(card.type, card.ids, card.data)}
               >
                 <span className="journey-card-icon">{card.icon}</span>
                 <span className="journey-card-body">
                   <strong>
                     {card.title}
-                    {card.count !== undefined && card.count > 0 && (
-                      <em>{card.count}</em>
+                    {(card.type === "aprovacao" ? approvalAllowedIds?.length : card.count) !== undefined &&
+                      (card.type === "aprovacao" ? (approvalAllowedIds?.length ?? 0) : (card.count ?? 0)) > 0 && (
+                      <em>{card.type === "aprovacao" ? approvalAllowedIds?.length : card.count}</em>
                     )}
                   </strong>
                   <small>{card.text}</small>
+                  {approvalBlocked && <small className="journey-card-reason" id={descriptionId}>{approvalReason}</small>}
                 </span>
                 <ArrowRight size={15} />
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
       ))}
@@ -513,7 +818,7 @@ export function ProcurementDeskPage({
                 <button
                   type="button"
                   key={pedido.id}
-                  onClick={() => start("entrega", { pedidoId: pedido.id })}
+                  onClick={() => onNavigate("recebimentos")}
                 >
                   <span>
                     <strong>{orderLabel(pedido)}</strong>

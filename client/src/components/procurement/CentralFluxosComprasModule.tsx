@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { RefreshCw } from "lucide-react";
 import { loadAtasWorkspace, type AtasWorkspaceData } from "@/lib/atas";
+import { supabaseProcurementService } from "@/lib/procurementService";
 import type {
   ProcurementJourneyData,
   ProcurementJourneyIds,
+  ProcurementJourneyRequest,
   ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 import { ProcurementMinuteDetailPage } from "@/components/ProcurementMinuteDetailPage";
@@ -21,7 +23,7 @@ import { ExecutionWorkspace } from "./workspaces/ExecutionWorkspace";
 import { IssuesWorkspace } from "./workspaces/IssuesWorkspace";
 import { MinutesWorkspace } from "./workspaces/MinutesWorkspace";
 import { OverviewWorkspace } from "./workspaces/OverviewWorkspace";
-import { ReceiptsWorkspace } from "./workspaces/ReceiptsWorkspace";
+import { ReceiptsMonitorPage } from "./workspaces/ReceiptsMonitorPage";
 import { ReportsWorkspace } from "./workspaces/ReportsWorkspace";
 import { RequestsWorkspace } from "./workspaces/RequestsWorkspace";
 import "../ProcurementOperationsModule.css";
@@ -47,6 +49,7 @@ type Props = {
   onBack: () => void;
   onLogout: () => void;
   initialScreen?: ProcurementOperationsScreen;
+  initialRequest?: ProcurementJourneyRequest | null;
 };
 
 export function CentralFluxosComprasModule({
@@ -54,6 +57,7 @@ export function CentralFluxosComprasModule({
   onBack,
   onLogout,
   initialScreen = "balcao",
+  initialRequest = null,
 }: Props) {
   const [screen, setScreen] = useState<ProcurementOperationsScreen>(
     initialScreen === "inicio" ? "balcao" : initialScreen
@@ -64,7 +68,7 @@ export function CentralFluxosComprasModule({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [detailId, setDetailId] = useState<number | null>(null);
-  const [deskRequest, setDeskRequest] = useState<DeskJourneyRequest>(null);
+  const [deskRequest, setDeskRequest] = useState<DeskJourneyRequest>(initialRequest);
 
   const load = async () => {
     setLoading(true);
@@ -146,6 +150,7 @@ export function CentralFluxosComprasModule({
     onRefresh: refresh,
     onFeedback: feedback,
     onStartJourney: startJourney,
+    onOpenReceipts: () => navigate("recebimentos"),
   };
   const content =
     selectedAta && screen === "consulta" && detailId ? (
@@ -162,6 +167,7 @@ export function CentralFluxosComprasModule({
         onRefresh={refresh}
         onFeedback={feedback}
         operatorName={operatorName}
+        service={supabaseProcurementService}
         initialRequest={deskRequest}
         onRequestHandled={() => setDeskRequest(null)}
         onNavigate={(next) => navigate(next as ProcurementOperationsScreen)}
@@ -200,11 +206,11 @@ export function CentralFluxosComprasModule({
         onFeedback={feedback}
       />
     ) : screen === "solicitacoes" || screen === "pedidos" ? (
-      <RequestsWorkspace {...workspaceProps} />
+      <RequestsWorkspace {...workspaceProps} initialQueue={screen === "pedidos" ? "all" : "requests"} />
     ) : screen === "aprovacoes" ? (
       <ApprovalsWorkspace {...workspaceProps} />
     ) : screen === "recebimentos" ? (
-      <ReceiptsWorkspace {...workspaceProps} />
+      <ReceiptsMonitorPage data={data} busy={busy} onRefresh={refresh} />
     ) : screen === "pendencias" ? (
       <IssuesWorkspace {...workspaceProps} />
     ) : screen === "relatorios" ? (

@@ -17,6 +17,7 @@ export type WorkspaceProps = {
   onRefresh: () => void;
   onFeedback: (message: string, error?: boolean) => void;
   onStartJourney: StartJourney;
+  onOpenReceipts?: () => void;
 };
 
 export type OrderWorkspaceProps = WorkspaceProps & {
