@@ -113,6 +113,12 @@ export type ProcurementJourneyData = {
   pendencia?: { tipo: string; descricao: string; severidade: string } | null;
   resumo?: string | null;
   protocolo?: string | null;
+  /** Resultado canônico devolvido pela RPC, preservado para retomada e recibo. */
+  resultadoOperacao?: Record<string, unknown> | null;
+  /** Identificador de evento somente quando a RPC o devolve explicitamente. */
+  eventoId?: string | number | null;
+  /** Identificador da entidade criada/alterada quando a RPC o devolve. */
+  entidadeId?: string | number | null;
 };
 
 export type ProcurementJourneyContext = {
@@ -1372,6 +1378,16 @@ const ERROR_RULES: ErrorRule[] = [
     },
   },
   {
+    test: /^(?:SQLSTATE[ :])?(?:40001|40P01|23505|55P03)$/i,
+    error: {
+      title: "A operação encontrou uma alteração concorrente",
+      detail: "Outro usuário ou processo alterou este registro enquanto a jornada estava aberta.",
+      solution: "Atualize a Mesa para carregar a situação atual. Não repita a gravação automaticamente; confira o pedido antes de tentar de novo.",
+      action: "atualizar",
+      permission: false,
+    },
+  },
+  {
     test: /fora do escopo organizacional|sem escopo para/i,
     error: {
       title: "O pedido está fora do seu escopo organizacional",
@@ -1686,6 +1702,11 @@ export function friendlyProcurementError(
     typeof raw === "string"
       ? raw
       : String((raw as { message?: unknown } | null)?.message ?? "");
+  const code = typeof (raw as { code?: unknown } | null)?.code === "string"
+    ? String((raw as { code: string }).code)
+    : "";
+  const ruleByCode = ERROR_RULES.find(entry => entry.test.test(code));
+  if (ruleByCode) return ruleByCode.error;
   const rule = ERROR_RULES.find(entry => entry.test.test(message));
   if (rule) return rule.error;
   if (NETWORK_PATTERN.test(message)) {
