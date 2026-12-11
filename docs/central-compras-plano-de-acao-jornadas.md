@@ -32,7 +32,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **P0 — fechar o ciclo do pedido (concluído na Onda 1).** As três operações sensíveis agora passam por jornadas com resumo, validações locais, confirmação explícita, recibo e tratamento de erro. A retaguarda abre as jornadas, sem prompts ou chamadas diretas dessas operações.
 
-**P1 — remover duplicidades e cobrir o cadastro (implementado localmente na Onda 2).** A busca item-first reúne itens de várias Atas em uma lista; ao gravar, o serviço agrupa pedidos-filhos por Ata. O cadastro manual ou via JSON passa por staging, revisão e publicação explícita. A homologação de banco e a publicação do frontend ainda estão pendentes.
+**P1 — remover duplicidades e cobrir o cadastro (implementado localmente na Onda 2).** A busca item-first reúne itens de várias Atas em uma lista; ao gravar, o serviço agrupa pedidos-filhos por Ata. O cadastro manual ou via JSON passa por staging, revisão e publicação explícita. As migrations foram aplicadas ao Supabase de homologação; faltam os testes funcionais autenticados e a publicação do frontend.
 
 **P2 — escala e dados reais.** `loadAtasWorkspace` carrega snapshots limitados (500 atas, 2.000 itens, 1.500 reservas, 1.000 ocorrências). Com o volume atual (162 atas, 931 itens, 9 pedidos) funciona, mas a mesa e as listas passam a mentir quando o município crescer.
 
@@ -81,7 +81,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **Validação local:** `pnpm check`, `pnpm test -- --run` (288 testes em 32 arquivos), `pnpm build:static`, `git diff --check` e análise da gramática SQL externa das três migrations passaram. O build mantém avisos não bloqueantes de bundle grande e de jsPDF.
 
-**Homologação/publicação:** migrations locais `20261210220000`, `20261210221000` e `20261210222000`; nenhum SQL foi aplicado remotamente. Ainda falta compilação/execução real em PostgreSQL, verificação de ACL/RLS/Storage e testes de transação/idempotência/concorrência. O workflow atual de GitHub Pages publica no mesmo site quando há push em `main`; não há destino isolado de preview configurado. O frontend deve ser publicado depois de validar que as variáveis do Pages apontam para o backend de homologação com as migrations correspondentes.
+**Homologação/publicação:** aplicadas no Supabase `qgkjnzcqjhhqdgxmvtew` as versões `20261211024220` (`compras_onda2_staging_listas`), `20261211024246` (`compras_saldos_abertura`), `20261211024304` (`compras_consumo_reservas_coerentes`) e `20261211024424` (`compras_onda2_publicacao_ata_acl`). O pós-check confirmou grants de sete RPCs (authenticated sim, anon não), RLS nas duas tabelas de listas, trigger de consumo habilitado e MIME JSON no bucket. O bundle atualmente publicado no Pages aponta para esse projeto; a API do GitHub negou leitura das variáveis do Pages (403). PR #19 ainda está em rascunho e a publicação da Onda 2 está pendente de novo CI e merge. Não foram criadas listas, pedidos, consumos ou fixtures. Os checks read-only não substituem testes autenticados de PL/pgSQL, RLS, upload, transação, idempotência ou concorrência; o lançamento no Pages servirá para a equipe iniciar a homologação, não certificará esses cenários.
 
 ### Onda 3 — Escala e dados reais
 

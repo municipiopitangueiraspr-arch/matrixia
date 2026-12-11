@@ -2,30 +2,38 @@
 
 ## Estado
 
-A implementação está no branch local `feat/compras-onda-2`. Typecheck, testes, build estático e checagem de whitespace passaram. As migrations da Onda 2 estão versionadas localmente, mas **não foram aplicadas a nenhum Supabase remoto**.
+A implementação está no branch `feat/compras-onda-2`; PR #19 permanece em rascunho. As validações locais anteriores passaram (288 testes em 32 arquivos), e o CI anterior #48699465343 passou; ambos serão repetidos/confirmados após alinhar os nomes das migrations. O Pages público ainda não recebeu esta versão.
+
+As quatro migrations foram aplicadas ao Supabase `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`), identificado pela documentação do repositório como ambiente de teste/homologação e também referenciado pelo bundle atualmente publicado no Pages:
+
+| Versão remota | Migration | Estado |
+| --- | --- | --- |
+| `20261211024220` | `compras_onda2_staging_listas` | aplicada |
+| `20261211024246` | `compras_saldos_abertura` | aplicada |
+| `20261211024304` | `compras_consumo_reservas_coerentes` | aplicada |
+| `20261211024424` | `compras_onda2_publicacao_ata_acl` | aplicada; correção forward-only de EXECUTE |
+
+O pós-check confirmou EXECUTE para `authenticated` e ausência para `anon` em sete RPCs da Onda 2; RLS e policies de leitura nas duas tabelas de listas; trigger de consumo habilitado; bucket privado com MIME JSON permitido. Nenhum registro operacional ou fixture foi criado.
 
 ## Alvo e separação de ambientes
 
 O workflow `.github/workflows/deploy-pages.yml` executa build em `push` para `main` e deploy no site GitHub Pages deste repositório. O `workflow_dispatch` também usa o mesmo destino de Pages; não há atualmente um site de preview separado. Portanto, fazer merge em `main` publica o site público existente, não cria por si só um ambiente isolado de homologação.
 
-O workflow usa as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do repositório. Antes de publicar, confirmar que a URL configurada é do projeto Supabase de homologação aprovado e que esse projeto recebeu as migrations necessárias. Não inferir o alvo apenas pelo nome do workflow ou pelo estado do branch.
+O workflow usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` do repositório. A API do GitHub retornou 403 ao tentar ler essas variáveis; a evidência disponível é o bundle público atual, que referencia `qgkjnzcqjhhqdgxmvtew`. As migrations foram aplicadas nesse mesmo projeto. Não foi alterada nenhuma chave/configuração do Pages.
 
 ## Sequência recomendada
 
-1. **Confirmar o alvo:** validar com a equipe qual projeto Supabase e qual URL/site serão usados pela homologação. Verificar o ledger remoto de migrations e a configuração das variáveis do Pages, sem expor chaves.
-2. **Preparar o banco de teste:** comparar as versões instaladas com as migrations locais. Como o repositório possui lacunas históricas de migrations, não executar um `db push` indiscriminado sem reconciliar o ledger.
-3. **Aplicar e validar uma migration por vez no projeto de homologação:**
-   - `20261210220000_compras_onda2_staging_listas.sql` — staging, revisão/publicação e listas idempotentes;
-   - `20261210221000_compras_saldos_abertura.sql` — saldo de abertura e ajustes;
-   - `20261210222000_compras_consumo_reservas_coerentes.sql` — consumo pós-abertura e disponibilidade coerente com reservas.
-4. **Verificar no PostgreSQL real:** compilação dos corpos PL/pgSQL, grants/ACLs, RLS e policies de Storage; transação e rollback da criação da lista; repetição com o mesmo request idempotente; upload e confirmação de JSON staged; revisão/publicação; e concorrência entre aprovação, consumo e ajuste.
-5. **Usar apenas fixtures sintéticas identificadas como homologação**, depois de autorizado o uso do projeto. Não criar pedidos/consumos históricos para representar o legado. Limpar somente fixtures criadas para esse roteiro, sem tocar em registros operacionais existentes.
-6. **Validar a interface:** usar a URL do backend de homologação, percorrer a busca item-first, carrinho multi-Ata, reabertura do recibo, PDFs separados/unificado, staging manual/JSON, revisão/publicação e saldos em viewport estreita.
-7. **Publicar o frontend:** após backend e smoke tests aprovados, integrar a branch em `main` conforme o fluxo Git do repositório. O push em `main` inicia o workflow de Pages e publica no site público existente; monitorar o workflow e verificar HTTP 200 da página e dos bundles.
-8. **Registrar evidência:** anotar commit, versões de migrations confirmadas, alvo utilizado, run do GitHub Actions e resultados de smoke test. Declarar eventuais cenários não executados, sem marcar homologação integral antes de cobrir a matriz.
+1. **Alvo e ledger (concluído):** projeto `qgkjnzcqjhhqdgxmvtew`, bundle público atual aponta para o mesmo ref, e o ledger confirma as quatro versões listadas acima.
+2. **Aplicação (concluída):** migrations aplicadas individualmente pelo MCP Supabase; a quarta foi criada após detectar falta de EXECUTE para `authenticated` em `compras_publicar_ata_importacao(uuid,boolean,jsonb)`.
+3. **Pós-check read-only (concluído):** sete RPCs têm EXECUTE para `authenticated` e não para `anon`; `compras_listas_compra` e `compras_lista_pedidos` têm RLS e policies de leitura; trigger `trg_compras_consumo_baixar_saldo_abertura` está habilitado; bucket `compras-documentos` permite `application/json`.
+4. **Limites técnicos ainda pendentes:** teste autenticado ponta a ponta de RLS, upload e confirmação de JSON, transação/rollback, idempotência, revisão/publicação e concorrência. `apply_migration` e os pós-checks não certificam esses fluxos. Não usar `db push` indiscriminado, pois o repositório tem lacunas históricas no ledger.
+5. **Fixtures:** nenhum registro operacional foi criado. Não criar fixtures, pedidos ou consumos sem autorização específica para dados sintéticos; não fabricar histórico legado.
+6. **Publicação do frontend (autorizada e pendente):** atualizar PR #19 com os nomes reconciliados, aguardar CI, retirar do rascunho e integrar em `main`. O push publicará o site público existente usando as variáveis atuais; monitorar o workflow e verificar HTTP 200 da página e dos bundles.
+7. **Smoke test pós-publicação:** validar carregamento, Mesa de Trabalho e navegação de leitura, sem gravar registros. Fluxos que gravam aguardam autorização para fixture ou dados de teste dedicados.
+8. **Registrar evidência:** commit, versões remotas, alvo utilizado, run de Actions e resultado HTTP; declarar cenários não executados. Não marcar homologação funcional integral antes dos testes autenticados.
 
 ## Limites de autorização e segurança
 
-A autorização do usuário para publicar a `main` do Pages não autoriza, por si só, aplicar migrations ao Supabase nem criar registros de teste. A aplicação remota das migrations e qualquer criação de fixtures aguardam autorização explícita para o projeto-alvo. Não publicar o frontend antes de confirmar que as variáveis do Pages apontam para o backend compatível; caso contrário, as novas jornadas podem chamar RPCs ainda inexistentes.
+O usuário autorizou explicitamente aplicar as migrations ao backend associado ao site e publicar o frontend no Pages público; essa autorização cobre a atualização do PR e o merge/publicação. Ela não autoriza criar pedidos, consumos ou fixtures operacionais. Nenhum foi criado. A publicação se destina a permitir homologação pela equipe e não deve ser descrita como certificação funcional integral.
 
 O parser `pglast` usado na validação local verifica a gramática SQL externa, mas não substitui compilação nem execução dos corpos PL/pgSQL. O build local passou com avisos de chunks grandes e imports do jsPDF; esses avisos não bloquearam a validação.

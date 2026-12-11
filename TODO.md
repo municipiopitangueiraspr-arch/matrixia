@@ -190,5 +190,7 @@
 - [x] Modelar saldo de abertura sem inventar pedidos ou consumos históricos; separar consumos posteriores, ajustes auditados e reservas não consumidas.
 - [x] Validação local: `pnpm check`, `pnpm test -- --run` (288 testes em 32 arquivos), `pnpm build:static`, `git diff --check` e gramática SQL externa passaram. O build tem avisos não bloqueantes; a gramática externa não compila PL/pgSQL.
 - [x] Documentar o estado e o roteiro em `docs/central-compras-plano-de-acao-jornadas.md` e `docs/central-compras-onda-2-homologacao.md`.
-- [ ] Homologar as três migrations em PostgreSQL/Supabase de teste, incluindo PL/pgSQL, ACL/RLS/Storage, transação/idempotência e concorrência. Não aplicado remotamente nesta etapa.
-- [ ] Confirmar que as variáveis de build do Pages apontam para o backend de homologação já migrado; depois integrar em `main` e validar o workflow e o smoke test HTTP. O Pages atual publica no site público existente; não há preview isolado.
+- [x] Aplicar e reconciliar no Supabase de homologação `qgkjnzcqjhhqdgxmvtew` as versões `20261211024220`, `20261211024246`, `20261211024304` e `20261211024424`; pós-check read-only confirmou ACL, RLS, trigger e MIME JSON. Nenhum registro operacional/fixture foi criado.
+- [ ] Testar fluxos autenticados de RLS, upload, transação, idempotência e concorrência; a aplicação das migrations e os pós-checks não equivalem à homologação funcional integral. Fixtures sintéticas aguardam autorização específica.
+- [ ] Atualizar PR #19 com nomes reconciliados, repetir validações e aguardar CI; depois tirar do rascunho e integrar em `main` para publicar no Pages público. O bundle atual aponta para o backend acima; a API do GitHub negou acesso às variáveis (403). Não há preview isolado.
+- [ ] Após deploy, confirmar run do Pages, HTTP 200 da página e dos bundles, e smoke test sem gravar dados.
