@@ -11,6 +11,7 @@ const PURCHASE_DOCUMENT_MIME_TYPES = new Set([
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "image/png",
   "image/jpeg",
+  "application/json",
 ]);
 
 export async function callAtaRpc<T = unknown>(name: string, args: Record<string, unknown> = {}) {
@@ -37,8 +38,10 @@ export async function callAtaRpcWithSameArgsRetry<T = unknown>(
 
 const IDEMPOTENT_RPC_NAMES = new Set([
   "compras_criar_rascunho_ata_importacao",
+  "compras_criar_rascunho_nova_ata",
   "compras_salvar_rascunho_ata_importacao",
   "compras_publicar_ata_importacao",
+  "compras_finalizar_lista_compra",
   "compras_registrar_entrega",
   "compras_conciliar_consumo_pedido",
   "compras_encerrar_pedido",
@@ -76,8 +79,9 @@ export async function callAtaRpcWithRetry<T = unknown>(
 ): Promise<T> {
   if (!IDEMPOTENT_RPC_NAMES.has(name)) return callAtaRpc<T>(name, args);
   const requestKey = `${name}:${stableSerialize(args)}`;
-  const requestId = pendingIdempotencyRequests.get(requestKey) ||
-    crypto.randomUUID();
+  const requestId = typeof args.p_request_id === "string" && args.p_request_id
+    ? args.p_request_id
+    : pendingIdempotencyRequests.get(requestKey) || crypto.randomUUID();
   pendingIdempotencyRequests.set(requestKey, requestId);
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -103,6 +107,7 @@ export async function callAtaRpcWithRetry<T = unknown>(
 
 export type PurchaseDocumentEntity =
   | "ATA"
+  | "IMPORTACAO_ATA"
   | "ADITIVO"
   | "PEDIDO"
   | "ENTREGA"
@@ -123,21 +128,32 @@ export async function uploadPurchaseDocument(input: {
     throw new Error("O arquivo deve ter entre 1 byte e 25 MiB.");
   }
   if (!PURCHASE_DOCUMENT_MIME_TYPES.has(file.type)) {
-    throw new Error("Formato não permitido. Use PDF, Word, Excel, PNG ou JPEG.");
+    throw new Error("Formato não permitido. Use PDF, Word, Excel, PNG, JPEG ou JSON de staging.");
+  }
+  if (entity === "IMPORTACAO_ATA" && file.type !== "application/json") {
+    throw new Error("O documento associado à identidade de staging deve ser JSON.");
   }
 
   const safeName = file.name.replace(/[^\w.\-]+/g, "_") || "documento";
   const path = `${municipioId}/${entity}/${entityId}/${crypto.randomUUID()}-${safeName}`;
   let registered: { id?: string };
   try {
-    registered = await callAtaRpc<{ id?: string }>("compras_registrar_documento", {
-      p_entidade: entity,
-      p_entidade_id: entityId,
-      p_nome_arquivo: file.name,
-      p_storage_path: path,
-      p_mime_type: file.type,
-      p_tamanho_bytes: file.size,
-    });
+    registered = entity === "IMPORTACAO_ATA"
+      ? await callAtaRpc<{ id?: string }>("compras_registrar_documento_importacao", {
+          p_entidade_id: entityId,
+          p_nome_arquivo: file.name,
+          p_storage_path: path,
+          p_mime_type: file.type,
+          p_tamanho_bytes: file.size,
+        })
+      : await callAtaRpc<{ id?: string }>("compras_registrar_documento", {
+          p_entidade: entity,
+          p_entidade_id: entityId,
+          p_nome_arquivo: file.name,
+          p_storage_path: path,
+          p_mime_type: file.type,
+          p_tamanho_bytes: file.size,
+        });
   } catch (registrationError) {
     try {
       await callAtaRpc("compras_cancelar_upload_documento_por_caminho", {

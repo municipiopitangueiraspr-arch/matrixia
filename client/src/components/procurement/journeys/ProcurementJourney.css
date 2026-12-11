@@ -850,6 +850,36 @@
   gap: 7px;
 }
 
+.journey-order-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #dce7ee;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.journey-order-group > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 0 2px 5px;
+  border-bottom: 1px solid #e7eff3;
+}
+
+.journey-order-group > header strong {
+  color: #126e96;
+  font-size: 12.5px;
+}
+
+.journey-order-group > header small {
+  color: #8ba0ab;
+  font-size: 11px;
+}
+
 .journey-item-row {
   display: flex;
   align-items: center;

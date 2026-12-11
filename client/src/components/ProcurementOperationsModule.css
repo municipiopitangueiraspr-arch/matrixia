@@ -598,3 +598,14 @@
   }
   .proc-sidebar-label { display: none; }
 }
+
+
+/* Diálogo de confirmação sensível do staging de Atas. */
+.proc-dialog-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(14,38,56,.48);backdrop-filter:blur(3px)}
+.proc-dialog{width:min(100%,620px);max-height:min(85vh,760px);overflow:auto;padding:25px;border:1px solid #dce7ee;border-radius:16px;background:#fff;box-shadow:0 24px 80px rgba(15,42,62,.24)}
+.proc-dialog h2{margin:7px 0 9px;color:#173a53;font-family:Manrope,sans-serif;font-size:23px}
+.proc-dialog>p{color:#627f8e;font-size:13px;line-height:1.55}
+.proc-conflict-list{max-height:280px;overflow:auto;margin:16px 0;padding:14px;border:1px solid #f0d49f;border-radius:10px;background:#fffaf0;color:#805b18;font-size:12px}
+.proc-conflict-list p{margin:9px 0;color:#79643c;line-height:1.45}
+.proc-dialog>.proc-actions{justify-content:flex-end;margin-top:20px}
+@media(max-width:600px){.proc-dialog{padding:19px}.proc-dialog>.proc-actions{flex-direction:column-reverse}.proc-dialog>.proc-actions>*{width:100%}}

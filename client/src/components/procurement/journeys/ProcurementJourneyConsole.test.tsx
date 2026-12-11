@@ -128,6 +128,7 @@ const service: ProcurementService = {
   resolverOcorrencia: vi.fn(async () => ({ ok: true })),
   cancelarPedido: vi.fn(async () => ({ ok: true })),
   criarPedido: vi.fn(async () => ({ pedidos: [{ id: 9 }] })),
+  criarListaCompra: vi.fn(async () => ({ lista_id: "lista-1", pedidos: [{ id: 9, numero_pedido: "LISTA-01-01", ata_id: 10 }] })),
 };
 
 function Harness({
@@ -503,6 +504,57 @@ describe("console das jornadas de compras", () => {
 
     expect(service.responderDevolucao).toHaveBeenCalledWith(1, true, null);
     expect(container.textContent).toContain("devolução aceita");
+  });
+
+  it("preserva o request_id ao repetir uma lista após falha de transporte", async () => {
+    vi.mocked(service.criarListaCompra)
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValueOnce({
+        lista_id: "lista-1",
+        pedidos: [{
+          id: 9,
+          numero_pedido: "LISTA-01-01",
+          ata_id: 10,
+          itensPedidoSnapshot: [{
+            itemAtaId: 1,
+            ataId: 10,
+            quantidade: 2,
+            descricao: "Papel A4 75g",
+            itemNumero: "1",
+            unidade: "caixa",
+            valorUnitario: 10,
+            fornecedor: "Papelaria Central",
+            numeroAta: "045/2026",
+          }],
+        }],
+      });
+    const journey = updateProcurementJourney(
+      createProcurementJourney("pedido", "mesa", {
+        ids: { orgaoId: 1, unidadeId: "u1" },
+        data: {
+          pedidoItens: [{ itemAtaId: 1, quantidade: 2 }],
+          numeroPedido: "LISTA-01",
+        },
+      }),
+      { step: "confirmacao", status: "awaiting_confirmation" }
+    );
+    const rendered = renderConsole(journey);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Confirmar");
+    await settle(20);
+    expect(container.textContent).toContain("Não foi possível confirmar o resultado");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.criarListaCompra).toHaveBeenCalledTimes(2);
+    const requestIds = vi.mocked(service.criarListaCompra).mock.calls.map(
+      ([input]) => input.requestId
+    );
+    expect(requestIds[0]).toBeTruthy();
+    expect(requestIds[1]).toBe(requestIds[0]);
+    expect(container.textContent).toContain("Lista LISTA-01 criada");
   });
 
   it("traduz erro da RPC sem perder o contexto da jornada", async () => {

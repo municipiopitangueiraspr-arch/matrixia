@@ -8,6 +8,7 @@
 import type {
   Ata,
   AtasWorkspaceData,
+  CompraListaPersistida,
   ItemAta,
   ItemPedido,
   Pedido,
@@ -82,6 +83,23 @@ export type ProcurementJourneyData = {
   pedidoItens?: Array<{ itemAtaId: number; quantidade: number }>;
   indiceItemAjuste?: number;
   numeroPedido?: string | null;
+  orgaoNome?: string | null;
+  unidadeNome?: string | null;
+  requestId?: string | null;
+  listaCompraId?: string | null;
+  snapshotCompleto?: boolean;
+  pedidosCriados?: Array<{ id: number; ataId: number; numero: string }>;
+  itensPedidoSnapshot?: Array<{
+    itemAtaId: number;
+    ataId: number;
+    quantidade: number;
+    descricao: string;
+    itemNumero: string;
+    unidade: string;
+    valorUnitario: number;
+    fornecedor: string;
+    numeroAta: string;
+  }>;
   localEntrega?: string | null;
   dataPrevistaEntrega?: string | null;
   divergencia?: { tipo: string; descricao: string; severidade: string } | null;
@@ -185,6 +203,79 @@ export function updateProcurementJourney(
   return event
     ? recordProcurementJourneyEvent(next, event, { step: patch.step })
     : next;
+}
+
+/** Reabre um recibo concluído exclusivamente a partir do resultado persistido pelo servidor. */
+export function restorePersistedPurchaseList(
+  list: CompraListaPersistida,
+): ProcurementJourneyContext | null {
+  const result = list.resultado;
+  if (!result || typeof result !== "object") return null;
+  const rawOrders = Array.isArray(result.pedidos) ? result.pedidos : [];
+  const expectedOrders = Number(result.pedidos_criados);
+  if (!rawOrders.length || (Number.isFinite(expectedOrders) && expectedOrders !== rawOrders.length)) return null;
+  const orders: NonNullable<ProcurementJourneyData["pedidosCriados"]> = [];
+  const snapshots: NonNullable<ProcurementJourneyData["itensPedidoSnapshot"]> = [];
+
+  for (const rawOrder of rawOrders) {
+    if (!rawOrder || typeof rawOrder !== "object") return null;
+    const order = rawOrder as Record<string, unknown>;
+    const id = Number(order.id);
+    const ataId = Number(order.ata_id);
+    if (!Number.isFinite(id) || !Number.isFinite(ataId)) return null;
+    orders.push({
+      id,
+      ataId,
+      numero: String(order.numero_pedido ?? `Pedido ${id}`),
+    });
+    if (!Array.isArray(order.itensPedidoSnapshot) || !order.itensPedidoSnapshot.length) return null;
+    const orderSnapshots: NonNullable<ProcurementJourneyData["itensPedidoSnapshot"]> = [];
+    for (const rawItem of order.itensPedidoSnapshot) {
+      if (!rawItem || typeof rawItem !== "object") return null;
+      const item = rawItem as Record<string, unknown>;
+      const itemAtaId = Number(item.itemAtaId);
+      const itemAta = Number(item.ataId ?? ataId);
+      const quantidade = Number(item.quantidade);
+      const valorUnitario = Number(item.valorUnitario);
+      if (!Number.isFinite(itemAtaId) || !Number.isFinite(itemAta) ||
+          itemAta !== ataId || !Number.isFinite(quantidade) || quantidade <= 0 ||
+          !Number.isFinite(valorUnitario) || typeof item.descricao !== "string" ||
+          typeof item.numeroAta !== "string") return null;
+      orderSnapshots.push({
+        itemAtaId,
+        ataId: itemAta,
+        quantidade,
+        descricao: String(item.descricao ?? "Item sem descrição"),
+        itemNumero: String(item.itemNumero ?? "—"),
+        unidade: String(item.unidade ?? "—"),
+        valorUnitario,
+        fornecedor: String(item.fornecedor ?? "Fornecedor não informado"),
+        numeroAta: String(item.numeroAta ?? "Ata não informada"),
+      });
+    }
+    snapshots.push(...orderSnapshots);
+  }
+  if (orders.length !== rawOrders.length || !snapshots.length) return null;
+
+  const context = createProcurementJourney("pedido", "lista-persistida", {
+    ids: {
+      orgaoId: list.orgao_solicitante_id,
+      unidadeId: list.unidade_organizacional_id,
+    },
+    data: {
+      numeroPedido: list.numero_lista,
+      requestId: list.request_id,
+      listaCompraId: list.id,
+      orgaoNome: typeof result.orgaoNome === "string" ? result.orgaoNome : null,
+      unidadeNome: typeof result.unidadeNome === "string" ? result.unidadeNome : null,
+      pedidosCriados: orders,
+      itensPedidoSnapshot: snapshots,
+      snapshotCompleto: true,
+      resumo: `Lista ${list.numero_lista} já gravada com ${orders.length} pedido(s)-filho.`,
+      protocolo: `LISTA-${list.id}`,
+    },
+  });
+  return updateProcurementJourney(context, { step: "resultado", status: "completed" });
 }
 
 export function isProcurementJourneyExpired(
@@ -299,7 +390,6 @@ export function journeySteps(type: ProcurementJourneyType): JourneyStep[] {
       ];
     case "pedido":
       return [
-        { id: "ata", label: "Ata" },
         { id: "itens", label: "Itens" },
         { id: "orgao", label: "Órgão" },
         { id: "unidade", label: "Unidade" },
@@ -413,19 +503,36 @@ export type ItemBalance = {
 
 const ACTIVE_RESERVATION = new Set(["ATIVA", "RESERVADA"]);
 
-function reservationQuantity(itemAtaId: number, data: AtasWorkspaceData): number {
+function reservationQuantity(
+  itemAtaId: number,
+  data: AtasWorkspaceData,
+  afterDate?: string | null,
+): number {
   return data.reservas
     .filter(
       row =>
         Number(row.item_ata_id) === Number(itemAtaId) &&
         ACTIVE_RESERVATION.has(String(row.status ?? "").toUpperCase())
     )
-    .reduce((sum, row) => sum + Number(row.quantidade || 0), 0);
+    .reduce((sum, row) => {
+      const consumed = afterDate
+        ? data.consumos
+            .filter(consumption => Number(consumption.item_pedido_id) === Number(row.item_pedido_id))
+            .filter(consumption => String(consumption.data_consumo).slice(0, 10) > afterDate)
+            .reduce((quantity, consumption) => quantity + Number(consumption.quantidade || 0), 0)
+        : 0;
+      return sum + Math.max(0, Number(row.quantidade || 0) - consumed);
+    }, 0);
 }
 
-function consumptionQuantity(itemAtaId: number, data: AtasWorkspaceData): number {
+function consumptionQuantity(
+  itemAtaId: number,
+  data: AtasWorkspaceData,
+  afterDate?: string | null
+): number {
   return data.consumos
     .filter(row => Number(row.item_ata_id) === Number(itemAtaId))
+    .filter(row => !afterDate || String(row.data_consumo).slice(0, 10) > afterDate)
     .reduce((sum, row) => sum + Number(row.quantidade || 0), 0);
 }
 
@@ -434,14 +541,30 @@ export function itemBalance(
   data: AtasWorkspaceData
 ): ItemBalance {
   const contracted = Number(item.quantidade_contratada || 0);
-  const reserved = reservationQuantity(item.id, data);
-  const consumed = consumptionQuantity(item.id, data);
-  const stored =
+  const canonical = data.saldosCanonicos?.find(row => Number(row.item_ata_id) === Number(item.id));
+  const opening = item.saldo_abertura_quantidade === null || item.saldo_abertura_quantidade === undefined
+    ? contracted
+    : Number(item.saldo_abertura_quantidade);
+  const openingDate = item.data_saldo_abertura ?? null;
+  const reserved = canonical ? Number(canonical.reservado_qtd) : reservationQuantity(item.id, data, openingDate);
+  const consumed = canonical ? Number(canonical.consumido_qtd_operacional) : consumptionQuantity(item.id, data, openingDate);
+  const stored = canonical
+    ? Number(canonical.saldo_armazenado_qtd)
+    :
     item.saldo_quantidade === null || item.saldo_quantidade === undefined
       ? null
       : Number(item.saldo_quantidade);
-  const computed = Math.max(0, contracted - reserved - consumed);
-  const available = stored ?? computed;
+  // A execução agregada legada é metadado histórico, não um movimento a deduzir.
+  // O saldo de abertura já reflete essa execução; apenas consumos posteriores à
+  // extração e reservas ativas reduzem a disponibilidade operacional.
+  const computed = Math.max(0, opening - reserved - consumed);
+  const hasOpeningSnapshot = item.saldo_abertura_quantidade !== null && item.saldo_abertura_quantidade !== undefined;
+  const expectedStored = hasOpeningSnapshot
+    ? Math.max(0, opening - consumed)
+    : computed;
+  const available = canonical
+    ? Math.max(0, Number(canonical.saldo_derivado_qtd))
+    : hasOpeningSnapshot ? computed : stored ?? computed;
   const availablePercent = contracted
     ? Math.max(0, Math.min(100, (available / contracted) * 100))
     : 0;
@@ -455,8 +578,9 @@ export function itemBalance(
     available,
     availablePercent,
     critical: contracted > 0 && availablePercent <= 20,
-    divergent:
-      stored !== null && Math.abs(stored - computed) > 0.0001,
+    divergent: canonical
+      ? canonical.reconciliacao_status !== "CANDIDATO_RECONCILIADO" || Math.abs(Number(canonical.divergencia_qtd)) > 0.0001
+      : stored !== null && Math.abs(stored - expectedStored) > 0.0001,
   };
 }
 
@@ -470,8 +594,8 @@ export type BalanceAdjustmentCheck = {
 };
 
 /**
- * Pré-condições de gestao_atas_ajustar_saldo: o novo saldo não pode ficar abaixo
- * de reservas ativas + consumo conciliado nem superar a quantidade contratada.
+ * O operador informa o saldo líquido disponível. Reservas e consumo já são
+ * descontados na fórmula; não devem ser somados novamente como piso.
  */
 export function analyzeBalanceAdjustment(
   item: ItemAta,
@@ -479,8 +603,14 @@ export function analyzeBalanceAdjustment(
   next: number
 ): BalanceAdjustmentCheck {
   const balance = itemBalance(item, data);
-  const floor = balance.reserved + balance.consumed;
-  const ceiling = balance.contracted;
+  const opening = item.saldo_abertura_quantidade == null
+    ? balance.contracted
+    : Number(item.saldo_abertura_quantidade);
+  const hasOpening = item.saldo_abertura_quantidade != null;
+  const floor = hasOpening ? 0 : balance.reserved;
+  const ceiling = hasOpening
+    ? Math.max(0, opening - balance.reserved - balance.consumed)
+    : balance.contracted;
   const issues: ProcurementIssue[] = [];
 
   if (!Number.isFinite(next)) {
@@ -496,18 +626,22 @@ export function analyzeBalanceAdjustment(
     issues.push({
       id: "abaixo_comprometido",
       tone: "danger",
-      title: "O novo saldo ficaria abaixo do que já está comprometido",
-      detail: `Há ${balance.reserved} reservada(s) e ${balance.consumed} já consumida(s) neste item. O menor saldo possível é ${floor}.`,
-      solution: `Use ${floor} ou mais. Se o saldo real é menor, trate primeiro as reservas e o consumo que o justificam.`,
+      title: "O saldo disponível não pode ser negativo",
+      detail: hasOpening
+        ? `O saldo informado é líquido, depois de reservas e consumo. Não pode ser menor que ${floor}.`
+        : `O saldo armazenado não pode ficar abaixo das reservas ativas (${floor}).`,
+      solution: `Use ${floor} ou mais. Se o saldo real é menor, revise os registros operacionais antes de ajustar.`,
       action: null,
     });
   } else if (next > ceiling) {
     issues.push({
       id: "acima_contratado",
       tone: "danger",
-      title: "O novo saldo superaria a quantidade contratada",
-      detail: `O item tem ${ceiling} contratada(s); um saldo maior exigiria aditivo ou nova ata.`,
-      solution: `Use no máximo ${ceiling}. Correções para baixo são permitidas com justificativa.`,
+      title: "O novo saldo superaria o limite disponível calculado",
+      detail: hasOpening
+        ? `O limite é ${ceiling}, depois de considerar a abertura, as reservas ainda não consumidas e o consumo posterior.`
+        : `O saldo armazenado não pode superar as ${ceiling} unidades contratadas.`,
+      solution: `Use no máximo ${ceiling}. O ajuste será auditado e não alterará os consumos registrados.`,
       action: null,
     });
   }
@@ -1050,10 +1184,16 @@ export function searchItems(
   const needle = normalizeText(term);
   const rows = data.itens.filter(item => {
     if (ataId && item.ata_id !== ataId) return false;
-    if (!needle) return true;
+    const balance = itemBalance(item, data);
+    if (balance.available <= 0) return false;
     const ata = data.atas.find(row => row.id === item.ata_id);
+    if (!ata) return false;
+    if (ata.situacao && /encerrad|cancelad|suspens|vencid/i.test(ata.situacao)) return false;
+    if (ata.data_fim_vigencia && ata.data_fim_vigencia < todayISO()) return false;
+    if (!needle) return true;
+    const supplier = data.fornecedores.find(row => row.id === ata.fornecedor_id);
     return normalizeText(
-      `${item.item_numero} ${item.descricao} ${ata?.numero_ata ?? ""}`
+      `${item.item_numero} ${item.descricao} ${item.descricao_detalhada ?? ""} ${item.especificacao_tecnica ?? ""} ${ata.numero_ata} ${ata.numero_contratacao ?? ""} ${supplier?.razao_social ?? ""} ${supplier?.nome_fantasia ?? ""}`
     ).includes(needle);
   });
   return rows.slice(0, limit);

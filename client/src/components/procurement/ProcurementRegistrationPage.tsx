@@ -21,10 +21,10 @@ import type {
   ItemAta,
 } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
+import { parseAtaImportJson, validateAtaImportCandidate } from "@/lib/ataImport";
 import {
   callAtaRpc,
   callAtaRpcWithRetry,
-  createAtaWithItems,
   uploadPurchaseDocument,
 } from "@/lib/atasOperations";
 
@@ -35,6 +35,12 @@ type ItemRow = {
   quantidade_contratada: number;
   valor_unitario: number;
   lote_numero: string;
+  descricao_detalhada?: string;
+  especificacao_tecnica?: string;
+  saldo_abertura_quantidade?: number | null;
+  quantidade_executada_legada?: number | null;
+  data_saldo_abertura?: string | null;
+  metadata_origem?: Record<string, unknown>;
   item_ata_id?: number;
 };
 
@@ -57,19 +63,26 @@ const emptyItem = (): ItemRow => ({
 const itemSnapshot = (item: ItemAta) => ({
   item_ata_id: item.id,
   item_numero: item.item_numero,
+  descricao_detalhada: item.descricao_detalhada ?? null,
+  especificacao_tecnica: item.especificacao_tecnica ?? null,
   descricao: item.descricao,
   unidade_medida: item.unidade_medida,
   quantidade_contratada: item.quantidade_contratada,
   valor_unitario: item.valor_unitario,
   valor_total: item.valor_total,
+  saldo_abertura_quantidade: item.saldo_abertura_quantidade ?? null,
+  quantidade_executada_legada: item.quantidade_executada_legada ?? null,
+  data_saldo_abertura: item.data_saldo_abertura ?? null,
 });
 
 const ataSnapshot = (ata: Ata) => ({
   numero_ata: ata.numero_ata,
+  numero_contratacao: ata.numero_contratacao ?? null,
   processo_administrativo: ata.processo_administrativo,
   numero_pregao: ata.numero_pregao,
   objeto: ata.objeto,
   data_assinatura: ata.data_assinatura,
+  data_homologacao: ata.data_homologacao ?? null,
   data_inicio_vigencia: ata.data_inicio_vigencia,
   data_fim_vigencia: ata.data_fim_vigencia,
   valor_global: ata.valor_global,
@@ -79,11 +92,17 @@ const toFormItem = (item: ItemRow) => ({
   item_ata_id: item.item_ata_id,
   item_numero: item.item_numero.trim(),
   descricao: item.descricao.trim(),
+  descricao_detalhada: item.descricao_detalhada?.trim() || null,
+  especificacao_tecnica: item.especificacao_tecnica?.trim() || null,
   unidade_medida: item.unidade_medida.trim(),
   quantidade_contratada: Number(item.quantidade_contratada),
   valor_unitario: Number(item.valor_unitario),
   valor_total: Number(item.quantidade_contratada) * Number(item.valor_unitario),
   lote_numero: item.lote_numero.trim() || null,
+  saldo_abertura_quantidade: item.saldo_abertura_quantidade ?? null,
+  quantidade_executada_legada: item.quantidade_executada_legada ?? null,
+  data_saldo_abertura: item.data_saldo_abertura ?? null,
+  metadata_origem: item.metadata_origem ?? {},
 });
 
 function draftItemToForm(item: Record<string, unknown>): ItemRow {
@@ -91,10 +110,16 @@ function draftItemToForm(item: Record<string, unknown>): ItemRow {
     item_ata_id: item.item_ata_id ? Number(item.item_ata_id) : undefined,
     item_numero: String(item.item_numero || ""),
     descricao: String(item.descricao || ""),
+    descricao_detalhada: String(item.descricao_detalhada || ""),
+    especificacao_tecnica: String(item.especificacao_tecnica || ""),
     unidade_medida: String(item.unidade_medida || "UN"),
     quantidade_contratada: Number(item.quantidade_contratada || 0),
     valor_unitario: Number(item.valor_unitario || 0),
     lote_numero: String(item.lote_numero || ""),
+    saldo_abertura_quantidade: item.saldo_abertura_quantidade == null ? null : Number(item.saldo_abertura_quantidade),
+    quantidade_executada_legada: item.quantidade_executada_legada == null ? null : Number(item.quantidade_executada_legada),
+    data_saldo_abertura: String(item.data_saldo_abertura || "") || null,
+    metadata_origem: (item.metadata_origem && typeof item.metadata_origem === "object" ? item.metadata_origem : {}) as Record<string, unknown>,
   };
 }
 
@@ -107,12 +132,14 @@ export function ProcurementRegistrationPage({
   const [editing, setEditing] = useState<number | null>(null);
   const [number, setNumber] = useState("");
   const [process, setProcess] = useState("");
+  const [contractNumber, setContractNumber] = useState("");
   const [pregao, setPregao] = useState("");
   const [object, setObject] = useState("");
   const [modalidade, setModalidade] = useState("PREGÃO ELETRÔNICO");
   const [supplier, setSupplier] = useState("");
   const [orgao, setOrgao] = useState("");
   const [signed, setSigned] = useState("");
+  const [homologation, setHomologation] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [situation, setSituation] = useState("ATIVA");
@@ -122,6 +149,11 @@ export function ProcurementRegistrationPage({
   const [reviewBusy, setReviewBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("TODAS");
+  const [sourceJson, setSourceJson] = useState<Record<string, unknown> | null>(null);
+  const [sourceFileName, setSourceFileName] = useState<string | null>(null);
+  const [sourceFile, setSourceFile] = useState<File | null>(null);
+  const [stageRequestId, setStageRequestId] = useState<string | null>(null);
+  const [publishPreview, setPublishPreview] = useState<{ row: ImportacaoAta; conflicts: Array<Record<string, unknown>> } | null>(null);
 
   const total = useMemo(
     () =>
@@ -156,56 +188,69 @@ export function ProcurementRegistrationPage({
     setEditing(null);
     setNumber("");
     setProcess("");
+    setContractNumber("");
     setPregao("");
     setObject("");
     setModalidade("PREGÃO ELETRÔNICO");
     setSupplier("");
     setOrgao("");
     setSigned("");
+    setHomologation("");
     setStart("");
     setEnd("");
     setSituation("ATIVA");
     setNotes("");
     setItems([emptyItem()]);
     setSelectedImport(null);
+    setSourceJson(null);
+    setSourceFileName(null);
+    setSourceFile(null);
+    setStageRequestId(null);
+    setPublishPreview(null);
   };
 
-  const applyAta = (ata: Ata, draft?: ImportacaoAta) => {
+  const applyAta = (ata: Ata | null, draft?: ImportacaoAta) => {
     const values = (draft?.dados || {}) as Record<string, unknown>;
-    setEditing(ata.id);
-    setNumber(String(values.numero_ata ?? ata.numero_ata ?? ""));
+    setEditing(ata?.id ?? null);
+    setNumber(String(values.numero_ata ?? ata?.numero_ata ?? ""));
     setProcess(
       String(
-        values.processo_administrativo ?? ata.processo_administrativo ?? ""
+        values.processo_administrativo ?? ata?.processo_administrativo ?? ""
       )
     );
-    setPregao(String(values.numero_pregao ?? ata.numero_pregao ?? ""));
-    setObject(String(values.objeto ?? ata.objeto ?? ""));
+    setContractNumber(String(values.numero_contratacao ?? ata?.numero_contratacao ?? ""));
+    setPregao(String(values.numero_pregao ?? ata?.numero_pregao ?? ""));
+    setObject(String(values.objeto ?? ata?.objeto ?? ""));
     setModalidade(
-      String(values.modalidade ?? ata.modalidade ?? "PREGÃO ELETRÔNICO")
+      String(values.modalidade ?? ata?.modalidade ?? "PREGÃO ELETRÔNICO")
     );
-    setSupplier(String(values.fornecedor_id ?? ata.fornecedor_id ?? ""));
+    setSupplier(String(values.fornecedor_id ?? ata?.fornecedor_id ?? ""));
     setOrgao(
-      String(values.orgao_responsavel_id ?? ata.orgao_responsavel_id ?? "")
+      String(values.orgao_responsavel_id ?? ata?.orgao_responsavel_id ?? "")
     );
-    setSigned(String(values.data_assinatura ?? ata.data_assinatura ?? ""));
+    setSigned(String(values.data_assinatura ?? ata?.data_assinatura ?? ""));
+    setHomologation(String(values.data_homologacao ?? ata?.data_homologacao ?? ""));
     setStart(
-      String(values.data_inicio_vigencia ?? ata.data_inicio_vigencia ?? "")
+      String(values.data_inicio_vigencia ?? ata?.data_inicio_vigencia ?? "")
     );
-    setEnd(String(values.data_fim_vigencia ?? ata.data_fim_vigencia ?? ""));
-    setSituation(String(values.situacao ?? ata.situacao ?? "ATIVA"));
-    setNotes(String(values.observacoes ?? ata.observacoes ?? ""));
+    setEnd(String(values.data_fim_vigencia ?? ata?.data_fim_vigencia ?? ""));
+    setSituation(String(values.situacao ?? ata?.situacao ?? "ATIVA"));
+    setNotes(String(values.observacoes ?? ata?.observacoes ?? ""));
     const draftItems = draft?.itens?.map(draftItemToForm) || [];
     setItems(
       draftItems.length
         ? draftItems
-        : data.itens
+        : ata ? data.itens
             .filter(item => item.ata_id === ata.id)
             .map(item => ({
               ...draftItemToForm(itemSnapshot(item)),
               lote_numero: "",
-            }))
+            })) : [emptyItem()]
     );
+    setSourceJson(draft?.source_json ?? null);
+    setSourceFileName(draft?.source_file_name ?? null);
+    setSourceFile(null);
+    setStageRequestId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -217,13 +262,8 @@ export function ProcurementRegistrationPage({
   };
 
   const openReview = (row: ImportacaoAta) => {
-    if (!row.ata_id)
-      return onFeedback(
-        "Esta revisão não está vinculada a uma ata oficial e precisa ser regularizada no backend antes da publicação.",
-        true
-      );
-    const ata = data.atas.find(value => value.id === row.ata_id);
-    if (!ata)
+    const ata = row.ata_id ? data.atas.find(value => value.id === row.ata_id) ?? null : null;
+    if (row.ata_id && !ata)
       return onFeedback(
         "A ata vinculada à revisão não está disponível no escopo municipal atual.",
         true
@@ -237,10 +277,12 @@ export function ProcurementRegistrationPage({
 
   const ataPayload = () => ({
     numero_ata: number.trim(),
+    numero_contratacao: contractNumber.trim() || null,
     processo_administrativo: process.trim() || null,
     numero_pregao: pregao.trim() || null,
     objeto: object.trim(),
     data_assinatura: signed || null,
+    data_homologacao: homologation || null,
     data_inicio_vigencia: start,
     data_fim_vigencia: end,
     valor_global: total,
@@ -312,6 +354,70 @@ export function ProcurementRegistrationPage({
     return true;
   };
 
+  const uploadJsonSource = async (importId: string, file: File) => {
+    const staged = data.importacoes.find(row => row.id === importId);
+    const municipioId = staged?.municipio_id || data.atas[0]?.municipio_id;
+    if (!municipioId) throw new Error("Não foi possível resolver o município da identidade de staging para vincular o arquivo.");
+    const documentId = await uploadPurchaseDocument({
+      entity: "IMPORTACAO_ATA",
+      entityId: importId,
+      municipioId,
+      file,
+    });
+    await callAtaRpc("compras_vincular_documento_importacao", {
+      p_importacao_id: importId,
+      p_documento_id: documentId,
+    });
+  };
+
+  const importJsonFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      if (file.size <= 0 || file.size > 25 * 1024 * 1024) {
+        throw new Error("O JSON deve ter entre 1 byte e 25 MiB.");
+      }
+      const parsed = parseAtaImportJson(JSON.parse(await file.text()));
+      const dados = parsed.dados;
+      setEditing(null);
+      setSelectedImport(null);
+      setNumber(String(dados.numero_ata || ""));
+      setProcess(String(dados.processo_administrativo || ""));
+      setContractNumber(String(dados.numero_contratacao || ""));
+      setPregao(String(dados.numero_pregao || ""));
+      setObject(String(dados.objeto || ""));
+      setModalidade(String(dados.modalidade || "PREGÃO ELETRÔNICO"));
+      // Não associamos fornecedor ou órgão apenas pelo texto do arquivo. A pessoa
+      // revisora precisa resolvê-los explicitamente nos cadastros locais.
+      setSupplier("");
+      setOrgao("");
+      setSigned(String(dados.data_assinatura || ""));
+      setHomologation(String(dados.data_homologacao || ""));
+      setStart(String(dados.data_inicio_vigencia || ""));
+      setEnd(String(dados.data_fim_vigencia || ""));
+      setSituation("ATIVA");
+      setNotes(String(dados.observacoes || ""));
+      setItems(parsed.itens.map(item => ({
+        item_numero: item.item_numero,
+        descricao: item.descricao,
+        unidade_medida: item.unidade_medida,
+        quantidade_contratada: item.quantidade_contratada,
+        valor_unitario: item.valor_unitario,
+        lote_numero: item.lote_numero || "",
+        saldo_abertura_quantidade: item.saldo_abertura_quantidade,
+        quantidade_executada_legada: item.quantidade_executada_legada,
+        data_saldo_abertura: item.data_saldo_abertura,
+        metadata_origem: item.metadata_origem,
+      })));
+      setSourceJson(parsed.sourceJson);
+      setSourceFileName(file.name);
+      setSourceFile(file);
+      setStageRequestId(crypto.randomUUID());
+      onFeedback(`JSON ${parsed.versao} lido. Confira os campos e resolva fornecedor e órgão antes de criar o rascunho.`);
+    } catch (error) {
+      onFeedback(error instanceof Error ? error.message : "Não foi possível ler o JSON da Ata.", true);
+    }
+  };
+
   const save = async () => {
     const validation = validateForm();
     if (validation) return onFeedback(validation, true);
@@ -335,13 +441,25 @@ export function ProcurementRegistrationPage({
           `Ata atualizada com segurança: ${result.itens_atualizados || 0} item(ns) revisado(s) e ${result.itens_criados || 0} novo(s).`
         );
       } else {
-        const created = await createAtaWithItems(
-          ataPayload(),
-          items.map(toFormItem)
-        );
-        onFeedback(
-          `Ata criada com sucesso (ID ${created.id}) e itens gravados em transação.`
-        );
+        const requestId = stageRequestId || crypto.randomUUID();
+        setStageRequestId(requestId);
+        const importId = await callAtaRpcWithRetry<string>("compras_criar_rascunho_nova_ata", {
+          p_request_id: requestId,
+          p_modo: sourceJson ? "JSON" : "MANUAL",
+          p_dados: { ...ataPayload(), _base_ata: {} },
+          p_itens: items.map(toFormItem),
+          p_pendencias: [],
+          p_source_json: sourceJson,
+          p_source_file_name: sourceFileName,
+        });
+        const stagedId = String(importId);
+        setSelectedImport(stagedId);
+        setStageRequestId(null);
+        onFeedback(sourceFile
+          ? "Rascunho criado em staging. Anexe o JSON original pelo botão indicado; a Ata oficial permanece inalterada até revisão, validação e publicação confirmada."
+          : "Rascunho criado em staging. A Ata oficial permanece inalterada até revisão, validação e publicação confirmada.");
+        onRefresh();
+        return;
       }
       reset();
       onRefresh();
@@ -357,6 +475,22 @@ export function ProcurementRegistrationPage({
 
   const uploadOriginal = async (file: File | undefined) => {
     if (!file) return;
+    if (!editing && !selectedImport) {
+      return onFeedback("Use ‘Importar JSON’ para iniciar uma Ata nova ou abra uma Ata existente antes de anexar documentos de revisão.", true);
+    }
+    if (selectedImport && !editing) {
+      setReviewBusy(true);
+      try {
+        await uploadJsonSource(selectedImport, file);
+        onFeedback("Documento anexado à identidade de staging da importação.");
+        onRefresh();
+      } catch (error) {
+        onFeedback(error instanceof Error ? error.message : "Não foi possível anexar o documento à revisão.", true);
+      } finally {
+        setReviewBusy(false);
+      }
+      return;
+    }
     if (!editing)
       return onFeedback(
         "Para iniciar uma importação assistida, selecione ou salve primeiro a ata que receberá o documento original.",
@@ -426,6 +560,23 @@ export function ProcurementRegistrationPage({
         "A revisão precisa conter número, objeto e pelo menos um item antes da validação.",
         true
       );
+    if (!row.ata_id) {
+      const candidateItems = row.itens.map((raw) => ({
+        item_numero: String(raw.item_numero || ""),
+        descricao: String(raw.descricao || ""),
+        unidade_medida: String(raw.unidade_medida || ""),
+        quantidade_contratada: Number(raw.quantidade_contratada),
+        valor_unitario: Number(raw.valor_unitario),
+        valor_total: Number(raw.valor_total),
+        lote_numero: raw.lote_numero == null ? null : String(raw.lote_numero),
+        saldo_abertura_quantidade: raw.saldo_abertura_quantidade == null ? null : Number(raw.saldo_abertura_quantidade),
+        quantidade_executada_legada: raw.quantidade_executada_legada == null ? null : Number(raw.quantidade_executada_legada),
+        data_saldo_abertura: raw.data_saldo_abertura == null ? null : String(raw.data_saldo_abertura),
+        metadata_origem: (raw.metadata_origem && typeof raw.metadata_origem === "object" ? raw.metadata_origem : {}) as Record<string, unknown>,
+      }));
+      const issues = validateAtaImportCandidate(row.dados, candidateItems);
+      if (issues.length) return onFeedback(issues.join(" "), true);
+    }
     setReviewBusy(true);
     try {
       await callAtaRpcWithRetry("compras_salvar_rascunho_ata_importacao", {
@@ -461,19 +612,11 @@ export function ProcurementRegistrationPage({
         p_importacao_id: row.id,
       });
       const conflicts = result.conflitos || [];
-      const summary = conflicts.length
-        ? `Foram detectados ${conflicts.length} conflito(s) desde a revisão. A publicação confirmará os valores revisados.\n\n${conflicts.map(item => `${String(item.campo)}: atual=${String(item.atual ?? "vazio")} → proposto=${String(item.proposto ?? "vazio")}`).join("\n")}`
-        : "Publicar os dados revisados na ata e nos itens vinculados? Esta ação é transacional, auditada e não altera saldos consumidos ou reservados.";
-      if (!window.confirm(summary)) return;
-      await callAtaRpcWithRetry("compras_publicar_ata_importacao", {
-        p_importacao_id: row.id,
-        p_confirmar: true,
-        p_conflitos_confirmados: conflicts,
-      });
-      onFeedback(
-        "Revisão publicada; ata, itens e histórico foram atualizados pelo Supabase."
-      );
-      onRefresh();
+      if (row.ata_id === null && !result.ok) {
+        onFeedback(conflicts.map(item => String(item.mensagem || item.campo || "Pendência de validação")).join(" "), true);
+        return;
+      }
+      setPublishPreview({ row, conflicts });
     } catch (error) {
       onFeedback(
         error instanceof Error
@@ -481,6 +624,25 @@ export function ProcurementRegistrationPage({
           : "A publicação foi recusada; verifique conflitos e permissões.",
         true
       );
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const confirmPublish = async () => {
+    if (!publishPreview) return;
+    setReviewBusy(true);
+    try {
+      await callAtaRpcWithRetry("compras_publicar_ata_importacao", {
+        p_importacao_id: publishPreview.row.id,
+        p_confirmar: true,
+        p_conflitos_confirmados: publishPreview.conflicts,
+      });
+      setPublishPreview(null);
+      onFeedback("Revisão publicada; Ata, itens e histórico foram atualizados em uma única operação transacional.");
+      onRefresh();
+    } catch (error) {
+      onFeedback(error instanceof Error ? error.message : "A publicação foi recusada; verifique conflitos e permissões.", true);
     } finally {
       setReviewBusy(false);
     }
@@ -508,11 +670,7 @@ export function ProcurementRegistrationPage({
             Gestão cadastral · fluxo oficial
           </span>
           <h1>
-            {editing
-              ? selectedImport
-                ? "Revisar importação"
-                : "Editar ata"
-              : "Cadastrar ata"}
+            {selectedImport ? "Revisar importação" : editing ? "Editar ata" : "Cadastrar ata"}
           </h1>
           <p>
             {selectedImport
@@ -524,8 +682,8 @@ export function ProcurementRegistrationPage({
           <span className="proc-tag proc-tag--neutral">
             <ClipboardList size={13} /> {data.atas.length} atas
           </span>
-          <label className="proc-button">
-            <Upload size={15} /> Importar documento
+          {(!selectedImport || Boolean(selectedReview?.ata_id)) && <label className="proc-button">
+            <Upload size={15} /> Importar documento da Ata
             <input
               type="file"
               hidden
@@ -535,7 +693,25 @@ export function ProcurementRegistrationPage({
                 event.target.value = "";
               }}
             />
+          </label>}
+          <label className="proc-button">
+            <FilePlus2 size={15} /> Importar JSON
+            <input type="file" hidden accept="application/json,.json" onChange={event => {
+              void importJsonFile(event.target.files?.[0]);
+              event.target.value = "";
+            }} />
           </label>
+          {selectedImport && sourceFile && (
+            <button type="button" className="proc-button" disabled={reviewBusy || !data.importacoes.some(row => row.id === selectedImport)} onClick={() => {
+              void uploadJsonSource(selectedImport, sourceFile).then(() => {
+                setSourceFile(null);
+                onFeedback("JSON original vinculado à identidade de staging.");
+                onRefresh();
+              }).catch(error => onFeedback(error instanceof Error ? error.message : "Falha ao anexar JSON.", true));
+            }}>
+              <Upload size={15} /> Anexar JSON original
+            </button>
+          )}
         </div>
       </div>
 
@@ -656,7 +832,7 @@ export function ProcurementRegistrationPage({
             </span>
             <strong>Dados principais, fornecedor e vigência</strong>
           </div>
-          {editing && (
+          {(editing || selectedImport) && (
             <button type="button" className="proc-button" onClick={reset}>
               <RefreshCw size={14} /> Cancelar edição
             </button>
@@ -677,6 +853,10 @@ export function ProcurementRegistrationPage({
               value={process}
               onChange={event => setProcess(event.target.value)}
             />
+          </label>
+          <label>
+            Número da contratação
+            <input value={contractNumber} onChange={event => setContractNumber(event.target.value)} />
           </label>
           <label>
             Número do pregão
@@ -734,6 +914,10 @@ export function ProcurementRegistrationPage({
             />
           </label>
           <label>
+            Data de homologação
+            <input type="date" value={homologation} onChange={event => setHomologation(event.target.value)} />
+          </label>
+          <label>
             Início da vigência *
             <input
               type="date"
@@ -770,6 +954,14 @@ export function ProcurementRegistrationPage({
               placeholder="Descreva o objeto completo da ata"
             />
           </label>
+          {sourceJson && (
+            <div className="proc-field-wide minutes-operation-note">
+              <ShieldCheck size={15} />
+              <span>
+                Origem JSON: {sourceFileName || "arquivo sem nome"}. Fornecedor informado: {String((sourceJson.fornecedor as Record<string, unknown> | undefined)?.razao_social || "não informado")} · CNPJ {String((sourceJson.fornecedor as Record<string, unknown> | undefined)?.cnpj || "não informado")}. Órgão de origem: {String((sourceJson.cabecalho as Record<string, unknown> | undefined)?.orgao || "não informado")}. Selecione os cadastros locais correspondentes; os valores de origem permanecem preservados.
+              </span>
+            </div>
+          )}
           <label className="proc-field-wide">
             Observações
             <textarea
@@ -797,6 +989,14 @@ export function ProcurementRegistrationPage({
             <Plus size={15} /> Adicionar item
           </button>
         </div>
+        {(!editing || selectedReview?.ata_id === null) && (
+          <div className="minutes-operation-note">
+            <ShieldCheck size={15} />
+            <span>
+              Informe o saldo como fotografia na data de abertura e a execução legada como agregado histórico. A quantidade contratada deve corresponder à soma desses dois valores. A execução histórica fica preservada para consulta; ela não cria pedidos nem lançamentos fictícios de consumo.
+            </span>
+          </div>
+        )}
         <div className="proc-items-editor">
           {items.map((item, index) => (
             <div
@@ -868,6 +1068,22 @@ export function ProcurementRegistrationPage({
                   }
                 />
               </label>
+              {(!editing || selectedReview?.ata_id === null) && (
+                <>
+                  <label>
+                    Saldo de abertura *
+                    <input type="number" min="0" step="any" value={item.saldo_abertura_quantidade ?? ""} onChange={event => updateItem(index, { saldo_abertura_quantidade: event.target.value === "" ? null : Number(event.target.value) })} />
+                  </label>
+                  <label>
+                    Execução legada agregada *
+                    <input type="number" min="0" step="any" value={item.quantidade_executada_legada ?? ""} onChange={event => updateItem(index, { quantidade_executada_legada: event.target.value === "" ? null : Number(event.target.value) })} />
+                  </label>
+                  <label>
+                    Data do saldo de abertura *
+                    <input type="date" value={item.data_saldo_abertura || ""} onChange={event => updateItem(index, { data_saldo_abertura: event.target.value || null })} />
+                  </label>
+                </>
+              )}
               <strong>
                 {formatMoney(item.quantidade_contratada * item.valor_unitario)}
               </strong>
@@ -903,7 +1119,7 @@ export function ProcurementRegistrationPage({
               ? "Salvar revisão"
               : editing
                 ? "Salvar edição"
-                : "Salvar ata e itens"}
+                : "Criar rascunho para revisão"}
           </button>
         </div>
       </section>
@@ -929,11 +1145,18 @@ export function ProcurementRegistrationPage({
               <div>
                 <strong>
                   {data.atas.find(ata => ata.id === row.ata_id)?.numero_ata ||
-                    `Revisão ${row.id.slice(0, 8)}`}
+                    `Nova Ata · revisão ${row.id.slice(0, 8)}`}
                 </strong>
                 <small>
                   {formatDate(row.updated_at)} · {row.status} ·{" "}
                   {row.itens.length} item(ns)
+                </small>
+                <small>
+                  Origem: {row.modo === "JSON"
+                    ? `JSON${row.source_file_name ? ` · ${row.source_file_name}` : ""}`
+                    : row.modo === "MANUAL"
+                      ? "formulário guiado"
+                      : "revisão de Ata existente"}
                 </small>
                 {row.pendencias.length > 0 && (
                   <span className="proc-tag proc-tag--warning">
@@ -991,6 +1214,36 @@ export function ProcurementRegistrationPage({
           </div>
         )}
       </section>
+      {publishPreview && (
+        <div className="proc-dialog-backdrop">
+          <section className="proc-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-confirm-title">
+            <span className="section-kicker">Confirmação de publicação</span>
+            <h2 id="publish-confirm-title">Publicar a revisão?</h2>
+            <p>
+              {publishPreview.row.ata_id
+                ? "A publicação atualiza a Ata e seus itens conforme revisão."
+                : "A publicação criará a Ata oficial e seus itens a partir deste staging."} A operação é transacional e não cria pedidos nem consumos fictícios.
+            </p>
+            {publishPreview.conflicts.length > 0 && (
+              <div className="proc-conflict-list">
+                <strong>{publishPreview.conflicts.length} conflito(s) detectado(s)</strong>
+                {publishPreview.conflicts.map((item, index) => (
+                  <p key={`${String(item.campo || "campo")}-${index}`}>
+                    {String(item.campo || "Campo")}: atual “{String(item.atual ?? "vazio")}” → revisado “{String(item.proposto ?? "vazio")}”
+                  </p>
+                ))}
+                <p>Ao confirmar, você aceita os valores revisados acima.</p>
+              </div>
+            )}
+            <div className="proc-actions">
+              <button type="button" className="proc-button" onClick={() => setPublishPreview(null)} disabled={reviewBusy}>Voltar</button>
+              <button type="button" className="proc-primary" onClick={() => void confirmPublish()} disabled={reviewBusy}>
+                <ShieldCheck size={15} /> Confirmar publicação
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

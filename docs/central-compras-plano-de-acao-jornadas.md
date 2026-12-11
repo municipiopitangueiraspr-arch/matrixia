@@ -13,7 +13,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | Consultar saldo do item | console com fórmula, reservas e consumo | `saldo` | pronto |
 | Ajustar saldo documental | console com piso, teto e justificativa | `ajuste_saldo` | pronto |
 | Reconciliar saldos | console com escopo e confirmação | `reconciliacao` | pronto |
-| Abrir pedido | console (ata, itens, órgão, unidade, prazo) | `pedido` | pronto |
+| Abrir pedido | busca item-first, carrinho multi-Ata e pedidos-filhos por Ata | `pedido` | pronto na Onda 2 |
 | Decidir pedido (aprovar/devolver/rejeitar) | console com riscos e quantidades sugeridas | `aprovacao` | pronto |
 | Registrar entrega | console com divergência e documento | `entrega` | pronto |
 | Conciliar consumo | console limitado ao entregue | `consumo` | pronto |
@@ -24,15 +24,15 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | **Enviar pedido para aprovação** | conferência do rascunho, itens, total, prazo e saldo; confirmação e recibo | `enviar_pedido` | pronto na Onda 1 |
 | **Ajustar itens do pedido** | quantidades com saldo disponível; diff; justificativa fora de rascunho; confirmação | `ajustar_itens` | pronto na Onda 1 |
 | **Responder devolução** (aceitar/contestar) | escolha explícita; contestação exige justificativa; confirmação e recibo | `responder_devolucao` | pronto na Onda 1 |
-| **Carrinho de compras** | tela paralela que chama `finalizeCart` e duplica a jornada de pedido | `pedido` | **duplicado** |
-| **Cadastrar/importar ata** | formulário + revisão com `window.confirm` na publicação | — | **lacuna** |
+| **Carrinho de compras** | busca global por item; grava lista-mãe com pedidos-filhos por Ata | `pedido` | pronto localmente na Onda 2 |
+| **Cadastrar/importar ata** | formulário ou JSON em staging, revisão e publicação explícita | `cadastro_ata` | pronto localmente; falta homologação |
 | Consulta de atas, todos os pedidos, relatórios, FAQ | leitura e retaguarda | — | ok |
 
 ## 3. Lacunas priorizadas
 
 **P0 — fechar o ciclo do pedido (concluído na Onda 1).** As três operações sensíveis agora passam por jornadas com resumo, validações locais, confirmação explícita, recibo e tratamento de erro. A retaguarda abre as jornadas, sem prompts ou chamadas diretas dessas operações.
 
-**P1 — remover duplicidades e cobrir o cadastro.** O carrinho repete a jornada de pedido com outro código e outro comportamento de erro; o cadastro de ata (importação, revisão e publicação) continua formulário puro. Enquanto os dois existirem, a mesma regra tem dois lugares para divergir.
+**P1 — remover duplicidades e cobrir o cadastro (implementado localmente na Onda 2).** A busca item-first reúne itens de várias Atas em uma lista; ao gravar, o serviço agrupa pedidos-filhos por Ata. O cadastro manual ou via JSON passa por staging, revisão e publicação explícita. A homologação de banco e a publicação do frontend ainda estão pendentes.
 
 **P2 — escala e dados reais.** `loadAtasWorkspace` carrega snapshots limitados (500 atas, 2.000 itens, 1.500 reservas, 1.000 ocorrências). Com o volume atual (162 atas, 931 itens, 9 pedidos) funciona, mas a mesa e as listas passam a mentir quando o município crescer.
 
@@ -68,18 +68,20 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 **Limites remanescentes:** o saldo apresentado vem do snapshot carregado no frontend e pode ficar desatualizado; a RPC continua sendo a autoridade final. As assinaturas constam na documentação local, mas não houve chamada autenticada ao Supabase nesta entrega. O payload jsonb de retorno não é usado para recibo real, e não há idempotência confirmada para essas três RPCs; as novas chamadas, portanto, não fazem retry automático. Se a conexão cair, a interface informa que o resultado é incerto e orienta atualizar o pedido antes de tentar novamente. Concorrência, auditoria e confirmação dos estados pós-RPC ficam para homologação e Onda 5.
 
-### Onda 2 — Unificar carrinho e cadastrar ata
+### Onda 2 — Busca global, carrinho multi-Ata e cadastro de Ata (implementada localmente)
 
-**Objetivo:** uma única porta para criar pedido e uma jornada para publicar ata.
+**Objetivo:** começar a compra pelo item e permitir cadastro seguro de novas Atas sem fabricar histórico.
 
-**Escopo:**
-- Carrinho passa a abrir a jornada `pedido` com os itens já escolhidos (ou é removido da navegação, deixando a jornada como único caminho).
-- Jornada `cadastro_ata`: importar documento, revisar campos, resolver conflitos e publicar com confirmação explícita (substitui o `window.confirm`).
-- Indicadores da Visão geral passam a apontar para as jornadas correspondentes.
+**Entregue localmente:**
+- Busca item-first por descrição e especificação; cada variante apresenta Ata, fornecedor e saldo disponível. O operador informa item e quantidade, sem escolher Ata primeiro.
+- Carrinho aceita itens de várias Atas; grava uma lista-mãe idempotente e pedidos-filhos agrupados por Ata. PDFs podem ser separados por pedido/Ata ou unificados em seções por Ata.
+- Recibos e PDFs usam snapshots canônicos persistidos no servidor; não há geração de PDF para snapshot incompleto.
+- Cadastro de Ata por formulário ou JSON, com `source_json`, staging, revisão, validação, resolução de fornecedor/órgão e publicação explícita. Número da contratação e data de homologação são tratados na criação e edição.
+- Saldo de abertura representa a fotografia da extração; consumos históricos permanecem como agregado legado, sem pedidos/consumos fictícios. Reservas ativas não são subtraídas duas vezes quando vinculadas a consumo posterior à abertura.
 
-**Aceite:** carrinho e jornada gravam pelo mesmo serviço; publicação de ata com conflito mostra resumo e exige confirmação; nenhum `window.prompt`/`window.confirm` restante no módulo.
+**Validação local:** `pnpm check`, `pnpm test -- --run` (288 testes em 32 arquivos), `pnpm build:static`, `git diff --check` e análise da gramática SQL externa das três migrations passaram. O build mantém avisos não bloqueantes de bundle grande e de jsPDF.
 
-**Risco:** a importação de ata tem muitas etapas e validações de arquivo; pode exigir duas sessões.
+**Homologação/publicação:** migrations locais `20261210220000`, `20261210221000` e `20261210222000`; nenhum SQL foi aplicado remotamente. Ainda falta compilação/execução real em PostgreSQL, verificação de ACL/RLS/Storage e testes de transação/idempotência/concorrência. O workflow atual de GitHub Pages publica no mesmo site quando há push em `main`; não há destino isolado de preview configurado. O frontend deve ser publicado depois de validar que as variáveis do Pages apontam para o backend de homologação com as migrations correspondentes.
 
 ### Onda 3 — Escala e dados reais
 
@@ -112,15 +114,11 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 ## 6. Ordem sugerida
 
-1. Onda 1 (fechar o ciclo do pedido) — maior impacto por esforço.
-2. Onda 3 (escala) antes de abrir para mais secretarias, para não publicar indicadores truncados.
-3. Onda 2 (unificar carrinho e cadastro) — reduz dívida e duplicidade.
-4. Onda 4 (experiência) — ganho de produtividade quando o fluxo já estiver completo.
-5. Onda 5 (confiança) — consolida auditoria e testes de produção.
+1. Homologar e publicar a Onda 2 no ambiente correto antes de habilitar seu uso pela equipe.
+2. Onda 3 (escala), antes de ampliar para mais secretarias, para não publicar indicadores truncados.
+3. Onda 4 (experiência), com modo fila, retomada e acessibilidade.
+4. Onda 5 (confiança), com auditoria e testes de concorrência/E2E.
 
 ## 7. Decisões que dependem do responsável
 
-- Priorizar o cadastro de ata ou a unificação do carrinho depois da Onda 1?
-- Manter o carrinho como retaguarda ou removê-lo da navegação assim que a jornada de pedido cobrir o caso?
 - Quem são os perfis que podem aprovar, entregar e encerrar, para a mesa esconder o que não é permitido?
-- O recibo precisa imprimir/compartilhar (PDF) ou basta o histórico do pedido?

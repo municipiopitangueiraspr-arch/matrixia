@@ -181,3 +181,14 @@
 - [x] `pnpm check`, `pnpm test`, `pnpm build:static` e `git diff --check` passaram. O build mantém o aviso do bundle principal acima de 500 kB.
 - [x] Atualizar `docs/central-compras-plano-de-acao-jornadas.md` com entrega e limites. Não houve alteração ou chamada ao Supabase remoto nesta onda; os payloads jsonb não são usados nos recibos, concorrência e auditoria aguardam homologação, e a idempotência das três RPCs não foi confirmada. Em perda de conexão, a interface não declara rollback: orienta conferir o pedido antes de repetir.
 - [x] Publicar pelo [PR #17](https://github.com/municipiopitangueiraspr-arch/matrixia/pull/17); commit de merge `60a36c05cb116ebe178334d6d608e9aeecd84ad6`. Workflow [48679190218](https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/48679190218) concluiu build e deploy; página e bundle responderam HTTP 200. URL: https://municipiopitangueiraspr-arch.github.io/matrixia/.
+
+
+## Central de Compras — Onda 2: busca global, carrinho multi-Ata e cadastro — 10/12/2026
+- [x] Implementar busca item-first, variantes com especificação/Ata/fornecedor/saldo, carrinho multi-Ata e gravação idempotente em lista-mãe com pedidos-filhos agrupados por Ata.
+- [x] Implementar PDFs por pedido/Ata ou unificado em seções por Ata, com recibos baseados em snapshots canônicos; bloquear documentos quando o snapshot estiver incompleto.
+- [x] Implementar cadastro manual/JSON em staging, revisão e publicação explícita; incluir número da contratação e data de homologação.
+- [x] Modelar saldo de abertura sem inventar pedidos ou consumos históricos; separar consumos posteriores, ajustes auditados e reservas não consumidas.
+- [x] Validação local: `pnpm check`, `pnpm test -- --run` (288 testes em 32 arquivos), `pnpm build:static`, `git diff --check` e gramática SQL externa passaram. O build tem avisos não bloqueantes; a gramática externa não compila PL/pgSQL.
+- [x] Documentar o estado e o roteiro em `docs/central-compras-plano-de-acao-jornadas.md` e `docs/central-compras-onda-2-homologacao.md`.
+- [ ] Homologar as três migrations em PostgreSQL/Supabase de teste, incluindo PL/pgSQL, ACL/RLS/Storage, transação/idempotência e concorrência. Não aplicado remotamente nesta etapa.
+- [ ] Confirmar que as variáveis de build do Pages apontam para o backend de homologação já migrado; depois integrar em `main` e validar o workflow e o smoke test HTTP. O Pages atual publica no site público existente; não há preview isolado.
