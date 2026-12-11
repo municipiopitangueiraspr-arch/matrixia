@@ -194,3 +194,24 @@
 - [ ] Testar fluxos autenticados de RLS, upload, transação, idempotência e concorrência; a aplicação das migrations e os pós-checks não equivalem à homologação funcional integral. Fixtures sintéticas aguardam autorização específica.
 - [x] Atualizar PR #19 com nomes reconciliados; validações locais e CI `48701375866` passaram. PR #19 integrado em `main` pelo merge `12a2d30d6af9d53a673d31ebf522c9f7e612eb59`; deploy Pages `48701574328` concluído com sucesso. O bundle público aponta para `qgkjnzcqjhhqdgxmvtew`; não há preview isolado.
 - [x] Smoke test pós-deploy sem gravações: página e assets JS/CSS responderam HTTP 200; bundle contém o ref Supabase de homologação e as rotas da Onda 2. Nenhum dado operacional foi criado.
+
+
+## Central de Compras — Onda 3: escala e dados reais — 11/12/2026
+- [x] Implementar localmente duas fatias na branch `feat/compras-onda-3-escala`; o frontend ainda aguarda integração em `main` e publicação no Pages.
+- [x] Primeira fatia: tela de saldos com RPC paginada server-side, busca com debounce, resumo do recorte no servidor e consulta limitada aos dez consumos mais recentes do item selecionado; helpers e controles de paginação adicionados.
+- [x] Teste de tela usa fixture sintética de 9.310 itens (10× os 931 itens documentados); representa escala no mock, não desempenho real do Supabase ou da Mesa.
+- [x] `pnpm check`, suíte completa `pnpm test -- --run` (292 testes em 34 arquivos), `pnpm build:static` e `git diff --check` passaram. Build mantém avisos de bundle grande e imports do jsPDF.
+- [x] Aplicar a migration de saldos ao Supabase `qgkjnzcqjhhqdgxmvtew`; o Supabase registrou a versão `20261211111544_compras_saldos_paginacao_server_side`. A criação DDL passou e a inspeção read-only confirmou assinatura, `SECURITY DEFINER`, `search_path=pg_catalog, public, app_private`, grant a `authenticated` e ausência de execução por `anon`/`PUBLIC`; nenhum dado operacional foi criado ou alterado. O arquivo local foi alinhado ao número remoto.
+- [ ] Executar a RPC em sessão autenticada e conferir retorno, filtros, contagens, RLS/escopo e desempenho com dados reais; a criação da função e a inspeção do catálogo não equivalem a executar seu corpo SQL/PLpgSQL nem à homologação funcional.
+- [ ] Substituir snapshots limitados do carregador global que alimentam a Mesa e filtros; implementar paginação server-side para atas, itens, pedidos, reservas e entregas; migrar a lista auxiliar de pedidos elegíveis na fila de ocorrências.
+- [ ] Migrar indicadores globais da Mesa para contagens/agregações server-side, validar contagens contra dados reais e medir abertura/consultas com volume real 10× maior.
+- [ ] Confirmar que todos os seletores e filtros podem consultar qualquer registro, sem dependência de arrays locais limitados.
+
+
+### Onda 3 — checkpoint da fila de pendências e divergências — 11/12/2026
+- [x] Migrar a fila principal para `.range()`/`count: "exact"` com 25 registros por página; filtros de abertas e severidade e busca debounced por tipo/descrição aplicados no servidor.
+- [x] Substituir os KPIs de ocorrências abertas, críticas e pedidos em recebimento por contagens server-side exatas; buscar os pedidos relacionados apenas para a página aberta.
+- [x] Testes de tela cobrem contagens completas, filtros server-side e navegação para a página 2; suíte total: 295 testes em 35 arquivos. `pnpm check`, `pnpm build:static` e `git diff --check` passaram; o build mantém avisos conhecidos de bundle/jsPDF.
+- [ ] A consulta paginada de ocorrências foi validada somente com mock. Conferir RLS, filtros, relações e contagens no PostgreSQL/Supabase de teste.
+- [ ] A lista auxiliar “Recebimentos que podem gerar exceção” ainda lê o snapshot de pedidos limitado a 500 e exibe no máximo 30; migrar essa lista.
+- [ ] Busca da fila paginada atualmente cobre tipo/descrição, não número do pedido; preservar busca global por número via consulta server-side sem truncamento.

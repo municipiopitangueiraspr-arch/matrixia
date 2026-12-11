@@ -609,3 +609,29 @@
 .proc-conflict-list p{margin:9px 0;color:#79643c;line-height:1.45}
 .proc-dialog>.proc-actions{justify-content:flex-end;margin-top:20px}
 @media(max-width:600px){.proc-dialog{padding:19px}.proc-dialog>.proc-actions{flex-direction:column-reverse}.proc-dialog>.proc-actions>*{width:100%}}
+
+.proc-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid #e5edf1;
+  color: #708b96;
+  font-size: 10px;
+}
+.proc-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.proc-pagination-controls strong {
+  color: #456f7e;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.proc-pagination .proc-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
