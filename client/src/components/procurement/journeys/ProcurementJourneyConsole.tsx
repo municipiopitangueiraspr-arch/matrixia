@@ -323,6 +323,96 @@ function Receipt({
   );
 }
 
+function ProcurementAuditTrail({
+  events,
+  historico,
+  pedidoId,
+  ataId,
+  itemId,
+  onRefresh,
+}: {
+  events: AtasWorkspaceData["eventos"];
+  historico: AtasWorkspaceData["historico"];
+  pedidoId?: number | null;
+  ataId?: number | null;
+  itemId?: number | null;
+  onRefresh: () => void;
+}) {
+  if (!pedidoId && !ataId) return null;
+  const orderEvents = events
+    .filter(event => pedidoId && Number(event.pedido_id) === Number(pedidoId))
+    .sort((a, b) => String(b.ocorrido_em).localeCompare(String(a.ocorrido_em)));
+  const balanceHistory = historico
+    .filter(entry => {
+      if (!ataId || Number(entry.ata_id) !== Number(ataId) || entry.campo_alterado !== "AJUSTE_SALDO") return false;
+      if (!itemId) return true;
+      try {
+        const before = JSON.parse(entry.valor_antigo ?? "{}") as { item_ata_id?: number };
+        const after = JSON.parse(entry.valor_novo ?? "{}") as { item_ata_id?: number };
+        return Number(before.item_ata_id ?? after.item_ata_id) === Number(itemId);
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const hasEntries = orderEvents.length > 0 || balanceHistory.length > 0;
+
+  return (
+    <section className="journey-audit-trail" aria-label="Trilha de auditoria do pedido">
+      <header>
+        <ClipboardList size={16} aria-hidden="true" />
+        <div>
+          <strong>Trilha de auditoria</strong>
+          <p>Eventos confirmados pelo servidor e carregados pela Mesa de trabalho.</p>
+        </div>
+      </header>
+      {!hasEntries ? (
+        <div className="journey-audit-empty">
+          <p>O evento desta operação ainda não apareceu no snapshot.</p>
+          <button type="button" className="journey-secondary" onClick={onRefresh}>
+            Atualizar Mesa
+          </button>
+        </div>
+      ) : (
+        <ol>
+          {orderEvents.map(event => (
+            <li key={`pedido-${event.id}`}>
+              <span className="journey-audit-dot" aria-hidden="true" />
+              <div>
+                <strong>{event.evento}</strong>
+                <span>ID do evento: {event.id}</span>
+                <small>
+                  {event.status_anterior || "inicial"} → {event.status_novo || "sem alteração de status"} · {formatDateBR(event.ocorrido_em)}
+                </small>
+                {event.justificativa && <p>Justificativa registrada: {event.justificativa}</p>}
+              </div>
+            </li>
+          ))}
+          {balanceHistory.map(entry => {
+            let details: { saldo_quantidade?: number; saldo_disponivel_novo?: number; justificativa?: string } = {};
+            try {
+              details = JSON.parse(entry.valor_novo ?? "{}") as typeof details;
+            } catch {
+              details = {};
+            }
+            return (
+              <li key={`ata-${entry.id}`}>
+                <span className="journey-audit-dot" aria-hidden="true" />
+                <div>
+                  <strong>{entry.campo_alterado}</strong>
+                  <span>ID do histórico: {entry.id}</span>
+                  <small>{formatDateBR(entry.created_at)} · saldo novo: {details.saldo_quantidade ?? details.saldo_disponivel_novo ?? "não informado"}</small>
+                  {details.justificativa && <p>Justificativa registrada: {details.justificativa}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 function Field({
   label,
   hint,
@@ -1825,6 +1915,14 @@ export function ProcurementJourneyConsole({
             },
           ]}
           note="A gravação foi feita pela RPC transacional e registrada na auditoria do Supabase."
+        />
+        <ProcurementAuditTrail
+          events={data.eventos}
+          historico={data.historico}
+          pedidoId={pedido?.id ?? journey.ids.pedidoId}
+          ataId={item?.ata_id ?? journey.ids.ataId}
+          itemId={item?.id ?? journey.ids.itemId}
+          onRefresh={onRefresh}
         />
         <div className="journey-actions">
           {hasDeepLinkContext && journey.type !== "entrega" && (

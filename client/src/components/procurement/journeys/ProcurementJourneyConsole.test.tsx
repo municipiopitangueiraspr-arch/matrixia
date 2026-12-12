@@ -254,7 +254,21 @@ describe("console das jornadas de compras", () => {
         },
       }
     );
-    const rendered = renderConsole(journey);
+    const workspaceData: AtasWorkspaceData = {
+      ...data,
+      historico: [
+        {
+          id: 77,
+          ata_id: 10,
+          campo_alterado: "AJUSTE_SALDO",
+          valor_antigo: JSON.stringify({ item_ata_id: 1, saldo_quantidade: 30 }),
+          valor_novo: JSON.stringify({ item_ata_id: 1, saldo_quantidade: 60, justificativa: "Recontagem documental após conferência do processo." }),
+          created_at: "2026-12-11T12:00:00Z",
+          usuario_id: 46,
+        },
+      ],
+    };
+    const rendered = renderConsole(journey, undefined, workspaceData);
     root = rendered.root;
     container = rendered.container;
 
@@ -276,6 +290,8 @@ describe("console das jornadas de compras", () => {
     expect(container.textContent).toContain("Identificador retornado");
     expect(container.textContent).toContain("Não fornecido pela RPC");
     expect(container.textContent).toContain("A gravação foi feita pela RPC transacional");
+    expect(container.textContent).toContain("Trilha de auditoria");
+    expect(container.textContent).toContain("ID do histórico: 77");
   });
 
   it("mostra e persiste o evento retornado pela RPC", async () => {
@@ -418,6 +434,41 @@ describe("console das jornadas de compras", () => {
     expect(container.textContent).toContain("enviado para aprovação");
     expect(container.textContent).toContain("Identificador retornado");
     expect(container.textContent).toContain("Não fornecido pela RPC");
+  });
+
+  it("exibe a trilha de auditoria canônica carregada para o pedido", async () => {
+    const draft = orderData("RASCUNHO", 10);
+    const workspaceData: AtasWorkspaceData = {
+      ...draft,
+      eventos: [
+        {
+          id: 101,
+          pedido_id: 1,
+          evento: "PEDIDO_ENVIADO_APROVACAO",
+          status_anterior: "RASCUNHO",
+          status_novo: "AGUARDANDO_APROVACAO",
+          justificativa: null,
+          ocorrido_em: "2026-12-11T12:00:00Z",
+          metadados: null,
+        },
+      ],
+    };
+    const journey = createProcurementJourney("enviar_pedido", "mesa", {
+      ids: { pedidoId: 1 },
+    });
+    const rendered = renderConsole(journey, undefined, workspaceData);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "Revisar envio");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(container.textContent).toContain("Trilha de auditoria");
+    expect(container.textContent).toContain("PEDIDO_ENVIADO_APROVACAO");
+    expect(container.textContent).toContain("ID do evento: 101");
+    expect(container.textContent).toContain("RASCUNHO → AGUARDANDO_APROVACAO");
   });
 
   it("bloqueia o envio quando o rascunho excede o saldo e não chama a RPC", () => {
