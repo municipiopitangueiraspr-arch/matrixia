@@ -477,6 +477,14 @@ describe.sequential("H13-09 · aprovação e reserva sob concorrência", () => {
       if (activeReservations.error) throw new Error(`H13-09 leitura de reservas falhou (${activeReservations.error.code}).`);
       expect(activeReservations.data?.length).toBeGreaterThan(0);
       expect(new Set(activeReservations.data?.map((row) => row.pedido_id)).size).toBe(1);
+      const events = await client
+        .from("pedidos_eventos")
+        .select("id,pedido_id,evento,status_novo")
+        .in("pedido_id", [fixture.orderIdA, fixture.orderIdB])
+        .eq("evento", "SALDO_RESERVADO");
+      if (events.error) throw new Error(`H13-09 leitura da auditoria falhou (${events.error.code}).`);
+      expect(events.data?.length).toBeGreaterThan(0);
+      expect(new Set(events.data?.map((row) => row.pedido_id)).size).toBe(1);
     });
   }
 });
@@ -587,6 +595,15 @@ describe.sequential("H13-11 · conciliação e encerramento idempotentes", () =>
       const closeReplay = await client.rpc("compras_encerrar_pedido_idempotente", closeArgs);
       expect(closeReplay.error).toBeNull();
       expect(closeReplay.data).toEqual(closed.data);
+      const events = await client
+        .from("pedidos_eventos")
+        .select("id,pedido_id,evento,status_novo")
+        .eq("pedido_id", fixture.orderId)
+        .in("evento", ["CONSUMO_CONCILIADO", "PEDIDO_ENCERRADO"]);
+      if (events.error) throw new Error(`H13-11 leitura da auditoria falhou (${events.error.code}).`);
+      expect(events.data?.map((row) => row.evento)).toEqual(
+        expect.arrayContaining(["CONSUMO_CONCILIADO", "PEDIDO_ENCERRADO"]),
+      );
     });
   }
 });
@@ -671,7 +688,7 @@ describe.sequential("H13-13 · divergência e ajuste de saldo", () => {
       const client = await signedInClient(ctx(), "manager-a");
       const before = await client
         .from("itens_ata")
-        .select("id,saldo_quantidade,saldo_valor,valor_unitario")
+        .select("id,ata_id,saldo_quantidade,saldo_valor,valor_unitario")
         .eq("id", fixture.itemAtaId)
         .single();
       if (before.error) throw new Error(`H13-13 leitura da fixture falhou (${before.error.code}).`);
@@ -691,12 +708,21 @@ describe.sequential("H13-13 · divergência e ajuste de saldo", () => {
       try {
         const after = await client
           .from("itens_ata")
-          .select("id,saldo_quantidade,saldo_valor,valor_unitario")
+          .select("id,ata_id,saldo_quantidade,saldo_valor,valor_unitario")
           .eq("id", fixture.itemAtaId)
           .single();
         if (after.error) throw new Error(`H13-13 verificação do ajuste falhou (${after.error.code}).`);
         expect(Number(after.data.saldo_quantidade)).toBe(fixture.adjustedSaldo);
         expect(Number(after.data.saldo_valor)).toBeCloseTo(Number(after.data.valor_unitario) * fixture.adjustedSaldo, 2);
+        const audit = await client
+          .from("atas_historico")
+          .select("id,ata_id,campo_alterado,valor_novo")
+          .eq("ata_id", Number((before.data as { ata_id?: number }).ata_id ?? 0))
+          .eq("campo_alterado", "AJUSTE_SALDO")
+          .order("created_at", { ascending: false })
+          .limit(20);
+        if (audit.error) throw new Error(`H13-13 leitura da auditoria falhou (${audit.error.code}).`);
+        expect(audit.data?.some((row) => String(row.valor_novo ?? "").includes(String(fixture.adjustedSaldo)))).toBe(true);
       } finally {
         const restored = await client.rpc("gestao_atas_ajustar_saldo", {
           p_item_ata_id: fixture.itemAtaId,
