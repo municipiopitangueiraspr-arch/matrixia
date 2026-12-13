@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupGovernanceTasks, reconcileTaskIds, type GovernanceTask } from "./governanceTasks";
+import { groupGovernanceTasks, normalizeGovernanceTaskCatalog, reconcileTaskIds, type GovernanceTask } from "./governanceTasks";
 
 const catalog: GovernanceTask[] = [
   { id: "a", module_id: "m1", code: "A", label: "A", description: "", status: "ATIVA", risk: "BAIXO" },
@@ -18,5 +18,17 @@ describe("governanceTasks", () => {
     expect(groups["m1::ATIVA::BAIXO"].map((task) => task.id)).toEqual(["a"]);
     expect(groups["m1::EM_REVISAO::ALTO"].map((task) => task.id)).toEqual(["b"]);
     expect(groups["m2::INATIVA::MEDIO"].map((task) => task.id)).toEqual(["c"]);
+  });
+
+  it("normalizes remote catalog rows using the persisted task id and risk", () => {
+    expect(normalizeGovernanceTaskCatalog([
+      { id: "biblioteca.livros.consultar", module_id: "biblioteca", label: "Consultar livros", description: "Consulta", is_active: true, risk: "consulta" },
+      { id: "biblioteca.circulacao.registrar_emprestimo", module_id: "biblioteca", label: "Registrar empréstimo", description: "Operação sensível", is_active: true, risk: "sensivel" },
+      { id: "biblioteca.antiga", module_id: "biblioteca", label: "Antiga", is_active: false, risk: "gravacao" },
+    ])).toEqual([
+      { id: "biblioteca.livros.consultar", module_id: "biblioteca", code: "biblioteca.livros.consultar", label: "Consultar livros", description: "Consulta", status: "ATIVA", risk: "BAIXO" },
+      { id: "biblioteca.circulacao.registrar_emprestimo", module_id: "biblioteca", code: "biblioteca.circulacao.registrar_emprestimo", label: "Registrar empréstimo", description: "Operação sensível", status: "ATIVA", risk: "ALTO" },
+      { id: "biblioteca.antiga", module_id: "biblioteca", code: "biblioteca.antiga", label: "Antiga", description: "", status: "INATIVA", risk: "MEDIO" },
+    ]);
   });
 });
