@@ -1022,6 +1022,11 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-integrity-side span { color:#78909b; font-size:10px; font-weight:750; }
 .governance-integrity-side strong { color:#2d718b; font-family:Manrope,sans-serif; font-size:21px; }
 .governance-users-table { min-width:1100px; }
+.governance-user-flow-note { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:-4px 0 16px; padding:12px 14px; border:1px solid #d8ebef; border-radius:10px; color:#557884; background:#f3fbfc; }
+.governance-user-flow-note div { display:grid; gap:3px; }
+.governance-user-flow-note strong { color:#2d6677; font-size:11px; }
+.governance-user-flow-note span { font-size:11px; line-height:1.45; }
+.governance-user-flow-note .governance-link-button { flex:0 0 auto; }
 .governance-users-table td { vertical-align:top; }
 .governance-assignment-list { display:grid; gap:8px; min-width:190px; }
 .governance-assignment-item { display:grid; gap:3px; padding:8px; border:1px solid #e1ebef; border-radius:8px; background:#fbfdfe; }
@@ -1073,7 +1078,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-inline-actions { display:flex; align-items:center; }
 .governance-inline-actions button { white-space:nowrap; }
 @media (max-width:900px) { .governance-panel-head { align-items:flex-start; flex-direction:column; }.governance-panel-head-actions { justify-content:flex-start; width:100%; } }
-@media (max-width:620px) { .governance-panel-head-actions { align-items:stretch; flex-direction:column; } .governance-panel-head-actions > * { width:100%; } .governance-scope-editor .governance-form-actions { justify-content:stretch; } .governance-scope-editor .governance-form-actions button { width:100%; } }
+@media (max-width:620px) { .governance-panel-head-actions { align-items:stretch; flex-direction:column; } .governance-panel-head-actions > * { width:100%; } .governance-user-flow-note { align-items:flex-start; flex-direction:column; } .governance-scope-editor .governance-form-actions { justify-content:stretch; } .governance-scope-editor .governance-form-actions button { width:100%; } }
 .governance-shell button:focus-visible, .governance-shell input:focus-visible, .governance-shell select:focus-visible, .governance-shell textarea:focus-visible { outline:3px solid #73bfd4; outline-offset:2px; }
 
 /* V7: apresentação institucional das secretarias, inspirada no anexo */
