@@ -2,7 +2,7 @@
 
 **Projeto:** MatrixIA
 **Escopo:** Governança Municipal e Biblioteca Municipal
-**Estado de partida:** Fases 0–6 implementadas no frontend, documentadas e publicadas no GitHub Pages. A autorização granular ainda não está ativa. As migrations de guards da Biblioteca foram aplicadas no projeto Supabase de testes, sem commit/push/publicação desta etapa. O projeto Supabase **Inteligência Municipal** (`qgkjnzcqjhhqdgxmvtew`) é o backend de testes deste projeto.
+**Estado de partida:** Fases 0–6 implementadas no frontend, documentadas e publicadas no GitHub Pages. A autorização granular ainda não está ativa. As migrations de guards da Biblioteca foram aplicadas no projeto Supabase de testes e versionadas no repositório, sem nova publicação no Pages nesta etapa. O projeto Supabase **Inteligência Municipal** (`qgkjnzcqjhhqdgxmvtew`) é o backend de testes deste projeto.
 
 **Inventário inicial confirmado em 12/12/2026:** o Supabase já possui tabelas de módulos, permissões, lotações, vínculos de usuários, histórico e Biblioteca. Também possui RPCs de Governança, circulação, reservas, inventário, documentos, configuração e acesso efetivo. O trabalho deve evoluir esses contratos existentes, e não criar um backend paralelo. A lacuna central é confirmar e implementar o vínculo persistido entre tarefas e as operações protegidas, além de revisar caminhos diretos, grants e funções legadas.
 
@@ -209,6 +209,14 @@ A migration local da Fase 3 da Biblioteca só deve ser aplicada depois de compar
 - dados inválidos não atravessam as constraints;
 - leitura e escrita anônimas estão bloqueadas;
 - auditoria é gerada para concessão, revogação e operações sensíveis.
+
+#### Evidência executada — aplicação e validação no ambiente de testes
+
+Em 13/12/2026, a ferramenta oficial de migration retornou sucesso para as migrations de guards de reservas e catálogo da Biblioteca, incluindo `20261214090000_biblioteca_prioridade2_catalogo_task_guards` e a correção `20261214091000_biblioteca_prioridade2_storage_prefix_context`. A verificação observável posterior confirmou as assinaturas e os contratos das RPCs, `SECURITY DEFINER`, execução permitida para `authenticated` e execução negada para `anon`.
+
+As migrations estão presentes e versionadas em `supabase/migrations/`, com o commit `7260209` sincronizado em `origin/main`. A seed do catálogo de tarefas já havia sido confirmada no projeto de testes; as fixtures sintéticas da Prioridade 2 foram criadas, exercitadas e removidas integralmente. O gate `municipal_governance_task_enforcement_active()` continua retornando `false`.
+
+Não foi executado rollback destrutivo nem alteração do servidor de produção. O procedimento de reversão permanece não destrutivo: manter as migrations aplicadas, corrigir contratos por nova migration e desligar o gate server-side em caso de bloqueio indevido; nenhuma reversão deve apagar histórico, grants ou auditoria. A validação operacional ampliada, incluindo uma persona não administrativa real, continua pertencendo à Fase F/G.
 
 ### Fase F — Testar contratos e segurança
 
