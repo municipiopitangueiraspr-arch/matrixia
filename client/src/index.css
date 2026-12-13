@@ -4179,3 +4179,419 @@ button:disabled { cursor: not-allowed; opacity: .65; }
     grid-template-columns: 1fr 1fr;
   }
 }
+
+
+/* Governança: nova jornada de atribuição com catálogo amplo e revisão final em modal. */
+.governance-assignment-form {
+  display: grid;
+  gap: 16px;
+}
+.governance-assignment-identity,
+.governance-assignment-validity {
+  background: #fbfdfe;
+}
+.governance-assignment-access-section {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #d7e7ec;
+  border-radius: 14px;
+  background: #f7fcfd;
+}
+.governance-assignment-section-heading,
+.governance-task-workspace-head,
+.governance-review-permission-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.governance-assignment-section-heading h3,
+.governance-task-workspace-head h4,
+.governance-review-permission-header h3 {
+  margin: 4px 0 4px;
+  color: #2d5368;
+  font:
+    850 17px/1.15 Manrope,
+    sans-serif;
+  letter-spacing: -0.025em;
+}
+.governance-assignment-section-heading p,
+.governance-task-workspace-head p,
+.governance-assignment-review-head p {
+  margin: 0;
+  color: #718995;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.governance-selection-count,
+.governance-task-workspace-head > span,
+.governance-review-permission-header > span {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #cfe3e9;
+  border-radius: 99px;
+  color: #28758d;
+  background: #eef9fb;
+  font-size: 10px;
+  font-weight: 850;
+}
+.governance-module-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.governance-module-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  padding: 15px 17px;
+  border: 1px solid #d7e5ea;
+  border-radius: 12px;
+  color: #527180;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.governance-module-card:hover {
+  border-color: #9fcbd6;
+  background: #fbfeff;
+  box-shadow: 0 5px 14px rgba(37, 112, 135, 0.07);
+}
+.governance-module-card.is-selected {
+  border-color: #4c9bad;
+  background: #eef9fb;
+  box-shadow: 0 0 0 3px #dff2f7;
+}
+.governance-module-card input,
+.governance-task-card input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.governance-module-card-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 10px;
+  color: #29788e;
+  background: #dff2f7;
+}
+.governance-module-card-copy,
+.governance-task-card-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.governance-module-card-copy strong {
+  color: #285970;
+  font-size: 13px;
+}
+.governance-module-card-copy small,
+.governance-task-card-copy small {
+  color: #78919b;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.governance-module-card-copy em,
+.governance-task-card-copy em {
+  color: #2b8194;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 850;
+}
+.governance-module-card-check,
+.governance-task-card-check {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #a2bac2;
+}
+.governance-module-card.is-selected .governance-module-card-check,
+.governance-task-card.is-selected .governance-task-card-check {
+  color: #267f91;
+}
+.governance-preserved-module-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #d9e5ec;
+  border-radius: 9px;
+  color: #627d89;
+  background: #f6fafc;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.governance-preserved-module-note svg {
+  flex: 0 0 auto;
+  color: #51889c;
+  margin-top: 1px;
+}
+.governance-task-workspace {
+  display: grid;
+  gap: 11px;
+  padding-top: 17px;
+  border-top: 1px solid #dcebef;
+}
+.governance-task-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.governance-task-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 13px 14px;
+  border: 1px solid #dce8ec;
+  border-left: 3px solid #bad2da;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.governance-task-card:hover {
+  border-color: #9fcbd6;
+  background: #fbfeff;
+}
+.governance-task-card.is-selected {
+  border-color: #62a9b7;
+  border-left-color: #2d8496;
+  background: #f0fbfc;
+  box-shadow: 0 0 0 2px #e1f3f6;
+}
+.governance-task-card--alto {
+  border-left-color: #d59a45;
+}
+.governance-task-card--medio {
+  border-left-color: #76aabd;
+}
+.governance-task-card--baixo {
+  border-left-color: #8bc6a9;
+}
+.governance-task-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 82px;
+  padding: 15px;
+  border: 1px dashed #c7dfe6;
+  border-radius: 10px;
+  color: #73909b;
+  background: #fff;
+  font-size: 11px;
+}
+.governance-task-empty svg {
+  color: #73a9b7;
+}
+.governance-task-empty strong {
+  display: block;
+  color: #426d7b;
+  font-size: 11px;
+}
+.governance-task-empty p {
+  margin: 3px 0 0;
+  color: #8199a3;
+  font-size: 10px;
+}
+.governance-assignment-review-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: rgba(24, 52, 65, 0.62);
+  backdrop-filter: blur(3px);
+}
+.governance-assignment-review-modal {
+  width: min(820px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 17px;
+  background: #f8fcfd;
+  box-shadow: 0 24px 70px rgba(8, 32, 43, 0.3);
+}
+.governance-assignment-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid #dcebef;
+}
+.governance-assignment-review-head h2 {
+  margin: 4px 0 6px;
+  color: #2c5368;
+  font:
+    850 22px/1.1 Manrope,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.governance-review-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 17px;
+}
+.governance-review-summary-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dce8ed;
+  border-radius: 10px;
+  background: #fff;
+}
+.governance-review-summary-grid span,
+.governance-review-module > strong {
+  color: #8299a3;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.governance-review-summary-grid strong {
+  overflow: hidden;
+  color: #365e70;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.governance-review-summary-grid small {
+  color: #8196a0;
+  font-size: 10px;
+}
+.governance-review-permissions {
+  display: grid;
+  gap: 11px;
+  margin-top: 17px;
+  padding: 16px;
+  border: 1px solid #cfe4e9;
+  border-radius: 12px;
+  background: #f1fafb;
+}
+.governance-review-permission-header {
+  align-items: center;
+}
+.governance-review-permission-header h3 {
+  font-size: 15px;
+}
+.governance-review-module {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid #d7e7eb;
+  border-radius: 9px;
+  background: #fff;
+}
+.governance-review-module > strong {
+  color: #2c7186;
+  font-size: 10px;
+}
+.governance-review-module > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.governance-review-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: #366a78;
+  background: #eaf7f8;
+  font-size: 10px;
+  font-weight: 750;
+}
+.governance-review-module small {
+  color: #859ba4;
+  font-size: 10px;
+}
+.governance-review-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid #efd8a9;
+  border-radius: 9px;
+  color: #8a651f;
+  background: #fff8e9;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.governance-review-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.governance-review-warning--soft {
+  margin-top: 15px;
+  border-color: #d9e5ea;
+  color: #5f7c88;
+  background: #f4fafb;
+}
+.governance-review-warning--soft strong {
+  color: #376b7b;
+}
+@media (max-width: 900px) {
+  .governance-task-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .governance-assignment-access-section {
+    padding: 14px;
+  }
+  .governance-assignment-section-heading,
+  .governance-task-workspace-head,
+  .governance-review-permission-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .governance-selection-count,
+  .governance-task-workspace-head > span,
+  .governance-review-permission-header > span {
+    align-self: flex-start;
+  }
+  .governance-assignment-review-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+  .governance-assignment-review-modal {
+    max-height: 94vh;
+    padding: 17px;
+    border-radius: 16px 16px 0 0;
+  }
+  .governance-assignment-review-head h2 {
+    font-size: 18px;
+  }
+  .governance-review-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .governance-assignment-review-modal .governance-form-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .governance-assignment-review-modal .governance-form-actions button {
+    width: 100%;
+  }
+}
