@@ -2,7 +2,7 @@
 
 **Projeto:** MatrixIA
 **Escopo:** Governança Municipal e Biblioteca Municipal
-**Estado de partida:** Fases 0–6 implementadas no frontend, documentadas e publicadas no GitHub Pages. A autorização granular ainda não está ativa. A migration da Biblioteca está apenas no repositório local. O projeto Supabase **Inteligência Municipal** (`qgkjnzcqjhhqdgxmvtew`) é o backend de testes deste projeto.
+**Estado de partida:** Fases 0–6 implementadas no frontend, documentadas e publicadas no GitHub Pages. A autorização granular ainda não está ativa. As migrations de guards da Biblioteca foram aplicadas no projeto Supabase de testes, sem commit/push/publicação desta etapa. O projeto Supabase **Inteligência Municipal** (`qgkjnzcqjhhqdgxmvtew`) é o backend de testes deste projeto.
 
 **Inventário inicial confirmado em 12/12/2026:** o Supabase já possui tabelas de módulos, permissões, lotações, vínculos de usuários, histórico e Biblioteca. Também possui RPCs de Governança, circulação, reservas, inventário, documentos, configuração e acesso efetivo. O trabalho deve evoluir esses contratos existentes, e não criar um backend paralelo. A lacuna central é confirmar e implementar o vínculo persistido entre tarefas e as operações protegidas, além de revisar caminhos diretos, grants e funções legadas.
 
@@ -274,6 +274,20 @@ Com `municipal_governance_task_enforcement_active()` retornando `true`, foram ex
 
 Ao final, a atribuição foi restaurada exatamente para `active=true`, `valid_until=null`, e o gate voltou a retornar `false`. A verificação pós-rollback confirmou a tarefa novamente resolvida para a sessão administrativa e não houve fixture operacional nem mutação de circulação. Este resultado comprova o caminho server-side de negação por tarefa, mas não substitui uma execução com uma conta não administrativa real; essa cobertura permanece recomendada quando a senha da persona sem vínculo estiver disponível.
 
+#### Evidência executada — guards e ciclo de reservas
+
+Em 13/12/2026 foram aplicadas no projeto Supabase de testes as migrations `20261213093000_biblioteca_reservas_task_guards`, `20261213093500_biblioteca_reserva_retirada_composite_guard` e `20261213094000_biblioteca_reservas_status_ciclo`. As duas primeiras renomearam as implementações para funções legadas sem execução direta pelo cliente, criaram wrappers `SECURITY DEFINER` com tarefas do catálogo persistido e permitiram as chamadas compostas `processar_fila → liberar` e `registrar_retirada → registrar_emprestimo`. A terceira corrigiu a constraint `bib_reservas_status_check`, que não contemplava os estados usados pela implementação real: `AGUARDANDO_RETIRADA` e `RETIRADA`.
+
+O inventário final de grants confirmou, para as seis RPCs públicas (`registrar`, `cancelar`, `liberar`, `processar_reservas`, `expirar` e `retirar`), `authenticated_execute=true` e `anon_execute=false`. As seis funções `_legacy` ficaram sem execução direta para `anon` e `authenticated`. As assinaturas e defaults permaneceram compatíveis com o frontend.
+
+Preflights autenticados alcançaram as validações de domínio sem criar registros: registro, cancelamento, liberação e retirada retornaram `P0002` para identificadores inexistentes; processamento retornou `200` sem liberações quando não havia reserva elegível. As mesmas seis chamadas anônimas foram bloqueadas com HTTP `401` e código `42501` (`permission denied for function ...`).
+
+Foi criada uma fixture descartável `H13-RES-20261213`, usando o livro `id=1` e o exemplar `id=1`, e removida integralmente ao final. O ciclo autenticado comprovou: registro e cancelamento (`reserva id=1`); registro, liberação para `AGUARDANDO_RETIRADA` e retirada composta com criação de empréstimo (`reserva id=2`, `empréstimo id=7`); processamento da fila (`reserva id=3`); e expiração de reserva vencida. A devolução do empréstimo restaurou o exemplar para `DISPONIVEL`. A limpeza final retornou zero pessoa, leitor, reservas, empréstimo e auditoria da fixture.
+
+Para a negação por tarefa, o gate foi ativado apenas durante um bloco controlado e a atribuição administrativa sintética foi temporariamente inativada. As seis RPCs foram chamadas diretamente com argumentos inofensivos e todas retornaram HTTP `403`/`42501`, com mensagens específicas para `registrar`, `cancelar`, `liberar`, `processar fila`, `expirar` e `registrar retirada`. O gate foi restaurado para `false`, a atribuição para `active=true` e `valid_until=null`, e nenhuma fixture permaneceu no banco.
+
+Esta evidência cobre wrappers, grants, anonimato, domínio, composição e negação server-side do ciclo de reservas. Ainda permanecem fora desta etapa as consultas sensíveis, relatórios, Storage, jobs, auditoria de leitura, idempotência/concorrência e uma execução com persona não administrativa real. O enforcement granular continua deliberadamente desligado.
+
 ### Fase G — Validar a operação e publicar a integração
 
 **Objetivo:** confirmar no ambiente de testes que administradores e operadores conseguem executar as jornadas sem perda de dados.
@@ -351,8 +365,8 @@ O trabalho poderá ser declarado completo quando todos os itens abaixo tiverem e
 | 4 | Contratos da Biblioteca | RPCs e tarefas | Manter DML não protegido |
 | 5 | Migrations do ambiente de testes | Revisão e rollback | Divergência de schema |
 | 6 | Testes server-side | Backend aplicado | Falsa sensação de segurança |
-| 7 | Homologação operacional | Testes aprovados | Quebra de jornada ou dados |
-| 8 | Publicação integrada | Homologação aprovada | Frontend incompatível |
+| 7 | Validação operacional | Testes aprovados | Quebra de jornada ou dados |
+| 8 | Publicação integrada | Validação aprovada | Frontend incompatível |
 | 9 | Enforcement | Cobertura completa e rollback | Bloqueio indevido |
 
 ## Decisões que precisam ser confirmadas antes da Fase E
