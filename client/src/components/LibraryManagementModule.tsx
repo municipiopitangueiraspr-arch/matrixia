@@ -9,6 +9,7 @@ import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryR
 import { getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
 import { buildSearchPattern, createLibraryPage, pageRange } from "@/lib/libraryPagination";
+import { saveLibraryBook, saveLibraryCatalog, setLibraryCatalogActive } from "@/lib/libraryCatalogService";
 
 type Row = Record<string, any>;
 type Tab = "balcao" | "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -68,7 +69,23 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
   useEffect(() => { setSearch(""); setEditing(null); setForm(null); setNotice(null); setConfirm(null); if (tab !== "emprestimos" && tab !== "devolucoes") { setInitialReaderId(null); setInitialReader(null); } }, [tab]);
   useEffect(() => { const channel = supabase.channel(`biblioteca-circulacao-${user?.id || "session"}`).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimos" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_emprestimo_itens" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_exemplares" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_reservas" }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "bib_notificacoes" }, () => void load({ background: true })).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [user?.id]);
   const canManage = authorized === true; const activeBooks = books.filter((x) => x.ativo !== false); const available = copies.filter((x) => x.situacao === "DISPONIVEL" && x.ativo !== false); const overdue = loans.filter((x) => ["ABERTO", "PARCIAL", "ATRASADO"].includes(x.status) && x.prazo_devolucao && new Date(x.prazo_devolucao) < new Date()); const bookTitle = (id: any) => books.find((x) => x.id === id)?.titulo || `Livro #${id}`; const readerName = (id: any) => id === null || id === undefined ? "" : readerNames[String(id)] || "";
-  const save = async (table: string, payload: Row, id?: any) => { if (table === "bib_leitores") return setError({ message: "As inscrições da Biblioteca só podem ser alteradas pela operação autorizada." }); setBusy(true); const r = id ? await supabase.from(table).update(payload).eq("id", id) : await supabase.from(table).insert(payload); setBusy(false); if (r.error) setError(r.error); else { setNotice({ kind: "ok", text: id ? "Cadastro atualizado." : "Cadastro criado." }); setForm(null); setEditing(null); await load(); } };
+  const save = async (table: string, payload: Row, id?: any) => {
+    if (table === "bib_leitores") return setError({ message: "As inscrições da Biblioteca só podem ser alteradas pela operação autorizada." });
+    const kind = ({ bib_autores: "autores", bib_editoras: "editoras", bib_categorias: "categorias", bib_exemplares: "exemplares" } as Record<string, any>)[table];
+    if (!kind) return setError({ message: "Cadastro sem contrato transacional da Biblioteca." });
+    setBusy(true);
+    try {
+      await saveLibraryCatalog(kind, payload, id ? Number(id) : null);
+      setNotice({ kind: "ok", text: id ? "Cadastro atualizado." : "Cadastro criado." });
+      setForm(null);
+      setEditing(null);
+      await load();
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
   const toggle = (table: string, row: Row, field = "ativo") => {
     const next = field === "status" ? (row.status === "ATIVO" ? "INATIVO" : "ATIVO") : (row[field] === false);
     setConfirm({
@@ -83,7 +100,8 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
             p_status: next,
           });
         } else {
-          result = await supabase.from(table).update({ [field]: next }).eq("id", row.id);
+          const kind = ({ bib_livros: "livros", bib_autores: "autores", bib_editoras: "editoras", bib_categorias: "categorias", bib_exemplares: "exemplares" } as Record<string, any>)[table];
+          result = kind ? await setLibraryCatalogActive(kind, Number(row.id), Boolean(next)) : { error: { message: "Cadastro sem contrato transacional da Biblioteca." } };
         }
         setBusy(false);
         if (result.error) setError(result.error);
@@ -91,7 +109,36 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
       },
     });
   };
-  const submitBook = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const d = new FormData(e.currentTarget); const payload = { titulo: String(d.get("titulo") || "").trim(), subtitulo: String(d.get("subtitulo") || "").trim() || null, isbn: String(d.get("isbn") || "").trim() || null, editora_id: d.get("editora_id") ? Number(d.get("editora_id")) : null, ano_publicacao: Number(d.get("ano") || 0) || null, edicao: String(d.get("edicao") || "").trim() || null, idioma: String(d.get("idioma") || "Português"), numero_paginas: Number(d.get("paginas") || 0) || null, sinopse: String(d.get("sinopse") || "").trim() || null, ativo: editing?.ativo !== false }; setBusy(true); const result = editing ? await supabase.from("bib_livros").update(payload).eq("id", editing.id).select("id").single() : await supabase.from("bib_livros").insert(payload).select("id").single(); if (result.error) { setBusy(false); return setError(result.error); } const livroId = result.data.id; const authorIds = d.getAll("autor_id").map(Number).filter(Boolean); const categoryIds = d.getAll("categoria_id").map(Number).filter(Boolean); const oldA = await supabase.from("bib_livro_autores").delete().eq("livro_id", livroId); const oldC = await supabase.from("bib_livro_categorias").delete().eq("livro_id", livroId); if (oldA.error || oldC.error) { setBusy(false); return setError(oldA.error || oldC.error); } if (authorIds.length) { const r = await supabase.from("bib_livro_autores").insert(authorIds.map((autor_id, ordem) => ({ livro_id: livroId, autor_id, ordem: ordem + 1 }))); if (r.error) { setBusy(false); return setError(r.error); } } if (categoryIds.length) { const r = await supabase.from("bib_livro_categorias").insert(categoryIds.map((categoria_id) => ({ livro_id: livroId, categoria_id }))); if (r.error) { setBusy(false); return setError(r.error); } } setBusy(false); setNotice({ kind: "ok", text: editing ? "Livro e associações atualizados." : "Livro e associações cadastrados." }); setForm(null); setEditing(null); await load(); };
+  const submitBook = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      await saveLibraryBook({
+        id: editing?.id ? Number(editing.id) : null,
+        titulo: String(d.get("titulo") || "").trim(),
+        subtitulo: String(d.get("subtitulo") || "").trim() || null,
+        isbn: String(d.get("isbn") || "").trim() || null,
+        editora_id: d.get("editora_id") ? Number(d.get("editora_id")) : null,
+        ano_publicacao: Number(d.get("ano") || 0) || null,
+        edicao: String(d.get("edicao") || "").trim() || null,
+        idioma: String(d.get("idioma") || "Português"),
+        numero_paginas: Number(d.get("paginas") || 0) || null,
+        sinopse: String(d.get("sinopse") || "").trim() || null,
+        ativo: editing?.ativo !== false,
+        autor_ids: d.getAll("autor_id").map(Number).filter(Boolean),
+        categoria_ids: d.getAll("categoria_id").map(Number).filter(Boolean),
+      });
+      setNotice({ kind: "ok", text: editing ? "Livro e associações atualizados." : "Livro e associações cadastrados." });
+      setForm(null);
+      setEditing(null);
+      await load();
+    } catch (error) {
+      setError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
   const submitReader = async (d: FormData) => {
     const pessoaId = String(d.get("pessoa_id") || "").trim();
     const payload = buildLeitorPayload(d);
@@ -1109,7 +1156,7 @@ function LoansPanel(p: any) {
     </section>
   );
   }
-function AttachmentPanel(p: any) { const rows = p.documents.filter((x: Row) => x.entidade === p.entity && String(x.entidade_id) === String(p.entityId)); const upload = async (e: any) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (!file) return; if (!p.canManage) return p.setNotice({ kind: "error", text: "Seu perfil não pode anexar documentos." }); if (file.size > 26214400) return p.setNotice({ kind: "error", text: "O limite de anexos é 25 MB." }); const allowed = ["application/pdf", "image/png", "image/jpeg", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text"]; if (!allowed.includes(file.type)) return p.setNotice({ kind: "error", text: "Tipo de arquivo não permitido." }); const safe = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"); const path = `${p.entity.toLowerCase()}/${p.entityId}/${crypto.randomUUID()}-${safe}`; const up = await supabase.storage.from("biblioteca-documentos").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return p.setNotice({ kind: "error", text: text(up.error) }); const reg = await supabase.rpc("bib_registrar_documento", { p_entidade: p.entity, p_entidade_id: String(p.entityId), p_nome_arquivo: file.name, p_storage_path: path, p_mime_type: file.type, p_tamanho_bytes: file.size }); if (reg.error) { await supabase.storage.from("biblioteca-documentos").remove([path]); return p.setNotice({ kind: "error", text: text(reg.error) }); } p.setNotice({ kind: "ok", text: "Documento anexado e auditado." }); await p.load(); }; return <div className="library-attachments"><div className="library-card-heading"><div><span className="section-kicker">Documentos e anexos</span><h4>Anexos desta entidade</h4></div><label className="library-primary library-upload"><Plus size={14} /> Anexar<input type="file" hidden onChange={upload} /></label></div>{rows.length ? rows.map((x: Row) => <div className="library-attachment" key={x.id}><FileText size={15} /><span><strong>{x.nome_arquivo}</strong><small>{Math.round((x.tamanho_bytes || 0) / 1024)} KB · {date(x.created_at)}</small></span><button type="button" onClick={async () => { const r = await supabase.storage.from("biblioteca-documentos").createSignedUrl(x.storage_path, 300); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else window.open(r.data.signedUrl, "_blank", "noopener,noreferrer"); }}>Abrir</button></div>) : <p className="library-muted">Nenhum documento anexado.</p>}</div>; }
+function AttachmentPanel(p: any) { const rows = p.documents.filter((x: Row) => x.entidade === p.entity && String(x.entidade_id) === String(p.entityId)); const upload = async (e: any) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (!file) return; if (!p.canManage) return p.setNotice({ kind: "error", text: "Seu perfil não pode anexar documentos." }); if (file.size > 26214400) return p.setNotice({ kind: "error", text: "O limite de anexos é 25 MB." }); const allowed = ["application/pdf", "image/png", "image/jpeg", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text"]; if (!allowed.includes(file.type)) return p.setNotice({ kind: "error", text: "Tipo de arquivo não permitido." }); const safe = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"); const prefix = await supabase.rpc("bib_obter_prefixo_storage_biblioteca"); if (prefix.error || !prefix.data) return p.setNotice({ kind: "error", text: text(prefix.error || { message: "Não foi possível preparar o upload." }) }); const path = `${prefix.data}/${p.entity.toLowerCase()}/${p.entityId}/${crypto.randomUUID()}-${safe}`; const up = await supabase.storage.from("biblioteca-documentos").upload(path, file, { contentType: file.type, upsert: false }); if (up.error) return p.setNotice({ kind: "error", text: text(up.error) }); const reg = await supabase.rpc("bib_registrar_documento", { p_entidade: p.entity, p_entidade_id: String(p.entityId), p_nome_arquivo: file.name, p_storage_path: path, p_mime_type: file.type, p_tamanho_bytes: file.size }); if (reg.error) { await supabase.storage.from("biblioteca-documentos").remove([path]); return p.setNotice({ kind: "error", text: text(reg.error) }); } p.setNotice({ kind: "ok", text: "Documento anexado e auditado." }); await p.load(); }; return <div className="library-attachments"><div className="library-card-heading"><div><span className="section-kicker">Documentos e anexos</span><h4>Anexos desta entidade</h4></div><label className="library-primary library-upload"><Plus size={14} /> Anexar<input type="file" hidden onChange={upload} /></label></div>{rows.length ? rows.map((x: Row) => <div className="library-attachment" key={x.id}><FileText size={15} /><span><strong>{x.nome_arquivo}</strong><small>{Math.round((x.tamanho_bytes || 0) / 1024)} KB · {date(x.created_at)}</small></span><button type="button" onClick={async () => { const r = await supabase.storage.from("biblioteca-documentos").createSignedUrl(x.storage_path, 300); if (r.error) p.setNotice({ kind: "error", text: text(r.error) }); else window.open(r.data.signedUrl, "_blank", "noopener,noreferrer"); }}>Abrir</button></div>) : <p className="library-muted">Nenhum documento anexado.</p>}</div>; }
 function BlocksPanel(p: any) {
   const [page, setPage] = useState(1);
   const query = normalizeLibrarySearch(p.search);
