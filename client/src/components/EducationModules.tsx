@@ -43,32 +43,28 @@ const educationGroups: EducationGroup[] = [
     tone: "blue",
     modules: [
       {
-        name: "Censo Escolar e Situação do Aluno",
+        name: "Registros escolares",
         description:
-          "Dados das unidades sob competência municipal nas etapas de matrícula, rendimento e movimento.",
+          "Matrícula, rendimento, frequência e movimentação de estudantes.",
         icon: BookOpen,
-        badge: "Por unidade e atribuição",
       },
       {
-        name: "Frequência do Bolsa Família — Sistema Presença",
+        name: "Acompanhamento da frequência escolar",
         description:
-          "Acompanhamento dos estudantes elegíveis ao PBF, conforme participação e coordenação municipal.",
+          "Registro de frequência e acompanhamento de estudantes.",
         icon: CalendarDays,
-        badge: "Se houver adesão",
       },
       {
-        name: "SERE/SEGEA — matrículas e vagas",
+        name: "Matrículas e vagas escolares",
         description:
-          "Fluxo estadual somente com autorização ou adesão; GERE+ é consulta, não transmissão municipal.",
+          "Acompanhamento de matrículas, disponibilidade e movimentação de vagas.",
         icon: Map,
-        badge: "Se autorizado",
       },
       {
-        name: "Ensino médio público e EPT",
+        name: "Oferta educacional e encaminhamentos",
         description:
-          "SGP/Pé-de-Meia e SISTEC são fluxos distintos, conforme oferta, autorização e instrumento aplicáveis.",
+          "Referências sobre ofertas de ensino médio e educação profissional.",
         icon: GraduationCap,
-        badge: "Conforme oferta",
       },
     ],
   },
@@ -81,9 +77,8 @@ const educationGroups: EducationGroup[] = [
       {
         name: "Transporte escolar: operação e registros",
         description:
-          "Rotas, frota e atendimento sob responsabilidade municipal; SIGET/SETE e recursos de programas são trilhas distintas.",
+          "Planejamento de rotas, veículos, atendimentos e registros.",
         icon: MapPin,
-        badge: "Por serviço e programa",
       },
     ],
   },
@@ -94,25 +89,22 @@ const educationGroups: EducationGroup[] = [
     tone: "purple",
     modules: [
       {
-        name: "SIOPE/MAVS e SisCACS",
+        name: "Financiamento e prestação de contas",
         description:
-          "SIOPE bimestral; Educação e Finanças/Contabilidade fornecem dados, e o CACS-Fundeb exerce controle social autônomo.",
+          "Organização de informações financeiras e prestações de contas da Educação.",
         icon: ChartNoAxesCombined,
-        badge: "Fluxo bimestral",
       },
       {
-        name: "PNAE e PDDE: execução e contas",
+        name: "Alimentação escolar e recursos educacionais",
         description:
-          "Trilhas distintas conforme recurso, exercício, entidade e perfil; CAE e CACS-Fundeb têm papéis diferentes.",
+          "Acompanhamento de recursos e atividades relacionados à alimentação e ao apoio escolar.",
         icon: ShoppingCart,
-        badge: "Por recurso e perfil",
       },
       {
-        name: "Novo PAR/SIMEC e obras pactuadas",
+        name: "Planejamento e investimentos educacionais",
         description:
-          "Planejamento e acompanhamento conforme participação e instrumento; diagnóstico ou pedido não garante repasse.",
+          "Registro de propostas, investimentos e acompanhamento de projetos educacionais.",
         icon: Construction,
-        badge: "Se houver pactuação",
       },
     ],
   },
@@ -127,7 +119,6 @@ const educationGroups: EducationGroup[] = [
         description:
           "Atalho para o módulo integrado de Administração e Finanças, compartilhado entre as secretarias.",
         icon: ClipboardCheck,
-        badge: "Atalho compartilhado",
         action: "minutes",
       },
     ],
@@ -153,13 +144,11 @@ export function EducationModules({
   user,
   onBack,
   onMinutesShortcut,
-  onModuleNotice,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutesShortcut: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -212,21 +201,12 @@ export function EducationModules({
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo operacional</p>
-            <h1>Módulos e serviços da Secretaria de Educação</h1>
+            <p className="eyebrow">Áreas de gestão</p>
+            <h1>Áreas de gestão da Secretaria de Educação</h1>
             <p>Organize os registros da rede e os fluxos da gestão educacional.</p>
           </div>
-          <span className="health-access-count">{totalAccesses} acessos</span>
+          <span className="health-access-count">{totalAccesses} áreas</span>
         </div>
-
-        <p className="education-context-note">
-          <ShieldCheck size={16} />
-          Catálogo inicial, sem dados históricos ou importação. A Secretaria atua
-          sobre as unidades e serviços sob sua competência; programas e sistemas
-          externos dependem de oferta, adesão, autorização, elegibilidade, recurso
-          ou instrumento local. Os cards condicionais não indicam participação ou
-          integração já ativa.
-        </p>
 
         <section className="health-groups" aria-label="Módulos da Secretaria de Educação">
           {educationGroups.map((group) => (
@@ -242,38 +222,48 @@ export function EducationModules({
                   <div>
                     <h2>{group.name}</h2>
                     <span>
-                      {group.count} {group.count === 1 ? "módulo" : "módulos"} disponíveis
+                      {group.count} {group.count === 1 ? "módulo" : "módulos"}
                     </span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
-                {group.modules.map((module) => (
-                  <button
-                    className={`health-module-card education-module-card${module.action === "minutes" ? " culture-module-card--shortcut" : ""}`}
-                    type="button"
-                    key={module.name}
-                    onClick={() =>
-                      module.action === "minutes"
-                        ? onMinutesShortcut()
-                        : onModuleNotice(module.name)
-                    }
-                    aria-label={`${module.badge ? `${module.badge}: ` : ""}Abrir ${module.name}`}
-                  >
-                    <span className="health-module-icon">
-                      <module.icon size={24} />
-                    </span>
-                    <strong>{module.name}</strong>
-                    {module.badge && (
-                      <span className="education-module-badge">{module.badge}</span>
-                    )}
-                    <small>{module.description}</small>
-                    <span className="health-module-action">
-                      {module.action === "minutes" ? "Abrir módulo compartilhado" : "Abrir módulo"}
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
-                ))}
+                {group.modules.map((module) => {
+                  const cardContent = (
+                    <>
+                      <span className="health-module-icon">
+                        <module.icon size={24} />
+                      </span>
+                      <strong>{module.name}</strong>
+                      {module.badge && (
+                        <span className="education-module-badge">{module.badge}</span>
+                      )}
+                      <small>{module.description}</small>
+                    </>
+                  );
+
+                  return module.action === "minutes" ? (
+                    <button
+                      className="health-module-card education-module-card culture-module-card--shortcut"
+                      type="button"
+                      key={module.name}
+                      onClick={onMinutesShortcut}
+                      aria-label="Abrir Gestão de Saldos, Pedidos e Entregas, módulo compartilhado"
+                    >
+                      {cardContent}
+                      <span className="health-module-action">
+                        Abrir módulo compartilhado <ArrowRight size={14} />
+                      </span>
+                    </button>
+                  ) : (
+                    <article
+                      className="health-module-card health-module-card--static education-module-card"
+                      key={module.name}
+                    >
+                      {cardContent}
+                    </article>
+                  );
+                })}
               </div>
             </article>
           ))}

@@ -21,7 +21,6 @@ type SecurityTransitModule = {
   name: string;
   description: string;
   icon: LucideIcon;
-  condition: string;
 };
 
 type SecurityTransitGroup = {
@@ -38,32 +37,29 @@ const securityTransitGroups: SecurityTransitGroup[] = [
     tone: "blue",
     modules: [
       {
-        name: "Guarda Municipal e segurança cidadã",
+        name: "Segurança cidadã e prevenção",
         description:
-          "Prevenção e proteção de bens, serviços e instalações municipais somente se houver Guarda instituída e atribuições formalizadas.",
+          "Prevenção e proteção de bens, serviços e instalações.",
         icon: ShieldCheck,
-        condition: "Se houver Guarda instituída",
       },
     ],
   },
   {
-    name: "Proteção e Defesa Civil",
+    name: "Gestão de riscos e proteção civil",
     icon: LifeBuoy,
     tone: "green",
     modules: [
       {
         name: "Gestão de riscos e redução de desastres",
         description:
-          "Prevenção, preparação e gestão de riscos conforme a estrutura municipal de Defesa Civil formalmente definida.",
+          "Prevenção, preparação e redução de riscos e desastres.",
         icon: AlertTriangle,
-        condition: "Conforme estrutura local",
       },
       {
         name: "Contingência e resposta a eventos adversos",
         description:
-          "Planos de contingência, alertas oficiais e coordenação de resposta, sem substituir os serviços setoriais.",
+          "Planos de contingência, alertas e acompanhamento de respostas a eventos adversos.",
         icon: LifeBuoy,
-        condition: "Coordenação intersetorial",
       },
     ],
   },
@@ -73,32 +69,28 @@ const securityTransitGroups: SecurityTransitGroup[] = [
     tone: "orange",
     modules: [
       {
-        name: "Gestão municipal de trânsito e SNT",
+        name: "Gestão de trânsito e circulação",
         description:
-          "Competências operacionais somente após confirmar integração ao SNT, circunscrição, autoridade e estrutura locais.",
+          "Registros e planejamento de trânsito, circulação e segurança viária.",
         icon: Navigation,
-        condition: "Após integração ao SNT",
       },
       {
         name: "Engenharia e sinalização viária",
         description:
-          "Estudos e sinalização de trânsito conforme a circunscrição e em coordenação com Obras e Serviços Públicos.",
+          "Estudos, projetos e sinalização viária.",
         icon: Construction,
-        condition: "Por circunscrição",
       },
       {
-        name: "Fiscalização, processos e JARI",
+        name: "Registros e processos de trânsito",
         description:
-          "Processos administrativos de trânsito somente com autoridade competente e JARI formalmente instituída.",
+          "Registros, análise de processos e acompanhamento de recursos de trânsito.",
         icon: ClipboardCheck,
-        condition: "Autoridade e JARI formalizadas",
       },
       {
         name: "Educação e segurança viária",
         description:
-          "Ações educativas planejadas com a Secretaria de Educação e conforme o calendário e as responsabilidades locais.",
+          "Ações educativas e materiais de orientação para mobilidade segura.",
         icon: BookOpen,
-        condition: "Em articulação com Educação",
       },
     ],
   },
@@ -110,9 +102,8 @@ const securityTransitGroups: SecurityTransitGroup[] = [
       {
         name: "Cooperação e prevenção integrada",
         description:
-          "Organização futura de fluxos de cooperação previstos no SUSP, conforme aplicabilidade local, sem transferir atribuições estaduais ou federais.",
+          "Organização de ações integradas de prevenção e troca de informações, respeitando as competências de cada órgão.",
         icon: BriefcaseBusiness,
-        condition: "Conforme instrumentos",
       },
     ],
   },
@@ -137,13 +128,11 @@ export function SecurityTransitModules({
   user,
   onBack,
   onMinutesShortcut,
-  onModuleNotice,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutesShortcut: () => void;
-  onModuleNotice: (moduleName: string) => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -198,30 +187,14 @@ export function SecurityTransitModules({
       <main className="health-main">
         <div className="health-heading">
           <div>
-            <p className="eyebrow">Catálogo inicial · disponibilidade futura</p>
+            <p className="eyebrow">Gestão municipal</p>
             <h1>
-              Módulos e serviços da Secretaria de Segurança Pública e Trânsito
+              Áreas de gestão da Secretaria de Segurança Pública e Trânsito
             </h1>
             <p>Prevenção, proteção civil e segurança viária no âmbito municipal.</p>
           </div>
-          <span className="health-access-count">{totalAccesses} acessos</span>
+          <span className="health-access-count">{totalAccesses} áreas</span>
         </div>
-
-        <p className="security-transit-context-note">
-          <ShieldCheck size={16} />
-          <span>
-            Catálogo inicial · disponibilidade futura. Os oito módulos próprios
-            não estão ativados e não indicam serviços, estruturas, convênios ou
-            integrações existentes. A página municipal identifica a Secretaria,
-            mas não comprova Guarda Municipal, COMPDEC/COMDEC, JARI, autoridade de
-            trânsito ou integração ao SNT. Trânsito permanece não operacional até
-            confirmar integração, circunscrição, autoridade, estrutura e
-            instrumentos. A lista SENATRAN/PR consultada em 29/04/2026 não
-            relacionava Pitangueiras, sem excluir atos posteriores. A atuação
-            municipal não substitui competências policiais; Defesa Civil não
-            substitui Saúde, Educação, Obras ou Planejamento e Urbanismo.
-          </span>
-        </p>
 
         <section
           className="health-groups"
@@ -240,38 +213,23 @@ export function SecurityTransitModules({
                   <div>
                     <h2>{group.name}</h2>
                     <span>
-                      {group.modules.length} {group.modules.length === 1 ? "módulo previsto" : "módulos previstos"}
+                      {group.modules.length} {group.modules.length === 1 ? "módulo" : "módulos"}
                     </span>
                   </div>
                 </div>
               </header>
               <div className="health-module-grid">
                 {group.modules.map((module) => (
-                  <button
-                    className="health-module-card security-transit-module-card"
-                    type="button"
+                  <article
+                    className="health-module-card health-module-card--static security-transit-module-card"
                     key={module.name}
-                    onClick={() => onModuleNotice(module.name)}
-                    aria-label={`Não ativado. Catálogo inicial, disponibilidade futura. ${module.name}`}
                   >
                     <span className="health-module-icon">
                       <module.icon size={24} />
                     </span>
                     <strong>{module.name}</strong>
-                    <span className="security-transit-card-labels">
-                      <span className="security-transit-module-status">
-                        Não ativado
-                      </span>
-                      <span className="security-transit-module-condition">
-                        {module.condition}
-                      </span>
-                    </span>
                     <small>{module.description}</small>
-                    <span className="health-module-action">
-                      Catálogo inicial · disponibilidade futura
-                      <ArrowRight size={14} />
-                    </span>
-                  </button>
+                  </article>
                 ))}
               </div>
             </article>
