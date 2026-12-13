@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 type CatalogPayload = Record<string, unknown>;
 
 export type CatalogKind = "autores" | "editoras" | "categorias" | "exemplares";
+export type CatalogReadKind = CatalogKind | "livros" | "estantes" | "prateleiras" | "livro_autores" | "livro_categorias";
 
 function value(payload: CatalogPayload, key: string): string | null {
   const raw = payload[key];
@@ -109,4 +110,14 @@ export async function setLibraryCatalogActive(kind: CatalogKind | "livros", id: 
   });
   resultError(result);
   return result.data;
+}
+
+export async function listLibraryCatalog(kind: CatalogReadKind, limit = 1000, offset = 0) {
+  const result = await supabase.rpc("bib_listar_catalogo", {
+    p_tabela: kind,
+    p_limite: limit,
+    p_offset: offset,
+  });
+  resultError(result);
+  return result.data || [];
 }

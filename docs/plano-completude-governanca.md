@@ -288,6 +288,16 @@ Para a negação por tarefa, o gate foi ativado apenas durante um bloco controla
 
 Esta evidência cobre wrappers, grants, anonimato, domínio, composição e negação server-side do ciclo de reservas. Ainda permanecem fora desta etapa as consultas sensíveis, relatórios, Storage, jobs, auditoria de leitura, idempotência/concorrência e uma execução com persona não administrativa real. O enforcement granular continua deliberadamente desligado.
 
+#### Prioridade 2 — implementação local de catalogação
+
+Foi aplicada no Supabase de testes a migration `20261214090000_biblioteca_prioridade2_catalogo_task_guards.sql`, acompanhada da correção `20261214091000_biblioteca_prioridade2_storage_prefix_context.sql`. Ela consolida os contratos server-side de livros, autores, editoras, categorias e exemplares, associa as mutações aos códigos persistidos confirmados (`biblioteca.livros.*`, `biblioteca.autores.gerir`, `biblioteca.editoras.gerir`, `biblioteca.categorias.gerir`, `biblioteca.exemplares.*`) e cria `bib_listar_catalogo` para leituras paginadas de catálogo, estantes, prateleiras e vínculos bibliográficos. O frontend deixou de consultar diretamente essas entidades e passou a usar a RPC protegida.
+
+Os grants foram confirmados para as oito RPCs públicas de catalogação: `security_definer=true`, `authenticated_execute=true` e `anon_execute=false`; o DML direto das tabelas de livros, autores, editoras, categorias, exemplares e vínculos foi revogado para `anon` e `authenticated`. Preflights autenticados alcançaram as validações de domínio (`22023`) e a leitura autenticada funcionou; os mesmos caminhos anônimos foram bloqueados com HTTP `401`/`42501`.
+
+Foi executada e removida uma fixture descartável completa (autor, editora, categoria, livro, vínculos autor/categoria e exemplar). As leituras confirmaram livros, autores, editoras, categorias, exemplares, estantes, prateleiras e vínculos; a alteração de status de livro e exemplar também funcionou. As RPCs registraram auditoria em `bib_auditoria`, e a limpeza final deixou zero fixture, vínculo ou auditoria correspondente.
+
+O contrato de Storage foi validado após corrigir o helper de contexto para `app_private.current_municipio_id()`: `bib_obter_prefixo_storage_biblioteca` retornou o prefixo municipal autenticado. O job existente `biblioteca-reservas-diaria` permaneceu ativo e não foi alterado; os atalhos operacionais do módulo continuam sendo de navegação/indicadores e não criam um caminho de escrita fora das RPCs. O gate `municipal_governance_task_enforcement_active()` permaneceu `false`; portanto, esta etapa não declara enforcement granular ativo e ainda não autoriza ativação permanente.
+
 ### Fase G — Validar a operação e publicar a integração
 
 **Objetivo:** confirmar no ambiente de testes que administradores e operadores conseguem executar as jornadas sem perda de dados.

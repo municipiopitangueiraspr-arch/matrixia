@@ -9,7 +9,7 @@ import { buildLibraryCirculationCsv, getLibraryReportData } from "@/lib/libraryR
 import { getAuditDetailsText, isNotificationRead } from "@/lib/libraryGovernanceView";
 import { buildLeitorPayload, buildPessoaPayload, canSubmitReader } from "@/lib/libraryReaderForm";
 import { buildSearchPattern, createLibraryPage, pageRange } from "@/lib/libraryPagination";
-import { saveLibraryBook, saveLibraryCatalog, setLibraryCatalogActive } from "@/lib/libraryCatalogService";
+import { listLibraryCatalog, saveLibraryBook, saveLibraryCatalog, setLibraryCatalogActive } from "@/lib/libraryCatalogService";
 
 type Row = Record<string, any>;
 type Tab = "balcao" | "painel" | "livros" | "autores" | "editoras" | "categorias" | "exemplares" | "localizacao" | "leitores" | "emprestimos" | "devolucoes" | "reservas" | "bloqueios" | "inventario" | "relatorios" | "configuracoes" | "auditoria" | "ajuda";
@@ -42,10 +42,17 @@ export function LibraryManagementModule({ user, onBack, onLogout }: Props) {
   const load = async (options?: { background?: boolean }) => {
     if (!options?.background && activeTabRef.current !== "inventario") setLoading(true);
     const q = async (table: string) => supabase.from(table).select("*").limit(1000);
+    const catalog = async (table: Parameters<typeof listLibraryCatalog>[0]) => {
+      try {
+        return { data: await listLibraryCatalog(table), error: null };
+      } catch (error) {
+        return { data: null, error };
+      }
+    };
     const [b, readerSummary, c, l, li, a, p, g, es, pr, rs, bl, inv, invItems, au, nt, docs, la, lc, cf] = await Promise.all([
-      q("bib_livros"),
+      catalog("livros"),
       supabase.rpc("bib_listar_leitores", { p_termo: null, p_status: "ATIVO", p_limite: 1, p_offset: 0 }),
-      q("bib_exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), q("bib_autores"), q("bib_editoras"), q("bib_categorias"), q("bib_estantes"), q("bib_prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), q("bib_livro_autores"), q("bib_livro_categorias"), q("bib_configuracoes"),
+      catalog("exemplares"), q("bib_emprestimos"), q("bib_emprestimo_itens"), catalog("autores"), catalog("editoras"), catalog("categorias"), catalog("estantes"), catalog("prateleiras"), q("bib_reservas"), q("bib_bloqueios"), q("bib_inventarios"), q("bib_inventario_itens"), q("bib_auditoria"), q("bib_notificacoes"), q("bib_documentos"), catalog("livro_autores"), catalog("livro_categorias"), q("bib_configuracoes"),
     ]);
     const me = await supabase.from("usuarios").select("id,uuid,perfil,ativo,orgao_id").eq("uuid", user?.id).maybeSingle();
     const access = await supabase.rpc("bib_pode_acessar");
