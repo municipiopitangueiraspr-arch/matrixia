@@ -717,10 +717,10 @@ Preencher durante a implementação.
 | Revisão do vínculo | Implementado | Pacote 5 | Atribuições exibem pessoa, papel, lotação, unidade superior, vigência, justificativa e perfil legado como referência. |
 | Seleção de módulos e tarefas | Implementado | Pacote 6 | Convite e atribuição usam cartões de módulo/tarefa, contador, seleção individual e reconciliação de IDs; somente Biblioteca é oferecida no catálogo visual atual. |
 | Modal de revisão | Implementado | Fase 7 | Convites exibem última conferência com pessoa, vínculo, perfil legado, módulos, tarefas e estado aguardando aceite; abertura não grava e voltar preserva o formulário. |
-| Acesso efetivo | Pendente | — | — |
-| Auditoria | Pendente | — | — |
+| Acesso efetivo | Implementado | Fase 8 | Tela consulta a RPC server-side, separa acessos efetivos de atribuições fora da efetividade e exibe pessoa, papel, unidade, módulo, tarefas, vigência, escopo e motivos. |
+| Auditoria | Implementado | Fase 8 | Trilha classifica convite/aceite, atribuição, acesso efetivo e conta; filtros por fase e comparativo antes/depois permanecem condicionados aos detalhes retornados pelo servidor. |
 | Contratos Supabase confirmados | Pendente | — | — |
-| Testes automatizados | Pendente | — | — |
+| Testes automatizados | Implementado | Fase 8 | `pnpm check`, 38 arquivos/314 testes e `pnpm build` aprovados. |
 | Validação visual publicada | Pendente | — | — |
 
 ## Decisões que ainda precisam ser confirmadas
