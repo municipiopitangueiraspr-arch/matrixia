@@ -488,7 +488,7 @@ Preencher durante a implementação.
 | Tela de usuários | Implementado | Commit `3d30a0a` | Diretório reformulado como Pessoas e acessos, com estados e ações por jornada. |
 | Convites e solicitações | Implementado | Pacotes 2 e 3 | Formulário separado por identidade, vínculo e acesso inicial; painel de ciclo de vida com estados retornados pelo servidor. |
 | Acompanhamento do aceite | Implementado | Pacote 4 | Diretório exibe convite enviado, aceite registrado e estado da atribuição em colunas distintas. |
-| Revisão do vínculo | Pendente | — | — |
+| Revisão do vínculo | Implementado | Pacote 5 | Atribuições exibem pessoa, papel, lotação, unidade superior, vigência, justificativa e perfil legado como referência. |
 | Seleção de módulos e tarefas | Pendente | — | — |
 | Modal de revisão | Pendente | — | — |
 | Acesso efetivo | Pendente | — | — |
