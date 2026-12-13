@@ -1014,6 +1014,26 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-invite-step-head strong { color:#365c6e; font-size:12px; }
 .governance-invite-step-head small { color:#8196a0; font-size:10px; line-height:1.35; }
 .governance-secondary-field { padding-top:9px; border-top:1px dashed #dce8ed; }
+.governance-invite-tracker { display:grid; align-content:start; gap:14px; }
+.governance-invite-state-guide { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.governance-invite-state-guide > div { display:grid; gap:3px; padding:11px 12px; border:1px solid #e1eaee; border-radius:9px; background:#fff; }
+.governance-invite-state-guide b { color:#2d718b; font-family:Manrope,sans-serif; font-size:20px; }
+.governance-invite-state-guide span { color:#8196a0; font-size:10px; line-height:1.3; }
+.governance-invite-group { display:grid; gap:8px; }
+.governance-invite-group-title { display:grid; gap:3px; padding:2px 1px; }
+.governance-invite-group-title strong { color:#365c6e; font-size:12px; }
+.governance-invite-group-title small { color:#8196a0; font-size:10px; line-height:1.35; }
+.governance-invite-card { align-items:flex-start; }
+.governance-invite-card-main { display:grid; min-width:0; gap:4px; }
+.governance-invite-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.governance-invite-card-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.governance-invite-card-main small { white-space:normal; line-height:1.35; }
+.governance-invite-empty { display:flex; align-items:flex-start; gap:9px; padding:14px; border:1px dashed #cfe1e7; border-radius:10px; color:#4c7a8b; background:#f7fcfd; }
+.governance-invite-empty div { display:grid; gap:3px; }
+.governance-invite-empty strong { font-size:11px; }
+.governance-invite-empty span { color:#8196a0; font-size:10px; line-height:1.4; }
+.governance-invite-contract-note { display:flex; align-items:flex-start; gap:7px; padding-top:3px; color:#8196a0; font-size:9px; line-height:1.4; }
+.governance-invite-contract-note svg { flex:0 0 auto; margin-top:1px; color:#5e9bad; }
 .governance-access-toolbar { display:flex; align-items:flex-end; gap:13px; margin-bottom:14px; padding:12px; border:1px solid #e0eaee; border-radius:10px; background:#f8fbfc; }.governance-access-toolbar label { display:grid; gap:6px; min-width:230px; color:#5b7583; font-size:10px; font-weight:800; }.governance-access-toolbar select { border:1px solid #d4e1e7; border-radius:8px; padding:9px; color:#31566a; background:#fff; font-size:11px; }.governance-module-context { display:grid; gap:3px; padding-bottom:3px; }.governance-module-context strong { color:#2b657c; font-size:12px; }.governance-module-context small { color:#8298a2; font-size:10px; }
 .governance-timeline { display:grid; gap:0; margin:2px 0 0 7px; border-left:2px solid #d8e9ee; }.governance-timeline article { position:relative; display:flex; gap:12px; padding:0 0 16px 18px; }.governance-timeline-dot { position:absolute; left:-6px; top:2px; width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#3f8da5;box-shadow:0 0 0 2px #a9d1dc; }.governance-timeline article>div { display:grid; gap:3px; }.governance-timeline strong { color:#355d6f; font-size:12px; }.governance-timeline span { color:#2b7a96; font-size:11px; font-weight:800; }.governance-timeline small { color:#849aa4; font-size:10px; }.governance-empty { display:flex; align-items:center; justify-content:center; gap:9px; min-height:190px; color:#7e949f; font-size:12px; }.governance-empty--small { min-height:120px; border:1px dashed #d7e5ea; border-radius:10px; }.governance-spin { animation:governance-spin 1s linear infinite; } @keyframes governance-spin { to { transform:rotate(360deg); } }
 @media (max-width:900px) { .governance-metrics,.governance-summary-grid { grid-template-columns:repeat(2,1fr); }.governance-two-column { grid-template-columns:1fr; }.governance-heading,.governance-context { align-items:flex-start; flex-direction:column; }.governance-heading { gap:12px; }.governance-refresh { align-self:flex-start; } }

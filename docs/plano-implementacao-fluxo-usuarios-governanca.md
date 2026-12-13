@@ -485,8 +485,8 @@ Preencher durante a implementação.
 
 | Item | Estado | Evidência | Observação |
 | --- | --- | --- | --- |
-| Tela de usuários | Pendente | — | — |
-| Convites e solicitações | Pendente | — | — |
+| Tela de usuários | Implementado | Commit `3d30a0a` | Diretório reformulado como Pessoas e acessos, com estados e ações por jornada. |
+| Convites e solicitações | Implementado | Pacotes 2 e 3 | Formulário separado por identidade, vínculo e acesso inicial; painel de ciclo de vida com estados retornados pelo servidor. |
 | Acompanhamento do aceite | Pendente | — | — |
 | Revisão do vínculo | Pendente | — | — |
 | Seleção de módulos e tarefas | Pendente | — | — |
