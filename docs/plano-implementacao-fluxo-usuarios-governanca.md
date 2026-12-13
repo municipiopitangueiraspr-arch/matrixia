@@ -40,7 +40,7 @@ O código atual já possui telas e operações para:
 
 A tela de atribuições já possui seleção de módulos e tarefas para o catálogo da Biblioteca. Essa composição deve ser reutilizada na jornada de convite, sem criar um segundo componente com regras diferentes.
 
-O formulário atual de convite escolhe módulos, mas não escolhe tarefas. Esse comportamento precisa ser alinhado com a jornada de atribuições.
+O formulário de convite deve usar a mesma composição visual e as mesmas regras de seleção individual de tarefas da jornada de atribuições. A persistência das tarefas no convite continua dependente da confirmação do contrato da Edge Function.
 
 As definições completas das RPCs centrais de usuários, convites e atribuições não estão versionadas neste clone. Antes de alterar contratos, localizar a fonte SQL efetiva no projeto Supabase usado pelo ambiente publicado.
 
@@ -489,7 +489,7 @@ Preencher durante a implementação.
 | Convites e solicitações | Implementado | Pacotes 2 e 3 | Formulário separado por identidade, vínculo e acesso inicial; painel de ciclo de vida com estados retornados pelo servidor. |
 | Acompanhamento do aceite | Implementado | Pacote 4 | Diretório exibe convite enviado, aceite registrado e estado da atribuição em colunas distintas. |
 | Revisão do vínculo | Implementado | Pacote 5 | Atribuições exibem pessoa, papel, lotação, unidade superior, vigência, justificativa e perfil legado como referência. |
-| Seleção de módulos e tarefas | Pendente | — | — |
+| Seleção de módulos e tarefas | Implementado | Pacote 6 | Convite e atribuição usam cartões de módulo/tarefa, contador, seleção individual e reconciliação de IDs; somente Biblioteca é oferecida no catálogo visual atual. |
 | Modal de revisão | Pendente | — | — |
 | Acesso efetivo | Pendente | — | — |
 | Auditoria | Pendente | — | — |
