@@ -456,6 +456,8 @@ function greetingFor(type: ProcurementJourneyType, name: string) {
       return `Olá, ${who}. Vou trazer o pedido com os itens, o saldo disponível e as pendências antes de qualquer decisão. Nada é gravado sem a sua confirmação.`;
     case "entrega":
       return `Olá, ${who}. Vou conferir o que falta entregar, registrar as quantidades recebidas e abrir divergência quando necessário.`;
+    case "previsao_entrega":
+      return `Olá, ${who}. Vou atualizar a previsão de entrega do pedido, mostrar o valor atual e pedir confirmação antes de gravar.`;
     case "consumo":
       return `Olá, ${who}. Vou conciliar o consumo do que já foi entregue e conferir se o pedido pode seguir para o encerramento.`;
     case "encerramento":
@@ -536,6 +538,12 @@ function promptFor(journey: ProcurementJourneyContext): string {
     if (step === "documento") return "Informe o documento de referência e uma observação, se existirem.";
     if (step === "confirmacao") return "Confirme a entrega. Se houver divergência, a pendência é aberta na mesma operação.";
     return "Entrega registrada. Veja abaixo o estado do pedido e o próximo passo.";
+  }
+  if (type === "previsao_entrega") {
+    if (step === "pedido") return "Qual pedido terá a previsão de entrega atualizada?";
+    if (step === "nova_data") return "Informe a nova data prevista de entrega.";
+    if (step === "confirmacao") return "Confira a nova previsão. Nada será alterado sem sua confirmação.";
+    return "Previsão de entrega atualizada.";
   }
   if (type === "consumo") {
     if (step === "pedido") return "De qual pedido você quer conciliar o consumo?";
@@ -653,6 +661,8 @@ function answerFor(
     }
     case "detalhe":
       return values.resumo ?? null;
+    case "nova_data":
+      return values.dataPrevistaEntrega ? `Nova previsão: ${formatDateBR(values.dataPrevistaEntrega)}` : null;
     case "lancamentos":
       return values.itens?.length
         ? `Consumo: ${qty(values.itens.reduce((sum, row) => sum + row.quantidade, 0))} unidade(s)`
@@ -905,6 +915,8 @@ export function ProcurementJourneyConsole({
       ? APPROVAL_STATES
       : journey.type === "entrega"
         ? RECEIPT_STATES
+        : journey.type === "previsao_entrega"
+          ? ["RASCUNHO", "ENVIADO_PARA_ANALISE", "EM_ANALISE", "DEVOLVIDO", "APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
         : journey.type === "consumo"
           ? CONSUMPTION_STATES
           : journey.type === "encerramento"
@@ -928,6 +940,8 @@ export function ProcurementJourneyConsole({
             ? "decisao"
             : journey.type === "aprovacao" || journey.type === "encerramento"
               ? "conferencia"
+              : journey.type === "previsao_entrega"
+                ? "nova_data"
               : journey.type === "cancelamento"
                 ? "justificativa"
                 : "itens";
@@ -1306,6 +1320,19 @@ export function ProcurementJourneyConsole({
         return;
       }
 
+      if (journey.type === "previsao_entrega" && pedido) {
+        const date = String(journey.data.dataPrevistaEntrega ?? "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date))
+          throw new Error("Informe uma data válida no formato AAAA-MM-DD.");
+        const result = await service.atualizarDataPrevistaEntrega(pedido.id, date);
+        complete(
+          { confirmations: [...journey.confirmations, `${orderLabel(pedido)}: previsão ${formatDateBR(date)}`] },
+          `Previsão de entrega de ${orderLabel(pedido)} atualizada para ${formatDateBR(date)}.`,
+          result
+        );
+        return;
+      }
+
       if (journey.type === "consumo" && pedido) {
         const lancamentos = progress
           .map(row => {
@@ -1335,6 +1362,7 @@ export function ProcurementJourneyConsole({
           lancamentos,
           observacao: journey.data.observacao ?? null,
           dataConsumo: todayISO(),
+          requestId: journey.data.requestId ?? journey.journeyId,
         });
         complete(
           {
@@ -1352,7 +1380,8 @@ export function ProcurementJourneyConsole({
       if (journey.type === "encerramento" && pedido) {
         const closingResult = await service.encerrarPedido(
           pedido.id,
-          journey.data.observacao ?? null
+          journey.data.observacao ?? null,
+          journey.data.requestId ?? journey.journeyId
         );
         complete(
           {
@@ -3070,6 +3099,58 @@ export function ProcurementJourneyConsole({
               busy={busy}
               onConfirm={() => void confirm()}
               onBack={() => go("documento")}
+            />
+          );
+        }
+        return renderReceiptStep();
+
+      case "previsao_entrega":
+        if (journey.step === "pedido") return renderOrderStep();
+        if (journey.step === "nova_data" && pedido) {
+          const current = pedido.data_prevista_entrega ?? "";
+          const value = journey.data.dataPrevistaEntrega ?? current;
+          return (
+            <>
+              <SummaryCard
+                title={`Previsão atual de ${orderLabel(pedido)}`}
+                rows={[
+                  { label: "Pedido", value: orderLabel(pedido) },
+                  { label: "Situação", value: orderStateLabel(pedido) },
+                  { label: "Previsão atual", value: current ? formatDateBR(current) : "Não informada" },
+                ]}
+                note="A nova data será gravada no pedido e ficará disponível para o monitoramento de atrasos."
+              />
+              <Field label="Nova data prevista" hint="Formato: AAAA-MM-DD">
+                <input
+                  type="date"
+                  value={value}
+                  onChange={event => onChange(updateProcurementJourney(journey, { data: { dataPrevistaEntrega: event.target.value } }))}
+                />
+              </Field>
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(value)} onClick={() => go("confirmacao")}>
+                  Revisar atualização
+                </button>
+                <button type="button" className="journey-secondary" onClick={() => go("pedido", { ids: { pedidoId: null }, data: { dataPrevistaEntrega: null } })}>
+                  Trocar pedido
+                </button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "confirmacao" && pedido) {
+          return (
+            <Confirmation
+              title="Confirmar nova previsão de entrega"
+              rows={[
+                { label: "Pedido", value: orderLabel(pedido) },
+                { label: "Previsão atual", value: pedido.data_prevista_entrega ? formatDateBR(pedido.data_prevista_entrega) : "Não informada" },
+                { label: "Nova previsão", value: journey.data.dataPrevistaEntrega ? formatDateBR(journey.data.dataPrevistaEntrega) : "—" },
+              ]}
+              effect="Atualiza a data prevista do pedido. A alteração não registra entrega nem encerra o pedido."
+              busy={busy}
+              onConfirm={() => void confirm()}
+              onBack={() => go("nova_data")}
             />
           );
         }

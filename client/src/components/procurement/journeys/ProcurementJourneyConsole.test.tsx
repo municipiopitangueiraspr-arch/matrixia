@@ -121,6 +121,7 @@ const service: ProcurementService = {
   responderDevolucao: vi.fn(async () => ({ ok: true })),
   decidirPedido: vi.fn(async () => ({ ok: true })),
   registrarEntrega: vi.fn(async () => ({ entrega_id: "e1" })),
+  atualizarDataPrevistaEntrega: vi.fn(async () => ({ id: 1 })),
   conciliarConsumo: vi.fn(async () => ({ consumos: 1 })),
   encerrarPedido: vi.fn(async () => ({ ok: true })),
   solicitarEstorno: vi.fn(async () => ({ ok: true })),

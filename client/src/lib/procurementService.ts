@@ -62,6 +62,7 @@ export type ConsumptionInput = {
   }>;
   observacao?: string | null;
   dataConsumo?: string | null;
+  requestId?: string | null;
 };
 
 export type NewOrderInput = {
@@ -157,12 +158,14 @@ export type ProcurementService = {
     }
   ) => Promise<unknown>;
   registrarEntrega: (input: DeliveryInput) => Promise<Record<string, unknown>>;
+  atualizarDataPrevistaEntrega: (pedidoId: number, data: string | null) => Promise<Record<string, unknown>>;
   conciliarConsumo: (
     input: ConsumptionInput
   ) => Promise<Record<string, unknown>>;
   encerrarPedido: (
     pedidoId: number,
-    observacao: string | null
+    observacao: string | null,
+    requestId?: string | null
   ) => Promise<Record<string, unknown>>;
   solicitarEstorno: (input: {
     pedidoId: number;
@@ -350,6 +353,14 @@ export const supabaseProcurementService: ProcurementService = {
     );
   },
 
+  atualizarDataPrevistaEntrega(pedidoId, data) {
+    return run<Record<string, unknown>>(
+      "compras_atualizar_data_prevista_entrega",
+      { p_pedido_id: pedidoId, p_data_prevista_entrega: data },
+      "A previsão de entrega não pôde ser atualizada."
+    );
+  },
+
   registrarEntrega(input) {
     return run<Record<string, unknown>>(
       "compras_registrar_entrega",
@@ -369,8 +380,9 @@ export const supabaseProcurementService: ProcurementService = {
 
   conciliarConsumo(input) {
     return run<Record<string, unknown>>(
-      "compras_conciliar_consumo_pedido",
+      "compras_conciliar_consumo_pedido_idempotente",
       {
+        p_request_id: input.requestId || crypto.randomUUID(),
         p_pedido_id: input.pedidoId,
         p_lancamentos: input.lancamentos,
         p_observacao: input.observacao ?? null,
@@ -381,10 +393,10 @@ export const supabaseProcurementService: ProcurementService = {
     );
   },
 
-  encerrarPedido(pedidoId, observacao) {
+  encerrarPedido(pedidoId, observacao, requestId) {
     return run<Record<string, unknown>>(
-      "compras_encerrar_pedido",
-      { p_pedido_id: pedidoId, p_observacao: observacao ?? null },
+      "compras_encerrar_pedido_idempotente",
+      { p_request_id: requestId || crypto.randomUUID(), p_pedido_id: pedidoId, p_observacao: observacao ?? null },
       "O encerramento foi recusado.",
       { retry: true }
     );

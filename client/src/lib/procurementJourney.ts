@@ -30,6 +30,7 @@ export type ProcurementJourneyType =
   | "responder_devolucao"
   | "aprovacao"
   | "entrega"
+  | "previsao_entrega"
   | "consumo"
   | "encerramento"
   | "estorno"
@@ -158,6 +159,7 @@ export function createProcurementJourney(
   const steps = journeySteps(type);
   const contextualStep: Partial<Record<ProcurementJourneyType, string>> = {
     enviar_pedido: "conferencia",
+    previsao_entrega: "nova_data",
     ajustar_itens: "itens",
     responder_devolucao: "decisao",
     aprovacao: "conferencia",
@@ -364,7 +366,7 @@ export function clearProcurementJourney(): void {
 const URL_JOURNEY_TYPES = new Set<ProcurementJourneyType>([
   "saldo", "ajuste_saldo", "reconciliacao", "pedido", "enviar_pedido",
   "ajustar_itens", "responder_devolucao", "aprovacao", "entrega",
-  "consumo", "encerramento", "estorno", "cancelamento", "pendencia",
+  "previsao_entrega", "consumo", "encerramento", "estorno", "cancelamento", "pendencia",
 ]);
 
 export function parseProcurementJourneyUrl(
@@ -424,6 +426,7 @@ export const JOURNEY_LABEL: Record<ProcurementJourneyType, string> = {
   responder_devolucao: "Responder devolução",
   aprovacao: "Decidir pedido",
   entrega: "Registrar entrega",
+  previsao_entrega: "Atualizar previsão de entrega",
   consumo: "Conciliar consumo",
   encerramento: "Encerrar pedido",
   estorno: "Tratar estorno",
@@ -501,6 +504,13 @@ export function journeySteps(type: ProcurementJourneyType): JourneyStep[] {
         { id: "itens", label: "Conferência" },
         { id: "divergencia", label: "Divergência" },
         { id: "documento", label: "Documento" },
+        { id: "confirmacao", label: "Confirmação" },
+        { id: "resultado", label: "Recibo" },
+      ];
+    case "previsao_entrega":
+      return [
+        { id: "pedido", label: "Pedido" },
+        { id: "nova_data", label: "Nova previsão" },
         { id: "confirmacao", label: "Confirmação" },
         { id: "resultado", label: "Recibo" },
       ];

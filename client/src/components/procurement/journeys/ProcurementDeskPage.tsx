@@ -182,6 +182,12 @@ function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card
           screen: "recebimentos",
         },
         {
+          type: "previsao_entrega",
+          title: "Atualizar previsão de entrega",
+          text: "Corrigir a data prevista do pedido com revisão e confirmação antes de gravar.",
+          icon: <RefreshCw size={17} />,
+        },
+        {
           type: "consumo",
           title: "Conciliar consumo",
           text: "Baixar o que foi efetivamente consumido e liberar a reserva do pedido.",

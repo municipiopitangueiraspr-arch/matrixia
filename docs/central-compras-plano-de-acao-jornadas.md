@@ -168,3 +168,14 @@ As RPCs `compras_salvar_jornada`, `compras_obter_jornada_ativa`, `compras_obter_
 No frontend, `client/src/lib/procurementJourneyServer.ts` faz o mapeamento entre o contrato camelCase da jornada e o retorno snake_case do banco. O envelope reservado em `data` preserva metadados que não têm coluna própria (`operatorId`, restrições e confirmações). A Mesa tenta carregar a jornada ativa remotamente, salva cada mudança nas RPCs e marca estados finais antes de limpar o armazenamento local. Em falha de rede, sessão ou RPC, o contexto local permanece disponível como fallback.
 
 Validação local desta etapa: `pnpm check`, suíte Vitest completa, `pnpm build:static` e `git diff --check`. O build mantém apenas os avisos preexistentes de bundle grande/imports mistos do jsPDF. Permanece pendente o E2E autenticado com fixture descartável e dois contextos de usuário/município; não declarar essa homologação até obter credenciais/fixtures de teste.
+
+## 9. Fase 3 — Onda 2: controle operacional (implementada localmente)
+
+Esta fatia fecha os controles operacionais que dependem das RPCs já existentes, sem simular gravações no frontend:
+
+- `previsao_entrega` foi adicionada ao contrato, às URLs, ao catálogo e ao console. A jornada seleciona o pedido, coleta uma nova data, mostra a previsão atual, exige confirmação e chama `compras_atualizar_data_prevista_entrega(integer,date)`.
+- `consumo` passou a chamar `compras_conciliar_consumo_pedido_idempotente` e `encerramento` passou a chamar `compras_encerrar_pedido_idempotente`. O `journeyId` é reutilizado como `p_request_id` quando a jornada ainda não possui request id próprio, evitando efeitos duplicados em uma nova tentativa após falha de rede.
+- A resolução e a abertura de ocorrência permanecem nas jornadas `pendencia`, usando `compras_resolver_ocorrencia` e `compras_registrar_ocorrencia`; a interface não inventa responsável ou prazo porque essas colunas não fazem parte das assinaturas atuais.
+- A confirmação recusada continua sem chamar RPC, e erros preservam o contexto da jornada para retomada. A atualização de previsão também aparece como operação distinta da entrega: ela não registra recebimento nem encerra pedido.
+
+Validação local desta fatia: `pnpm check`, `pnpm test -- --run` (319 testes em 39 arquivos), `pnpm build:static` e `git diff --check`. A suíte cobre o catálogo da nova jornada e mantém os fluxos existentes de confirmação, resolução e falha. Ainda não foi declarada a parte de histórico/auditoria paginado nem a fila de atrasos server-side: o snapshot global continua limitado e essas consultas exigem uma RPC/listagem própria e integração de estado assíncrono no monitor.

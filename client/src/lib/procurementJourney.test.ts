@@ -360,6 +360,7 @@ describe("contrato da jornada de compras", () => {
       "responder_devolucao",
       "aprovacao",
       "entrega",
+      "previsao_entrega",
       "consumo",
       "encerramento",
       "estorno",
