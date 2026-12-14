@@ -1028,6 +1028,35 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-invite-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
 .governance-invite-card-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .governance-invite-card-main small { white-space:normal; line-height:1.35; }
+.governance-invite-card--invalid { border-color:#ead7b9; background:#fffdf8; }
+.governance-invite-request-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:6px 0 3px; }
+.governance-invite-request-facts span { display:grid; gap:3px; min-width:0; padding:8px 9px; border:1px solid #e2ebee; border-radius:8px; color:#365c6e; background:#fbfdfe; font-size:10px; line-height:1.3; }
+.governance-invite-request-facts b { color:#8196a0; font-size:8px; letter-spacing:.05em; text-transform:uppercase; }
+.governance-invite-impact { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin:8px 0 4px; }
+.governance-invite-impact > div { display:grid; gap:2px; padding:8px 9px; border:1px solid #dce9ed; border-radius:8px; background:#f8fbfc; }
+.governance-invite-impact b { color:#2d718b; font:800 18px/1 Manrope,sans-serif; }
+.governance-invite-impact span { color:#8196a0; font-size:9px; line-height:1.25; }
+.governance-invite-impact > div.is-invalid { border-color:#ecd4b1; background:#fff8ea; }
+.governance-invite-impact > div.is-invalid b { color:#a37225; }
+.governance-invite-task-review { display:grid; gap:7px; margin-top:7px; padding:10px; border:1px solid #e1eaee; border-radius:9px; background:#fff; }
+.governance-invite-task-review-head { display:grid; gap:3px; }
+.governance-invite-task-review-head strong { color:#365c6e; font-size:11px; }
+.governance-invite-task-review-head small { color:#8196a0; font-size:9px; }
+.governance-invite-task-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.governance-invite-task { display:flex; align-items:flex-start; gap:6px; min-width:0; padding:7px 8px; border:1px solid #dcebe1; border-radius:7px; color:#347b5b; background:#f5fbf7; }
+.governance-invite-task > span { flex:0 0 auto; margin-top:1px; }
+.governance-invite-task > div { display:grid; min-width:0; gap:2px; }
+.governance-invite-task strong { overflow:hidden; color:#365c6e; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.governance-invite-task small { color:#5b8a72; font-size:9px; }
+.governance-invite-task.is-invalid { border-color:#edd7b9; color:#a37225; background:#fff9ed; }
+.governance-invite-task.is-invalid small { color:#a37225; }
+.governance-invite-approval-impact { display:flex; align-items:flex-start; gap:7px; margin-top:4px; padding:9px 10px; border:1px solid #d1e4ec; border-radius:8px; color:#3a7184; background:#f1f9fc; font-size:10px; line-height:1.35; }
+.governance-invite-approval-impact svg { flex:0 0 auto; margin-top:1px; }
+.governance-invite-approval-impact span { display:grid; gap:2px; }
+.governance-invite-approval-impact strong { color:#2c667c; }
+.governance-invite-approval-impact.is-warning { border-color:#ecd4b1; color:#8a6c32; background:#fff8ea; }
+.governance-invite-approval-impact.is-warning strong { color:#8a6c32; }
+@media (max-width:620px) { .governance-invite-request-facts,.governance-invite-impact,.governance-invite-task-list { grid-template-columns:1fr; } }
 .governance-invite-empty { display:flex; align-items:flex-start; gap:9px; padding:14px; border:1px dashed #cfe1e7; border-radius:10px; color:#4c7a8b; background:#f7fcfd; }
 .governance-invite-empty div { display:grid; gap:3px; }
 .governance-invite-empty strong { font-size:11px; }
