@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupGovernanceTasks, normalizeGovernanceTaskCatalog, reconcileTaskIds, type GovernanceTask } from "./governanceTasks";
+import { groupGovernanceTasks, normalizeGovernanceTaskCatalog, reconcileActiveTaskIds, reconcileTaskIds, type GovernanceTask } from "./governanceTasks";
 
 const catalog: GovernanceTask[] = [
   { id: "a", module_id: "m1", code: "A", label: "A", description: "", status: "ATIVA", risk: "BAIXO" },
@@ -11,6 +11,11 @@ describe("governanceTasks", () => {
   it("removes duplicate, inactive and orphan tasks when a module is revoked", () => {
     expect(reconcileTaskIds(["a", "a", "b", "c", "missing"], ["m1"], catalog)).toEqual(["a", "b"]);
     expect(reconcileTaskIds(["a", "b"], [], catalog)).toEqual([]);
+  });
+
+  it("includes only active tasks in global invitations", () => {
+    expect(reconcileActiveTaskIds(["a", "a", "b", "c", "missing"], ["m1", "m2"], catalog)).toEqual(["a"]);
+    expect(reconcileActiveTaskIds(["a", "b"], ["m2"], catalog)).toEqual([]);
   });
 
   it("groups tasks by module, lifecycle state and risk", () => {

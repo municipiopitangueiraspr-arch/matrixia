@@ -1,0 +1,2 @@
+[functions.invite-municipal-user]
+verify_jwt = true

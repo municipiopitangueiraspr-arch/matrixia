@@ -63,6 +63,15 @@ export function reconcileTaskIds(taskIds: string[], moduleIds: string[], catalog
   });
 }
 
+export function reconcileActiveTaskIds(taskIds: string[], moduleIds: string[], catalog: GovernanceTask[]): string[] {
+  const allowed = new Set(moduleIds);
+  const known = new Map(catalog.map((task) => [task.id, task]));
+  return [...new Set(taskIds)].filter((id) => {
+    const task = known.get(id);
+    return Boolean(task && task.status === "ATIVA" && allowed.has(task.module_id));
+  });
+}
+
 export function groupGovernanceTasks(tasks: GovernanceTask[]) {
   return tasks.reduce<Record<string, GovernanceTask[]>>((groups, task) => {
     const key = `${task.module_id}::${task.status}::${task.risk}`;
