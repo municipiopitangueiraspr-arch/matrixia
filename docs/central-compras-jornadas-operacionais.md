@@ -26,6 +26,9 @@ Regras/RPCs confirmadas no catálogo remoto (projeto Inteligência Municipal):
   compras_conciliar_consumo_pedido (wrapper idempotente), compras_encerrar_pedido
   (wrapper idempotente), compras_solicitar_estorno, compras_aprovar_estorno,
   compras_registrar_ocorrencia, compras_resolver_ocorrencia
+Persistência da jornada: tabela public.compras_jornadas com RLS e RPCs
+  compras_salvar_jornada, compras_obter_jornada_ativa, compras_obter_jornada e
+  compras_cancelar_jornada; identidade/município resolvidos por app_private;
 Lacunas: paginação server-side das listas (loadAtasWorkspace carrega snapshots limitados);
          ajuste de itens de pedido permanece na retaguarda; alçada de aprovação só é
          validada pela RPC; prévia de aditivos fora do escopo do frontend
@@ -66,7 +69,7 @@ Próximo checkpoint: jornada de entrega e conciliação homologadas com dados re
 
 ## Contrato e retomada
 
-`ProcurementJourneyContext` segue o contrato serializável (`journeyId`, `type`, `step`, `ids`, `data`, `status`, `expiresAt`, `events`) e é persistido em `sessionStorage` (`matrixia:compras:jornada-ativa`). Ao reabrir a mesa, a jornada em andamento é oferecida para retomada e expira em 120 minutos.
+`ProcurementJourneyContext` segue o contrato serializável (`journeyId`, `type`, `step`, `ids`, `data`, `status`, `expiresAt`, `events`) e é persistido no servidor pela tabela `public.compras_jornadas`, sem duplicar pedidos ou regras de negócio. O adaptador `client/src/lib/procurementJourneyServer.ts` mapeia camelCase/snake_case e guarda `operatorId`, restrições e confirmações em um envelope reservado dentro de `data`. `sessionStorage` (`matrixia:compras:jornada-ativa`) permanece como fallback transitório para falhas de rede ou sessão. Ao reabrir a mesa, a RPC server-side é tentada primeiro e a jornada em andamento é oferecida para retomada; a expiração continua em 120 minutos.
 
 ## Interface
 
@@ -78,13 +81,15 @@ Próximo checkpoint: jornada de entrega e conciliação homologadas com dados re
 
 - `client/src/lib/procurementJourney.test.ts`: contrato, expiração, serialização, saldo e piso/teto, progresso do pedido, riscos por finalidade, resumo da mesa, buscas e tradução de erros.
 - `client/src/components/procurement/journeys/ProcurementJourneyConsole.test.tsx`: fluxo de ajuste com bloqueio e confirmação, aprovação com saldo insuficiente, entrega com divergência e retomada.
+- `client/src/lib/procurementJourneyServer.test.ts`: mapeamento camelCase/snake_case, envelope de metadados, salvamento, retomada, cancelamento e propagação de falha sem apagar o contexto local.
 
 ## Lacunas assumidas
 
 - As listas continuam carregando snapshots limitados por `loadAtasWorkspace`; a paginação server-side é o próximo bloco técnico.
 - O ajuste de itens de pedido (rascunho e análise) permanece na retaguarda, com o mesmo efeito das RPCs.
 - A resposta a devolução (aceitar/contestar) permanece na retaguarda até a jornada de devolução formal.
-- Nenhuma migration, tabela ou RPC nova foi criada.
+- A migration `supabase/migrations/20261214210000_compras_jornadas_persistencia.sql` foi aplicada no Supabase de testes `qgkjnzcqjhhqdgxmvtew`. Ela cria a tabela, índices, RLS, policy de leitura própria, DML direto revogado e RPCs `SECURITY DEFINER` com execução somente para `authenticated`.
+- Ainda não foi executado E2E autenticado com uma fixture descartável neste ambiente; a validação remota realizada foi estrutural/read-only. O adaptador mantém o fallback local até essa homologação.
 
 ## Publicação
 

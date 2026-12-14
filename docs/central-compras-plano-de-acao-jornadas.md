@@ -158,3 +158,13 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 
 - A usuária confirmou que o override de `ADMIN` na decisão de pedidos deve ser mantido, condicionado à ação granular e ao escopo organizacional do pedido.
 - A Central não registra recebimentos nem altera estoques. A gestão de entrega deve ser implementada no módulo próprio do almoxarifado.
+
+## 8. Fase 1 — persistência server-side do contexto (implementada localmente)
+
+Nesta etapa, a retomada das jornadas deixou de depender exclusivamente de `sessionStorage`. A migration `20261214210000_compras_jornadas_persistencia.sql` cria `public.compras_jornadas` com `journey_id`, identidade resolvida no servidor, tipo/origem/etapa, IDs, dados, estado, expiração, eventos e erro; inclui índices por proprietário/estado e expiração; habilita RLS; permite somente leitura própria pela policy e revoga DML direto para clientes.
+
+As RPCs `compras_salvar_jornada`, `compras_obter_jornada_ativa`, `compras_obter_jornada` e `compras_cancelar_jornada` são `SECURITY DEFINER`, usam `app_private.current_municipio_id()` e `app_private.current_user_id()`, validam o payload e têm execução concedida somente a `authenticated`. A migration foi aplicada com sucesso no projeto de testes `Inteligência Municipal` (`qgkjnzcqjhhqdgxmvtew`); a inspeção confirmou a policy de isolamento, `SECURITY DEFINER`, execução autenticada e ausência de execução anônima.
+
+No frontend, `client/src/lib/procurementJourneyServer.ts` faz o mapeamento entre o contrato camelCase da jornada e o retorno snake_case do banco. O envelope reservado em `data` preserva metadados que não têm coluna própria (`operatorId`, restrições e confirmações). A Mesa tenta carregar a jornada ativa remotamente, salva cada mudança nas RPCs e marca estados finais antes de limpar o armazenamento local. Em falha de rede, sessão ou RPC, o contexto local permanece disponível como fallback.
+
+Validação local desta etapa: `pnpm check`, suíte Vitest completa, `pnpm build:static` e `git diff --check`. O build mantém apenas os avisos preexistentes de bundle grande/imports mistos do jsPDF. Permanece pendente o E2E autenticado com fixture descartável e dois contextos de usuário/município; não declarar essa homologação até obter credenciais/fixtures de teste.

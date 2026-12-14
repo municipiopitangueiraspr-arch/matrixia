@@ -44,6 +44,11 @@ import {
   type ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 import type { ProcurementService } from "@/lib/procurementService";
+import {
+  cancelProcurementJourneyServer,
+  loadProcurementJourneyServer,
+  saveProcurementJourneyServer,
+} from "@/lib/procurementJourneyServer";
 import { ProcurementJourneyConsole } from "./ProcurementJourneyConsole";
 import "./ProcurementJourney.css";
 
@@ -360,7 +365,7 @@ export function ProcurementDeskPage({
       });
       setJourney(context);
       setReadOnlyReceipt(false);
-      saveProcurementJourney(context);
+      persistJourney(context);
       onRequestHandled?.();
     };
     if (initialRequest.type === "entrega") {
@@ -407,10 +412,27 @@ export function ProcurementDeskPage({
 
   useEffect(() => {
     if (journey) return;
+    let active = true;
     const stored = loadProcurementJourney();
     if (stored) setResume(stored);
+    void loadProcurementJourneyServer().then(remote => {
+      if (!active || !remote) return;
+      saveProcurementJourney(remote);
+      setResume(remote);
+    }).catch(() => {
+      // O fallback local permanece disponível quando a sessão não está autenticada
+      // ou a RPC server-side está temporariamente indisponível.
+    });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const persistJourney = (context: ProcurementJourneyContext) => {
+    saveProcurementJourney(context);
+    void saveProcurementJourneyServer(context).catch(() => {
+      // Não perder o contexto local por falha transitória de rede ou sessão.
+    });
+  };
 
   const start = (
     type: ProcurementJourneyType,
@@ -449,7 +471,7 @@ export function ProcurementDeskPage({
     setSearchOpen(false);
     setSearchTerm("");
       setApprovalPermissionMessage("");
-    saveProcurementJourney(context);
+    persistJourney(context);
   };
 
   const closeSearch = (restoreFocus = true) => {
@@ -460,6 +482,9 @@ export function ProcurementDeskPage({
   const handleChange = (next: ProcurementJourneyContext) => {
     setJourney(next);
     if (["completed", "cancelled"].includes(next.status)) {
+      void saveProcurementJourneyServer(next).catch(() => {
+        // O snapshot local já foi atualizado; a próxima abertura tentará sincronizar.
+      });
       clearProcurementJourney();
       if (next.status === "completed" && next.type === "aprovacao" && next.ids.pedidoId) {
         setCompletedApprovalOrderIds(current => {
@@ -469,12 +494,17 @@ export function ProcurementDeskPage({
         });
       }
     } else {
-      saveProcurementJourney(next);
+      persistJourney(next);
     }
   };
 
   const close = () => {
-    if (!readOnlyReceipt) clearProcurementJourney();
+    if (!readOnlyReceipt && journey) {
+      void cancelProcurementJourneyServer(journey.journeyId).catch(() => {
+        // O descarte local continua sendo permitido mesmo sem conectividade.
+      });
+      clearProcurementJourney();
+    }
     setJourney(null);
     setReadOnlyReceipt(false);
   };
@@ -669,6 +699,7 @@ export function ProcurementDeskPage({
             className="journey-primary"
             onClick={() => {
               if (resume.type === "entrega") {
+                void cancelProcurementJourneyServer(resume.journeyId).catch(() => {});
                 clearProcurementJourney();
                 setResume(null);
                 return;
@@ -691,6 +722,7 @@ export function ProcurementDeskPage({
             type="button"
             className="journey-secondary"
             onClick={() => {
+              void cancelProcurementJourneyServer(resume.journeyId).catch(() => {});
               clearProcurementJourney();
               setResume(null);
             }}
