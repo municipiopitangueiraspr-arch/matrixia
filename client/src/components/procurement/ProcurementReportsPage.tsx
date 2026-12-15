@@ -8,13 +8,14 @@ import {
 } from "@/lib/relatorios";
 import { alternarRelatorioFavorito, finalizarExportacaoAuditada, gerarRelatorio, iniciarExportacaoAuditada, loadRelatoriosCatalogo } from "@/lib/relatoriosApi";
 import { describeRpcError, type RpcErrorInfo } from "@/lib/rpcErrors";
+import { getPageMetadata, getPageRange } from "@/lib/pagination";
 import "./ProcurementReports.css";
 
 type Props = { data: AtasWorkspaceData };
 type CatalogState = { status: "loading" } | { status: "error"; error: RpcErrorInfo } | { status: "ready"; relatorios: RelatorioMeta[]; favoritos: string[] };
 type ReportState = { status: "idle" } | { status: "loading" } | { status: "error"; error: RpcErrorInfo } | { status: "ready"; result: RelatorioResultado };
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 100;
 const NUMERIC_TYPES = new Set(["moeda", "numero", "percentual"]);
 
 function ErrorPanel({ error, onRetry, title }: { error: RpcErrorInfo; onRetry?: () => void; title: string }) {
@@ -52,7 +53,7 @@ export function ProcurementReportsPage({ data }: Props) {
   const [favoriteError, setFavoriteError] = useState<RpcErrorInfo | null>(null);
   const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const [exportError, setExportError] = useState("");
-  const [visibleRows, setVisibleRows] = useState(PAGE_SIZE);
+  const [page, setPage] = useState(1);
   const requestSeq = useRef(0);
   const mounted = useRef(true);
 
@@ -69,7 +70,7 @@ export function ProcurementReportsPage({ data }: Props) {
     const seq = ++requestSeq.current;
     setReport({ status: "loading" });
     setExportError("");
-    setVisibleRows(PAGE_SIZE);
+    setPage(1);
     try {
       const result = await gerarRelatorio(meta.id, filtros, meta.filtros);
       if (!mounted.current || seq !== requestSeq.current) return;
@@ -134,6 +135,11 @@ export function ProcurementReportsPage({ data }: Props) {
   };
 
   const result = report.status === "ready" ? report.result : null;
+  const pageMetadata = getPageMetadata(page, PAGE_SIZE, result?.total_linhas ?? 0);
+  const pageRange = getPageRange(pageMetadata);
+  const pageRows = result
+    ? result.linhas.slice(pageRange.start - 1, pageRange.end)
+    : [];
   const lookup = useMemo(() => {
     if (!result) return {};
     const ata = data.atas.find((item) => item.id === result.filtros.ata_id);
@@ -325,16 +331,20 @@ export function ProcurementReportsPage({ data }: Props) {
                         <caption className="proc-rep-sr">{result.titulo} — {result.linhas.length} linhas</caption>
                         <thead><tr>{result.colunas.map((coluna) => <th scope="col" key={coluna.chave} className={NUMERIC_TYPES.has(coluna.tipo) ? "is-num" : ""}>{coluna.rotulo}</th>)}</tr></thead>
                         <tbody>
-                          {result.linhas.slice(0, visibleRows).map((linha, index) => (
+                            {pageRows.map((linha, index) => (
                             <tr key={index}>{result.colunas.map((coluna) => <td key={coluna.chave} className={NUMERIC_TYPES.has(coluna.tipo) ? "is-num" : ""}><Cell coluna={coluna} value={linha[coluna.chave]} /></td>)}</tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
-                    {result.linhas.length > visibleRows && (
-                      <div className="proc-rep-more">
-                        <span>Exibindo {visibleRows.toLocaleString("pt-BR")} de {result.linhas.length.toLocaleString("pt-BR")} linhas (a exportação contém todas).</span>
-                        <button type="button" className="proc-button" onClick={() => setVisibleRows((value) => value + PAGE_SIZE)}>Mostrar mais {PAGE_SIZE}</button>
+                    {result.total_linhas > PAGE_SIZE && (
+                      <div className="proc-rep-more" aria-label="Paginação do relatório">
+                        <span>Exibindo {pageRange.start.toLocaleString("pt-BR")}–{pageRange.end.toLocaleString("pt-BR")} de {result.total_linhas.toLocaleString("pt-BR")} linhas.</span>
+                        <div className="proc-pagination-controls">
+                          <button type="button" className="proc-button" disabled={pageMetadata.page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
+                          <span>Página {pageMetadata.page} de {pageMetadata.pageCount}</span>
+                          <button type="button" className="proc-button" disabled={pageMetadata.page >= pageMetadata.pageCount} onClick={() => setPage(value => Math.min(pageMetadata.pageCount, value + 1))}>Próxima</button>
+                        </div>
                       </div>
                     )}
                   </>
