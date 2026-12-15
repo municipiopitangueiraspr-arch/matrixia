@@ -19,6 +19,7 @@ Cobertura de teste: `CentralFluxosComprasModule.test.tsx` (abre na mesa, trata `
 | Conciliar consumo | console limitado ao entregue | `consumo` | pronto |
 | Encerrar pedido | console com pré-condições completas | `encerramento` | pronto |
 | Solicitar/decidir estorno | console com segregação de funções | `estorno` | pronto |
+| Liberar reserva | RPC transacional com escopo, motivo e auditoria; console ainda pendente | — | backend pronto; jornada pendente |
 | Cancelar pedido | console com motivo e checagem de entrega | `cancelamento` | pronto |
 | Abrir/resolver pendência | console com tipo, severidade e bloqueio | `pendencia` | pronto |
 | **Enviar pedido para aprovação** | conferência do rascunho, itens, total, prazo e saldo; confirmação e recibo | `enviar_pedido` | pronto na Onda 1 |
@@ -179,3 +180,13 @@ Esta fatia fecha os controles operacionais que dependem das RPCs já existentes,
 - A confirmação recusada continua sem chamar RPC, e erros preservam o contexto da jornada para retomada. A atualização de previsão também aparece como operação distinta da entrega: ela não registra recebimento nem encerra pedido.
 
 Validação local desta fatia: `pnpm check`, `pnpm test -- --run` (319 testes em 39 arquivos), `pnpm build:static` e `git diff --check`. A suíte cobre o catálogo da nova jornada e mantém os fluxos existentes de confirmação, resolução e falha. Ainda não foi declarada a parte de histórico/auditoria paginado nem a fila de atrasos server-side: o snapshot global continua limitado e essas consultas exigem uma RPC/listagem própria e integração de estado assíncrono no monitor.
+
+## 10. Fase 4 — Onda 3: operações sensíveis (implementada no backend e integrada ao frontend)
+
+Esta onda fechou a idempotência e o controle transacional das operações que alteram saldo, itens, devoluções, estornos e reservas. A migration `20261215100000_compras_onda3_operacoes_sensiveis.sql` amplia o ledger `app_private.compras_operacoes_idempotencia` e cria wrappers `SECURITY DEFINER` para `gestao_atas_ajustar_saldo`, solicitação/decisão de estorno, ajuste/substituição de itens, resposta/devolução de pedido e liberação de reserva. Os wrappers recebem `p_request_id`, validam o hash do payload e devolvem o mesmo resultado em repetição; payload diferente para a mesma chave é recusado.
+
+O serviço `client/src/lib/procurementService.ts` passou a chamar os wrappers idempotentes. A console repassa o `requestId` persistido ou, na ausência dele, o `journeyId` estável para ajuste de saldo, correção de itens, devolução, resposta de devolução e estorno. A confirmação explícita permanece anterior à chamada; falhas preservam o contexto da jornada. O backend recalcula as regras da operação original e mantém os locks/checagens de concorrência existentes, em vez de confiar em totais calculados no cliente.
+
+A nova RPC `compras_liberar_reserva(uuid,text)` valida município, perfil `ADMIN`/`SECRETARIO`, escopo do pedido, status `ATIVA`, motivo mínimo de 10 caracteres e lock da reserva; grava `LIBERADA`, data/motivo e evento `RESERVA_LIBERADA`. Seu wrapper é `compras_liberar_reserva_idempotente(uuid,uuid,text)`. A RPC está publicada e protegida (`authenticated` sim, `anon` não), mas ainda não foi adicionada como cartão/jornada própria na Mesa: não há botão que simule essa operação.
+
+**Validação desta onda:** migration aplicada no projeto de testes `qgkjnzcqjhhqdgxmvtew`; inspeção confirmou nove RPCs com retorno `jsonb`, execução para `authenticated` e negação para `anon`. Localmente, `pnpm check` e `pnpm test -- --run` passaram com 319 testes em 39 arquivos. A suíte da console verifica que as operações sensíveis recebem chave idempotente estável. Ainda falta teste autenticado com fixtures descartáveis para repetição concorrente, ajuste de saldo, estorno, devolução, correção de itens e liberação de reserva; também falta implementar a jornada visual de liberação de reserva antes de declarar a cobertura de frontend completa.

@@ -1098,7 +1098,8 @@ export function ProcurementJourneyConsole({
         const adjustment = await service.ajustarSaldo(
           item.id,
           value,
-          String(journey.data.justificativa ?? "").trim()
+          String(journey.data.justificativa ?? "").trim(),
+          journey.data.requestId ?? journey.journeyId
         );
         const canonical = Number(adjustment.saldo_canonico_depois);
         const reconciliation = String(adjustment.reconciliacao_status_depois ?? "");
@@ -1223,7 +1224,8 @@ export function ProcurementJourneyConsole({
           pedido.id,
           adjustmentIsDraft,
           items,
-          journey.data.justificativa ?? null
+          journey.data.justificativa ?? null,
+          journey.data.requestId ?? journey.journeyId
         );
         complete(
           {
@@ -1247,7 +1249,8 @@ export function ProcurementJourneyConsole({
         const returnResult = await service.responderDevolucao(
           pedido.id,
           response === "aceitar",
-          response === "contestar" ? justification : null
+          response === "contestar" ? justification : null,
+          journey.data.requestId ?? journey.journeyId
         );
         const outcome = response === "aceitar" ? "aceita" : "contestada";
         complete(
@@ -1273,6 +1276,7 @@ export function ProcurementJourneyConsole({
             quantidade_sugerida:
               selectedQty(String(row.item.id), row.requested) || row.requested,
           })),
+          requestId: journey.data.requestId ?? journey.journeyId,
         });
         const label =
           decision === "aprovar"
@@ -1403,7 +1407,8 @@ export function ProcurementJourneyConsole({
           const reversalDecisionResult = await service.decidirEstorno(
             estorno.id,
             aprovar,
-            journey.data.observacao ?? null
+            journey.data.observacao ?? null,
+            journey.data.requestId ?? journey.journeyId
           );
           complete(
             {
@@ -1427,6 +1432,7 @@ export function ProcurementJourneyConsole({
           pedidoId: pedido.id,
           itens: rows,
           justificativa: String(journey.data.justificativa ?? "").trim(),
+          requestId: journey.data.requestId ?? journey.journeyId,
         });
         complete(
           {

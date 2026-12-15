@@ -285,7 +285,8 @@ describe("console das jornadas de compras", () => {
     expect(service.ajustarSaldo).toHaveBeenCalledWith(
       1,
       60,
-      "Recontagem documental após conferência do processo."
+      "Recontagem documental após conferência do processo.",
+      expect.any(String)
     );
     expect(container.textContent).toContain("ajustado para 60");
     expect(container.textContent).toContain("Identificador retornado");
@@ -512,7 +513,8 @@ describe("console das jornadas de compras", () => {
       1,
       true,
       [{ itemPedidoId: 11, itemAtaId: 1, quantidade: 20 }],
-      null
+      null,
+      expect.any(String)
     );
     expect(container.textContent).toContain("Quantidades de 1 item(ns) atualizadas");
   });
@@ -550,7 +552,8 @@ describe("console das jornadas de compras", () => {
       1,
       false,
       [{ itemPedidoId: 11, itemAtaId: 1, quantidade: 20 }],
-      "Correção solicitada pela unidade após revisão do pedido."
+      "Correção solicitada pela unidade após revisão do pedido.",
+      expect.any(String)
     );
   });
 
@@ -604,7 +607,8 @@ describe("console das jornadas de compras", () => {
     expect(service.responderDevolucao).toHaveBeenCalledWith(
       1,
       false,
-      "A justificativa explica a contestação do pedido."
+      "A justificativa explica a contestação do pedido.",
+      expect.any(String)
     );
     expect(container.textContent).toContain("devolução contestada em PED-0001");
   });
@@ -624,7 +628,12 @@ describe("console das jornadas de compras", () => {
     clickByText(container, "Confirmar");
     await settle(20);
 
-    expect(service.responderDevolucao).toHaveBeenCalledWith(1, true, null);
+    expect(service.responderDevolucao).toHaveBeenCalledWith(
+      1,
+      true,
+      null,
+      expect.any(String)
+    );
     expect(container.textContent).toContain("devolução aceita");
   });
 

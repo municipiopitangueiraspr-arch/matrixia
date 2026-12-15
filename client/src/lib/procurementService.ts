@@ -129,7 +129,8 @@ export type ProcurementService = {
   ajustarSaldo: (
     itemId: number,
     novoSaldo: number,
-    justificativa: string
+    justificativa: string,
+    requestId?: string | null
   ) => Promise<Record<string, unknown>>;
   reconciliar: (ataId: number | null) => Promise<BalanceSnapshot>;
   pedidosAprovaveis: (pedidoIds: number[]) => Promise<number[]>;
@@ -142,12 +143,14 @@ export type ProcurementService = {
       itemAtaId: number;
       quantidade: number;
     }>,
-    justificativa?: string | null
+    justificativa?: string | null,
+    requestId?: string | null
   ) => Promise<unknown>;
   responderDevolucao: (
     pedidoId: number,
     aceitar: boolean,
-    justificativa?: string | null
+    justificativa?: string | null,
+    requestId?: string | null
   ) => Promise<unknown>;
   decidirPedido: (
     pedidoId: number,
@@ -155,6 +158,7 @@ export type ProcurementService = {
     input: {
       justificativa?: string | null;
       itens?: Array<{ item_pedido_id: number; quantidade_sugerida: number }>;
+      requestId?: string | null;
     }
   ) => Promise<unknown>;
   registrarEntrega: (input: DeliveryInput) => Promise<Record<string, unknown>>;
@@ -171,11 +175,13 @@ export type ProcurementService = {
     pedidoId: number;
     itens: Array<{ item_pedido_id: number; quantidade: number }>;
     justificativa: string;
+    requestId?: string | null;
   }) => Promise<unknown>;
   decidirEstorno: (
     estornoId: number,
     aprovar: boolean,
-    observacao: string | null
+    observacao: string | null,
+    requestId?: string | null
   ) => Promise<unknown>;
   registrarOcorrencia: (input: {
     pedidoId: number;
@@ -194,6 +200,7 @@ export type ProcurementService = {
   ) => Promise<unknown>;
   criarPedido: (input: NewOrderInput) => Promise<NewOrderResult>;
   criarListaCompra: (input: NewPurchaseListInput) => Promise<NewOrderResult>;
+  liberarReserva?: (reservaId: string, motivo: string, requestId?: string | null) => Promise<Record<string, unknown>>;
 };
 
 export class ProcurementServiceError extends Error {
@@ -261,10 +268,11 @@ export const supabaseProcurementService: ProcurementService = {
     ).then(result => result ?? {});
   },
 
-  ajustarSaldo(itemId, novoSaldo, justificativa) {
+  ajustarSaldo(itemId, novoSaldo, justificativa, requestId) {
     return run<Record<string, unknown>>(
-      "gestao_atas_ajustar_saldo",
+      "gestao_atas_ajustar_saldo_idempotente",
       {
+        p_request_id: requestId || crypto.randomUUID(),
         p_item_ata_id: itemId,
         p_saldo_novo: novoSaldo,
         p_justificativa: justificativa,
@@ -289,12 +297,13 @@ export const supabaseProcurementService: ProcurementService = {
     );
   },
 
-  ajustarItensPedido(pedidoId, rascunho, itens, justificativa) {
+  ajustarItensPedido(pedidoId, rascunho, itens, justificativa, requestId) {
     return run(
       rascunho
-        ? "compras_substituir_itens_pedido"
-        : "compras_ajustar_itens_pedido",
+        ? "compras_substituir_itens_pedido_idempotente"
+        : "compras_ajustar_itens_pedido_idempotente",
       {
+        p_request_id: requestId || crypto.randomUUID(),
         p_pedido_id: pedidoId,
         p_itens: itens.map(item =>
           rascunho
@@ -314,10 +323,11 @@ export const supabaseProcurementService: ProcurementService = {
     );
   },
 
-  responderDevolucao(pedidoId, aceitar, justificativa) {
+  responderDevolucao(pedidoId, aceitar, justificativa, requestId) {
     return run(
-      "compras_responder_devolucao",
+      "compras_responder_devolucao_idempotente",
       {
+        p_request_id: requestId || crypto.randomUUID(),
         p_pedido_id: pedidoId,
         p_aceitar: aceitar,
         p_justificativa: aceitar ? null : justificativa?.trim() ?? null,
@@ -335,8 +345,9 @@ export const supabaseProcurementService: ProcurementService = {
       );
     if (decisao === "devolver")
       return run(
-        "compras_devolver_pedido",
+        "compras_devolver_pedido_idempotente",
         {
+          p_request_id: input.requestId || crypto.randomUUID(),
           p_pedido_id: pedidoId,
           p_itens: input.itens ?? [],
           p_justificativa: input.justificativa ?? "",
@@ -404,8 +415,9 @@ export const supabaseProcurementService: ProcurementService = {
 
   solicitarEstorno(input) {
     return run(
-      "compras_solicitar_estorno",
+      "compras_solicitar_estorno_idempotente",
       {
+        p_request_id: input.requestId || crypto.randomUUID(),
         p_pedido_id: input.pedidoId,
         p_itens: input.itens,
         p_justificativa: input.justificativa,
@@ -414,15 +426,24 @@ export const supabaseProcurementService: ProcurementService = {
     );
   },
 
-  decidirEstorno(estornoId, aprovar, observacao) {
+  decidirEstorno(estornoId, aprovar, observacao, requestId) {
     return run(
-      "compras_aprovar_estorno",
+      "compras_aprovar_estorno_idempotente",
       {
+        p_request_id: requestId || crypto.randomUUID(),
         p_estorno_id: estornoId,
         p_aprovar: aprovar,
         p_observacao: observacao ?? null,
       },
       "A decisão do estorno foi recusada."
+    );
+  },
+
+  liberarReserva(reservaId, motivo, requestId) {
+    return run<Record<string, unknown>>(
+      "compras_liberar_reserva_idempotente",
+      { p_request_id: requestId || crypto.randomUUID(), p_reserva_id: reservaId, p_motivo: motivo },
+      "A liberação da reserva foi recusada."
     );
   },
 
