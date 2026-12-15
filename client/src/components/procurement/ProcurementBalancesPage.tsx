@@ -175,6 +175,8 @@ export function ProcurementBalancesPage({
     useState(false);
   const [selectedConsumptionsError, setSelectedConsumptionsError] =
     useState("");
+  const [selectedConsumptionsPage, setSelectedConsumptionsPage] = useState(1);
+  const [selectedConsumptionsTotal, setSelectedConsumptionsTotal] = useState(0);
   const requestSequence = useRef(0);
   const bounds = useMemo(() => periodBounds(period), [period]);
 
@@ -270,6 +272,8 @@ export function ProcurementBalancesPage({
     let active = true;
     if (selectedId === null) {
       setSelectedConsumptions([]);
+      setSelectedConsumptionsPage(1);
+      setSelectedConsumptionsTotal(0);
       setSelectedConsumptionsError("");
       setSelectedConsumptionsBusy(false);
       return () => {
@@ -283,11 +287,12 @@ export function ProcurementBalancesPage({
       let request = supabase
         .from("consumos")
         .select(
-          "id,ata_id,item_ata_id,orgao_solicitante_id,quantidade,valor_total,data_consumo,observacao,pedido_id,entrega_id,item_pedido_id,entrega_item_id"
+          "id,ata_id,item_ata_id,orgao_solicitante_id,quantidade,valor_total,data_consumo,observacao,pedido_id,entrega_id,item_pedido_id,entrega_item_id",
+          { count: "exact" }
         )
         .eq("item_ata_id", selectedId)
         .order("data_consumo", { ascending: false })
-        .limit(10);
+        .range((selectedConsumptionsPage - 1) * 10, selectedConsumptionsPage * 10 - 1);
       if (bounds.start) request = request.gte("data_consumo", bounds.start);
       if (bounds.end) request = request.lte("data_consumo", bounds.end);
       if (orgaoId !== "TODOS") {
@@ -300,6 +305,7 @@ export function ProcurementBalancesPage({
         setSelectedConsumptionsError(result.error.message);
       } else {
         setSelectedConsumptions((result.data || []) as Consumo[]);
+        setSelectedConsumptionsTotal(result.count || 0);
       }
       setSelectedConsumptionsBusy(false);
     };
@@ -317,6 +323,10 @@ export function ProcurementBalancesPage({
     return () => {
       active = false;
     };
+  }, [bounds.end, bounds.start, orgaoId, selectedConsumptionsPage, selectedId]);
+
+  useEffect(() => {
+    setSelectedConsumptionsPage(1);
   }, [bounds.end, bounds.start, orgaoId, selectedId]);
 
   const summary = snapshot?.resumo || {};
@@ -694,9 +704,7 @@ export function ProcurementBalancesPage({
             </section>
             <section>
               <strong>Consumos vinculados</strong>
-              {selectedConsumptionsBusy && (
-                <p>Consultando os 10 registros mais recentes...</p>
-              )}
+              {selectedConsumptionsBusy && <p>Consultando consumos autorizados…</p>}
               {selectedConsumptionsError && (
                 <p role="alert">
                   Falha ao consultar consumos: {selectedConsumptionsError}
@@ -718,6 +726,20 @@ export function ProcurementBalancesPage({
                     </small>
                   </div>
                 ))}
+              {selectedConsumptionsTotal > 10 && (() => {
+                const metadata = getPageMetadata(selectedConsumptionsPage, 10, selectedConsumptionsTotal);
+                const range = getPageRange(metadata);
+                return (
+                  <nav className="proc-pagination" aria-label="Paginação dos consumos vinculados">
+                    <span>Mostrando {range.start}–{range.end} de {metadata.total}</span>
+                    <div className="proc-pagination-controls">
+                      <button type="button" className="proc-button proc-button--small" onClick={() => setSelectedConsumptionsPage(value => value - 1)} disabled={selectedConsumptionsBusy || !metadata.hasPrevious}>Anterior</button>
+                      <strong>Página {metadata.page} de {metadata.pageCount}</strong>
+                      <button type="button" className="proc-button proc-button--small" onClick={() => setSelectedConsumptionsPage(value => value + 1)} disabled={selectedConsumptionsBusy || !metadata.hasNext}>Próxima</button>
+                    </div>
+                  </nav>
+                );
+              })()}
               {!selectedConsumptionsBusy &&
                 !selectedConsumptionsError &&
                 !selectedConsumptions.length && (

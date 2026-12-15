@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AtasWorkspaceData, Pedido } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
 import { getPageMetadata, getPageRange } from "@/lib/pagination";
-import { loadScalePage } from "@/lib/procurementScale";
+import { loadOrderDetail, loadScalePage, type OrderDetail } from "@/lib/procurementScale";
 import { supabase } from "@/lib/supabase";
 import {
   PEDIDO_ESTADOS,
@@ -75,6 +75,9 @@ export function ProcurementOrdersPage({
   const [serverTotal, setServerTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [serverLoading, setServerLoading] = useState(false);
+  const [selectedDetail, setSelectedDetail] = useState<OrderDetail | null>(null);
+  const [selectedDetailLoading, setSelectedDetailLoading] = useState(false);
+  const [selectedDetailError, setSelectedDetailError] = useState("");
   useEffect(() => {
     setScope(initialQueue);
   }, [initialQueue]);
@@ -125,6 +128,26 @@ export function ProcurementOrdersPage({
     });
     return () => { active = false; };
   }, [debouncedSearch, page, scope, status]);
+  useEffect(() => {
+    if (selectedPedidoId === null) {
+      setSelectedDetail(null);
+      setSelectedDetailError("");
+      return;
+    }
+    let active = true;
+    setSelectedDetailLoading(true);
+    setSelectedDetailError("");
+    void loadOrderDetail(selectedPedidoId).then(result => {
+      if (active) setSelectedDetail(result);
+    }).catch(reason => {
+      if (!active) return;
+      setSelectedDetail(null);
+      setSelectedDetailError(reason instanceof Error ? reason.message : "Não foi possível carregar o detalhe server-side do pedido.");
+    }).finally(() => {
+      if (active) setSelectedDetailLoading(false);
+    });
+    return () => { active = false; };
+  }, [selectedPedidoId]);
   const rows = useMemo(
     () =>
       data.pedidos.filter(pedido => {
@@ -295,15 +318,15 @@ export function ProcurementOrdersPage({
   const selectedPedido =
     selectedPedidoId === null
       ? null
-      : data.pedidos.find(pedido => pedido.id === selectedPedidoId) || null;
+      : selectedDetail?.pedido || data.pedidos.find(pedido => pedido.id === selectedPedidoId) || null;
   const selectedItems = selectedPedido
-    ? data.itensPedidos.filter(item => item.pedido_id === selectedPedido.id)
+    ? selectedDetail?.itens || data.itensPedidos.filter(item => item.pedido_id === selectedPedido.id)
     : [];
   const selectedState = selectedPedido ? pedidoEstado(selectedPedido) : null;
   const selectedReservation = selectedItems.reduce(
     (sum, item) =>
       sum +
-      data.reservas
+      (selectedDetail?.reservas || data.reservas)
         .filter(
           reserve =>
             reserve.item_pedido_id === item.id &&
@@ -315,7 +338,7 @@ export function ProcurementOrdersPage({
   const selectedConsumed = selectedItems.reduce(
     (sum, item) =>
       sum +
-      data.consumos
+      (selectedDetail?.consumos || data.consumos)
         .filter(consumo => consumo.item_pedido_id === item.id)
         .reduce((inner, consumo) => inner + Number(consumo.quantidade || 0), 0),
     0
@@ -338,7 +361,7 @@ export function ProcurementOrdersPage({
           ? ["Quantidade acima do saldo atual"]
           : []),
         ...(selectedItems.some(item => {
-          const delivered = data.entregasItens
+            const delivered = (selectedDetail?.entregas.flatMap(row => row.itens) || data.entregasItens)
             .filter(delivery => delivery.item_pedido_id === item.id)
             .reduce(
               (sum, delivery) => sum + Number(delivery.quantidade || 0),
@@ -349,7 +372,7 @@ export function ProcurementOrdersPage({
           ? ["Entrega integral ainda pendente"]
           : []),
         ...(selectedItems.some(item => {
-          const consumed = data.consumos
+          const consumed = (selectedDetail?.consumos || data.consumos)
             .filter(consumo => consumo.item_pedido_id === item.id)
             .reduce((sum, consumo) => sum + Number(consumo.quantidade || 0), 0);
           return (
@@ -359,14 +382,12 @@ export function ProcurementOrdersPage({
         })
           ? ["Consumo ainda não conciliado"]
           : []),
-        ...(data.ocorrencias.some(
+        ...(((selectedDetail?.ocorrencias || data.ocorrencias).some(
           issue =>
             issue.pedido_id === selectedPedido.id &&
             issue.bloqueante &&
             !issue.resolvida
-        )
-          ? ["Pendência bloqueante em aberto"]
-          : []),
+        )) ? ["Pendência bloqueante em aberto"] : []),
       ]
     : [];
   return (
@@ -394,7 +415,7 @@ export function ProcurementOrdersPage({
                   )
                 )}
               </strong>
-              <small>snapshot autorizado</small>
+              <small>resultado paginado server-side</small>
             </div>
             <div>
               <span>Riscos ou atrasos</span>
@@ -429,6 +450,8 @@ export function ProcurementOrdersPage({
                       ?.numero_ata || "Ata não localizada"}{" "}
                     · {pedidoEstadoLabel(selectedState || "RASCUNHO")}
                   </p>
+                  {selectedDetailLoading && <small>Consultando reservas, entregas, consumos e ocorrências…</small>}
+                  {selectedDetailError && <small role="alert">{selectedDetailError}</small>}
                 </div>
                 <button
                   type="button"
@@ -467,7 +490,7 @@ export function ProcurementOrdersPage({
                   </ul>
                 ) : (
                   <p className="proc-approval-ok">
-                    Nenhum risco detectado no snapshot. A RPC ainda revalidará
+                    Nenhum risco detectado nos dados consultados. A RPC ainda revalidará
                     permissão, alçada, saldo e concorrência.
                   </p>
                 )}
