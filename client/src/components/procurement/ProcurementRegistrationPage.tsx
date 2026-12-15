@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   Ata,
   AtasWorkspaceData,
@@ -21,6 +21,7 @@ import type {
   ItemAta,
 } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
+import { loadScalePage } from "@/lib/procurementScale";
 import { parseAtaImportJson, validateAtaImportCandidate } from "@/lib/ataImport";
 import {
   callAtaRpc,
@@ -154,6 +155,51 @@ export function ProcurementRegistrationPage({
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [stageRequestId, setStageRequestId] = useState<string | null>(null);
   const [publishPreview, setPublishPreview] = useState<{ row: ImportacaoAta; conflicts: Array<Record<string, unknown>> } | null>(null);
+  const [serverAtas, setServerAtas] = useState<Ata[]>([]);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [serverPage, setServerPage] = useState(1);
+  const [serverPageCount, setServerPageCount] = useState(1);
+  const [serverLoading, setServerLoading] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setServerPage(1), 300);
+    return () => window.clearTimeout(timer);
+  }, [query, statusFilter]);
+
+  useEffect(() => {
+    let active = true;
+    if (!data.atas.length && !query.trim()) {
+      setServerAtas([]);
+      setServerTotal(0);
+      setServerPageCount(1);
+      setServerLoading(false);
+      return () => { active = false; };
+    }
+    setServerLoading(true);
+    setServerError(null);
+    void loadScalePage({
+      resource: "atas",
+      page: serverPage,
+      pageSize: 25,
+      search: query,
+      states: statusFilter === "TODAS" ? undefined : [statusFilter],
+    }).then(result => {
+      if (!active) return;
+      setServerAtas(result.rows);
+      setServerTotal(result.total);
+      setServerPageCount(result.pageCount);
+    }).catch(() => {
+      if (!active) return;
+      setServerAtas([]);
+      setServerTotal(0);
+      setServerPageCount(1);
+      setServerError("Não foi possível consultar as atas no servidor; exibindo o contexto local disponível.");
+    }).finally(() => {
+      if (active) setServerLoading(false);
+    });
+    return () => { active = false; };
+  }, [data.atas.length, query, serverPage, statusFilter]);
 
   const total = useMemo(
     () =>
@@ -169,7 +215,8 @@ export function ProcurementRegistrationPage({
 
   const filteredAtas = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("pt-BR");
-    return data.atas.filter(ata => {
+    const source = serverAtas.length || serverTotal > 0 ? serverAtas : data.atas;
+    return source.filter(ata => {
       const supplierName =
         data.fornecedores.find(value => value.id === ata.fornecedor_id)
           ?.nome_fantasia || "";
@@ -182,7 +229,7 @@ export function ProcurementRegistrationPage({
         statusFilter === "TODAS" || ata.situacao === statusFilter;
       return matchesQuery && matchesStatus;
     });
-  }, [data.atas, data.fornecedores, query, statusFilter]);
+  }, [data.atas, data.fornecedores, query, serverAtas, serverTotal, statusFilter]);
 
   const reset = () => {
     setEditing(null);
@@ -747,7 +794,8 @@ export function ProcurementRegistrationPage({
               <option>ENCERRADA</option>
             </select>
           </label>
-          <span className="proc-count">{filteredAtas.length} resultado(s)</span>
+          <span className="proc-count">{serverTotal || filteredAtas.length} resultado(s)</span>
+          {serverError && <span className="proc-help">{serverError}</span>}
         </div>
         <div className="proc-table-wrap">
           <table className="proc-table">
@@ -762,7 +810,7 @@ export function ProcurementRegistrationPage({
               </tr>
             </thead>
             <tbody>
-              {filteredAtas.slice(0, 80).map(ata => {
+              {filteredAtas.map(ata => {
                 const ataItems = data.itens.filter(
                   item => item.ata_id === ata.id
                 );
@@ -814,10 +862,17 @@ export function ProcurementRegistrationPage({
           </table>
           {!filteredAtas.length && (
             <div className="proc-empty">
-              Nenhuma ata corresponde aos filtros autorizados pelo Supabase.
+              {serverLoading ? "Consultando atas no servidor…" : "Nenhuma ata corresponde aos filtros autorizados pelo Supabase."}
             </div>
           )}
         </div>
+        {(serverTotal > 0 || serverPageCount > 1) && (
+          <div className="proc-pagination" aria-label="Paginação de atas">
+            <button type="button" className="proc-button proc-button--small" disabled={serverPage <= 1 || serverLoading} onClick={() => setServerPage(value => Math.max(1, value - 1))}>Anterior</button>
+            <span>Página {serverPage} de {serverPageCount}</span>
+            <button type="button" className="proc-button proc-button--small" disabled={serverPage >= serverPageCount || serverLoading} onClick={() => setServerPage(value => Math.min(serverPageCount, value + 1))}>Próxima</button>
+          </div>
+        )}
       </section>
 
       <section className="proc-form-section">

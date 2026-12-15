@@ -9,7 +9,7 @@ export type ItemPedido = { id: number; pedido_id: number; item_ata_id: number; q
 export type AtaOrgao = { id: number; ata_id: number; orgao_id: number; ativo: boolean; observacoes: string | null };
 export type AtaHistorico = { id: number; ata_id: number; campo_alterado: string; valor_antigo: string | null; valor_novo: string | null; created_at: string; usuario_id: number | null };
 export type Unidade = { id: string; nome: string; sigla: string | null; legacy_unidade_id: string | null; legacy_orgao_id: number | null; ativo: boolean };
-export type Reserva = { id: string; pedido_id: number; item_pedido_id: number; item_ata_id: number; quantidade: number; valor: number; status: string; criada_em: string };
+export type Reserva = { id: string; pedido_id: number; item_pedido_id: number; item_ata_id: number; quantidade: number; valor: number; status: string; criada_em: string; liberada_em?: string | null; motivo_liberacao?: string | null };
 export type Entrega = { id: string; pedido_id: number; numero: number; data_entrega: string; tipo: string; documento_referencia: string | null; observacao: string | null };
 export type EntregaItem = { id: string; entrega_id: string; pedido_id: number; item_pedido_id: number; quantidade: number; observacao: string | null };
 export type PedidoEvento = { id: number; pedido_id: number; evento: string; status_anterior: string | null; status_novo: string | null; justificativa: string | null; ocorrido_em: string; metadados: Record<string, unknown> | null };
@@ -23,32 +23,49 @@ export type SaldoItemCanonico = { item_ata_id: number; saldo_armazenado_qtd: num
 
 export type AtasWorkspaceData = { atas: Ata[]; fornecedores: Fornecedor[]; orgaos: Orgao[]; itens: ItemAta[]; pedidos: Pedido[]; itensPedidos: ItemPedido[]; atasOrgaos: AtaOrgao[]; historico: AtaHistorico[]; unidades: Unidade[]; reservas: Reserva[]; entregas: Entrega[]; entregasItens: EntregaItem[]; eventos: PedidoEvento[]; ocorrencias: PedidoOcorrencia[]; consumos: Consumo[]; documentos: DocumentoModulo[]; importacoes: ImportacaoAta[]; estornos: Estorno[]; listasCompra?: CompraListaPersistida[]; saldosCanonicos?: SaldoItemCanonico[] };
 
+type PagedQuery<T> = {
+  range: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: unknown;
+  }>;
+};
+
+async function fetchAll<T>(factory: () => PagedQuery<T>, pageSize = 500): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 0; ; page += 1) {
+    const result = await factory().range(page * pageSize, (page + 1) * pageSize - 1);
+    if (result.error) throw result.error;
+    const batch = result.data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return rows;
+  }
+}
+
 export async function loadAtasWorkspace(): Promise<AtasWorkspaceData> {
   const queries = await Promise.all([
-    supabase.from("atas").select("id,municipio_id,numero_ata,numero_contratacao,processo_administrativo,numero_pregao,objeto,data_homologacao,data_assinatura,data_inicio_vigencia,data_fim_vigencia,valor_global,fornecedor_id,situacao,observacoes,modalidade,processo_compras_id,orgao_responsavel_id").order("data_fim_vigencia", { ascending: true, nullsFirst: false }).limit(500),
-    supabase.from("fornecedores").select("id,razao_social,nome_fantasia,cnpj").order("razao_social", { ascending: true }).limit(500),
-    supabase.from("orgaos").select("id,nome,sigla").order("nome", { ascending: true }).limit(200),
-    supabase.from("itens_ata").select("id,ata_id,item_numero,descricao,descricao_detalhada,especificacao_tecnica,unidade_medida,quantidade_contratada,valor_unitario,valor_total,saldo_quantidade,saldo_valor,saldo_abertura_quantidade,data_saldo_abertura,quantidade_executada_legada,situacao").order("item_numero", { ascending: true }).limit(2000),
-    supabase.from("pedidos").select("id,numero_pedido,ata_id,fornecedor_id,status,status_aprovacao,estado_fluxo,prioridade,responsavel_id,correlacao_id,versao,valor_total,data_solicitacao,data_prevista_entrega,orgao_solicitante_id,unidade_organizacional_id,unidade_id,created_at").order("created_at", { ascending: false }).limit(500),
-    supabase.from("itens_pedido").select("id,pedido_id,item_ata_id,quantidade_solicitada,valor_unitario,valor_total").limit(1500),
-    supabase.from("atas_orgaos_consumidores").select("id,ata_id,orgao_id,ativo,observacoes").limit(500),
-    supabase.from("atas_historico").select("id,ata_id,campo_alterado,valor_antigo,valor_novo,created_at,usuario_id").order("created_at", { ascending: false }).limit(1500),
-    supabase.from("unidades_organizacionais").select("id,nome,sigla,legacy_unidade_id,legacy_orgao_id,ativo").eq("ativo", true).order("nome").limit(300),
-    supabase.from("pedidos_reservas").select("id,pedido_id,item_pedido_id,item_ata_id,quantidade,valor,status,criada_em").order("criada_em", { ascending: false }).limit(1500),
-    supabase.from("pedidos_entregas").select("id,pedido_id,numero,data_entrega,tipo,documento_referencia,observacao").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("pedidos_entregas_itens").select("id,entrega_id,pedido_id,item_pedido_id,quantidade,observacao").limit(2000),
-    supabase.from("pedidos_eventos").select("id,pedido_id,evento,status_anterior,status_novo,justificativa,ocorrido_em,metadados").order("ocorrido_em", { ascending: false }).limit(2000),
-    supabase.from("pedidos_ocorrencias").select("id,municipio_id,pedido_id,entrega_id,tipo,severidade,descricao,resolvida,status,responsavel_id,prazo,bloqueante,instrucao,resolucao,registrada_por,resolvida_por,resolvida_em,created_at,updated_at").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("consumos").select("id,ata_id,item_ata_id,orgao_solicitante_id,quantidade,valor_total,data_consumo,observacao,pedido_id,entrega_id,item_pedido_id,entrega_item_id").order("data_consumo", { ascending: false }).limit(2000),
-    supabase.from("compras_documentos_modulo").select("id,municipio_id,entidade,entidade_id,nome_arquivo,storage_path,mime_type,tamanho_bytes,enviado_por,status,created_at").eq("entidade", "ATA").eq("status", "DISPONIVEL").order("created_at", { ascending: false }).limit(1000),
-    supabase.from("compras_atas_importacoes").select("id,municipio_id,documento_id,ata_id,modo,status,dados,itens,pendencias,source_json,source_file_name,criado_por,revisado_por,created_at,updated_at,revisado_em").order("updated_at", { ascending: false }).limit(500),
-    supabase.from("pedidos_estornos").select("id,pedido_id,status,justificativa,solicitado_em,decidido_em,observacao_decisao").order("solicitado_em", { ascending: false }).limit(500),
-    supabase.from("compras_listas_compra").select("id,numero_lista,request_id,orgao_solicitante_id,unidade_id,unidade_organizacional_id,local_entrega,data_prevista_entrega,resultado,created_at").order("created_at", { ascending: false }).limit(50),
-    supabase.from("vw_matrixia_atas_saude_itens").select("item_ata_id,saldo_armazenado_qtd,reservado_qtd,consumido_qtd_operacional,saldo_derivado_qtd,divergencia_qtd,reconciliacao_status").limit(2000),
+    fetchAll(() => supabase.from("atas").select("id,municipio_id,numero_ata,numero_contratacao,processo_administrativo,numero_pregao,objeto,data_homologacao,data_assinatura,data_inicio_vigencia,data_fim_vigencia,valor_global,fornecedor_id,situacao,observacoes,modalidade,processo_compras_id,orgao_responsavel_id").order("data_fim_vigencia", { ascending: true, nullsFirst: false })),
+    fetchAll(() => supabase.from("fornecedores").select("id,razao_social,nome_fantasia,cnpj").order("razao_social", { ascending: true })),
+    fetchAll(() => supabase.from("orgaos").select("id,nome,sigla").order("nome", { ascending: true })),
+    fetchAll(() => supabase.from("itens_ata").select("id,ata_id,item_numero,descricao,descricao_detalhada,especificacao_tecnica,unidade_medida,quantidade_contratada,valor_unitario,valor_total,saldo_quantidade,saldo_valor,saldo_abertura_quantidade,data_saldo_abertura,quantidade_executada_legada,situacao").order("item_numero", { ascending: true })),
+    fetchAll(() => supabase.from("pedidos").select("id,numero_pedido,ata_id,fornecedor_id,status,status_aprovacao,estado_fluxo,prioridade,responsavel_id,correlacao_id,versao,valor_total,data_solicitacao,data_prevista_entrega,orgao_solicitante_id,unidade_organizacional_id,unidade_id,created_at").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("itens_pedido").select("id,pedido_id,item_ata_id,quantidade_solicitada,valor_unitario,valor_total")),
+    fetchAll(() => supabase.from("atas_orgaos_consumidores").select("id,ata_id,orgao_id,ativo,observacoes")),
+    fetchAll(() => supabase.from("atas_historico").select("id,ata_id,campo_alterado,valor_antigo,valor_novo,created_at,usuario_id").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("unidades_organizacionais").select("id,nome,sigla,legacy_unidade_id,legacy_orgao_id,ativo").eq("ativo", true).order("nome")),
+    fetchAll(() => supabase.from("pedidos_reservas").select("id,pedido_id,item_pedido_id,item_ata_id,quantidade,valor,status,criada_em").order("criada_em", { ascending: false })),
+    fetchAll(() => supabase.from("pedidos_entregas").select("id,pedido_id,numero,data_entrega,tipo,documento_referencia,observacao").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("pedidos_entregas_itens").select("id,entrega_id,pedido_id,item_pedido_id,quantidade,observacao")),
+    fetchAll(() => supabase.from("pedidos_eventos").select("id,pedido_id,evento,status_anterior,status_novo,justificativa,ocorrido_em,metadados").order("ocorrido_em", { ascending: false })),
+    fetchAll(() => supabase.from("pedidos_ocorrencias").select("id,municipio_id,pedido_id,entrega_id,tipo,severidade,descricao,resolvida,status,responsavel_id,prazo,bloqueante,instrucao,resolucao,registrada_por,resolvida_por,resolvida_em,created_at,updated_at").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("consumos").select("id,ata_id,item_ata_id,orgao_solicitante_id,quantidade,valor_total,data_consumo,observacao,pedido_id,entrega_id,item_pedido_id,entrega_item_id").order("data_consumo", { ascending: false })),
+    fetchAll(() => supabase.from("compras_documentos_modulo").select("id,municipio_id,entidade,entidade_id,nome_arquivo,storage_path,mime_type,tamanho_bytes,enviado_por,status,created_at").eq("entidade", "ATA").eq("status", "DISPONIVEL").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("compras_atas_importacoes").select("id,municipio_id,documento_id,ata_id,modo,status,dados,itens,pendencias,source_json,source_file_name,criado_por,revisado_por,created_at,updated_at,revisado_em").order("updated_at", { ascending: false })),
+    fetchAll(() => supabase.from("pedidos_estornos").select("id,pedido_id,status,justificativa,solicitado_em,decidido_em,observacao_decisao").order("solicitado_em", { ascending: false })),
+    fetchAll(() => supabase.from("compras_listas_compra").select("id,numero_lista,request_id,orgao_solicitante_id,unidade_id,unidade_organizacional_id,local_entrega,data_prevista_entrega,resultado,created_at").order("created_at", { ascending: false })),
+    fetchAll(() => supabase.from("vw_matrixia_atas_saude_itens").select("item_ata_id,saldo_armazenado_qtd,reservado_qtd,consumido_qtd_operacional,saldo_derivado_qtd,divergencia_qtd,reconciliacao_status")),
   ]);
-  for (const query of queries) if (query.error) throw query.error;
   const [atas, fornecedores, orgaos, itens, pedidos, itensPedidos, atasOrgaos, historico, unidades, reservas, entregas, entregasItens, eventos, ocorrencias, consumos, documentos, importacoes, estornos, listasCompra, saldosCanonicos] = queries;
-  return { atas: (atas.data || []) as Ata[], fornecedores: (fornecedores.data || []) as Fornecedor[], orgaos: (orgaos.data || []) as Orgao[], itens: (itens.data || []) as ItemAta[], pedidos: (pedidos.data || []) as Pedido[], itensPedidos: (itensPedidos.data || []) as ItemPedido[], atasOrgaos: (atasOrgaos.data || []) as AtaOrgao[], historico: (historico.data || []) as AtaHistorico[], unidades: (unidades.data || []) as Unidade[], reservas: (reservas.data || []) as Reserva[], entregas: (entregas.data || []) as Entrega[], entregasItens: (entregasItens.data || []) as EntregaItem[], eventos: (eventos.data || []) as PedidoEvento[], ocorrencias: (ocorrencias.data || []) as PedidoOcorrencia[], consumos: (consumos.data || []) as Consumo[], documentos: (documentos.data || []) as DocumentoModulo[], importacoes: (importacoes.data || []) as ImportacaoAta[], estornos: (estornos.data || []) as Estorno[], listasCompra: (listasCompra.data || []) as CompraListaPersistida[], saldosCanonicos: (saldosCanonicos.data || []) as SaldoItemCanonico[] };
+  return { atas: atas as Ata[], fornecedores: fornecedores as Fornecedor[], orgaos: orgaos as Orgao[], itens: itens as ItemAta[], pedidos: pedidos as Pedido[], itensPedidos: itensPedidos as ItemPedido[], atasOrgaos: atasOrgaos as AtaOrgao[], historico: historico as AtaHistorico[], unidades: unidades as Unidade[], reservas: reservas as Reserva[], entregas: entregas as Entrega[], entregasItens: entregasItens as EntregaItem[], eventos: eventos as PedidoEvento[], ocorrencias: ocorrencias as PedidoOcorrencia[], consumos: consumos as Consumo[], documentos: documentos as DocumentoModulo[], importacoes: importacoes as ImportacaoAta[], estornos: estornos as Estorno[], listasCompra: listasCompra as CompraListaPersistida[], saldosCanonicos: saldosCanonicos as SaldoItemCanonico[] };
 }
 
 export function formatDate(value: string | null | undefined) { if (!value) return "Não informado"; const date = new Date(`${value.slice(0, 10)}T00:00:00Z`); return Number.isNaN(date.getTime()) ? "Data inválida" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(date); }

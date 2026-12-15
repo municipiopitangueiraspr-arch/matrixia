@@ -2,6 +2,8 @@ import { Activity, AlertTriangle, ArrowRight, ClipboardCheck, FilePlus2, Package
 import type { AtasWorkspaceData } from "@/lib/atas";
 import { formatDate, formatMoney } from "@/lib/atas";
 import { pedidoEstado, pedidoEstadoLabel, pedidoEstadoTom, type EstadoPedidoNormalizado, type PedidoEstado } from "@/lib/procurementStates";
+import { loadMesaResumo, type MesaResumo } from "@/lib/procurementScale";
+import { useEffect, useState } from "react";
 import "./ProcurementCentralOverview.css";
 
 type Destination = "solicitacoes" | "aprovacoes" | "recebimentos" | "pedidos" | "consulta" | "saude" | "saldos" | "relatorios";
@@ -12,11 +14,21 @@ const priorityRank: Record<string, number> = { URGENTE: 0, ALTA: 1, NORMAL: 2, B
 const terminalStates = new Set<PedidoEstado>(["ENCERRADO", "REJEITADO", "CANCELADO"]);
 
 export function ProcurementCentralOverview({ data, onNavigate, onRefresh }: Props) {
+  const [serverSummary, setServerSummary] = useState<MesaResumo | null>(null);
+  useEffect(() => {
+    let active = true;
+    void loadMesaResumo().then(result => {
+      if (active) setServerSummary(result);
+    }).catch(() => {
+      if (active) setServerSummary(null);
+    });
+    return () => { active = false; };
+  }, [data]);
   const stateOf = (pedido: AtasWorkspaceData["pedidos"][number]) => pedidoEstado(pedido);
-  const requests = data.pedidos.filter((pedido) => ["RASCUNHO", "DEVOLVIDO"].includes(stateOf(pedido))).length;
-  const approvals = data.pedidos.filter((pedido) => ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(stateOf(pedido))).length;
-  const receipts = data.pedidos.filter((pedido) => ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"].includes(stateOf(pedido))).length;
-  const expiringMinutes = data.atas.filter((ata) => {
+  const requests = serverSummary ? serverSummary.drafts + serverSummary.returned : data.pedidos.filter((pedido) => ["RASCUNHO", "DEVOLVIDO"].includes(stateOf(pedido))).length;
+  const approvals = serverSummary?.approvals ?? data.pedidos.filter((pedido) => ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(stateOf(pedido))).length;
+  const receipts = serverSummary?.receipts ?? data.pedidos.filter((pedido) => ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"].includes(stateOf(pedido))).length;
+  const expiringMinutes = serverSummary?.expiring_minutes ?? data.atas.filter((ata) => {
     if (!ata.data_fim_vigencia) return false;
     const end = new Date(`${ata.data_fim_vigencia.slice(0, 10)}T23:59:59Z`).getTime();
     const now = Date.now();

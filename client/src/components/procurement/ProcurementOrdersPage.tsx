@@ -14,6 +14,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { AtasWorkspaceData, Pedido } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
+import { getPageMetadata, getPageRange } from "@/lib/pagination";
+import { loadScalePage } from "@/lib/procurementScale";
+import { supabase } from "@/lib/supabase";
 import {
   PEDIDO_ESTADOS,
   pedidoEstado,
@@ -42,6 +45,7 @@ type LateRow = {
   delivered: number;
   requested: number;
 };
+const ORDER_PAGE_SIZE = 25;
 const dayMs = 86400000;
 function daysBetween(start: string, end: string) {
   const a = new Date(`${start.slice(0, 10)}T00:00:00Z`).getTime();
@@ -61,14 +65,66 @@ export function ProcurementOrdersPage({
   onOpenReceipts,
 }: Props) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("TODOS");
   const [scope, setScope] = useState<OrderQueue>(initialQueue);
   const [supplierFilter, setSupplierFilter] = useState("TODOS");
   const [showLateOnly, setShowLateOnly] = useState(false);
   const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null);
+  const [serverRows, setServerRows] = useState<Pedido[]>([]);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [serverLoading, setServerLoading] = useState(false);
   useEffect(() => {
     setScope(initialQueue);
   }, [initialQueue]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    setPage(1);
+  }, [scope, status]);
+  useEffect(() => {
+    let active = true;
+    if (typeof (supabase as unknown as { rpc?: unknown }).rpc !== "function") {
+      setServerRows([]);
+      setServerTotal(0);
+      setServerLoading(false);
+      return () => { active = false; };
+    }
+    setServerLoading(true);
+    const queueStates = scope === "requests"
+      ? ["RASCUNHO", "DEVOLVIDO"]
+      : scope === "approvals"
+        ? ["ENVIADO_PARA_ANALISE", "EM_ANALISE"]
+        : scope === "receipts"
+          ? ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
+          : undefined;
+    void loadScalePage({
+      resource: "pedidos",
+      page,
+      pageSize: ORDER_PAGE_SIZE,
+      search: debouncedSearch,
+      states: status === "TODOS" ? queueStates : [status],
+    }).then(result => {
+      if (!active) return;
+      setServerRows(result.rows);
+      setServerTotal(result.total);
+      if (result.page !== page) setPage(result.page);
+    }).catch(() => {
+      if (active) {
+        setServerRows([]);
+        setServerTotal(0);
+      }
+    }).finally(() => {
+      if (active) setServerLoading(false);
+    });
+    return () => { active = false; };
+  }, [debouncedSearch, page, scope, status]);
   const rows = useMemo(
     () =>
       data.pedidos.filter(pedido => {
@@ -233,7 +289,9 @@ export function ProcurementOrdersPage({
   );
   const visibleRows = showLateOnly
     ? rows.filter(pedido => lateRows.some(row => row.pedido.id === pedido.id))
-    : rows;
+    : serverRows.length || serverTotal > 0 ? serverRows : rows;
+  const serverMetadata = getPageMetadata(page, ORDER_PAGE_SIZE, serverTotal);
+  const serverRange = getPageRange(serverMetadata);
   const selectedPedido =
     selectedPedidoId === null
       ? null
@@ -876,9 +934,15 @@ onClick={() => onStartJourney?.("cancelamento", { pedidoId: pedido.id })}
         })}
         {!visibleRows.length && (
           <div className="proc-empty">
-            <PackageCheck size={22} /> Nenhum pedido corresponde aos filtros.
+            <PackageCheck size={22} /> {serverLoading ? "Consultando pedidos no servidor…" : "Nenhum pedido corresponde aos filtros."}
           </div>
         )}
+      </div>
+      <div className="proc-pagination" aria-label="Paginação dos pedidos">
+        <span>{serverRange.start}–{serverRange.end} de {serverMetadata.total} pedidos</span>
+        <button type="button" className="proc-button proc-button--small" aria-label="Página anterior" disabled={!serverMetadata.hasPrevious || serverLoading} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
+        <span>Página {serverMetadata.page} de {serverMetadata.pageCount}</span>
+        <button type="button" className="proc-button proc-button--small" aria-label="Próxima página" disabled={!serverMetadata.hasNext || serverLoading} onClick={() => setPage(value => value + 1)}>Próxima</button>
       </div>
     </div>
   );

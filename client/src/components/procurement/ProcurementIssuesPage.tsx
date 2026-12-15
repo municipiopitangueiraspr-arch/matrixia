@@ -11,8 +11,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AtasWorkspaceData, Pedido, PedidoOcorrencia } from "@/lib/atas";
 import { formatDate, formatNumber } from "@/lib/atas";
-import { getPageMetadata, getPageRange } from "@/lib/pagination";
+import { getPageMetadata, getPageRange, type PageResult } from "@/lib/pagination";
 import { supabase } from "@/lib/supabase";
+import { loadScalePage } from "@/lib/procurementScale";
 import { pedidoEstado, pedidoEstadoLabel } from "@/lib/procurementStates";
 import type { StartJourney } from "./workspaces/types";
 
@@ -51,6 +52,24 @@ function safeSearchTerm(value: string) {
     .replace(/\s+/g, " ");
 }
 
+async function legacyIssuePage(page: number, search: string, severity: string, onlyOpen: boolean): Promise<PageResult<PedidoOcorrencia>> {
+  let query = supabase.from("pedidos_ocorrencias").select(ISSUE_COLUMNS, { count: "exact" }).order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (onlyOpen) query = query.eq("resolvida", false);
+  if (severity !== "TODAS") query = query.eq("severidade", severity);
+  if (search) query = query.or(`tipo.ilike.%${search}%,descricao.ilike.%${search}%`);
+  const result = await query;
+  if (result.error) throw result.error;
+  const metadata = getPageMetadata(page, PAGE_SIZE, result.count || 0);
+  return { ...metadata, rows: (result.data || []) as PedidoOcorrencia[] };
+}
+
+async function legacyReceivingPage(page: number): Promise<PageResult<Pedido>> {
+  const result = await supabase.from("pedidos").select("id,numero_pedido,status,status_aprovacao,estado_fluxo", { count: "exact" }).in("estado_fluxo", RECEIVING_STATES).order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (result.error) throw result.error;
+  const metadata = getPageMetadata(page, PAGE_SIZE, result.count || 0);
+  return { ...metadata, rows: (result.data || []) as Pedido[] };
+}
+
 export function ProcurementIssuesPage({
   data,
   busy,
@@ -64,6 +83,9 @@ export function ProcurementIssuesPage({
   const [page, setPage] = useState(1);
   const [refreshToken, setRefreshToken] = useState(0);
   const [rows, setRows] = useState<PedidoOcorrencia[]>([]);
+  const [receivingOrders, setReceivingOrders] = useState<Pedido[]>([]);
+  const [receivingPage, setReceivingPage] = useState(1);
+  const [receivingTotal, setReceivingTotal] = useState(0);
   const [ordersById, setOrdersById] = useState<Record<number, OrderContext>>(
     {}
   );
@@ -93,25 +115,10 @@ export function ProcurementIssuesPage({
 
     const load = async () => {
       try {
-        let pageQuery = supabase
-          .from("pedidos_ocorrencias")
-          .select(ISSUE_COLUMNS, { count: "exact" })
-          .order("created_at", { ascending: false })
-          .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-
-        if (onlyOpen) pageQuery = pageQuery.eq("resolvida", false);
-        if (severity !== "TODAS") {
-          pageQuery = pageQuery.eq("severidade", severity);
-        }
-        if (debouncedSearch) {
-          pageQuery = pageQuery.or(
-            `tipo.ilike.%${debouncedSearch}%,descricao.ilike.%${debouncedSearch}%`
-          );
-        }
-
+        const hasScaleRpc = typeof (supabase as unknown as { rpc?: unknown }).rpc === "function";
         const [pageResult, openResult, criticalResult, receivingResult] =
           await Promise.all([
-            pageQuery,
+            hasScaleRpc ? loadScalePage({ resource: "ocorrencias", page, pageSize: PAGE_SIZE, search: debouncedSearch, states: severity === "TODAS" ? undefined : [severity], onlyOpen }) : legacyIssuePage(page, debouncedSearch, severity, onlyOpen),
             supabase
               .from("pedidos_ocorrencias")
               .select("id", { count: "exact", head: true })
@@ -121,26 +128,18 @@ export function ProcurementIssuesPage({
               .select("id", { count: "exact", head: true })
               .eq("resolvida", false)
               .eq("severidade", "CRITICA"),
-            supabase
-              .from("pedidos")
-              .select("id", { count: "exact", head: true })
-              .in("estado_fluxo", RECEIVING_STATES),
+            hasScaleRpc ? loadScalePage({ resource: "pedidos", page: receivingPage, pageSize: PAGE_SIZE, states: RECEIVING_STATES }) : legacyReceivingPage(receivingPage),
           ]);
 
-        for (const result of [
-          pageResult,
-          openResult,
-          criticalResult,
-          receivingResult,
-        ]) {
+        for (const result of [openResult, criticalResult]) {
           if (result.error) throw result.error;
         }
 
-        const issues = (pageResult.data || []) as PedidoOcorrencia[];
+        const issues = pageResult.rows as PedidoOcorrencia[];
         const metadata = getPageMetadata(
           page,
           PAGE_SIZE,
-          pageResult.count || 0
+          pageResult.total
         );
         if (metadata.page !== page) {
           if (active) setPage(metadata.page);
@@ -163,11 +162,13 @@ export function ProcurementIssuesPage({
         setOrdersById(
           Object.fromEntries(orders.map(order => [order.id, order]))
         );
-        setTotal(pageResult.count || 0);
+        setTotal(pageResult.total);
+        setReceivingOrders(receivingResult.rows);
+        setReceivingTotal(receivingResult.total);
         setCounts({
           open: openResult.count || 0,
           critical: criticalResult.count || 0,
-          receivingOrders: receivingResult.count || 0,
+          receivingOrders: receivingResult.total,
         });
       } catch (reason) {
         if (!active || requestId !== requestSequence.current) return;
@@ -189,22 +190,12 @@ export function ProcurementIssuesPage({
     return () => {
       active = false;
     };
-  }, [debouncedSearch, onlyOpen, page, refreshToken, severity]);
+  }, [debouncedSearch, onlyOpen, page, receivingPage, refreshToken, severity]);
 
   const pageMetadata = getPageMetadata(page, PAGE_SIZE, total);
   const pageRange = getPageRange(pageMetadata);
-  const receivingOrders = useMemo(
-    () =>
-      data.pedidos.filter(row =>
-        [
-          "APROVADO",
-          "EM_RECEBIMENTO",
-          "PARCIALMENTE_RECEBIDO",
-          "COM_DIVERGENCIA",
-        ].includes(pedidoEstado(row))
-      ),
-    [data.pedidos]
-  );
+  const receivingMetadata = getPageMetadata(receivingPage, PAGE_SIZE, receivingTotal);
+  const receivingRange = getPageRange(receivingMetadata);
 
   const refresh = () => {
     onRefresh();
@@ -259,7 +250,7 @@ export function ProcurementIssuesPage({
           <input
             value={search}
             onChange={event => setSearch(event.target.value)}
-            placeholder="Buscar tipo ou descrição da pendência"
+            placeholder="Buscar tipo, descrição ou número do pedido"
             aria-label="Buscar tipo ou descrição da pendência"
           />
         </label>
@@ -301,7 +292,7 @@ export function ProcurementIssuesPage({
           </div>
         </div>
         <div className="proc-orders-list">
-          {receivingOrders.slice(0, 30).map(pedido => (
+          {receivingOrders.map(pedido => (
             <article className="proc-order-card" key={pedido.id}>
               <header>
                 <div>
@@ -339,6 +330,11 @@ export function ProcurementIssuesPage({
               </header>
             </article>
           ))}
+        </div>
+        <div className="proc-pagination" aria-label="Paginação dos pedidos em recebimento">
+          <span>{receivingRange.start}–{receivingRange.end} de {receivingMetadata.total}</span>
+          <button type="button" className="proc-button proc-button--small" disabled={!receivingMetadata.hasPrevious || loading} onClick={() => setReceivingPage(value => Math.max(1, value - 1))}>Anterior</button>
+          <button type="button" className="proc-button proc-button--small" disabled={!receivingMetadata.hasNext || loading} onClick={() => setReceivingPage(value => value + 1)}>Próxima</button>
         </div>
       </section>
       <section className="proc-form-section">

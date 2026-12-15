@@ -61,6 +61,7 @@ import {
   supabaseProcurementService,
   type ProcurementService,
 } from "@/lib/procurementService";
+import { loadOrderDetail, type OrderDetail } from "@/lib/procurementScale";
 import "./ProcurementJourney.css";
 
 type Props = {
@@ -697,6 +698,8 @@ export function ProcurementJourneyConsole({
   const [newItemId, setNewItemId] = useState("");
   const [newItemQty, setNewItemQty] = useState("1");
   const [linkCopyStatus, setLinkCopyStatus] = useState("");
+  const [serverOrderDetail, setServerOrderDetail] = useState<OrderDetail | null>(null);
+  const [serverDetailError, setServerDetailError] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
 
   const steps = visibleSteps(journey.type);
@@ -705,9 +708,20 @@ export function ProcurementJourneyConsole({
   const ata = data.atas.find(row => row.id === journey.ids.ataId) ?? null;
   const item = data.itens.find(row => row.id === journey.ids.itemId) ?? null;
   const pedido = data.pedidos.find(row => row.id === journey.ids.pedidoId) ?? null;
-  const balance = item ? itemBalance(item, data) : null;
-  const progress = pedido ? orderProgress(pedido.id, data) : [];
-  const pendingReversal = pedido ? pendingReversalsOf(pedido.id, data) : [];
+  const journeyData = useMemo(() => serverOrderDetail ? {
+    ...data,
+    pedidos: data.pedidos.some(row => row.id === serverOrderDetail.pedido.id)
+      ? data.pedidos.map(row => row.id === serverOrderDetail.pedido.id ? serverOrderDetail.pedido : row)
+      : [...data.pedidos, serverOrderDetail.pedido],
+    itensPedidos: serverOrderDetail.itens,
+    reservas: serverOrderDetail.reservas,
+    entregas: serverOrderDetail.entregas.map(row => row.entrega),
+    entregasItens: serverOrderDetail.entregas.flatMap(row => row.itens),
+    ocorrencias: serverOrderDetail.ocorrencias,
+  } : data, [data, serverOrderDetail]);
+  const balance = item ? itemBalance(item, journeyData) : null;
+  const progress = pedido ? orderProgress(pedido.id, journeyData) : [];
+  const pendingReversal = pedido ? pendingReversalsOf(pedido.id, journeyData) : [];
   const issuePurpose =
     journey.type === "aprovacao"
       ? "aprovacao"
@@ -723,7 +737,7 @@ export function ProcurementJourneyConsole({
                 ? "cancelamento"
                 : null;
   const issues = pedido && issuePurpose
-    ? orderIssues(pedido, data, issuePurpose)
+    ? orderIssues(pedido, journeyData, issuePurpose)
     : [];
   const blocked = hasBlockingIssue(issues);
   const sendBlockers = !pedido
@@ -737,7 +751,7 @@ export function ProcurementJourneyConsole({
           if (!row.ataItem) return [`O item ${row.item.item_ata_id} não foi localizado na ata.`];
           if (!Number.isFinite(row.requested) || row.requested <= 0)
             return [`A quantidade do item ${row.ataItem.item_numero} precisa ser maior que zero.`];
-          const available = itemBalance(row.ataItem, data).available;
+          const available = itemBalance(row.ataItem, journeyData).available;
           return row.requested > available
             ? [`O item ${row.ataItem.item_numero} tem saldo ${qty(available)} e o rascunho solicita ${qty(row.requested)}.`]
             : [];
@@ -748,6 +762,21 @@ export function ProcurementJourneyConsole({
     if (logRef.current)
       logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [journey.step, journey.status, error]);
+
+  useEffect(() => {
+    if (!journey.ids.pedidoId) {
+      setServerOrderDetail(null);
+      setServerDetailError(null);
+      return;
+    }
+    let active = true;
+    void loadOrderDetail(Number(journey.ids.pedidoId)).then(detail => {
+      if (active) setServerOrderDetail(detail);
+    }).catch(error => {
+      if (active) setServerDetailError(error instanceof Error ? error.message : "Detalhe server-side indisponível; usando o contexto autorizado disponível.");
+    });
+    return () => { active = false; };
+  }, [journey.ids.pedidoId]);
 
   const go = (
     step: string,
@@ -832,14 +861,14 @@ export function ProcurementJourneyConsole({
   const handleIssueAction = (issue: ProcurementIssue) => {
     const firstInsufficient = progress.find(row => {
       if (!row.ataItem) return false;
-      return row.requested > itemBalance(row.ataItem, data).available;
+      return row.requested > itemBalance(row.ataItem, journeyData).available;
     });
     switch (issue.action) {
       case "resolver_pendencia":
         onStartJourney("pendencia", {
           pedidoId: pedido?.id ?? null,
           ocorrenciaId:
-            (pedido && data.ocorrencias.find(
+            (pedido && journeyData.ocorrencias.find(
               row => row.pedido_id === pedido.id && row.bloqueante && !row.resolvida
             )?.id) ??
             null,
@@ -1342,7 +1371,7 @@ export function ProcurementJourneyConsole({
           .map(row => {
             const quantity = selectedQty(String(row.item.id), row.pendingConsumption);
             if (quantity <= 0) return null;
-            const latestDelivery = data.entregasItens
+            const latestDelivery = journeyData.entregasItens
               .filter(delivery => Number(delivery.item_pedido_id) === Number(row.item.id))
               .sort((a, b) => a.id.localeCompare(b.id))
               .at(-1);
@@ -1473,7 +1502,7 @@ export function ProcurementJourneyConsole({
             descricao: journey.data.pendencia?.descricao ?? "",
             severidade: journey.data.pendencia?.severidade ?? "ALTA",
             entregaId:
-              data.entregas
+              journeyData.entregas
                 .filter(row => row.pedido_id === journey.ids.pedidoId)
                 .sort((a, b) => b.numero - a.numero)[0]?.id ?? null,
           });

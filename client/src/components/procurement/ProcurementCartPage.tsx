@@ -1,8 +1,9 @@
 import { AlertTriangle, ClipboardList, Minus, Plus, ShoppingCart, Trash2, CheckCircle2, ShieldCheck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Ata, AtasWorkspaceData, ItemAta } from "@/lib/atas";
 import { formatMoney, formatNumber } from "@/lib/atas";
 import { finalizeCart } from "@/lib/atasOperations";
+import { loadScalePage } from "@/lib/procurementScale";
 
 type CartRow = { itemId: number; quantidade: number };
 type Props = { data: AtasWorkspaceData; busy: boolean; onRefresh: () => void; onFeedback: (message: string, error?: boolean) => void };
@@ -18,13 +19,44 @@ export function ProcurementCartPage({ data, busy, onRefresh, onFeedback }: Props
   const [local, setLocal] = useState("");
   const [dataPrevistaEntrega, setDataPrevistaEntrega] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [itemSearch, setItemSearch] = useState("");
+  const [serverItems, setServerItems] = useState<ItemAta[]>([]);
+  const [serverItemTotal, setServerItemTotal] = useState(0);
+  const [serverItemLoading, setServerItemLoading] = useState(false);
 
-  const availableItems = data.itens.filter((item) => !ataId || String(item.ata_id) === ataId);
+  useEffect(() => {
+    let active = true;
+    setServerItemLoading(true);
+    void loadScalePage({
+      resource: "itens",
+      page: 1,
+      pageSize: 100,
+      search: itemSearch,
+    }).then(result => {
+      if (!active) return;
+      setServerItems(result.rows);
+      setServerItemTotal(result.total);
+    }).catch(() => {
+      if (active) {
+        setServerItems([]);
+        setServerItemTotal(0);
+      }
+    }).finally(() => {
+      if (active) setServerItemLoading(false);
+    });
+    return () => { active = false; };
+  }, [itemSearch]);
+
+  const itemSource = useMemo(() => {
+    const selected = data.itens.filter(item => rows.some(row => row.itemId === item.id));
+    return Array.from(new Map([...serverItems, ...selected].map(item => [item.id, item])).values());
+  }, [data.itens, rows, serverItems]);
+  const availableItems = itemSource.filter((item) => !ataId || String(item.ata_id) === ataId);
   const selectedItems = useMemo<ResolvedRow[]>(() => rows.flatMap((row) => {
-    const item = data.itens.find((value) => value.id === row.itemId);
+    const item = itemSource.find((value) => value.id === row.itemId);
     const ata = item && data.atas.find((value) => value.id === item.ata_id);
     return item && ata ? [{ row, item, ata }] : [];
-  }), [data.atas, data.itens, rows]);
+  }), [data.atas, itemSource, rows]);
   const grouped = useMemo(() => Array.from(new Map(selectedItems.map((entry) => [entry.ata.id, entry.ata])).values()).map((ata) => ({
     ata,
     entries: selectedItems.filter((entry) => entry.ata.id === ata.id),
@@ -36,7 +68,7 @@ export function ProcurementCartPage({ data, busy, onRefresh, onFeedback }: Props
 
   const updateQuantity = (item: ItemAta, value: number) => setRows((current) => current.map((entry) => entry.itemId === item.id ? { ...entry, quantidade: Math.max(0, Math.min(Number(item.saldo_quantidade || 0), value)) } : entry));
   const add = () => {
-    const item = data.itens.find((value) => value.id === Number(itemId));
+    const item = itemSource.find((value) => value.id === Number(itemId));
     if (!item) return onFeedback("Selecione um item válido.", true);
     if (Number(item.saldo_quantidade || 0) <= 0) return onFeedback("Esse item não possui saldo disponível.", true);
     if (rows.some((row) => row.itemId === item.id)) return onFeedback("Esse item já está no carrinho.", true);
@@ -76,7 +108,7 @@ export function ProcurementCartPage({ data, busy, onRefresh, onFeedback }: Props
     <div className="proc-page-heading"><div><span className="section-kicker">Solicitação de consumo</span><h1>Meu carrinho</h1><p>Monte uma ou mais solicitações, revise os saldos e finalize sem criar reserva antes da aprovação.</p></div><div className="proc-heading-stat"><ShoppingCart size={18}/><strong>{rows.length}</strong><span>itens selecionados</span></div></div>
     <div className="proc-cart-stepper" aria-label="Etapas do carrinho"><span className={!reviewOpen ? "is-active" : "is-done"}><b>1</b> Montar carrinho</span><i>→</i><span className={reviewOpen ? "is-active" : ""}><b>2</b> Revisar e finalizar</span></div>
     {!reviewOpen ? <>
-      <div className="proc-form-grid"><label>Ata<select value={ataId} onChange={(event) => { setAtaId(event.target.value); setItemId(""); }}><option value="">Todas as atas</option>{data.atas.map((ata) => <option key={ata.id} value={ata.id}>{ata.numero_ata} · {ata.objeto || "sem objeto"}</option>)}</select></label><label>Item<select value={itemId} onChange={(event) => setItemId(event.target.value)}><option value="">Selecione um item</option>{availableItems.map((item) => <option key={item.id} value={item.id}>{item.item_numero} · {item.descricao} · saldo {formatNumber(item.saldo_quantidade)}</option>)}</select></label><label>Órgão solicitante<select value={orgaoId} onChange={(event) => setOrgaoId(event.target.value)}>{data.orgaos.map((orgao) => <option key={orgao.id} value={orgao.id}>{orgao.nome}</option>)}</select></label><label>Unidade organizacional<select value={unitId} onChange={(event) => setUnitId(event.target.value)}>{data.unidades.map((value) => <option key={value.id} value={value.id}>{value.nome}</option>)}</select></label><label>Número base do pedido<input value={number} onChange={(event) => setNumber(event.target.value)} /></label><label>Local de entrega<input value={local} onChange={(event) => setLocal(event.target.value)} placeholder="Almoxarifado, escola ou unidade" /></label><label>Data prevista de entrega<input type="date" value={dataPrevistaEntrega} onChange={(event) => setDataPrevistaEntrega(event.target.value)} /></label><button type="button" className="proc-button proc-button--add" onClick={add}><Plus size={15}/> Adicionar ao carrinho</button></div>
+      <div className="proc-form-grid"><label>Ata<select value={ataId} onChange={(event) => { setAtaId(event.target.value); setItemId(""); }}><option value="">Todas as atas</option>{data.atas.map((ata) => <option key={ata.id} value={ata.id}>{ata.numero_ata} · {ata.objeto || "sem objeto"}</option>)}</select></label><label>Buscar item<input value={itemSearch} onChange={(event) => setItemSearch(event.target.value)} placeholder="Número ou descrição" /></label><label>Item<select value={itemId} onChange={(event) => setItemId(event.target.value)}><option value="">{serverItemLoading ? "Consultando itens…" : "Selecione um item"}</option>{availableItems.map((item) => <option key={item.id} value={item.id}>{item.item_numero} · {item.descricao} · saldo {formatNumber(item.saldo_quantidade)}</option>)}</select><small>{serverItemTotal} item(ns) autorizados pelo servidor</small></label><label>Órgão solicitante<select value={orgaoId} onChange={(event) => setOrgaoId(event.target.value)}>{data.orgaos.map((orgao) => <option key={orgao.id} value={orgao.id}>{orgao.nome}</option>)}</select></label><label>Unidade organizacional<select value={unitId} onChange={(event) => setUnitId(event.target.value)}>{data.unidades.map((value) => <option key={value.id} value={value.id}>{value.nome}</option>)}</select></label><label>Número base do pedido<input value={number} onChange={(event) => setNumber(event.target.value)} /></label><label>Local de entrega<input value={local} onChange={(event) => setLocal(event.target.value)} placeholder="Almoxarifado, escola ou unidade" /></label><label>Data prevista de entrega<input type="date" value={dataPrevistaEntrega} onChange={(event) => setDataPrevistaEntrega(event.target.value)} /></label><button type="button" className="proc-button proc-button--add" onClick={add}><Plus size={15}/> Adicionar ao carrinho</button></div>
       <CartList selectedItems={selectedItems} invalidRows={invalidRows} updateQuantity={updateQuantity} remove={(id) => setRows((current) => current.filter((entry) => entry.itemId !== id))} />
       <div className="proc-cart-summary"><div><span>Total estimado · {formatNumber(totalUnits)} unidade(s)</span><strong>{formatMoney(total)}</strong><small>O valor definitivo e a disponibilidade serão revalidados pelo Supabase.</small></div><button type="button" className="proc-primary" onClick={openReview} disabled={busy || !rows.length}><ClipboardList size={16}/> Revisar solicitação</button></div>
     </> : <>

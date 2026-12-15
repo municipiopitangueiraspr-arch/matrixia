@@ -44,6 +44,7 @@ import {
   type ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 import type { ProcurementService } from "@/lib/procurementService";
+import { loadMesaResumo, type MesaResumo } from "@/lib/procurementScale";
 import {
   cancelProcurementJourneyServer,
   loadProcurementJourneyServer,
@@ -94,10 +95,17 @@ type DeskSearchResult = {
   screen?: string;
 };
 
-function buildCards(data: AtasWorkspaceData): Array<{ group: string; cards: Card[] }> {
-  const summary = deskSummary(data);
-  const drafts = data.pedidos.filter(pedido => pedidoEstado(pedido) === "RASCUNHO").length;
-  const returned = data.pedidos.filter(pedido => pedidoEstado(pedido) === "DEVOLVIDO").length;
+function buildCards(data: AtasWorkspaceData, serverSummary: MesaResumo | null): Array<{ group: string; cards: Card[] }> {
+  const fallback = deskSummary(data);
+  const summary = serverSummary ? {
+    approvals: serverSummary.approvals,
+    receipts: serverSummary.receipts,
+    readyToClose: serverSummary.ready_to_close,
+    blockingIssues: serverSummary.blocking_issues,
+    pendingReversals: serverSummary.pending_reversals,
+  } : fallback;
+  const drafts = serverSummary?.drafts ?? data.pedidos.filter(pedido => pedidoEstado(pedido) === "RASCUNHO").length;
+  const returned = serverSummary?.returned ?? data.pedidos.filter(pedido => pedidoEstado(pedido) === "DEVOLVIDO").length;
   return [
     {
       group: "Saldos e execução contratual",
@@ -260,14 +268,35 @@ export function ProcurementDeskPage({
   });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const summary = useMemo(() => deskSummary(data), [data]);
-  const groups = useMemo(() => buildCards(data), [data]);
+  const [serverSummary, setServerSummary] = useState<MesaResumo | null>(null);
+  const summary = useMemo(() => serverSummary ? {
+    criticalBalances: serverSummary.critical_balances,
+    totalItems: serverSummary.total_items,
+    availableUnits: serverSummary.available_units,
+    approvals: serverSummary.approvals,
+    receipts: serverSummary.receipts,
+    lateDeliveries: serverSummary.late_deliveries,
+    blockingIssues: serverSummary.blocking_issues,
+    readyToClose: serverSummary.ready_to_close,
+    pendingReversals: serverSummary.pending_reversals,
+  } : deskSummary(data), [data, serverSummary]);
+  const groups = useMemo(() => buildCards(data, serverSummary), [data, serverSummary]);
   const pendingApprovalIds = useMemo(
     () => data.pedidos
       .filter(pedido => ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(pedidoEstado(pedido)))
       .map(pedido => pedido.id),
     [data.pedidos]
   );
+
+  useEffect(() => {
+    let active = true;
+    void loadMesaResumo().then(result => {
+      if (active) setServerSummary(result);
+    }).catch(() => {
+      if (active) setServerSummary(null);
+    });
+    return () => { active = false; };
+  }, [data]);
 
   useEffect(() => {
     let active = true;
