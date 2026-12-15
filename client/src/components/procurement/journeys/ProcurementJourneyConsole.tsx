@@ -61,7 +61,7 @@ import {
   supabaseProcurementService,
   type ProcurementService,
 } from "@/lib/procurementService";
-import { loadOrderDetail, type OrderDetail } from "@/lib/procurementScale";
+import { loadAllScalePages, loadOrderDetail, type OrderDetail } from "@/lib/procurementScale";
 import "./ProcurementJourney.css";
 
 type Props = {
@@ -700,6 +700,7 @@ export function ProcurementJourneyConsole({
   const [linkCopyStatus, setLinkCopyStatus] = useState("");
   const [serverOrderDetail, setServerOrderDetail] = useState<OrderDetail | null>(null);
   const [serverDetailError, setServerDetailError] = useState<string | null>(null);
+  const [serverApprovalQueue, setServerApprovalQueue] = useState<Pedido[] | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
 
   const steps = visibleSteps(journey.type);
@@ -707,7 +708,7 @@ export function ProcurementJourneyConsole({
   const done = journey.status === "completed";
   const ata = data.atas.find(row => row.id === journey.ids.ataId) ?? null;
   const item = data.itens.find(row => row.id === journey.ids.itemId) ?? null;
-  const pedido = data.pedidos.find(row => row.id === journey.ids.pedidoId) ?? null;
+  const pedido = data.pedidos.find(row => row.id === journey.ids.pedidoId) ?? serverOrderDetail?.pedido ?? null;
   const journeyData = useMemo(() => serverOrderDetail ? {
     ...data,
     pedidos: data.pedidos.some(row => row.id === serverOrderDetail.pedido.id)
@@ -719,6 +720,7 @@ export function ProcurementJourneyConsole({
     entregasItens: serverOrderDetail.entregas.flatMap(row => row.itens),
     ocorrencias: serverOrderDetail.ocorrencias,
   } : data, [data, serverOrderDetail]);
+  const queueData = useMemo(() => serverApprovalQueue ? { ...data, pedidos: serverApprovalQueue } : data, [data, serverApprovalQueue]);
   const balance = item ? itemBalance(item, journeyData) : null;
   const progress = pedido ? orderProgress(pedido.id, journeyData) : [];
   const pendingReversal = pedido ? pendingReversalsOf(pedido.id, journeyData) : [];
@@ -777,6 +779,18 @@ export function ProcurementJourneyConsole({
     });
     return () => { active = false; };
   }, [journey.ids.pedidoId]);
+
+  useEffect(() => {
+    if (journey.type !== "aprovacao") {
+      setServerApprovalQueue(null);
+      return;
+    }
+    let active = true;
+    void loadAllScalePages({ resource: "pedidos", states: ["ENVIADO_PARA_ANALISE", "EM_ANALISE"] })
+      .then(rows => { if (active) setServerApprovalQueue(rows); })
+      .catch(() => { if (active) setServerApprovalQueue(null); });
+    return () => { active = false; };
+  }, [journey.type, journey.status]);
 
   const go = (
     step: string,
@@ -1943,7 +1957,7 @@ export function ProcurementJourneyConsole({
           ? { label: "Aguardando decisão da Secretaria responsável", journey: null }
           : nextStepForOrder(pedido, data);
     const queuedOrder = pedido
-      ? nextQueuedOrder(data, pedido.id, journey.type, allowedApprovalOrderIds, completedApprovalOrderIds)
+      ? nextQueuedOrder(queueData, pedido.id, journey.type, allowedApprovalOrderIds, completedApprovalOrderIds)
       : null;
     const hasDeepLinkContext = Boolean(
       journey.ids.pedidoId || journey.ids.itemId || journey.ids.ataId ||

@@ -44,7 +44,7 @@ import {
   type ProcurementJourneyType,
 } from "@/lib/procurementJourney";
 import type { ProcurementService } from "@/lib/procurementService";
-import { loadMesaResumo, type MesaResumo } from "@/lib/procurementScale";
+import { loadAllScalePages, loadMesaResumo, loadScalePage, type MesaResumo } from "@/lib/procurementScale";
 import {
   cancelProcurementJourneyServer,
   loadProcurementJourneyServer,
@@ -257,6 +257,7 @@ export function ProcurementDeskPage({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [approvalAllowedIds, setApprovalAllowedIds] = useState<number[] | null>(null);
+  const [serverApprovalIds, setServerApprovalIds] = useState<number[] | null>(null);
   const [approvalPermissionMessage, setApprovalPermissionMessage] = useState("");
   const [completedApprovalOrderIds, setCompletedApprovalOrderIds] = useState<number[]>(() => {
     try {
@@ -282,10 +283,10 @@ export function ProcurementDeskPage({
   } : deskSummary(data), [data, serverSummary]);
   const groups = useMemo(() => buildCards(data, serverSummary), [data, serverSummary]);
   const pendingApprovalIds = useMemo(
-    () => data.pedidos
+    () => serverApprovalIds ?? data.pedidos
       .filter(pedido => ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(pedidoEstado(pedido)))
       .map(pedido => pedido.id),
-    [data.pedidos]
+    [data.pedidos, serverApprovalIds]
   );
 
   useEffect(() => {
@@ -297,6 +298,18 @@ export function ProcurementDeskPage({
     });
     return () => { active = false; };
   }, [data]);
+
+  useEffect(() => {
+    let active = true;
+    void loadAllScalePages({ resource: "pedidos", states: ["ENVIADO_PARA_ANALISE", "EM_ANALISE"] })
+      .then(rows => {
+        if (active) setServerApprovalIds(rows.map(row => row.id));
+      })
+      .catch(() => {
+        if (active) setServerApprovalIds(null);
+      });
+    return () => { active = false; };
+  }, [data.pedidos.length]);
 
   useEffect(() => {
     let active = true;
@@ -340,7 +353,7 @@ export function ProcurementDeskPage({
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
-  const searchResults = useMemo<DeskSearchResult[]>(() => {
+  const localSearchResults = useMemo<DeskSearchResult[]>(() => {
     const query = searchTerm.trim();
     if (!query) return [];
     const atas = searchAtas(data.atas, query, 5).flatMap(ata => {
@@ -384,6 +397,49 @@ export function ProcurementDeskPage({
     });
     return [...orders, ...items, ...atas].slice(0, 10);
   }, [data, searchTerm]);
+
+  const [serverSearchResults, setServerSearchResults] = useState<DeskSearchResult[] | null>(null);
+  const [serverSearchLoading, setServerSearchLoading] = useState(false);
+
+  useEffect(() => {
+    const query = searchTerm.trim();
+    if (query.length < 2) {
+      setServerSearchResults(null);
+      setServerSearchLoading(false);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setServerSearchLoading(true);
+      void Promise.all([
+        loadScalePage({ resource: "atas", page: 1, pageSize: 5, search: query }),
+        loadScalePage({ resource: "itens", page: 1, pageSize: 5, search: query }),
+        loadScalePage({ resource: "pedidos", page: 1, pageSize: 8, search: query }),
+      ]).then(([atas, itens, pedidos]) => {
+        if (!active) return;
+        const results: DeskSearchResult[] = [];
+        for (const row of pedidos.rows) {
+          const state = pedidoEstado(row);
+          const monitoringState = ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"].includes(state);
+          const type = state === "RASCUNHO" ? "enviar_pedido" : state === "DEVOLVIDO" ? "responder_devolucao" : monitoringState ? null : nextStepForOrder(row, data).journey;
+          if (type || monitoringState) results.push({ key: `pedido-${row.id}`, category: "Pedido", title: orderLabel(row), detail: monitoringState ? "Acompanhar recebimento" : nextStepForOrder(row, data).label, type: type ?? "entrega", screen: monitoringState ? "recebimentos" : undefined, ids: { pedidoId: row.id } });
+        }
+        for (const row of itens.rows) results.push({ key: `item-${row.id}`, category: "Item", title: row.descricao, detail: `Item ${row.item_numero} · ${row.numero_ata ?? "Ata"}`, type: "saldo", ids: { ataId: row.ata_id, itemId: row.id } });
+        for (const row of atas.rows) {
+          const firstItem = itens.rows.find(item => item.ata_id === row.id) ?? data.itens.find(item => item.ata_id === row.id);
+          if (firstItem) results.push({ key: `ata-${row.id}`, category: "Ata", title: row.numero_ata || `Ata #${row.id}`, detail: row.objeto || "Objeto não informado", type: "saldo", ids: { ataId: row.id, itemId: firstItem.id } });
+        }
+        setServerSearchResults(results.slice(0, 10));
+      }).catch(() => {
+        if (active) setServerSearchResults(null);
+      }).finally(() => {
+        if (active) setServerSearchLoading(false);
+      });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [data, searchTerm]);
+
+  const searchResults = serverSearchResults ?? localSearchResults;
 
   useEffect(() => {
     if (!initialRequest) return;
@@ -651,7 +707,7 @@ export function ProcurementDeskPage({
               />
             </label>
             <p id="journey-search-disclosure" className="journey-search-disclosure">
-              A busca cobre os registros carregados nesta sessão. Listagens maiores que os limites atuais podem exigir atualização pela retaguarda.
+              {serverSearchLoading ? "Consultando registros autorizados no servidor…" : "A busca consulta pedidos, atas e itens no servidor; resultados adicionais podem ser acessados pela retaguarda."}
             </p>
             <div className="journey-search-results" role="list" aria-live="polite">
               {searchResults.map(result => (
@@ -671,8 +727,8 @@ export function ProcurementDeskPage({
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
               ))}
-              {searchTerm.trim() && searchResults.length === 0 && (
-                <p className="journey-hint">Nenhum resultado acionável encontrado nos registros carregados.</p>
+              {searchTerm.trim() && searchResults.length === 0 && !serverSearchLoading && (
+                <p className="journey-hint">Nenhum resultado acionável encontrado nos registros autorizados.</p>
               )}
               {!searchTerm.trim() && <p className="journey-hint">Digite para localizar e abrir uma jornada com o registro selecionado.</p>}
             </div>
