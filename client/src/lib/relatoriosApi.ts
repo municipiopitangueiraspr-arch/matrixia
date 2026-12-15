@@ -9,8 +9,15 @@ export function alternarRelatorioFavorito(relatorioId: string) {
   return callAtaRpc<FavoritoResultado>("compras_alternar_relatorio_favorito", { p_relatorio_id: relatorioId });
 }
 
-export function gerarRelatorio(relatorioId: string, filtros: RelatorioFiltrosForm, suportados?: RelatorioFiltro[]) {
-  return callAtaRpc<RelatorioResultado>("compras_relatorio", buildRelatorioArgs(relatorioId, filtros, suportados));
+export function gerarRelatorio(relatorioId: string, filtros: RelatorioFiltrosForm, suportados?: RelatorioFiltro[], page = 1) {
+  return callAtaRpc<RelatorioResultado>(
+    "compras_relatorio_pagina",
+    {
+      ...buildRelatorioArgs(relatorioId, filtros, suportados, 100),
+      p_offset: Math.max(0, page - 1) * 100,
+      p_limite: 100,
+    },
+  );
 }
 
 export function iniciarExportacaoAuditada(result: RelatorioResultado, formato: RelatorioAuditFormato, requestId: string) {

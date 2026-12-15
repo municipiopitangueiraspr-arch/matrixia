@@ -66,13 +66,13 @@ export function ProcurementReportsPage({ data }: Props) {
   const suportados: RelatorioFiltro[] = selectedMeta?.filtros ?? [];
   const atas = useMemo(() => data.atas.slice().sort((a, b) => a.numero_ata.localeCompare(b.numero_ata, "pt-BR", { numeric: true })), [data.atas]);
 
-  const run = useCallback(async (meta: RelatorioMeta, filtros: RelatorioFiltrosForm) => {
+  const run = useCallback(async (meta: RelatorioMeta, filtros: RelatorioFiltrosForm, nextPage = 1) => {
     const seq = ++requestSeq.current;
     setReport({ status: "loading" });
     setExportError("");
-    setPage(1);
+    setPage(nextPage);
     try {
-      const result = await gerarRelatorio(meta.id, filtros, meta.filtros);
+      const result = await gerarRelatorio(meta.id, filtros, meta.filtros, nextPage);
       if (!mounted.current || seq !== requestSeq.current) return;
       setReport({ status: "ready", result });
     } catch (error) {
@@ -137,9 +137,7 @@ export function ProcurementReportsPage({ data }: Props) {
   const result = report.status === "ready" ? report.result : null;
   const pageMetadata = getPageMetadata(page, PAGE_SIZE, result?.total_linhas ?? 0);
   const pageRange = getPageRange(pageMetadata);
-  const pageRows = result
-    ? result.linhas.slice(pageRange.start - 1, pageRange.end)
-    : [];
+  const pageRows = result?.linhas ?? [];
   const lookup = useMemo(() => {
     if (!result) return {};
     const ata = data.atas.find((item) => item.id === result.filtros.ata_id);
@@ -341,9 +339,9 @@ export function ProcurementReportsPage({ data }: Props) {
                       <div className="proc-rep-more" aria-label="Paginação do relatório">
                         <span>Exibindo {pageRange.start.toLocaleString("pt-BR")}–{pageRange.end.toLocaleString("pt-BR")} de {result.total_linhas.toLocaleString("pt-BR")} linhas.</span>
                         <div className="proc-pagination-controls">
-                          <button type="button" className="proc-button" disabled={pageMetadata.page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
+                          <button type="button" className="proc-button" disabled={pageMetadata.page <= 1 || report.status === "loading"} onClick={() => selectedMeta && void run(selectedMeta, form, pageMetadata.page - 1)}>Anterior</button>
                           <span>Página {pageMetadata.page} de {pageMetadata.pageCount}</span>
-                          <button type="button" className="proc-button" disabled={pageMetadata.page >= pageMetadata.pageCount} onClick={() => setPage(value => Math.min(pageMetadata.pageCount, value + 1))}>Próxima</button>
+                          <button type="button" className="proc-button" disabled={pageMetadata.page >= pageMetadata.pageCount || report.status === "loading"} onClick={() => selectedMeta && void run(selectedMeta, form, pageMetadata.page + 1)}>Próxima</button>
                         </div>
                       </div>
                     )}
