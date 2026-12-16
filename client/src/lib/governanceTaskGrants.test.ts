@@ -133,4 +133,20 @@ describe("grants granulares de tarefas da Governança", () => {
     await expect(service.loadAssignmentGrants("assignment-1")).rejects.toThrow("RLS negou a leitura");
     await expect(service.save("assignment-1", ["compras.alertas.consultar"])).rejects.toThrow("Somente administradores");
   });
+
+  it("recusa catálogo de Compras no limite de retorno para não marcar um conjunto truncado", async () => {
+    const truncatedRows = Array.from({ length: 500 }, (_, index) => ({
+      id: `compras.tarefas.${index}`,
+      module_id: "compras",
+      label: `Tarefa ${index}`,
+      is_active: true,
+      sort_order: index,
+    }));
+    const service = createTaskGrantService({
+      rpc: vi.fn(async () => ({ data: truncatedRows, error: null })),
+      from: vi.fn(),
+    } as unknown as TaskGrantDataClient);
+
+    await expect(service.loadCatalog()).rejects.toThrow(/limite de retorno/i);
+  });
 });

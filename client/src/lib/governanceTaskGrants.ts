@@ -76,7 +76,9 @@ export function createTaskGrantService(client: TaskGrantDataClient): TaskGrantSe
   return {
     async loadCatalog() {
       const result = await client.rpc(TASK_CATALOG_RPC, { p_module_id: PURCHASES_MODULE_ID });
-      return normalizeTaskGrantCatalog(requireSuccess(result, "Não foi possível carregar o catálogo de tarefas de Compras."));
+      const rows = asRows(requireSuccess(result, "Não foi possível carregar o catálogo de tarefas de Compras."));
+      if (rows.length >= 500) throw new Error("O catálogo de Compras atingiu o limite de retorno; não é seguro marcar todas as tarefas sem paginação completa.");
+      return normalizeTaskGrantCatalog(rows);
     },
     async loadAssignmentGrants(assignmentId) {
       const result = await client

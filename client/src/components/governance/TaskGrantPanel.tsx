@@ -188,6 +188,14 @@ export function TaskGrantPanel({ assignments, moduleLabel, onSaved, service = de
     setNotice("");
   };
 
+  const activeCatalogTaskIds = catalog.filter((task) => task.is_active).map((task) => task.id);
+  const allCatalogTasksSelected = activeCatalogTaskIds.length > 0 && activeCatalogTaskIds.every((id) => normalizedSelectedIds.includes(id));
+  const toggleAllCatalogTasks = (checked: boolean) => {
+    setSelectedTaskIds(checked ? activeCatalogTaskIds : []);
+    setError("");
+    setNotice("");
+  };
+
   const saveGrants = async () => {
     if (!selectedAssignment) return;
     setSaving(true);
@@ -245,7 +253,7 @@ export function TaskGrantPanel({ assignments, moduleLabel, onSaved, service = de
     </div>
 
     {catalogLoading ? <div className="task-grants-loading"><LoaderCircle size={21} className="governance-spin" /> Carregando catálogo de tarefas...</div> : catalogError ? null : grantsLoading ? <div className="task-grants-loading"><LoaderCircle size={21} className="governance-spin" /> Carregando grants desta atribuição...</div> : grantsError ? <div className="task-grants-alert task-grants-alert--error" role="alert"><AlertTriangle size={16} /><span>Falha ao carregar os grants existentes: {grantsError}<button type="button" onClick={() => setGrantReloadVersion((version) => version + 1)}>Tentar novamente</button></span></div> : selectedAssignment && <>
-      <div className="task-grants-toolbar"><label className="task-grants-search"><Search size={15} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar tarefa por nome, código ou descrição" aria-label="Buscar tarefas" /></label><span className="task-grants-count">{normalizedSelectedIds.length} de {catalog.filter((task) => task.is_active).length} tarefa(s) ativa(s) selecionada(s)</span></div>
+      <div className="task-grants-toolbar"><label className="task-grants-search"><Search size={15} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar tarefa por nome, código ou descrição" aria-label="Buscar tarefas" /></label><button type="button" className="task-grants-group-toggle" disabled={saving || grantsLoading || !activeCatalogTaskIds.length} onClick={() => toggleAllCatalogTasks(!allCatalogTasksSelected)}>{allCatalogTasksSelected ? "Desmarcar todas" : "Marcar todas"}</button><span className="task-grants-count">{normalizedSelectedIds.length} de {activeCatalogTaskIds.length} tarefa(s) ativa(s) selecionada(s)</span></div>
 
       {staleActiveGrants.length > 0 && <div className="task-grants-alert task-grants-alert--warning" role="status"><AlertTriangle size={16} /><span>{staleActiveGrants.length} grant(s) ativo(s) estão expirados ou não pertencem a tarefas ativas do catálogo. Eles não serão renovados implicitamente; a confirmação de gravação mostrará que serão inativados, salvo seleção explícita de uma tarefa ainda ativa.</span></div>}
 
