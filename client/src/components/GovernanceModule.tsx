@@ -11,9 +11,10 @@ import { formatScopeLabel, statusToneClass } from "@/lib/governanceLabels";
 import { calculateGovernanceSummary, compareAssignmentSnapshots } from "@/lib/governanceDerived";
 import { GovernanceSidebar } from "@/components/governance/GovernanceSidebar";
 import { GovernanceSummaryPanel } from "@/components/governance/GovernanceSummaryPanel";
+import { TaskGrantPanel, type TaskGrantAssignmentOption } from "@/components/governance/TaskGrantPanel";
 import { normalizeGovernanceTaskCatalog, proposedGovernanceTasks, reconcileActiveTaskIds, reconcileTaskIds, taskRiskLabel, taskStatusLabel, type GovernanceTask } from "@/lib/governanceTasks";
 
-type Tab = "resumo" | "usuarios" | "acessos" | "modulos" | "atribuicoes" | "convites" | "unidades" | "informativos" | "auditoria";
+type Tab = "resumo" | "usuarios" | "acessos" | "modulos" | "atribuicoes" | "tarefas" | "convites" | "unidades" | "informativos" | "auditoria";
 type UserRow = {
   user_id: number; uuid?: string | null; name?: string | null; email: string; ativo?: boolean;
   primeiro_acesso?: boolean; convite_enviado_em?: string | null; convite_aceito_em?: string | null;
@@ -76,13 +77,26 @@ export function GovernanceModule({ user, onBack, onLogout }: { user: User; onBac
   const activeUsers = useMemo(() => users.filter((item) => item.ativo !== false), [users]); const filteredUsers = useMemo(() => users.filter((item) => `${item.name || ""} ${item.email} ${item.perfil_legacy || ""}`.toLowerCase().includes(search.toLowerCase().trim())), [users, search]); const pendingInvites = useMemo(() => invites.filter((item) => !item.status || ["PENDING", "PENDENTE"].includes(item.status)), [invites]); const moduleMap = useMemo(() => new Map(modules.map((item) => [item.id, item])), [modules]); const roleMap = useMemo(() => new Map(roles.map((item) => [item.id, item])), [roles]); const unitMap = useMemo(() => new Map(units.map((item) => [item.id, item])), [units]);
   const scopesByAssignment = useMemo(() => { const map = new Map<string, ScopeRow[]>(); scopes.forEach((scope) => map.set(scope.assignment_id, [...(map.get(scope.assignment_id) || []), scope])); return map; }, [scopes]);
   const assignmentViews = useMemo<AssignmentView[]>(() => users.flatMap((currentUser) => (currentUser.assignments || []).map((assignment) => { const role = assignment.role_id ? roleMap.get(assignment.role_id) : undefined; const unit = assignment.org_unit_id ? unitMap.get(assignment.org_unit_id) : undefined; const assignedModuleIds = moduleIds(assignment.module_ids); const assignedModules = assignedModuleIds.map((id) => moduleMap.get(id)).filter((item): item is ModuleRow => Boolean(item)); const assignmentScopes = assignment.id ? scopesByAssignment.get(assignment.id) || [] : []; const issues: string[] = []; if (currentUser.ativo === false) issues.push("Usuário inativo"); if (assignment.active !== true) issues.push("Atribuição inativa"); if (dateStart(assignment.valid_from) && dateStart(assignment.valid_from)! > new Date(`${todayISO()}T00:00:00`)) issues.push(`Início de vigência em ${dateOnlyLabel(assignment.valid_from)}`); if (dateStart(assignment.valid_until) && dateStart(assignment.valid_until)! < new Date(`${todayISO()}T00:00:00`)) issues.push(`Vigência encerrada em ${dateOnlyLabel(assignment.valid_until)}`); if (!role || !role.is_active) issues.push("Papel inexistente ou inativo"); if (!unit || !unit.is_active) issues.push("Unidade inexistente ou inativa"); if (!assignedModuleIds.length) issues.push("Atribuição sem módulos"); if (assignedModuleIds.some((id) => !moduleMap.has(id))) issues.push("Módulo não encontrado"); if (assignedModules.some((item) => item.is_ready === false)) issues.push("Módulo indisponível para uso"); return { user: currentUser, assignment, role, unit, modules: assignedModules, scopes: assignmentScopes, issues, effective: isEffectiveAssignment(issues), status: getAssignmentStatus(assignment, issues) }; })), [users, moduleMap, roleMap, unitMap, scopesByAssignment, taskCatalog]);
+  const taskGrantAssignments = useMemo<TaskGrantAssignmentOption[]>(() => assignmentViews
+    .filter((view) => moduleIds(view.assignment.module_ids).includes("compras") && Boolean(view.assignment.id))
+    .map((view) => ({
+      id: String(view.assignment.id),
+      userLabel: view.user.name || view.user.email,
+      email: view.user.email,
+      roleLabel: view.role?.label || view.assignment.role_label || "",
+      unitLabel: view.unit?.name || view.assignment.org_unit_name || "",
+      status: view.status,
+      validUntil: view.assignment.valid_until || null,
+      moduleIds: moduleIds(view.assignment.module_ids),
+      active: view.assignment.active === true,
+    })), [assignmentViews]);
   const effectiveAccessRows = backendAccessRows; const filteredAccessRows = useMemo(() => selectedModule ? effectiveAccessRows.filter((item) => item.module.id === selectedModule) : effectiveAccessRows, [effectiveAccessRows, selectedModule]); const selectedAssignment = assignmentViews.find((view) => view.assignment.id === selectedAssignmentId);
   const unitImpacts = useMemo(() => { const map = new Map<string, { assignments: number; activeAssignments: number; modules: Set<string> }>(); assignmentViews.forEach((view) => { if (!view.assignment.org_unit_id) return; const impact = map.get(view.assignment.org_unit_id) || { assignments: 0, activeAssignments: 0, modules: new Set<string>() }; impact.assignments += 1; if (view.effective) impact.activeAssignments += 1; moduleIds(view.assignment.module_ids).forEach((moduleId) => impact.modules.add(moduleId)); map.set(view.assignment.org_unit_id, impact); }); return map; }, [assignmentViews]); const currentUnitImpact = unitForm.id ? unitImpacts.get(unitForm.id) : undefined;
   const summary = calculateGovernanceSummary({ users, units, assignments: assignmentViews.map((view) => ({ ...view.assignment, user_id: view.user.user_id, issues: view.issues, effective: view.effective, status: view.status, module_ids: moduleIds(view.assignment.module_ids) })), effectiveAccesses: effectiveAccessRows.length, pendingInvites: pendingInvites.length, auditEvents: audits.length });
   const currentModule = modules.find((item) => item.id === selectedModule);
 
-  async function loadAll() {
-    setLoading(true); setError("");
+  async function loadAll(options: { background?: boolean } = {}) {
+    if (!options.background) setLoading(true); setError("");
     const [contextResult, usersResult, unitsResult, rolesResult, invitesResult, auditResult, modulesResult, taskCatalogResult, scopesResult, effectiveResult, noticesResult] = await Promise.all([
       supabase.rpc("municipal_governance_get_my_context"),
       supabase.rpc("municipal_governance_list_users_v2"),
@@ -116,7 +130,7 @@ export function GovernanceModule({ user, onBack, onLogout }: { user: User; onBac
     });
     setContext(one<Record<string, unknown>>(contextResult.data)); setNotices(rows<Notice>(noticesResult.data)); setUsers(nextUsers); setUnits(nextUnits); setRoles(nextRoles); setInvites(rows<Invite>(invitesResult.data)); setAudits(rows<AuditRow>(auditResult.data)); setModules(nextModules); setScopes(nextScopes); setBackendAccessRows(nextEffective);
     if (!selectedModule && nextModules[0]) setSelectedModule(nextModules[0].id);
-    setLoading(false);
+    if (!options.background) setLoading(false);
   }
   useEffect(() => { void loadAll(); }, [user.id, auditSearch]);
   async function run(operation: () => PromiseLike<{ error: { message?: string } | null }>, success: string) { setBusy(true); setError(""); const result = await operation(); if (result.error) setError(errorText(result.error)); else { setNotice(success); await loadAll(); } setBusy(false); }
@@ -222,6 +236,7 @@ export function GovernanceModule({ user, onBack, onLogout }: { user: User; onBac
         {tab === "resumo" && <GovernanceSummaryPanel users={users} units={units} audits={audits} assignmentViews={assignmentViews} summary={summary} onTab={setTab} />}
         {tab === "usuarios" && <UserDirectoryPanel users={filteredUsers} assignmentViews={assignmentViews} pendingInvites={pendingInvites} search={search} setSearch={setSearch} busy={busy} onToggle={toggleUser} onEdit={openAssignment} onNew={(item) => openAssignment(undefined, item)} onInvite={() => setTab("convites")} />}
         {tab === "acessos" && <AccessPanel modules={modules} tasks={taskCatalog} selectedModule={selectedModule} setSelectedModule={setSelectedModule} currentModule={currentModule} accessRows={filteredAccessRows} totalRows={effectiveAccessRows.length} assignmentViews={assignmentViews} onOpenAssignment={openAssignment} />}
+        {tab === "tarefas" && <TaskGrantPanel assignments={taskGrantAssignments} moduleLabel={moduleMap.get("compras")?.label || "Gestão de Saldos, Pedidos e Entregas"} onSaved={async () => { await loadAll({ background: true }); setNotice("Concessões de tarefas atualizadas."); }} />}
         {tab === "modulos" && <ModulePanel modules={modules} form={moduleForm} setForm={setModuleForm} busy={busy} onSubmit={saveModule} onEdit={(item) => setModuleForm({ id: item.id, label: item.label, description: item.description || "", icon_name: item.icon_name || "ShieldCheck", status_label: item.status_label || "Disponível", sort_order: String(item.sort_order || 0), is_ready: item.is_ready !== false })} accessRows={effectiveAccessRows} tasks={taskCatalog} setTasks={setTaskCatalog} />}
         {tab === "atribuicoes" && <AssignmentPanel users={activeUsers} units={units} roles={roles} modules={modules} tasks={taskCatalog} views={assignmentViews} form={assignmentForm} setForm={setAssignmentForm} busy={busy} onSubmit={saveAssignment} onNew={() => { setAssignmentForm(emptyAssignment()); setSelectedAssignmentId(""); }} onEnd={endAssignment} onRenew={renewAssignment} selectedId={selectedAssignmentId} setSelectedId={setSelectedAssignmentId} scopeForm={scopeForm} setScopeForm={setScopeForm} onScopeSubmit={saveScope} onScopeDelete={deleteScope} onCreateUnit={createInlineUnit} />}
         {tab === "convites" && <InvitePanel inviteForm={inviteForm} setInviteForm={setInviteForm} roles={roles} units={units} modules={modules} tasks={taskCatalog} busy={busy} onSubmit={submitInvite} invites={invites} pendingInvites={pendingInvites} onReview={reviewInvite} onTasksSaved={async () => { setNotice("Tarefas do pedido corrigidas e registradas."); await loadAll(); }} />}

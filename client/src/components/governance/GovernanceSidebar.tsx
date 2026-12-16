@@ -1,14 +1,14 @@
 import { Building2, ClipboardList, Edit3, History, MailPlus, Settings2, ShieldCheck, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-type GovernanceTab = "resumo" | "usuarios" | "acessos" | "modulos" | "atribuicoes" | "convites" | "unidades" | "informativos" | "auditoria";
+type GovernanceTab = "resumo" | "usuarios" | "acessos" | "modulos" | "atribuicoes" | "tarefas" | "convites" | "unidades" | "informativos" | "auditoria";
 type SidebarGroup = { label: string; items: readonly [GovernanceTab, string, LucideIcon][] };
 
 const groups: readonly SidebarGroup[] = [
   { label: "Visão geral", items: [["resumo", "Resumo", ClipboardList]] },
   { label: "Pessoas", items: [["usuarios", "Usuários", Users], ["convites", "Convites e solicitações", MailPlus]] },
   { label: "Catálogo de acesso", items: [["modulos", "Módulos", Settings2], ["unidades", "Estrutura organizacional", Building2]] },
-  { label: "Concessões", items: [["atribuicoes", "Atribuições de acesso", Edit3], ["acessos", "Acessos efetivos", ShieldCheck]] },
+  { label: "Concessões", items: [["atribuicoes", "Atribuições de acesso", Edit3], ["tarefas", "Permissões por tarefa", ClipboardList], ["acessos", "Acessos efetivos", ShieldCheck]] },
   { label: "Controle", items: [["auditoria", "Auditoria", History], ["informativos", "Informativos da abertura", ClipboardList]] },
 ];
 
