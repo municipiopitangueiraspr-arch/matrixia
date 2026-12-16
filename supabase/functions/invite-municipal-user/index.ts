@@ -15,7 +15,13 @@ function headers(origin: string | null): HeadersInit {
   return value;
 }
 function json(request: Request, payload: unknown, status = 200): Response { return new Response(JSON.stringify(payload), { status, headers: headers(request.headers.get("Origin")) }); }
-function stringIds(value: unknown): string[] | null { if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || item.length > 100)) return null; return [...new Set(value as string[])]; }
+function stringIds(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const normalized = value.map((item) => typeof item === "string" ? item.trim() : item);
+  if (normalized.some((item) => typeof item !== "string" || item.length === 0 || item.length > 100)) return null;
+  const unique = [...new Set(normalized as string[])];
+  return unique.length === normalized.length ? unique : null;
+}
 function isAuditContext(value: unknown): value is AuditContext {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const context = value as Record<string, unknown>;
@@ -42,7 +48,7 @@ Deno.serve(async (request: Request) => {
     const body = parsedBody as JsonBody;
     if (Object.prototype.hasOwnProperty.call(body, "password")) return json(request, { error: "Senhas não podem ser definidas pelo solicitante; o usuário receberá convite individual." }, 400);
 
-    managerRequest = body.request_type === "health_manager_invite";
+    managerRequest = body.request_type === "health_manager_invite" || body.request_type === "module_manager_invite" || body.request_type === "delegated_manager_invite";
     const name = typeof body.nome === "string" ? body.nome.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const roleId = typeof body.role_id === "string" ? body.role_id.trim() : "";
@@ -68,7 +74,11 @@ Deno.serve(async (request: Request) => {
     if (managerRequest) {
       if (isAdmin === true) return json(request, { error: "O Admin do Sistema deve usar o fluxo global de convites." }, 403);
       if (!roleId || !orgUnitId) return json(request, { error: "Selecione o papel e a unidade dentro do seu escopo." }, 400);
-      const { data: preparedRequestId, error: prepareError } = await userClient.rpc("municipal_module_invite_request_prepare", { p_name: name, p_email: email, p_role_id: roleId, p_org_unit_id: orgUnitId, p_task_ids: assignmentTaskIds || [] });
+      const hasAssignmentModules = Object.prototype.hasOwnProperty.call(body, "assignment_module_ids");
+      const hasModuleIds = Object.prototype.hasOwnProperty.call(body, "module_ids");
+      const requestedModuleIds = hasAssignmentModules ? stringIds(body.assignment_module_ids) : hasModuleIds ? stringIds(body.module_ids) : ["census"];
+      if (!requestedModuleIds || requestedModuleIds.length === 0) return json(request, { error: "Selecione ao menos um módulo para o convite." }, 400);
+      const { data: preparedRequestId, error: prepareError } = await userClient.rpc("municipal_module_invite_request_prepare", { p_name: name, p_email: email, p_role_id: roleId, p_org_unit_id: orgUnitId, p_module_ids: requestedModuleIds, p_task_ids: assignmentTaskIds || [] });
       if (prepareError) { const status = prepareError.code === "42501" ? 403 : prepareError.code === "23505" ? 409 : 400; const message = prepareError.code === "23505" ? prepareError.message : prepareError.code === "42501" ? "Você não tem autorização para convidar nesta unidade ou neste módulo." : prepareError.message; return json(request, { error: message }, status); }
       if (typeof preparedRequestId !== "string" || !preparedRequestId) throw new Error("O pedido de convite não foi registrado corretamente.");
       managerRequestId = preparedRequestId;
@@ -78,7 +88,7 @@ Deno.serve(async (request: Request) => {
       invitedUserId = invitation.user.id;
       const { error: finalizeError } = await serviceClient.rpc("municipal_module_invite_request_finalize", { p_request_id: managerRequestId, p_auth_user_id: invitedUserId });
       if (finalizeError) throw finalizeError;
-      return json(request, { ok: true, invitation_sent: true, approval_required: true, request_id: managerRequestId, assignment_task_ids: assignmentTaskIds || [] });
+      return json(request, { ok: true, invitation_sent: true, approval_required: true, request_id: managerRequestId, assignment_module_ids: requestedModuleIds, assignment_task_ids: assignmentTaskIds || [] });
     }
 
     if (isAdmin !== true) return json(request, { error: "Acesso administrativo obrigatório." }, 403);
