@@ -25,3 +25,9 @@ A migration `20261216134154_governance_delegated_invites_multi_module.sql` foi a
 ## Compatibilidade durante a implantação
 
 A Edge Function publicada está na versão 8, com `verify_jwt=true`, e usa a nova RPC somente no fluxo delegado. A migration foi aplicada antes do deploy para evitar incompatibilidade de contrato. A aprovação continua sendo transacional/idempotente nas RPCs existentes e cria as atribuições correspondentes a todas as linhas de acesso do pedido.
+
+## Auditoria canônica e E2E
+
+A migration `20261216193000_fix_governance_audit_operation.sql` corrige a compatibilidade entre as ações de domínio de `municipal_access_audit` (por exemplo, `INVITED_ASSIGNMENT_CREATE`) e a coluna canônica `auditoria_eventos.operacao`, que aceita somente `INSERT`, `UPDATE` e `DELETE`. A ação original permanece em `metadados.action`, acompanhada de `metadados.canonical_operation`, e o encadeamento de hash continua sendo produzido pela tabela canônica; nenhum trigger de auditoria é desabilitado.
+
+Na primeira execução E2E global, o registro da atribuição foi desfeito por essa incompatibilidade e a Edge Function retornou `202` com `registration_pending=true`. Após a correção, novas tentativas chegaram à etapa de envio, mas o projeto Supabase de testes respondeu `email rate limit exceeded` antes de criar o usuário. O teste deve ser retomado quando a janela do provedor de e-mail for liberada.
