@@ -33,7 +33,8 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
     const focus = focusByJourney[type];
     if (focus) journey.collectedData = { focus };
     onStartJourney(journey);
-    onNavigate(targetTab);
+    const conducted = ["review-invites", "invite-user", "review-access", "manage-assignment", "manage-task-grants", "consult-effective-access"];
+    if (!conducted.includes(type)) onNavigate(targetTab);
   }
 
   const activeItem = activeJourney ? governanceJourneyCatalog.find((item) => item.type === activeJourney.type) : null;
