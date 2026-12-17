@@ -41,7 +41,8 @@ export type OrderDecision = "aprovar" | "devolver" | "rejeitar";
 
 export type DeliveryInput = {
   pedidoId: number;
-  itens: Array<{ item_pedido_id: number; quantidade: number }>;
+  itens: Array<{ item_pedido_id: number; quantidade: number; observacao?: string | null }>;
+  tipo?: "PARCIAL" | "FINAL";
   dataEntrega?: string | null;
   documento?: string | null;
   observacao?: string | null;
@@ -378,7 +379,7 @@ export const supabaseProcurementService: ProcurementService = {
       {
         p_pedido_id: input.pedidoId,
         p_itens: input.itens,
-        p_tipo: "PARCIAL",
+        p_tipo: input.tipo ?? "PARCIAL",
         p_data_entrega: input.dataEntrega ?? null,
         p_documento: input.documento ?? null,
         p_observacao: input.observacao ?? null,

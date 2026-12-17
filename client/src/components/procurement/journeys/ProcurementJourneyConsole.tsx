@@ -1016,7 +1016,8 @@ export function ProcurementJourneyConsole({
         data: {
           itens: orderProgress(chosen.id, data).map(row => ({
             itemPedidoId: row.item.id,
-            quantidade: row.requested,
+            quantidade: journey.type === "entrega" ? row.pendingDelivery : row.requested,
+            ...(journey.type === "entrega" ? { modo: "COMPLETA" as const, observacao: null } : {}),
           })),
           justificativa: null,
           decisao: null,
@@ -1064,6 +1065,34 @@ export function ProcurementJourneyConsole({
     const rows = journey.data.itens ?? [];
     const found = rows.find(row => String(row.itemPedidoId) === key);
     return found ? found.quantidade : fallback;
+  };
+
+  const deliveryDraft = (itemPedidoId: number, pending: number) => {
+    const found = journey.data.itens?.find(row => row.itemPedidoId === itemPedidoId);
+    return {
+      quantidade: found?.quantidade ?? pending,
+      modo: found?.modo ?? "COMPLETA" as const,
+      observacao: found?.observacao ?? "",
+    };
+  };
+
+  const updateDeliveryDraft = (
+    itemPedidoId: number,
+    patch: Partial<{ quantidade: number; modo: "COMPLETA" | "PARCIAL"; observacao: string | null }>,
+    pending: number,
+  ) => {
+    const rows = [...(journey.data.itens ?? [])];
+    const index = rows.findIndex(row => row.itemPedidoId === itemPedidoId);
+    const current = deliveryDraft(itemPedidoId, pending);
+    const next = {
+      itemPedidoId,
+      quantidade: patch.modo === "COMPLETA" ? pending : patch.quantidade ?? current.quantidade,
+      modo: patch.modo ?? current.modo,
+      observacao: patch.observacao ?? current.observacao,
+    };
+    if (index >= 0) rows[index] = next;
+    else rows.push(next);
+    onChange(updateProcurementJourney(journey, { data: { itens: rows } }));
   };
 
   const adjustmentIsDraft = pedido ? pedidoEstado(pedido) === "RASCUNHO" : false;
@@ -1371,11 +1400,16 @@ export function ProcurementJourneyConsole({
           .map(row => ({
             item_pedido_id: row.item.id,
             quantidade: selectedQty(String(row.item.id), row.pendingDelivery),
+            observacao: journey.data.itens?.find(item => item.itemPedidoId === row.item.id)?.observacao ?? null,
           }))
           .filter(row => row.quantidade > 0);
+        const tipo = progress.every(row => selectedQty(String(row.item.id), row.pendingDelivery) >= row.pendingDelivery)
+          ? "FINAL" as const
+          : "PARCIAL" as const;
         const deliveryResult = await service.registrarEntrega({
           pedidoId: pedido.id,
           itens: rows,
+          tipo,
           dataEntrega: todayISO(),
           documento: journey.data.documento ?? null,
           observacao: journey.data.observacao ?? null,
@@ -2948,6 +2982,14 @@ export function ProcurementJourneyConsole({
         if (journey.step === "pedido") return renderOrderStep();
         if (journey.step === "itens" && pedido) {
           const pending = progress.filter(row => row.pendingDelivery > 0);
+          const invalidPartial = pending.find(row => {
+            const draft = deliveryDraft(row.item.id, row.pendingDelivery);
+            return draft.modo === "PARCIAL" && (
+              draft.quantidade <= 0 ||
+              draft.quantidade >= row.pendingDelivery ||
+              draft.observacao.trim().length < 5
+            );
+          });
           return (
             <>
               {issues.map(issue => (
@@ -2959,28 +3001,68 @@ export function ProcurementJourneyConsole({
                 />
               ))}
               <div className="journey-items">
-                {pending.map(row => (
-                  <label className="journey-item-row" key={row.item.id}>
-                    <div>
-                      <strong>
-                        {row.ataItem?.item_numero ?? `#${row.item.item_ata_id}`} ·{" "}
-                        {row.ataItem?.descricao ?? "Item"}
-                      </strong>
-                      <small>
-                        solicitado {qty(row.requested)} · entregue {qty(row.delivered)} · pendente{" "}
-                        {qty(row.pendingDelivery)}
-                      </small>
-                    </div>
-                    <input
-                      type="number"
-                      min={0}
-                      max={row.pendingDelivery}
-                      value={qtyFor(String(row.item.id), row.pendingDelivery)}
-                      onChange={event => setQty(String(row.item.id), event.target.value)}
-                      aria-label={`Quantidade entregue de ${row.ataItem?.descricao ?? row.item.id}`}
-                    />
-                  </label>
-                ))}
+                {pending.map(row => {
+                  const draft = deliveryDraft(row.item.id, row.pendingDelivery);
+                  const saldo = Math.max(0, row.pendingDelivery - draft.quantidade);
+                  return (
+                    <section className="receiving-conference-item" key={row.item.id}>
+                      <div className="receiving-conference-item__heading">
+                        <div>
+                          <strong>
+                            {row.ataItem?.item_numero ?? `#${row.item.item_ata_id}`} ·{" "}
+                            {row.ataItem?.descricao ?? "Item"}
+                          </strong>
+                          <small>
+                            solicitado {qty(row.requested)} · já entregue {qty(row.delivered)} · saldo pendente {qty(row.pendingDelivery)} {row.ataItem?.unidade_medida ?? "unidade(s)"}
+                          </small>
+                        </div>
+                        <span className="receiving-conference-badge">Conferência {pending.indexOf(row) + 1}/{pending.length}</span>
+                      </div>
+                      <div className="receiving-conference-options" role="group" aria-label={`Tipo de entrega de ${row.ataItem?.descricao ?? row.item.id}`}>
+                        <button
+                          type="button"
+                          className={`receiving-conference-option${draft.modo === "COMPLETA" ? " is-active" : ""}`}
+                          onClick={() => updateDeliveryDraft(row.item.id, { modo: "COMPLETA" }, row.pendingDelivery)}
+                        >
+                          <strong>Entrega completa</strong>
+                          <small>Recebi todo o saldo: {qty(row.pendingDelivery)}</small>
+                        </button>
+                        <button
+                          type="button"
+                          className={`receiving-conference-option${draft.modo === "PARCIAL" ? " is-active" : ""}`}
+                          onClick={() => updateDeliveryDraft(row.item.id, { modo: "PARCIAL", quantidade: 0 }, row.pendingDelivery)}
+                        >
+                          <strong>Entrega parcial</strong>
+                          <small>Informar quantidade e motivo</small>
+                        </button>
+                      </div>
+                      {draft.modo === "PARCIAL" && (
+                        <div className="receiving-conference-partial">
+                          <Field label="Quantidade recebida" hint={`Saldo após esta entrada: ${qty(saldo)} ${row.ataItem?.unidade_medida ?? "unidade(s)"}`}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={row.pendingDelivery}
+                              step="any"
+                              value={draft.quantidade || ""}
+                              onChange={event => updateDeliveryDraft(row.item.id, { quantidade: Number(event.target.value.replace(",", ".")) || 0 }, row.pendingDelivery)}
+                              aria-label={`Quantidade parcial recebida de ${row.ataItem?.descricao ?? row.item.id}`}
+                            />
+                          </Field>
+                          <Field label="Motivo da entrega parcial" hint={`${draft.observacao.trim().length}/5 caracteres mínimos`}>
+                            <textarea
+                              rows={2}
+                              value={draft.observacao}
+                              onChange={event => updateDeliveryDraft(row.item.id, { observacao: event.target.value }, row.pendingDelivery)}
+                              placeholder="Ex.: o fornecedor entregará o restante em 3 dias."
+                              aria-label={`Observação da entrega parcial de ${row.ataItem?.descricao ?? row.item.id}`}
+                            />
+                          </Field>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
                 {!pending.length && (
                   <p className="journey-hint">Não há itens pendentes de entrega.</p>
                 )}
@@ -2989,24 +3071,8 @@ export function ProcurementJourneyConsole({
                 <button
                   type="button"
                   className="journey-primary"
-                  disabled={
-                    !progress.some(
-                      row => selectedQty(String(row.item.id), row.pendingDelivery) > 0
-                    )
-                  }
+                  disabled={!pending.length || Boolean(invalidPartial)}
                   onClick={() => {
-                    const invalid = progress.find(row => {
-                      const value = selectedQty(String(row.item.id), row.pendingDelivery);
-                      return value > row.pendingDelivery || value < 0;
-                    });
-                    if (invalid) {
-                      setError(
-                        friendlyProcurementError(
-                          `Entrega excede quantidade do item ${invalid.ataItem?.item_numero ?? invalid.item.item_ata_id}`
-                        )
-                      );
-                      return;
-                    }
                     go("divergencia");
                   }}
                 >

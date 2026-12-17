@@ -637,6 +637,68 @@ describe("console das jornadas de compras", () => {
     expect(container.textContent).toContain("devolução aceita");
   });
 
+  it("confere entrega parcial por item, calcula o saldo e envia a observação", async () => {
+    const approved: AtasWorkspaceData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], status: "APROVADO", status_aprovacao: "APROVADO", estado_fluxo: "APROVADO" }],
+    };
+    const journey = createProcurementJourney("entrega", "mesa-almoxarifado", { ids: { pedidoId: 1 } });
+    const rendered = renderConsole(journey, undefined, approved);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "PED-0001");
+    await settle();
+    expect(container.textContent).toContain("Entrega completa");
+    expect(container.textContent).toContain("saldo pendente 40");
+    clickByText(container, "Entrega parcial");
+    await settle();
+
+    const quantity = container.querySelector<HTMLInputElement>('input[type="number"]');
+    typeInto(quantity!, "8");
+    typeInto(container.querySelector<HTMLTextAreaElement>("textarea")!, "Fornecedor entregará o restante amanhã.");
+    await settle();
+    expect(container.textContent).toContain("Saldo após esta entrada: 32");
+    clickByText(container, "Continuar");
+    await settle();
+    clickByText(container, "Sem divergência");
+    await settle();
+    clickByText(container, "Revisar entrega");
+    await settle();
+    expect(container.textContent).toContain("Confirmar entrega");
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.registrarEntrega).toHaveBeenCalledWith(expect.objectContaining({
+      pedidoId: 1,
+      tipo: "PARCIAL",
+      itens: [{ item_pedido_id: 11, quantidade: 8, observacao: "Fornecedor entregará o restante amanhã." }],
+    }));
+  });
+
+  it("mantém entrega completa como padrão e envia tipo FINAL quando todo o saldo é conferido", async () => {
+    const approved: AtasWorkspaceData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], status: "APROVADO", status_aprovacao: "APROVADO", estado_fluxo: "APROVADO" }],
+    };
+    const journey = createProcurementJourney("entrega", "mesa-almoxarifado", { ids: { pedidoId: 1 } });
+    const rendered = renderConsole(journey, undefined, approved);
+    root = rendered.root;
+    container = rendered.container;
+    clickByText(container, "PED-0001");
+    await settle();
+    expect(buttonByText(container, "Entrega completa").className).toContain("is-active");
+    clickByText(container, "Continuar");
+    await settle();
+    clickByText(container, "Sem divergência");
+    await settle();
+    clickByText(container, "Revisar entrega");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+    expect(service.registrarEntrega).toHaveBeenCalledWith(expect.objectContaining({ tipo: "FINAL" }));
+  });
+
   it("preserva o request_id ao repetir uma lista após falha de transporte", async () => {
     vi.mocked(service.criarListaCompra)
       .mockRejectedValueOnce(new Error("Failed to fetch"))

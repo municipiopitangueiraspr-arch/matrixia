@@ -49,6 +49,20 @@
 .receiving-lookup-result-main strong { color:#173c52; }
 .receiving-lookup-result-main span,.receiving-lookup-result-main small { color:#6e8290; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .receiving-lookup-result-main small { display:flex; align-items:center; gap:.25rem; font-size:.78rem; }
+.receiving-conference-item { display:grid; gap:.85rem; padding:1rem; border:1px solid #dce8ee; border-radius:16px; background:#fbfdfe; }
+.receiving-conference-item + .receiving-conference-item { margin-top:.8rem; }
+.receiving-conference-item__heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.receiving-conference-item__heading > div { display:grid; gap:.3rem; }
+.receiving-conference-item__heading strong { color:#173c52; }
+.receiving-conference-item__heading small { color:#6e8290; line-height:1.4; }
+.receiving-conference-badge { flex:0 0 auto; color:#24718c; font-size:.75rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+.receiving-conference-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.receiving-conference-option { display:grid; gap:.25rem; padding:.8rem; border:1px solid #c9dce4; border-radius:12px; background:#fff; color:#365d70; text-align:left; cursor:pointer; }
+.receiving-conference-option strong { color:#173c52; }
+.receiving-conference-option small { color:#718794; }
+.receiving-conference-option.is-active { border-color:#3786a7; background:#eaf7fb; box-shadow:0 0 0 2px rgba(55,134,167,.12); }
+.receiving-conference-partial { display:grid; grid-template-columns:minmax(160px,.45fr) minmax(260px,1fr); gap:.8rem; padding:.8rem; border-radius:12px; background:#fff7ec; border:1px solid #f0d9b0; }
+.receiving-conference-partial .journey-field { margin:0; }
 .receiving-panel-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1.2rem 1.35rem; border-bottom:1px solid #e7eff3; }
 .receiving-panel-header h2 { margin:.2rem 0 0; color:#173c52; font-size:1.15rem; }
 .receiving-panel-header > span { color:#718794; font-size:.85rem; }
@@ -71,7 +85,7 @@
 .receiving-history-list strong { color:#173c52; }
 .receiving-history-list span { color:#6e8290; font-size:.82rem; text-align:right; }
 @media (max-width: 900px) { .receiving-metrics,.receiving-action-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media (max-width: 620px) { .receiving-header,.receiving-heading { align-items:flex-start; flex-direction:column; } .receiving-metrics,.receiving-action-grid,.receiving-history-list { grid-template-columns:1fr; } .receiving-row,.receiving-lookup-result { grid-template-columns:auto minmax(0,1fr); } .receiving-row-status,.receiving-lookup-result > button { grid-column:2; justify-self:start; } .receiving-row-main span,.receiving-row-main small,.receiving-lookup-result-main span,.receiving-lookup-result-main small { white-space:normal; } .receiving-lookup-input-row { align-items:stretch; flex-direction:column; } }
+@media (max-width: 620px) { .receiving-header,.receiving-heading { align-items:flex-start; flex-direction:column; } .receiving-metrics,.receiving-action-grid,.receiving-history-list { grid-template-columns:1fr; } .receiving-row,.receiving-lookup-result { grid-template-columns:auto minmax(0,1fr); } .receiving-row-status,.receiving-lookup-result > button { grid-column:2; justify-self:start; } .receiving-row-main span,.receiving-row-main small,.receiving-lookup-result-main span,.receiving-lookup-result-main small { white-space:normal; } .receiving-lookup-input-row { align-items:stretch; flex-direction:column; } .receiving-conference-item__heading { flex-direction:column; } .receiving-conference-options,.receiving-conference-partial { grid-template-columns:1fr; } }
 .receiving-shell { min-height:100vh; background:#f5fafb; color:#173c52; }
 .receiving-topbar { min-height:70px; display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.8rem 2rem; background:#fff; border-bottom:1px solid #dce8ee; }
 .receiving-topbar > div:first-child { display:grid; gap:.15rem; }

@@ -87,7 +87,12 @@ export type ProcurementJourneyData = {
   observacao?: string | null;
   decisao?: "aprovar" | "devolver" | "rejeitar" | null;
   respostaDevolucao?: "aceitar" | "contestar" | null;
-  itens?: Array<{ itemPedidoId: number; quantidade: number }>;
+  itens?: Array<{
+    itemPedidoId: number;
+    quantidade: number;
+    modo?: "COMPLETA" | "PARCIAL";
+    observacao?: string | null;
+  }>;
   pedidoItens?: Array<{ itemAtaId: number; quantidade: number }>;
   indiceItemAjuste?: number;
   numeroPedido?: string | null;
