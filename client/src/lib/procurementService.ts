@@ -41,7 +41,23 @@ export type OrderDecision = "aprovar" | "devolver" | "rejeitar";
 
 export type DeliveryInput = {
   pedidoId: number;
-  itens: Array<{ item_pedido_id: number; quantidade: number; observacao?: string | null }>;
+  itens: Array<{
+    item_pedido_id: number;
+    quantidade: number;
+    observacao?: string | null;
+    composicao?: {
+      quantidadeFisica: number;
+      unidadesEsperadas: number;
+      medidaEsperada: number;
+      unidadesRecebidas: number;
+      medidaRecebida: number;
+      unidadeMedida?: string | null;
+      conteudoEsperado?: number | null;
+      conteudoRecebido?: number | null;
+      fatorEquivalencia?: number | null;
+      quantidadeEquivalente?: number | null;
+    } | null;
+  }>;
   tipo?: "PARCIAL" | "FINAL";
   dataEntrega?: string | null;
   documento?: string | null;
@@ -378,7 +394,25 @@ export const supabaseProcurementService: ProcurementService = {
       "compras_registrar_entrega",
       {
         p_pedido_id: input.pedidoId,
-        p_itens: input.itens,
+        p_itens: input.itens.map(item => ({
+          item_pedido_id: item.item_pedido_id,
+          quantidade: item.quantidade,
+          observacao: item.observacao ?? null,
+          ...(item.composicao ? {
+            composicao: {
+              quantidade_fisica: item.composicao.quantidadeFisica,
+              unidades_esperadas: item.composicao.unidadesEsperadas,
+              medida_esperada: item.composicao.medidaEsperada,
+              unidades_recebidas: item.composicao.unidadesRecebidas,
+              medida_recebida: item.composicao.medidaRecebida,
+              unidade_medida: item.composicao.unidadeMedida ?? null,
+              conteudo_esperado: item.composicao.conteudoEsperado ?? null,
+              conteudo_recebido: item.composicao.conteudoRecebido ?? null,
+              fator_equivalencia: item.composicao.fatorEquivalencia ?? null,
+              quantidade_equivalente: item.composicao.quantidadeEquivalente ?? null,
+            },
+          } : {}),
+        })),
         p_tipo: input.tipo ?? "PARCIAL",
         p_data_entrega: input.dataEntrega ?? null,
         p_documento: input.documento ?? null,

@@ -90,8 +90,21 @@ export type ProcurementJourneyData = {
   itens?: Array<{
     itemPedidoId: number;
     quantidade: number;
-    modo?: "COMPLETA" | "PARCIAL";
+    modo?: "COMPLETA" | "PARCIAL" | "COMPOSICAO";
     observacao?: string | null;
+    composicao?: {
+      quantidadeFisica: number;
+      unidadesEsperadas: number;
+      medidaEsperada: number;
+      unidadesRecebidas: number;
+      medidaRecebida: number;
+      unidadeMedida?: string | null;
+      conteudoEsperado?: number | null;
+      conteudoRecebido?: number | null;
+      fatorEquivalencia?: number | null;
+      quantidadeEquivalente?: number | null;
+      saldoEquivalente?: number | null;
+    } | null;
   }>;
   pedidoItens?: Array<{ itemAtaId: number; quantidade: number }>;
   indiceItemAjuste?: number;

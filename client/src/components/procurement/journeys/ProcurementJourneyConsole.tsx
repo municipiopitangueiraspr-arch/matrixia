@@ -61,6 +61,7 @@ import {
   supabaseProcurementService,
   type ProcurementService,
 } from "@/lib/procurementService";
+import { calculateCompositionEquivalence } from "@/lib/receivingComposition";
 import { loadAllScalePages, loadOrderDetail, type OrderDetail } from "@/lib/procurementScale";
 import "./ProcurementJourney.css";
 
@@ -1073,12 +1074,46 @@ export function ProcurementJourneyConsole({
       quantidade: found?.quantidade ?? pending,
       modo: found?.modo ?? "COMPLETA" as const,
       observacao: found?.observacao ?? "",
+      composicao: found?.composicao ?? {
+        quantidadeFisica: 0,
+        unidadesEsperadas: 0,
+        medidaEsperada: 0,
+        unidadesRecebidas: 0,
+        medidaRecebida: 0,
+        unidadeMedida: null,
+        conteudoEsperado: null,
+        conteudoRecebido: null,
+        fatorEquivalencia: null,
+        quantidadeEquivalente: null,
+        saldoEquivalente: pending,
+      },
     };
+  };
+
+  const compositionResult = (itemPedidoId: number, pending: number) => {
+    const composition = deliveryDraft(itemPedidoId, pending).composicao;
+    try {
+      return calculateCompositionEquivalence({ ...composition, saldoPendente: pending });
+    } catch {
+      return null;
+    }
+  };
+
+  const deliveryQuantity = (itemPedidoId: number, pending: number) => {
+    const current = deliveryDraft(itemPedidoId, pending);
+    return current.modo === "COMPOSICAO"
+      ? compositionResult(itemPedidoId, pending)?.quantidadeEquivalente ?? 0
+      : current.quantidade;
   };
 
   const updateDeliveryDraft = (
     itemPedidoId: number,
-    patch: Partial<{ quantidade: number; modo: "COMPLETA" | "PARCIAL"; observacao: string | null }>,
+    patch: Partial<{
+      quantidade: number;
+      modo: "COMPLETA" | "PARCIAL" | "COMPOSICAO";
+      observacao: string | null;
+      composicao: NonNullable<ProcurementJourneyContext["data"]["itens"]>[number]["composicao"];
+    }>,
     pending: number,
   ) => {
     const rows = [...(journey.data.itens ?? [])];
@@ -1089,6 +1124,7 @@ export function ProcurementJourneyConsole({
       quantidade: patch.modo === "COMPLETA" ? pending : patch.quantidade ?? current.quantidade,
       modo: patch.modo ?? current.modo,
       observacao: patch.observacao ?? current.observacao,
+      composicao: patch.composicao ?? current.composicao,
     };
     if (index >= 0) rows[index] = next;
     else rows.push(next);
@@ -1397,13 +1433,18 @@ export function ProcurementJourneyConsole({
 
       if (journey.type === "entrega" && pedido) {
         const rows = progress
-          .map(row => ({
-            item_pedido_id: row.item.id,
-            quantidade: selectedQty(String(row.item.id), row.pendingDelivery),
-            observacao: journey.data.itens?.find(item => item.itemPedidoId === row.item.id)?.observacao ?? null,
-          }))
+          .map(row => {
+            const itemDraft = deliveryDraft(row.item.id, row.pendingDelivery);
+            const quantity = deliveryQuantity(row.item.id, row.pendingDelivery);
+            return {
+              item_pedido_id: row.item.id,
+              quantidade: quantity,
+              observacao: itemDraft.observacao ?? null,
+              ...(itemDraft.modo === "COMPOSICAO" ? { composicao: itemDraft.composicao } : {}),
+            };
+          })
           .filter(row => row.quantidade > 0);
-        const tipo = progress.every(row => selectedQty(String(row.item.id), row.pendingDelivery) >= row.pendingDelivery)
+        const tipo = progress.every(row => deliveryQuantity(row.item.id, row.pendingDelivery) >= row.pendingDelivery)
           ? "FINAL" as const
           : "PARCIAL" as const;
         const deliveryResult = await service.registrarEntrega({
@@ -2984,11 +3025,11 @@ export function ProcurementJourneyConsole({
           const pending = progress.filter(row => row.pendingDelivery > 0);
           const invalidPartial = pending.find(row => {
             const draft = deliveryDraft(row.item.id, row.pendingDelivery);
-            return draft.modo === "PARCIAL" && (
-              draft.quantidade <= 0 ||
-              draft.quantidade >= row.pendingDelivery ||
-              draft.observacao.trim().length < 5
-            );
+            if (draft.modo === "PARCIAL")
+              return draft.quantidade <= 0 || draft.quantidade >= row.pendingDelivery || draft.observacao.trim().length < 5;
+            if (draft.modo === "COMPOSICAO")
+              return !compositionResult(row.item.id, row.pendingDelivery) || draft.observacao.trim().length < 5;
+            return false;
           });
           return (
             <>
@@ -3003,7 +3044,13 @@ export function ProcurementJourneyConsole({
               <div className="journey-items">
                 {pending.map(row => {
                   const draft = deliveryDraft(row.item.id, row.pendingDelivery);
-                  const saldo = Math.max(0, row.pendingDelivery - draft.quantidade);
+                  const composition = draft.modo === "COMPOSICAO" ? compositionResult(row.item.id, row.pendingDelivery) : null;
+                  const saldo = Math.max(0, row.pendingDelivery - deliveryQuantity(row.item.id, row.pendingDelivery));
+                  const updateComposition = (patch: Partial<NonNullable<typeof draft.composicao>>) =>
+                    updateDeliveryDraft(row.item.id, {
+                      composicao: { ...draft.composicao, ...patch },
+                      quantidade: patch.quantidadeFisica ?? draft.composicao.quantidadeFisica,
+                    }, row.pendingDelivery);
                   return (
                     <section className="receiving-conference-item" key={row.item.id}>
                       <div className="receiving-conference-item__heading">
@@ -3035,6 +3082,14 @@ export function ProcurementJourneyConsole({
                           <strong>Entrega parcial</strong>
                           <small>Informar quantidade e motivo</small>
                         </button>
+                        <button
+                          type="button"
+                          className={`receiving-conference-option${draft.modo === "COMPOSICAO" ? " is-active" : ""}`}
+                          onClick={() => updateDeliveryDraft(row.item.id, { modo: "COMPOSICAO", quantidade: 0 }, row.pendingDelivery)}
+                        >
+                          <strong>Composição alternativa</strong>
+                          <small>Converter a embalagem recebida em quantidade equivalente</small>
+                        </button>
                       </div>
                       {draft.modo === "PARCIAL" && (
                         <div className="receiving-conference-partial">
@@ -3057,6 +3112,41 @@ export function ProcurementJourneyConsole({
                               placeholder="Ex.: o fornecedor entregará o restante em 3 dias."
                               aria-label={`Observação da entrega parcial de ${row.ataItem?.descricao ?? row.item.id}`}
                             />
+                          </Field>
+                        </div>
+                      )}
+                      {draft.modo === "COMPOSICAO" && (
+                        <div className="receiving-conference-composition">
+                          <div className="receiving-composition-grid">
+                            <Field label="Quantidade física recebida">
+                              <input type="number" min={0} step="any" value={draft.composicao.quantidadeFisica || ""} onChange={event => updateComposition({ quantidadeFisica: Number(event.target.value.replace(",", ".")) || 0 })} />
+                            </Field>
+                            <Field label="Unidade de medida">
+                              <input value={draft.composicao.unidadeMedida ?? row.ataItem?.unidade_medida ?? ""} onChange={event => updateComposition({ unidadeMedida: event.target.value })} placeholder="pacote" />
+                            </Field>
+                            <Field label="Esperado: unidades por embalagem">
+                              <input type="number" min={0} step="any" value={draft.composicao.unidadesEsperadas || ""} onChange={event => updateComposition({ unidadesEsperadas: Number(event.target.value.replace(",", ".")) || 0 })} />
+                            </Field>
+                            <Field label="Esperado: medida de cada unidade">
+                              <input type="number" min={0} step="any" value={draft.composicao.medidaEsperada || ""} onChange={event => updateComposition({ medidaEsperada: Number(event.target.value.replace(",", ".")) || 0 })} />
+                            </Field>
+                            <Field label="Recebido: unidades por embalagem">
+                              <input type="number" min={0} step="any" value={draft.composicao.unidadesRecebidas || ""} onChange={event => updateComposition({ unidadesRecebidas: Number(event.target.value.replace(",", ".")) || 0 })} />
+                            </Field>
+                            <Field label="Recebido: medida de cada unidade">
+                              <input type="number" min={0} step="any" value={draft.composicao.medidaRecebida || ""} onChange={event => updateComposition({ medidaRecebida: Number(event.target.value.replace(",", ".")) || 0 })} />
+                            </Field>
+                          </div>
+                          <div className="receiving-composition-result">
+                            <strong>Calculadora de equivalência</strong>
+                            <span>Conteúdo esperado: {composition ? qty(composition.conteudoEsperado) : "—"}</span>
+                            <span>Conteúdo recebido: {composition ? qty(composition.conteudoRecebido) : "—"}</span>
+                            <span>Fator: {composition ? qty(composition.fatorEquivalencia) : "—"}</span>
+                            <span>Quantidade equivalente: {composition ? qty(composition.quantidadeEquivalente) : "—"}</span>
+                            <span>Saldo equivalente após entrada: {composition ? qty(composition.saldoEquivalente) : "—"}</span>
+                          </div>
+                          <Field label="Justificativa/observação" hint={`${draft.observacao.trim().length}/5 caracteres mínimos`}>
+                            <textarea rows={2} value={draft.observacao} onChange={event => updateDeliveryDraft(row.item.id, { observacao: event.target.value }, row.pendingDelivery)} placeholder="Ex.: embalagem aceita por equivalência física." />
                           </Field>
                         </div>
                       )}
@@ -3256,7 +3346,7 @@ export function ProcurementJourneyConsole({
           const rows = progress
             .map(row => ({
               row,
-              quantidade: selectedQty(String(row.item.id), row.pendingDelivery),
+              quantidade: deliveryQuantity(row.item.id, row.pendingDelivery),
             }))
             .filter(entry => entry.quantidade > 0);
           return (
