@@ -16,6 +16,9 @@ describe("equivalência de composição física", () => {
       fatorEquivalencia: 0.6,
       quantidadeEquivalente: 0.6,
       saldoEquivalente: 0.4,
+      tipoDivergencia: "ABAIXO",
+      diferencaEquivalencia: -0.4,
+      percentualVariacao: -40,
     });
   });
 
@@ -31,6 +34,35 @@ describe("equivalência de composição física", () => {
     expect(result.fatorEquivalencia).toBe(0.095238);
     expect(result.quantidadeEquivalente).toBe(0.285714);
     expect(result.saldoEquivalente).toBe(9.714286);
+    expect(result.tipoDivergencia).toBe("ABAIXO");
+    expect(result.percentualVariacao).toBe(-90.47619);
+  });
+
+  it("classifica uma composição acima do esperado sem bloquear o cálculo", () => {
+    expect(calculateCompositionEquivalence({
+      quantidadeFisica: 1,
+      unidadesEsperadas: 4,
+      medidaEsperada: 10,
+      unidadesRecebidas: 5,
+      medidaRecebida: 10,
+      saldoPendente: 2,
+    })).toMatchObject({
+      fatorEquivalencia: 1.25,
+      quantidadeEquivalente: 1.25,
+      tipoDivergencia: "ACIMA",
+      diferencaEquivalencia: 0.25,
+      percentualVariacao: 25,
+    });
+  });
+
+  it("classifica composição exata", () => {
+    expect(calculateCompositionEquivalence({
+      quantidadeFisica: 2,
+      unidadesEsperadas: 4,
+      medidaEsperada: 10,
+      unidadesRecebidas: 4,
+      medidaRecebida: 10,
+    }).tipoDivergencia).toBe("EXATA");
   });
 
   it.each([

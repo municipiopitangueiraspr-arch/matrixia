@@ -104,6 +104,9 @@ export type ProcurementJourneyData = {
       fatorEquivalencia?: number | null;
       quantidadeEquivalente?: number | null;
       saldoEquivalente?: number | null;
+      tipoDivergencia?: "EXATA" | "ABAIXO" | "ACIMA" | null;
+      diferencaEquivalencia?: number | null;
+      percentualVariacao?: number | null;
     } | null;
   }>;
   pedidoItens?: Array<{ itemAtaId: number; quantidade: number }>;

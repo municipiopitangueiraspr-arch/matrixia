@@ -1440,7 +1440,12 @@ export function ProcurementJourneyConsole({
               item_pedido_id: row.item.id,
               quantidade: quantity,
               observacao: itemDraft.observacao ?? null,
-              ...(itemDraft.modo === "COMPOSICAO" ? { composicao: itemDraft.composicao } : {}),
+              ...(itemDraft.modo === "COMPOSICAO" ? {
+                composicao: {
+                  ...itemDraft.composicao,
+                  ...(compositionResult(row.item.id, row.pendingDelivery) ?? {}),
+                },
+              } : {}),
             };
           })
           .filter(row => row.quantidade > 0);
@@ -3144,6 +3149,9 @@ export function ProcurementJourneyConsole({
                             <span>Fator: {composition ? qty(composition.fatorEquivalencia) : "—"}</span>
                             <span>Quantidade equivalente: {composition ? qty(composition.quantidadeEquivalente) : "—"}</span>
                             <span>Saldo equivalente após entrada: {composition ? qty(composition.saldoEquivalente) : "—"}</span>
+                            <span className={`receiving-composition-status receiving-composition-status--${composition?.tipoDivergencia?.toLowerCase() ?? "incompleta"}`}>
+                              {composition?.tipoDivergencia === "ABAIXO" ? "Divergência abaixo do esperado — aceita, não bloqueante" : composition?.tipoDivergencia === "ACIMA" ? "Divergência acima do esperado — aceita, não bloqueante" : composition?.tipoDivergencia === "EXATA" ? "Composição equivalente ao esperado" : "Preencha a composição para calcular"}
+                            </span>
                           </div>
                           <Field label="Justificativa/observação" hint={`${draft.observacao.trim().length}/5 caracteres mínimos`}>
                             <textarea rows={2} value={draft.observacao} onChange={event => updateDeliveryDraft(row.item.id, { observacao: event.target.value }, row.pendingDelivery)} placeholder="Ex.: embalagem aceita por equivalência física." />
@@ -3347,8 +3355,10 @@ export function ProcurementJourneyConsole({
             .map(row => ({
               row,
               quantidade: deliveryQuantity(row.item.id, row.pendingDelivery),
+              composition: compositionResult(row.item.id, row.pendingDelivery),
             }))
             .filter(entry => entry.quantidade > 0);
+          const compositionRows = rows.filter(entry => entry.composition);
           return (
             <Confirmation
               title="Confirmar entrega"
@@ -3357,6 +3367,12 @@ export function ProcurementJourneyConsole({
                 {
                   label: "Itens conferidos",
                   value: `${rows.length} · ${qty(rows.reduce((sum, entry) => sum + entry.quantidade, 0))} unidade(s)`,
+                },
+                {
+                  label: "Composição física",
+                  value: compositionRows.length
+                    ? compositionRows.map(entry => `${entry.row.ataItem?.descricao ?? "Item"}: ${entry.composition?.tipoDivergencia === "ABAIXO" ? "abaixo" : entry.composition?.tipoDivergencia === "ACIMA" ? "acima" : "exata"} (${qty(entry.composition?.fatorEquivalencia)}x)`).join("; ")
+                    : "Não utilizada",
                 },
                 {
                   label: "Divergência",

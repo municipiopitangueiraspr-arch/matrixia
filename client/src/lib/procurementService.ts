@@ -56,6 +56,9 @@ export type DeliveryInput = {
       conteudoRecebido?: number | null;
       fatorEquivalencia?: number | null;
       quantidadeEquivalente?: number | null;
+      tipoDivergencia?: "EXATA" | "ABAIXO" | "ACIMA" | null;
+      diferencaEquivalencia?: number | null;
+      percentualVariacao?: number | null;
     } | null;
   }>;
   tipo?: "PARCIAL" | "FINAL";
@@ -410,6 +413,9 @@ export const supabaseProcurementService: ProcurementService = {
               conteudo_recebido: item.composicao.conteudoRecebido ?? null,
               fator_equivalencia: item.composicao.fatorEquivalencia ?? null,
               quantidade_equivalente: item.composicao.quantidadeEquivalente ?? null,
+              tipo_divergencia: item.composicao.tipoDivergencia ?? null,
+              diferenca_equivalencia: item.composicao.diferencaEquivalencia ?? null,
+              percentual_variacao: item.composicao.percentualVariacao ?? null,
             },
           } : {}),
         })),

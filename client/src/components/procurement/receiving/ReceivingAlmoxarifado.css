@@ -68,6 +68,11 @@
 .receiving-composition-grid .journey-field { margin:0; }
 .receiving-composition-result { display:flex; flex-wrap:wrap; gap:.55rem .9rem; align-items:center; padding:.75rem; border-radius:10px; background:#fff; color:#365d70; font-size:.82rem; }
 .receiving-composition-result strong { flex-basis:100%; color:#173c52; }
+.receiving-composition-status { flex-basis:100%; font-weight:800; }
+.receiving-composition-status--abaixo { color:#a76b21 !important; }
+.receiving-composition-status--acima { color:#2d6f72 !important; }
+.receiving-composition-status--exata { color:#2d7a61 !important; }
+.receiving-composition-status--incompleta { color:#8a6b34 !important; }
 .receiving-conference-composition > .journey-field { margin:0; }
 .receiving-panel-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1.2rem 1.35rem; border-bottom:1px solid #e7eff3; }
 .receiving-panel-header h2 { margin:.2rem 0 0; color:#173c52; font-size:1.15rem; }

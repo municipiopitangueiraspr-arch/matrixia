@@ -13,6 +13,9 @@ export type CompositionResult = {
   fatorEquivalencia: number;
   quantidadeEquivalente: number;
   saldoEquivalente: number | null;
+  tipoDivergencia: "EXATA" | "ABAIXO" | "ACIMA";
+  diferencaEquivalencia: number;
+  percentualVariacao: number;
 };
 
 const ROUND_SCALE = 1_000_000;
@@ -50,5 +53,12 @@ export function calculateCompositionEquivalence(input: CompositionInput): Compos
     saldoEquivalente: input.saldoPendente === undefined
       ? null
       : round(Math.max(0, input.saldoPendente - quantidadeEquivalente)),
+    tipoDivergencia: fatorEquivalencia > 1 + 1e-9
+      ? "ACIMA"
+      : fatorEquivalencia < 1 - 1e-9
+        ? "ABAIXO"
+        : "EXATA",
+    diferencaEquivalencia: round(quantidadeEquivalente - input.quantidadeFisica),
+    percentualVariacao: round((fatorEquivalencia - 1) * 100),
   };
 }
