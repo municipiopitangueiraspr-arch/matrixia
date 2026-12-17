@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ClipboardCheck, KeyRound, MailPlus, Search, ShieldAlert, UserPlus } from "lucide-react";
+import { Building2, ClipboardCheck, History, KeyRound, MailPlus, Megaphone, Search, Settings2, ShieldAlert, UserPlus } from "lucide-react";
 
 export type GovernanceTab =
   | "mesa"
@@ -20,7 +20,11 @@ export type GovernanceJourneyType =
   | "review-access"
   | "manage-assignment"
   | "manage-task-grants"
-  | "consult-effective-access";
+  | "consult-effective-access"
+  | "manage-org-units"
+  | "manage-module-catalog"
+  | "publish-notice"
+  | "investigate-audit";
 
 export type GovernanceJourneyStatus =
   | "active"
@@ -55,6 +59,10 @@ export type GovernanceJourneyCounts = {
   assignmentsToReview: number;
   taskGrantAssignments: number;
   effectiveAccesses: number;
+  units: number;
+  modules: number;
+  notices: number;
+  auditEvents: number;
 };
 
 export type GovernanceJourneyCatalogItem = {
@@ -135,6 +143,50 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     targetTab: "acessos",
     count: (counts) => counts.effectiveAccesses,
     countLabel: (count) => `${count} acesso${count === 1 ? "" : "s"} efetivo${count === 1 ? "" : "s"}`,
+  },
+  {
+    type: "manage-org-units",
+    title: "Gerenciar estrutura organizacional",
+    description: "Criar, reorganizar ou inativar unidades com leitura do impacto nos acessos.",
+    actionLabel: "Abrir unidades",
+    icon: Building2,
+    tone: "green",
+    targetTab: "unidades",
+    count: (counts) => counts.units,
+    countLabel: (count) => `${count} unidade${count === 1 ? "" : "s"} no contexto`,
+  },
+  {
+    type: "manage-module-catalog",
+    title: "Administrar catálogo de módulos",
+    description: "Revisar disponibilidade, descrição e impacto dos módulos municipais.",
+    actionLabel: "Abrir módulos",
+    icon: Settings2,
+    tone: "amber",
+    targetTab: "modulos",
+    count: (counts) => counts.modules,
+    countLabel: (count) => `${count} módulo${count === 1 ? "" : "s"} no catálogo`,
+  },
+  {
+    type: "publish-notice",
+    title: "Publicar informativo de abertura",
+    description: "Preparar uma orientação institucional com vigência e imagem para a abertura.",
+    actionLabel: "Abrir informativos",
+    icon: Megaphone,
+    tone: "purple",
+    targetTab: "informativos",
+    count: (counts) => counts.notices,
+    countLabel: (count) => `${count} informativo${count === 1 ? "" : "s"} vigente${count === 1 ? "" : "s"}`,
+  },
+  {
+    type: "investigate-audit",
+    title: "Investigar histórico de acesso",
+    description: "Localizar concessões, alterações, aceite e recálculos com filtros operacionais.",
+    actionLabel: "Abrir auditoria",
+    icon: History,
+    tone: "red",
+    targetTab: "auditoria",
+    count: (counts) => counts.auditEvents,
+    countLabel: (count) => `${count} evento${count === 1 ? "" : "s"} disponível${count === 1 ? "" : "eis"}`,
   },
 ];
 

@@ -25,6 +25,10 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
       "manage-assignment": "assignment",
       "manage-task-grants": "grants",
       "consult-effective-access": "effective-access",
+      "manage-org-units": "org-units",
+      "manage-module-catalog": "module-catalog",
+      "publish-notice": "notice",
+      "investigate-audit": "audit",
     };
     const focus = focusByJourney[type];
     if (focus) journey.collectedData = { focus };
