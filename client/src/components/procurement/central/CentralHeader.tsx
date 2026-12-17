@@ -12,10 +12,10 @@ function avatarUrl(user: User) {
   return metadata.avatar_url || metadata.picture || metadata.picture_url || metadata.photoURL || identity.avatar_url || identity.picture || identity.picture_url || identity.photoURL || "";
 }
 
-type Props = { user: User; onLogout: () => void; onBack: () => void };
+type Props = { user: User; onLogout: () => void; onBack: () => void; contextArea?: string; contextTitle?: string };
 
-export function CentralHeader({ user, onLogout, onBack }: Props) {
+export function CentralHeader({ user, onLogout, onBack, contextArea = "Administração e Finanças", contextTitle = "Gestão de Saldos, Pedidos e Entregas" }: Props) {
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const image = avatarUrl(user);
-  return <header className="app-header"><button className="central-header-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Voltar aos módulos</button><div className="central-header-context"><span>Administração e Finanças</span><strong>Gestão de Saldos, Pedidos e Entregas</strong></div><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{image ? <img className="user-avatar" src={image} alt={`Foto de ${displayName}`} loading="eager" referrerPolicy="no-referrer" /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header>;
+  return <header className="app-header"><button className="central-header-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Voltar aos módulos</button><div className="central-header-context"><span>{contextArea}</span><strong>{contextTitle}</strong></div><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{image ? <img className="user-avatar" src={image} alt={`Foto de ${displayName}`} loading="eager" referrerPolicy="no-referrer" /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header>;
 }
