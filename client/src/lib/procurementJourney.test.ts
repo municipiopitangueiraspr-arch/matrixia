@@ -362,6 +362,7 @@ describe("contrato da jornada de compras", () => {
       "entrega",
       "previsao_entrega",
       "consumo",
+      "liberacao_reserva",
       "encerramento",
       "estorno",
       "cancelamento",
@@ -378,6 +379,20 @@ describe("contrato da jornada de compras", () => {
     const progress = journeyProgress(journey);
     expect(progress.current).toBe(0);
     expect(progress.total).toBe(visibleSteps("aprovacao").length);
+  });
+
+  it("modela a jornada de liberação com reserva no deep-link", () => {
+    const journey = createProcurementJourney("liberacao_reserva", "mesa", {
+      ids: { pedidoId: 1, reservaId: "550e8400-e29b-41d4-a716-446655440000" },
+    });
+    expect(journeySteps("liberacao_reserva").map(step => step.id)).toEqual([
+      "pedido", "reserva", "justificativa", "confirmacao", "resultado",
+    ]);
+    const url = procurementJourneyUrl("liberacao_reserva", journey.ids, "/matrixia/");
+    expect(parseProcurementJourneyUrl("/matrixia/compras/liberacao_reserva", new URL(url, "https://example.test").search)).toMatchObject({
+      type: "liberacao_reserva",
+      ids: { pedidoId: 1, reservaId: "550e8400-e29b-41d4-a716-446655440000" },
+    });
   });
 
   it("abre a etapa de ação ao receber um pedido da retaguarda", () => {

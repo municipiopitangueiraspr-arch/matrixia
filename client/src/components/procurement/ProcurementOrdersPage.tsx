@@ -70,9 +70,11 @@ export function ProcurementOrdersPage({
   const [scope, setScope] = useState<OrderQueue>(initialQueue);
   const [supplierFilter, setSupplierFilter] = useState("TODOS");
   const [showLateOnly, setShowLateOnly] = useState(false);
+  const [showBalanceInsufficientOnly, setShowBalanceInsufficientOnly] = useState(false);
   const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null);
   const [serverRows, setServerRows] = useState<Pedido[]>([]);
   const [serverTotal, setServerTotal] = useState(0);
+  const [serverQueried, setServerQueried] = useState(false);
   const [page, setPage] = useState(1);
   const [serverLoading, setServerLoading] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState<OrderDetail | null>(null);
@@ -90,15 +92,17 @@ export function ProcurementOrdersPage({
   }, [search]);
   useEffect(() => {
     setPage(1);
-  }, [scope, status]);
+  }, [scope, status, supplierFilter, showLateOnly, showBalanceInsufficientOnly]);
   useEffect(() => {
     let active = true;
     if (typeof (supabase as unknown as { rpc?: unknown }).rpc !== "function") {
+      setServerQueried(false);
       setServerRows([]);
       setServerTotal(0);
       setServerLoading(false);
       return () => { active = false; };
     }
+    setServerQueried(true);
     setServerLoading(true);
     const queueStates = scope === "requests"
       ? ["RASCUNHO", "DEVOLVIDO"]
@@ -113,6 +117,9 @@ export function ProcurementOrdersPage({
       pageSize: ORDER_PAGE_SIZE,
       search: debouncedSearch,
       states: status === "TODOS" ? queueStates : [status],
+      supplierId: supplierFilter === "TODOS" ? null : Number(supplierFilter),
+      onlyLate: showLateOnly,
+      onlyBalanceInsufficient: showBalanceInsufficientOnly,
     }).then(result => {
       if (!active) return;
       setServerRows(result.rows);
@@ -127,7 +134,7 @@ export function ProcurementOrdersPage({
       if (active) setServerLoading(false);
     });
     return () => { active = false; };
-  }, [debouncedSearch, page, scope, status]);
+  }, [debouncedSearch, page, scope, status, supplierFilter, showLateOnly, showBalanceInsufficientOnly]);
   useEffect(() => {
     if (selectedPedidoId === null) {
       setSelectedDetail(null);
@@ -310,9 +317,10 @@ export function ProcurementOrdersPage({
       })),
     [filteredLateRows]
   );
-  const visibleRows = showLateOnly
-    ? rows.filter(pedido => lateRows.some(row => row.pedido.id === pedido.id))
-    : serverRows.length || serverTotal > 0 ? serverRows : rows;
+  // Enquanto a RPC ainda está pendente, preserva o snapshot já carregado para
+  // não deixar a tela vazia. Assim que o servidor responde (inclusive com zero
+  // linhas), a resposta server-side passa a ser a única fonte da fila.
+  const visibleRows = serverLoading ? rows : serverQueried ? serverRows : rows;
   const serverMetadata = getPageMetadata(page, ORDER_PAGE_SIZE, serverTotal);
   const serverRange = getPageRange(serverMetadata);
   const selectedPedido =
@@ -398,7 +406,7 @@ export function ProcurementOrdersPage({
           <section className="proc-approval-summary">
             <div>
               <span>Pedidos na fila</span>
-              <strong>{rows.length}</strong>
+                    <strong>{serverTotal}</strong>
               <small>
                 {scope === "approvals"
                   ? "aguardando decisão"
@@ -409,7 +417,7 @@ export function ProcurementOrdersPage({
               <span>Valor filtrado</span>
               <strong>
                 {formatMoney(
-                  rows.reduce(
+                  serverRows.reduce(
                     (sum, pedido) => sum + Number(pedido.valor_total || 0),
                     0
                   )
@@ -421,7 +429,7 @@ export function ProcurementOrdersPage({
               <span>Riscos ou atrasos</span>
               <strong>
                 {
-                  rows.filter(
+                  serverRows.filter(
                     pedido =>
                       lateRows.some(row => row.pedido.id === pedido.id) ||
                       data.ocorrencias.some(
@@ -619,6 +627,14 @@ export function ProcurementOrdersPage({
               onChange={event => setShowLateOnly(event.target.checked)}
             />{" "}
             Mostrar somente pedidos atrasados na lista
+          </label>
+          <label className="proc-check-filter">
+            <input
+              type="checkbox"
+              checked={showBalanceInsufficientOnly}
+              onChange={event => setShowBalanceInsufficientOnly(event.target.checked)}
+            />{" "}
+            Somente saldo insuficiente
           </label>
         </div>
         {supplierSummary.length > 0 && (

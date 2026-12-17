@@ -80,6 +80,9 @@ export async function loadScalePage<K extends ScaleResource>(input: {
   search?: string;
   states?: string[];
   onlyOpen?: boolean;
+  supplierId?: number | null;
+  onlyLate?: boolean;
+  onlyBalanceInsufficient?: boolean;
 }): Promise<PageResult<ScaleRowMap[K]>> {
   const page = Math.max(1, Math.floor(input.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(input.pageSize ?? 25)));
@@ -90,6 +93,9 @@ export async function loadScalePage<K extends ScaleResource>(input: {
     p_busca: input.search?.trim() || null,
     p_estado: input.states?.length ? input.states.join(",") : null,
     p_only_open: Boolean(input.onlyOpen),
+    p_fornecedor_id: input.supplierId ?? null,
+    p_only_late: Boolean(input.onlyLate),
+    p_only_balance_insufficient: Boolean(input.onlyBalanceInsufficient),
   });
   return pageFromRpc(result, page, pageSize);
 }

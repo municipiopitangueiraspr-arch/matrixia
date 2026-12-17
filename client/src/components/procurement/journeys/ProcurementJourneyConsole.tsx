@@ -461,6 +461,8 @@ function greetingFor(type: ProcurementJourneyType, name: string) {
       return `Olá, ${who}. Vou atualizar a previsão de entrega do pedido, mostrar o valor atual e pedir confirmação antes de gravar.`;
     case "consumo":
       return `Olá, ${who}. Vou conciliar o consumo do que já foi entregue e conferir se o pedido pode seguir para o encerramento.`;
+    case "liberacao_reserva":
+      return `Olá, ${who}. Vou localizar uma reserva ativa, explicar o impacto e pedir o motivo antes de liberá-la. A alteração só acontece após sua confirmação.`;
     case "encerramento":
       return `Olá, ${who}. Vou conferir recebimento, consumo e pendências antes de encerrar o pedido.`;
     case "estorno":
@@ -551,6 +553,13 @@ function promptFor(journey: ProcurementJourneyContext): string {
     if (step === "lancamentos") return "Informe quanto foi efetivamente consumido de cada item entregue.";
     if (step === "confirmacao") return "Ao confirmar, o consumo é gravado e a reserva ativa do pedido é baixada.";
     return "Consumo conciliado. O pedido pode seguir para o encerramento quando a execução estiver completa.";
+  }
+  if (type === "liberacao_reserva") {
+    if (step === "pedido") return "De qual pedido você quer liberar uma reserva?";
+    if (step === "reserva") return "Qual reserva ativa deve ser liberada? Confira item e quantidade.";
+    if (step === "justificativa") return "Informe o motivo da liberação. Esse texto será registrado na auditoria.";
+    if (step === "confirmacao") return "Revise pedido, item, quantidade e motivo. Confirme somente se a reserva deve ser liberada agora.";
+    return "Reserva liberada. Confira o recibo da operação idempotente.";
   }
   if (type === "encerramento") {
     if (step === "pedido") return "Qual pedido você quer encerrar?";
@@ -668,6 +677,10 @@ function answerFor(
       return values.itens?.length
         ? `Consumo: ${qty(values.itens.reduce((sum, row) => sum + row.quantidade, 0))} unidade(s)`
         : null;
+    case "reserva": {
+      const reserva = data.reservas.find(row => row.id === journey.ids.reservaId);
+      return reserva ? `Reserva: ${qty(reserva.quantidade)} unidade(s) · item #${reserva.item_ata_id}` : null;
+    }
     default:
       return null;
   }
@@ -962,6 +975,8 @@ export function ProcurementJourneyConsole({
           ? ["RASCUNHO", "ENVIADO_PARA_ANALISE", "EM_ANALISE", "DEVOLVIDO", "APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
         : journey.type === "consumo"
           ? CONSUMPTION_STATES
+          : journey.type === "liberacao_reserva"
+            ? ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
           : journey.type === "encerramento"
             ? ["RECEBIDO"]
             : journey.type === "estorno"
@@ -985,6 +1000,8 @@ export function ProcurementJourneyConsole({
               ? "conferencia"
               : journey.type === "previsao_entrega"
                 ? "nova_data"
+                : journey.type === "liberacao_reserva"
+                  ? "reserva"
               : journey.type === "cancelamento"
                 ? "justificativa"
                 : "itens";
@@ -1010,6 +1027,18 @@ export function ProcurementJourneyConsole({
     );
     setTerm("");
     setDraft({});
+  };
+
+  const activeReservations = useMemo(
+    () => (serverOrderDetail?.reservas ?? data.reservas).filter(row =>
+      Number(row.pedido_id) === Number(journey.ids.pedidoId) &&
+      ["ATIVA", "RESERVADA"].includes(String(row.status ?? "").toUpperCase())
+    ),
+    [data.reservas, journey.ids.pedidoId, serverOrderDetail]
+  );
+
+  const chooseReservation = (reservation: (typeof activeReservations)[number]) => {
+    go("justificativa", { ids: { reservaId: reservation.id } }, "etapa_concluida");
   };
 
   // -- quantidades -----------------------------------------------------------
@@ -1424,6 +1453,23 @@ export function ProcurementJourneyConsole({
         return;
       }
 
+      if (journey.type === "liberacao_reserva" && journey.ids.reservaId) {
+        const motivo = String(journey.data.justificativa ?? "").trim();
+        if (motivo.length < 3) throw new Error("Informe o motivo da liberação da reserva.");
+        if (!service.liberarReserva) throw new Error("A operação de liberação de reserva não está disponível neste ambiente.");
+        const requestId = journey.data.requestId || journey.journeyId;
+        const result = await service.liberarReserva(journey.ids.reservaId, motivo, requestId);
+        complete(
+          {
+            data: { requestId },
+            confirmations: [...journey.confirmations, `Reserva ${journey.ids.reservaId} liberada`],
+          },
+          `Reserva ${journey.ids.reservaId} liberada com motivo registrado na auditoria.`,
+          result
+        );
+        return;
+      }
+
       if (journey.type === "encerramento" && pedido) {
         const closingResult = await service.encerrarPedido(
           pedido.id,
@@ -1647,6 +1693,26 @@ export function ProcurementJourneyConsole({
           )}
         </div>
       </>
+    );
+  }
+
+  function renderReservationStep() {
+    return (
+      <div className="journey-choices">
+        {activeReservations.map(reservation => (
+          <Choice
+            key={reservation.id}
+            title={`Reserva ${reservation.id}`}
+            subtitle={`Item #${reservation.item_ata_id} · status ${reservation.status}`}
+            meta={`${qty(reservation.quantidade)} unidade(s) reservada(s)`}
+            onClick={() => chooseReservation(reservation)}
+            icon={<PackageCheck size={16} />}
+          />
+        ))}
+        {!activeReservations.length && (
+          <p className="journey-hint">Nenhuma reserva ativa foi encontrada no detalhe server-side deste pedido.</p>
+        )}
+      </div>
     );
   }
 
@@ -3308,6 +3374,58 @@ export function ProcurementJourneyConsole({
               busy={busy}
               onConfirm={() => void confirm()}
               onBack={() => go("lancamentos")}
+            />
+          );
+        }
+        return renderReceiptStep();
+
+      case "liberacao_reserva":
+        if (journey.step === "pedido") return renderOrderStep();
+        if (journey.step === "reserva") return renderReservationStep();
+        if (journey.step === "justificativa") {
+          const reservation = activeReservations.find(row => row.id === journey.ids.reservaId);
+          return (
+            <>
+              <SummaryCard
+                title="Reserva selecionada"
+                rows={[
+                  { label: "Pedido", value: pedido ? orderLabel(pedido) : "—" },
+                  { label: "Reserva", value: reservation?.id ?? "—" },
+                  { label: "Item", value: reservation ? `#${reservation.item_ata_id}` : "—" },
+                  { label: "Quantidade", value: reservation ? qty(reservation.quantidade) : "—" },
+                ]}
+                note="A reserva precisa estar ativa no servidor no momento da confirmação; a RPC revalida essa condição."
+              />
+              <Field label="Motivo da liberação" hint="Será registrado na auditoria">
+                <textarea
+                  rows={4}
+                  value={journey.data.justificativa ?? ""}
+                  onChange={event => onChange(updateProcurementJourney(journey, { data: { justificativa: event.target.value } }))}
+                  placeholder="Ex.: pedido cancelado pelo solicitante antes do recebimento."
+                />
+              </Field>
+              <div className="journey-actions">
+                <button type="button" className="journey-primary" disabled={(journey.data.justificativa ?? "").trim().length < 3} onClick={() => go("confirmacao")}>Revisar e confirmar</button>
+                <button type="button" className="journey-secondary" onClick={() => go("reserva")}>Trocar reserva</button>
+              </div>
+            </>
+          );
+        }
+        if (journey.step === "confirmacao") {
+          const reservation = activeReservations.find(row => row.id === journey.ids.reservaId);
+          return (
+            <Confirmation
+              title="Confirmar liberação de reserva"
+              rows={[
+                { label: "Pedido", value: pedido ? orderLabel(pedido) : "—" },
+                { label: "Reserva", value: reservation?.id ?? journey.ids.reservaId ?? "—" },
+                { label: "Quantidade", value: reservation ? qty(reservation.quantidade) : "—" },
+                { label: "Motivo", value: journey.data.justificativa ?? "—" },
+              ]}
+              effect="Marca a reserva como liberada, registra data, motivo e evento de auditoria na RPC idempotente."
+              busy={busy}
+              onConfirm={() => void confirm()}
+              onBack={() => go("justificativa")}
             />
           );
         }

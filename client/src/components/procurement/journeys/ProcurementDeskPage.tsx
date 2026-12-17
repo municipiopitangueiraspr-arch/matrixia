@@ -202,6 +202,12 @@ function buildCards(data: AtasWorkspaceData, serverSummary: MesaResumo | null): 
           icon: <PackageCheck size={17} />,
         },
         {
+          type: "liberacao_reserva",
+          title: "Liberar reserva",
+          text: "Selecionar uma reserva ativa, informar o motivo e liberar com auditoria.",
+          icon: <ShieldCheck size={17} />,
+        },
+        {
           type: "encerramento",
           title: "Encerrar pedido",
           text: "Conferir recebimento, consumo e pendências antes do encerramento.",

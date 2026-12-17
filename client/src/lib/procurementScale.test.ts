@@ -26,6 +26,9 @@ describe("contrato das consultas de escala de Compras", () => {
       pageSize: 25,
       search: "PED-0007",
       states: ["APROVADO", "EM_RECEBIMENTO"],
+      supplierId: 9,
+      onlyLate: true,
+      onlyBalanceInsufficient: true,
     });
 
     expect(result).toMatchObject({ rows: [{ numero_pedido: "PED-0007" }], total: 1, pageCount: 1 });
@@ -33,6 +36,9 @@ describe("contrato das consultas de escala de Compras", () => {
       p_recurso: "pedidos",
       p_busca: "PED-0007",
       p_estado: "APROVADO,EM_RECEBIMENTO",
+      p_fornecedor_id: 9,
+      p_only_late: true,
+      p_only_balance_insufficient: true,
     }));
   });
 

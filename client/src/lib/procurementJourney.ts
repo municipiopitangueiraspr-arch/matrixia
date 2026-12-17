@@ -32,6 +32,7 @@ export type ProcurementJourneyType =
   | "entrega"
   | "previsao_entrega"
   | "consumo"
+  | "liberacao_reserva"
   | "encerramento"
   | "estorno"
   | "cancelamento"
@@ -77,6 +78,7 @@ export type ProcurementJourneyIds = {
   ocorrenciaId?: number | null;
   orgaoId?: number | null;
   unidadeId?: string | null;
+  reservaId?: string | null;
 };
 
 export type ProcurementJourneyData = {
@@ -366,7 +368,7 @@ export function clearProcurementJourney(): void {
 const URL_JOURNEY_TYPES = new Set<ProcurementJourneyType>([
   "saldo", "ajuste_saldo", "reconciliacao", "pedido", "enviar_pedido",
   "ajustar_itens", "responder_devolucao", "aprovacao", "entrega",
-  "previsao_entrega", "consumo", "encerramento", "estorno", "cancelamento", "pendencia",
+  "previsao_entrega", "consumo", "liberacao_reserva", "encerramento", "estorno", "cancelamento", "pendencia",
 ]);
 
 export function parseProcurementJourneyUrl(
@@ -392,6 +394,11 @@ export function parseProcurementJourneyUrl(
     if (key === "estorno") ids.estornoId = id;
     if (key === "ocorrencia") ids.ocorrenciaId = id;
   }
+  const reserva = params.get("reserva");
+  if (reserva !== null) {
+    if (!/^[0-9a-f-]{8,}$/i.test(reserva)) return null;
+    ids.reservaId = reserva;
+  }
   return { type, ids };
 }
 
@@ -406,6 +413,7 @@ export function procurementJourneyUrl(
   if (ids.itemId) params.set("item", String(ids.itemId));
   if (ids.estornoId) params.set("estorno", String(ids.estornoId));
   if (ids.ocorrenciaId) params.set("ocorrencia", String(ids.ocorrenciaId));
+  if (ids.reservaId) params.set("reserva", ids.reservaId);
   const root = basePath.endsWith("/") ? basePath : `${basePath}/`;
   const routeType = type === "entrega" ? "recebimentos" : type;
   const query = params.toString();
@@ -428,6 +436,7 @@ export const JOURNEY_LABEL: Record<ProcurementJourneyType, string> = {
   entrega: "Registrar entrega",
   previsao_entrega: "Atualizar previsão de entrega",
   consumo: "Conciliar consumo",
+  liberacao_reserva: "Liberar reserva",
   encerramento: "Encerrar pedido",
   estorno: "Tratar estorno",
   cancelamento: "Cancelar pedido",
@@ -518,6 +527,14 @@ export function journeySteps(type: ProcurementJourneyType): JourneyStep[] {
       return [
         { id: "pedido", label: "Pedido" },
         { id: "lancamentos", label: "Consumo" },
+        { id: "confirmacao", label: "Confirmação" },
+        { id: "resultado", label: "Recibo" },
+      ];
+    case "liberacao_reserva":
+      return [
+        { id: "pedido", label: "Pedido" },
+        { id: "reserva", label: "Reserva" },
+        { id: "justificativa", label: "Motivo" },
         { id: "confirmacao", label: "Confirmação" },
         { id: "resultado", label: "Recibo" },
       ];
