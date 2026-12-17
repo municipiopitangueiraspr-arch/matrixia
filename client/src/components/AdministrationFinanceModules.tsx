@@ -13,6 +13,7 @@ import {
   MapPin,
   UsersRound,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,6 +21,7 @@ type FinanceModule = {
   name: string;
   description: string;
   icon: LucideIcon;
+  action?: "receiving";
 };
 
 type FinanceGroup = {
@@ -88,6 +90,20 @@ const administrationFinanceGroups: FinanceGroup[] = [
     ],
   },
   {
+    name: "Compras, recebimento e almoxarifado",
+    icon: Warehouse,
+    tone: "blue",
+    modules: [
+      {
+        name: "Recebimento e Almoxarifado",
+        description:
+          "Mesa de trabalho para acompanhar pedidos aprovados, cobrar entregas e registrar recebimentos parciais ou integrais.",
+        icon: Warehouse,
+        action: "receiving",
+      },
+    ],
+  },
+  {
     name: "Transparência e patrimônio",
     icon: Landmark,
     tone: "orange",
@@ -127,11 +143,13 @@ export function AdministrationFinanceModules({
   user,
   onBack,
   onMinutes,
+  onReceiving,
   onLogout,
 }: {
   user: User;
   onBack: () => void;
   onMinutes: () => void;
+  onReceiving: () => void;
   onLogout: () => void;
 }) {
   const displayName =
@@ -219,16 +237,35 @@ export function AdministrationFinanceModules({
               </header>
               <div className="health-module-grid">
                 {group.modules.map((module) => (
-                  <article
-                    className="health-module-card health-module-card--static admin-finance-module-card"
-                    key={module.name}
-                  >
-                    <span className="health-module-icon">
-                      <module.icon size={24} />
-                    </span>
-                    <strong>{module.name}</strong>
-                    <small>{module.description}</small>
-                  </article>
+                  module.action === "receiving" ? (
+                    <button
+                      className="health-module-card admin-finance-module-card"
+                      type="button"
+                      key={module.name}
+                      onClick={onReceiving}
+                      aria-label="Abrir Recebimento e Almoxarifado"
+                    >
+                      <span className="health-module-icon">
+                        <module.icon size={24} />
+                      </span>
+                      <strong>{module.name}</strong>
+                      <small>{module.description}</small>
+                      <span className="health-module-action">
+                        Abrir mesa de trabalho <ArrowRight size={14} />
+                      </span>
+                    </button>
+                  ) : (
+                    <article
+                      className="health-module-card health-module-card--static admin-finance-module-card"
+                      key={module.name}
+                    >
+                      <span className="health-module-icon">
+                        <module.icon size={24} />
+                      </span>
+                      <strong>{module.name}</strong>
+                      <small>{module.description}</small>
+                    </article>
+                  )
                 ))}
               </div>
             </article>
