@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Clock3, PackageCheck, PhoneCall, RefreshCw
 import { formatDate, formatNumber, type AtasWorkspaceData } from "@/lib/atas";
 import { orderLabel } from "@/lib/procurementJourney";
 import type { ReceivingQueueRow, ReceivingQueueSummary } from "./receivingQueue";
+import { ReceivingOrderLookup } from "./ReceivingOrderLookup";
 
 type Props = {
   data: AtasWorkspaceData;
@@ -45,6 +46,7 @@ export function ReceivingDeskPage({ data, rows, summary, busy, notice, error, on
       <Metric label="Recebimentos parciais" value={summary.partial} detail="continuam com saldo aberto" tone="purple" />
       <Metric label="Divergências" value={summary.divergences} detail="exigem tratamento" tone="red" />
     </section>
+    <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />
     <section className="receiving-action-grid" aria-label="Jornadas do almoxarifado">
       <button type="button" className="receiving-action-card receiving-action-card--primary" onClick={() => rows[0] && onStartReceipt(rows[0].pedido.id)} disabled={!rows.length}><PackageCheck size={20} /><span><strong>Registrar recebimento</strong><small>Conferir quantidades, documento e divergência antes de gravar.</small></span><b>{rows.length ? "Iniciar" : "Fila vazia"}</b></button>
       <button type="button" className="receiving-action-card" onClick={() => onNavigate("conferencias")}><PackageCheck size={20} /><span><strong>Conferências e recebimentos</strong><small>Ver a fila completa e retomar uma conferência.</small></span><b>{rows.length}</b></button>

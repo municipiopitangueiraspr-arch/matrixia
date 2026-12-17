@@ -1672,7 +1672,7 @@ export function ProcurementJourneyConsole({
               <Choice
                 key={row.id}
                 title={orderLabel(row)}
-                subtitle={`${ataLabel(data.atas.find(ataRow => ataRow.id === row.ata_id))} · ${orderStateLabel(row)}`}
+                subtitle={`${ataLabel(data.atas.find(ataRow => ataRow.id === row.ata_id))} · ${orderStateLabel(row)}${journey.type === "entrega" ? ` · local: ${row.local_entrega || "não informado"}` : ""}`}
                 meta={`${rowProgress.length} item(ns) · ${formatMoney(row.valor_total)}${row.data_prevista_entrega ? ` · prazo ${formatDateBR(row.data_prevista_entrega)}` : ""}${reversals.length ? " · estorno pendente" : ""}`}
                 onClick={() => chooseOrder(row)}
                 tone={next.journey === "pendencia" ? "warning" : undefined}

@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, ClipboardList, History, Search } from "luc
 import type { AtasWorkspaceData } from "@/lib/atas";
 import type { ReceivingQueueRow } from "./receivingQueue";
 import type { ReceivingScreen } from "./ReceivingSidebar";
+import { ReceivingOrderLookup } from "./ReceivingOrderLookup";
 
 const titles: Record<Exclude<ReceivingScreen, "mesa">, { kicker: string; title: string; description: string }> = {
   conferencias: { kicker: "Retaguarda operacional", title: "Conferências e recebimentos", description: "Consulte as conferências abertas e retome um recebimento iniciado." },
@@ -32,6 +33,7 @@ export function ReceivingBackofficePage({ screen, data, rows, onStartReceipt }: 
           <p>{content.description}</p>
         </div>
       </div>
+      {screen === "consultas" && <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />}
       <section className="receiving-backoffice-panel" aria-label={content.title}>
         <header><div><Icon size={18} /><strong>{screen === "historico" ? `${items.length} registro(s)` : `${items.length} item(ns) na fila`}</strong></div></header>
         {items.length ? (
