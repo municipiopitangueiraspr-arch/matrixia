@@ -1,0 +1,20 @@
+import { useState } from "react";
+import { Activity, Archive, ArrowLeft, CalendarDays, ClipboardList, CloudOff, FileWarning, Home, Map, Settings, Users, UserRound, Route, AlertTriangle, Sparkles, X } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import { AcsWorkDeskPage } from "./AcsWorkDeskPage";
+import { AcsJourneyRunner } from "./AcsJourneyRunner";
+import { AcsAdminPage } from "./AcsAdminPage";
+import { AcsOfflineSyncPanel } from "./AcsOfflineSyncPanel";
+import { AcsFieldDayPanel } from "./AcsFieldDayPanel";
+import type { AcsJourneyCode } from "@/lib/acsJourney";
+import "@/acs.css";
+
+const items = [
+  ["work", "Mesa de Trabalho", Sparkles], ["territory", "Território e lotes", Map], ["households", "Domicílios", Home], ["families", "Famílias", Users], ["people", "Pessoas", UserRound], ["visits", "Visitas", Activity], ["missions", "Missões e agenda", CalendarDays], ["referrals", "Encaminhamentos e retornos", Route], ["occurrences", "Ocorrências territoriais", AlertTriangle], ["sync", "Sincronização offline", CloudOff], ["audit", "Pendências e auditoria", FileWarning], ["settings", "Catálogos e configurações", Settings],
+] as const;
+export function AcsModuleShell({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
+  const [screen, setScreen] = useState("work"); const [open, setOpen] = useState(false); const [journeyCode, setJourneyCode] = useState<AcsJourneyCode | null>(null);
+  const active = items.find(([id]) => id === screen)?.[1] ?? "Mesa de Trabalho";
+  const adminKind = ({ territory: "territory", households: "households", families: "families", people: "people", visits: "visits", missions: "missions", referrals: "referrals", occurrences: "occurrences" } as const)[screen as "territory" | "households" | "families" | "people" | "visits" | "missions" | "referrals" | "occurrences"];
+  return <div className="acs-shell"><header className="acs-header"><button className="acs-mobile-menu" onClick={() => setOpen(true)} aria-label="Abrir menu"><ClipboardList size={20}/></button><div><span className="section-kicker">MatrixIA / Saúde</span><h1>Agente Comunitário de Saúde</h1></div><div className="acs-header-actions"><span>{user.user_metadata?.full_name || user.email}</span><button onClick={onLogout}>Sair</button></div></header><div className="acs-body"><aside className={`acs-sidebar ${open ? "is-open" : ""}`}><div className="acs-sidebar-top"><button className="acs-back" onClick={onBack}><ArrowLeft size={16}/> Voltar aos módulos</button>{open && <button onClick={() => setOpen(false)} aria-label="Fechar menu"><X size={18}/></button>}</div><nav aria-label="Navegação ACS">{items.map(([id, label, Icon]) => <button key={id} className={screen === id ? "is-active" : ""} onClick={() => { setScreen(id); setOpen(false); setJourneyCode(null); }}><Icon size={17}/><span>{label}</span></button>)}</nav><footer><Archive size={14}/> Dados operacionais protegidos</footer></aside><main className="acs-main"><div className="acs-breadcrumb"><span>Saúde e Vigilância Sanitária</span><strong>/</strong><b>{active}</b></div>{journeyCode ? <AcsJourneyRunner code={journeyCode} onClose={() => setJourneyCode(null)} /> : screen === "work" ? <AcsWorkDeskPage onStartJourney={setJourneyCode} /> : adminKind ? <AcsAdminPage kind={adminKind} onStartJourney={setJourneyCode} /> : screen === "sync" ? <AcsOfflineSyncPanel /> : screen === "audit" ? <><AcsFieldDayPanel audit /><AcsAdminPage kind="audit" onStartJourney={setJourneyCode} /></> : <section className="acs-placeholder"><span className="acs-placeholder-icon"><Settings size={26}/></span><h2>{active}</h2><p>{screen === "settings" ? "As jornadas ACS-13 (atividade coletiva) e ACS-19 (insumos) permanecem bloqueadas nesta fase porque não há tabela/RPC canônica disponível. Nenhuma persistência foi simulada." : "Esta tela será alimentada pelos contratos operacionais da próxima fase, sem criar persistência simulada."}</p><button className="acs-secondary" onClick={() => setScreen("work")}>Voltar à Mesa de Trabalho</button></section>}</main></div></div>;
+}

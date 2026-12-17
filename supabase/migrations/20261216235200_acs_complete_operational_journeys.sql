@@ -1,0 +1,32 @@
+
+-- Segurança aplicada na mesma entrega lógica.
+alter table public.census_acs_journeys enable row level security;
+alter table public.census_acs_journey_events enable row level security;
+alter table public.census_acs_audit_log enable row level security;
+alter table public.census_acs_missions enable row level security;
+alter table public.census_acs_referrals enable row level security;
+alter table public.census_acs_referral_updates enable row level security;
+alter table public.census_acs_territorial_occurrences enable row level security;
+alter table public.census_acs_sync_batches enable row level security;
+alter table public.census_acs_sync_records enable row level security;
+revoke all on public.census_acs_journeys,public.census_acs_journey_events,public.census_acs_audit_log,public.census_acs_missions,public.census_acs_referrals,public.census_acs_referral_updates,public.census_acs_territorial_occurrences,public.census_acs_sync_batches,public.census_acs_sync_records from anon;
+grant select,insert,update,delete on public.census_acs_journeys,public.census_acs_journey_events,public.census_acs_missions,public.census_acs_referrals,public.census_acs_referral_updates,public.census_acs_territorial_occurrences,public.census_acs_sync_batches,public.census_acs_sync_records to authenticated;
+grant select on public.census_acs_audit_log,public.census_acs_family_lot_projection to authenticated;
+drop policy if exists acs_journeys_owner on public.census_acs_journeys;
+create policy acs_journeys_owner on public.census_acs_journeys for all to authenticated using(actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false)) with check(actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_journey_events_owner on public.census_acs_journey_events;
+create policy acs_journey_events_owner on public.census_acs_journey_events for all to authenticated using(exists(select 1 from public.census_acs_journeys j where j.id=public.census_acs_journey_events.journey_id and(j.actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false)))) with check(exists(select 1 from public.census_acs_journeys j where j.id=public.census_acs_journey_events.journey_id and(j.actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false))));
+drop policy if exists acs_audit_read on public.census_acs_audit_log;
+create policy acs_audit_read on public.census_acs_audit_log for select to authenticated using(actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_missions_owner on public.census_acs_missions;
+create policy acs_missions_owner on public.census_acs_missions for all to authenticated using(created_by=auth.uid() or assigned_professional_id=public.census_current_professional_id() or coalesce(app_private.current_user_is_admin(),false)) with check(created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_referrals_owner on public.census_acs_referrals;
+create policy acs_referrals_owner on public.census_acs_referrals for all to authenticated using(created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false)) with check(created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_referral_updates_owner on public.census_acs_referral_updates;
+create policy acs_referral_updates_owner on public.census_acs_referral_updates for all to authenticated using(exists(select 1 from public.census_acs_referrals r where r.id=public.census_acs_referral_updates.referral_id and(r.created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false)))) with check(exists(select 1 from public.census_acs_referrals r where r.id=public.census_acs_referral_updates.referral_id and(r.created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false))));
+drop policy if exists acs_occurrences_owner on public.census_acs_territorial_occurrences;
+create policy acs_occurrences_owner on public.census_acs_territorial_occurrences for all to authenticated using(created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false)) with check(created_by=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_sync_batches_owner on public.census_acs_sync_batches;
+create policy acs_sync_batches_owner on public.census_acs_sync_batches for all to authenticated using(actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false)) with check(actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false));
+drop policy if exists acs_sync_records_owner on public.census_acs_sync_records;
+create policy acs_sync_records_owner on public.census_acs_sync_records for all to authenticated using(exists(select 1 from public.census_acs_sync_batches b where b.id=public.census_acs_sync_records.batch_id and(b.actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false)))) with check(exists(select 1 from public.census_acs_sync_batches b where b.id=public.census_acs_sync_records.batch_id and(b.actor_user_id=auth.uid() or coalesce(app_private.current_user_is_admin(),false))));

@@ -1,0 +1,2 @@
+import { CheckCircle2 } from "lucide-react";
+export function AcsConfirmationPanel({ title = "Confirmação necessária", summary, onConfirm, disabled = false }: { title?: string; summary: string; onConfirm: () => void; disabled?: boolean }) { return <div className="acs-review"><CheckCircle2 size={19}/><div><strong>{title}</strong><span>{summary}</span></div><button className="acs-primary" disabled={disabled} onClick={onConfirm}>Confirmar e gravar</button></div>; }

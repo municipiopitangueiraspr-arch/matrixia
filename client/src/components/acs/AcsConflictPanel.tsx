@@ -1,0 +1,3 @@
+import { AlertTriangle } from "lucide-react";
+import type { AcsConflict } from "@/lib/acsJourney";
+export function AcsConflictPanel({ conflict, onReload, onReview }: { conflict: AcsConflict; onReload?: () => void; onReview?: () => void }) { return <div className="acs-conflict" role="alert"><AlertTriangle size={20}/><div><strong>Conflito detectado</strong><span>{conflict.message}</span><div style={{ marginTop: 10, display: "flex", gap: 8 }}><button className="acs-secondary" onClick={onReload}>Recarregar dados</button><button className="acs-primary" onClick={onReview}>Enviar para revisão</button></div></div></div>; }

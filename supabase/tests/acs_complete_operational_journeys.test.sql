@@ -1,0 +1,6 @@
+-- Testes estruturais da migration ACS completa.
+select table_name from information_schema.tables where table_schema='public' and table_name in ('census_acs_journeys','census_acs_journey_events','census_acs_audit_log','census_acs_missions','census_acs_referrals','census_acs_referral_updates','census_acs_territorial_occurrences','census_acs_sync_batches','census_acs_sync_records') order by table_name;
+select routine_name from information_schema.routines where routine_schema='public' and routine_name in ('acs_start_journey','acs_save_journey_event','acs_link_family_to_lot','acs_create_referral','acs_register_occurrence','acs_start_sync_batch') order by routine_name;
+select schemaname,tablename,policyname from pg_policies where schemaname='public' and tablename like 'census_acs_%' order by tablename,policyname;
+select relname,relrowsecurity from pg_class where relnamespace='public'::regnamespace and relname in ('census_acs_journeys','census_acs_journey_events','census_acs_audit_log','census_acs_missions','census_acs_referrals','census_acs_referral_updates','census_acs_territorial_occurrences','census_acs_sync_batches','census_acs_sync_records') order by relname;
+select count(*)::bigint as family_lot_projection_rows from public.census_acs_family_lot_projection;
