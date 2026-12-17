@@ -39,11 +39,11 @@ A Mesa de Trabalho deve ser o primeiro item operacional da Governança e a abert
 
 | Prioridade | Jornada | Intenção do operador | Operação | Situação técnica |
 |---|---|---|---|---|
-| P0 | **Convidar usuário para o ambiente** | Criar uma identidade municipal com módulos, papel, unidade e tarefas escolhidas | Sensível, com envio externo e gravação | Fluxo global e Edge Function já existem; falta condução visual na Mesa |
+| P0 | **Convidar usuário para o ambiente** | Criar uma identidade municipal com módulos, papel, unidade e tarefas escolhidas | Sensível, com envio externo e gravação | A Mesa agora permite selecionar tarefas por módulo a partir do catálogo server-side, incluindo Compras; criação inline de unidade e demais validações continuam pendentes |
 | P0 | **Revisar convite delegado** | Aprovar ou rejeitar uma solicitação recebida | Sensível | RPC de aprovação/rejeição já existe; falta transformar a fila em jornada |
 | P0 | **Corrigir acessos solicitados** | Revisar módulos e tarefas inválidos antes da decisão | Alteração sensível | RPC de atualização de tarefas já existe; falta etapa guiada e resumo |
 | P0 | **Resolver usuário sem acesso efetivo** | Entender por que uma pessoa não acessa o ambiente e corrigir a causa | Diagnóstico com alteração | Dados de usuários, atribuições, módulos, vigência e acessos efetivos já existem |
-| P0 | **Conceder ou alterar atribuição** | Definir papel, unidade, módulos, tarefas, vigência e escopos | Sensível | `municipal_governance_save_assignment` e validação server-side já existem |
+| P0 | **Conceder ou alterar atribuição** | Definir papel, unidade, módulos, tarefas, vigência e escopos | Sensível | A Mesa agora permite selecionar tarefas por módulo e confirma o conjunto antes de gravar; datas e escopos detalhados continuam na retaguarda |
 | P1 | **Revisar acessos efetivos** | Ver quem acessa cada módulo, unidade e tarefa | Consulta operacional | RPC de acessos efetivos já existe |
 | P1 | **Ativar ou inativar usuário** | Suspender ou restaurar a conta municipal | Sensível e reversível | RPC existente, com confirmação de impacto |
 | P1 | **Renovar atribuição** | Estender a vigência de uma atribuição próxima do vencimento | Sensível e reversível | A lógica de renovação já existe no módulo administrativo |
@@ -67,6 +67,10 @@ A primeira versão da Mesa deve começar com seis cartões. Eles cobrem o ciclo 
 6. **Consultar acessos efetivos** — permite responder rapidamente quem pode fazer o quê e onde.
 
 Os cartões devem exibir contagens reais vindas do servidor. Quando não houver itens, devem apresentar estado vazio com uma ação de início, como “Convidar usuário” ou “Criar atribuição”.
+
+### Checkpoint — Compras nos fluxos gerais (17/12/2026)
+
+Consulta somente leitura ao projeto Supabase `qgkjnzcqjhhqdgxmvtew` confirmou `municipal_modules.id = 'compras'` com `is_ready = true` e 34 tarefas ativas em `municipal_module_tasks`. Os formulários gerais de atribuição já percorriam o catálogo completo; a lacuna era a Mesa assistida, cujo convite enviava `task_ids` vazio e cuja atribuição reaproveitava as tarefas existentes sem permitir alterá-las. A implementação agora carrega o mesmo catálogo genérico, permite selecionar/desmarcar tarefas por módulo e marcar todas as tarefas ativas do módulo, mostra a seleção antes da confirmação e encaminha os IDs à Edge Function ou à RPC existente. A migration `20261217122500_governance_seed_compras_tasks.sql` versiona, sem sobrescrever registros existentes, os metadados do módulo e o seed das 34 tarefas para instalações reproduzíveis; ela ainda não foi aplicada ao Supabase remoto.
 
 ## Contrato de cada jornada
 
