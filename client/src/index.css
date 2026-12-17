@@ -4740,3 +4740,9 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .governance-workdesk-note p { flex:1; margin:0; line-height:1.45; }
 @media (max-width:1050px) { .governance-workdesk-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:620px) { .governance-workdesk-intro { flex-direction:column; }.governance-workdesk-status { min-width:0; }.governance-workdesk-grid { grid-template-columns:1fr; }.governance-journey-resume { align-items:flex-start; flex-wrap:wrap; }.governance-journey-resume button { margin-left:43px; }.governance-workdesk-note { align-items:flex-start; flex-wrap:wrap; }.governance-workdesk-note button { margin-left:25px; } }
+
+.governance-journey-focus-note { display:flex; align-items:flex-start; gap:9px; margin:0 0 15px; padding:11px 13px; border:1px solid #cfe5eb; border-radius:10px; color:#2c6879; background:#f0fafc; }
+.governance-journey-focus-note > svg { flex:0 0 auto; margin-top:1px; color:#2a8298; }
+.governance-journey-focus-note span { display:grid; gap:3px; }
+.governance-journey-focus-note strong { font-size:11px; }
+.governance-journey-focus-note small { color:#6c8994; font-size:10px; line-height:1.4; }

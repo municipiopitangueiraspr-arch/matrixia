@@ -17,7 +17,11 @@ type Props = {
 
 export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNavigate }: Props) {
   function startJourney(type: GovernanceJourneyType, targetTab: GovernanceTab) {
-    onStartJourney(createGovernanceJourney(type));
+    const journey = createGovernanceJourney(type);
+    if (type === "invite-user" || type === "review-invites") {
+      journey.collectedData = { focus: type === "invite-user" ? "form" : "queue" };
+    }
+    onStartJourney(journey);
     onNavigate(targetTab);
   }
 
