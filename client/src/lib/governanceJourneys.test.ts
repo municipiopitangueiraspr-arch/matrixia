@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { createGovernanceJourney, governanceJourneyCatalog } from "./governanceJourneys";
+
+describe("governance journey catalog", () => {
+  it("contains the six foundation journeys with unique types", () => {
+    expect(governanceJourneyCatalog).toHaveLength(6);
+    expect(new Set(governanceJourneyCatalog.map((item) => item.type)).size).toBe(6);
+    expect(governanceJourneyCatalog.map((item) => item.targetTab)).toEqual([
+      "convites",
+      "convites",
+      "usuarios",
+      "atribuicoes",
+      "tarefas",
+      "acessos",
+    ]);
+  });
+
+  it("derives operational counts from server-backed summary values", () => {
+    const counts = {
+      pendingInvites: 2,
+      usersWithoutEffectiveAccess: 1,
+      assignmentsToReview: 3,
+      taskGrantAssignments: 4,
+      effectiveAccesses: 12,
+    };
+    expect(governanceJourneyCatalog.map((item) => item.count(counts))).toEqual([2, 0, 4, 3, 4, 12]);
+    expect(governanceJourneyCatalog[0].countLabel(2)).toBe("2 pendentes");
+  });
+
+  it("creates a resumable session context with a start event", () => {
+    const context = createGovernanceJourney("manage-assignment");
+    expect(context).toMatchObject({
+      type: "manage-assignment",
+      origin: "mesa",
+      step: "start",
+      status: "active",
+      selectedIds: {},
+      collectedData: {},
+      error: null,
+    });
+    expect(context.journeyId).toBeTypeOf("string");
+    expect(context.events).toHaveLength(1);
+    expect(context.events[0].type).toBe("journey_started");
+  });
+});

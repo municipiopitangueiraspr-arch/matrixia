@@ -4704,3 +4704,39 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 @media (max-width:900px) { .governance-access-integrity { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:620px) { .governance-access-integrity { grid-template-columns:1fr 1fr; }.governance-access-integrity > div { padding:9px; }.governance-audit-event-head { align-items:flex-start; flex-direction:column; } }
 .governance-module-bulk-actions{display:grid;gap:7px;margin:10px 0;padding:9px;border:1px dashed #cfe0e5;border-radius:9px;background:#fbfdfd}.governance-module-bulk-actions>div{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#5d7883;font-size:10px}.governance-module-bulk-actions button{border:1px solid #bdd7df;border-radius:7px;padding:5px 8px;color:#286d80;background:#fff;font:inherit;font-size:10px;font-weight:800;cursor:pointer}.governance-module-bulk-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Governance work desk foundation */
+.governance-workdesk { display:flex; flex-direction:column; gap:18px; }
+.governance-workdesk-intro { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:4px 2px 2px; }
+.governance-section-kicker { display:block; margin-bottom:6px; color:#5d8292; font-size:10px; font-weight:850; letter-spacing:.1em; text-transform:uppercase; }
+.governance-workdesk-intro h1 { margin:0; color:#244d60; font-family:Manrope,sans-serif; font-size:clamp(22px,3vw,32px); line-height:1.1; }
+.governance-workdesk-intro p { max-width:690px; margin:9px 0 0; color:#78909d; font-size:12px; line-height:1.55; }
+.governance-workdesk-status { display:flex; align-items:center; gap:7px; min-width:max-content; padding:9px 11px; border:1px solid #dce8ee; border-radius:9px; color:#66818f; background:#f8fbfc; font-size:10px; font-weight:800; }
+.governance-workdesk-status svg { color:#438da2; }
+.governance-journey-resume { display:flex; align-items:center; gap:11px; padding:11px 13px; border:1px solid #bfe0e7; border-radius:11px; color:#275d70; background:#effafd; }
+.governance-journey-resume-icon { display:grid; width:32px; height:32px; place-items:center; border-radius:9px; color:#267d94; background:#d8f0f5; }
+.governance-journey-resume div { display:flex; min-width:0; flex:1; flex-direction:column; gap:3px; }
+.governance-journey-resume strong { font-size:11px; }
+.governance-journey-resume small { color:#6d8c98; font-size:10px; }
+.governance-journey-resume button,.governance-workdesk-note button { display:inline-flex; align-items:center; gap:5px; min-height:30px; padding:0 10px; border:1px solid #a8d1da; border-radius:7px; color:#246f83; background:#fff; font-size:10px; font-weight:850; cursor:pointer; }
+.governance-workdesk-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.governance-journey-card { display:flex; min-height:190px; flex-direction:column; padding:15px; border:1px solid #dce8ee; border-radius:13px; background:#fff; box-shadow:0 4px 12px rgba(41,86,105,.035); transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.governance-journey-card:hover,.governance-journey-card.is-active { border-color:#a9cedd; box-shadow:0 9px 22px rgba(36,113,143,.09); transform:translateY(-2px); }
+.governance-journey-card-head { display:flex; align-items:center; justify-content:space-between; min-height:34px; }
+.governance-journey-card-icon { display:grid; width:34px; height:34px; place-items:center; border-radius:10px; color:var(--journey-color); background:var(--journey-tint); }
+.governance-journey-card-head strong { color:var(--journey-color); font-family:Manrope,sans-serif; font-size:23px; line-height:1; }
+.governance-journey-card h2 { margin:15px 0 5px; color:#31566a; font-size:13px; line-height:1.25; }
+.governance-journey-card p { flex:1; margin:0; color:#78909d; font-size:10px; line-height:1.5; }
+.governance-journey-card-foot { display:flex; align-items:center; justify-content:space-between; gap:7px; margin-top:15px; padding-top:11px; border-top:1px solid #edf2f4; }
+.governance-journey-card-foot small { color:var(--journey-color); font-size:9px; font-weight:850; }
+.governance-journey-card-foot button { display:inline-flex; align-items:center; gap:4px; padding:0; border:0; color:var(--journey-color); background:transparent; font-size:10px; font-weight:850; cursor:pointer; }
+.governance-journey-card--blue { --journey-color:#1878a1; --journey-tint:#e3f4fb; }
+.governance-journey-card--green { --journey-color:#27835f; --journey-tint:#e5f6ed; }
+.governance-journey-card--amber { --journey-color:#aa7421; --journey-tint:#fff4dc; }
+.governance-journey-card--red { --journey-color:#a34c4c; --journey-tint:#ffe9e9; }
+.governance-journey-card--purple { --journey-color:#76549c; --journey-tint:#f0eafb; }
+.governance-workdesk-note { display:flex; align-items:center; gap:8px; padding:11px 13px; border:1px solid #e1ebee; border-radius:10px; color:#6f8995; background:#f9fbfc; font-size:10px; }
+.governance-workdesk-note > svg { flex:0 0 auto; color:#398a69; }
+.governance-workdesk-note p { flex:1; margin:0; line-height:1.45; }
+@media (max-width:1050px) { .governance-workdesk-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:620px) { .governance-workdesk-intro { flex-direction:column; }.governance-workdesk-status { min-width:0; }.governance-workdesk-grid { grid-template-columns:1fr; }.governance-journey-resume { align-items:flex-start; flex-wrap:wrap; }.governance-journey-resume button { margin-left:43px; }.governance-workdesk-note { align-items:flex-start; flex-wrap:wrap; }.governance-workdesk-note button { margin-left:25px; } }

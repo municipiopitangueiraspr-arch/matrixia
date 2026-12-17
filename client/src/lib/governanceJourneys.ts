@@ -1,0 +1,154 @@
+import type { LucideIcon } from "lucide-react";
+import { ClipboardCheck, KeyRound, MailPlus, Search, ShieldAlert, UserPlus } from "lucide-react";
+
+export type GovernanceTab =
+  | "mesa"
+  | "resumo"
+  | "usuarios"
+  | "acessos"
+  | "modulos"
+  | "atribuicoes"
+  | "tarefas"
+  | "convites"
+  | "unidades"
+  | "informativos"
+  | "auditoria";
+
+export type GovernanceJourneyType =
+  | "review-invites"
+  | "invite-user"
+  | "review-access"
+  | "manage-assignment"
+  | "manage-task-grants"
+  | "consult-effective-access";
+
+export type GovernanceJourneyStatus =
+  | "active"
+  | "awaiting_confirmation"
+  | "completed"
+  | "cancelled"
+  | "expired"
+  | "blocked";
+
+export type GovernanceJourneyEvent = {
+  at: string;
+  type: string;
+  data?: Record<string, unknown>;
+};
+
+export type GovernanceJourneyContext = {
+  journeyId: string;
+  type: GovernanceJourneyType;
+  origin: "mesa" | "resumo" | "retaguarda";
+  step: string;
+  selectedIds: Record<string, string[]>;
+  collectedData: Record<string, unknown>;
+  status: GovernanceJourneyStatus;
+  expiresAt: string | null;
+  events: GovernanceJourneyEvent[];
+  error: string | null;
+};
+
+export type GovernanceJourneyCounts = {
+  pendingInvites: number;
+  usersWithoutEffectiveAccess: number;
+  assignmentsToReview: number;
+  taskGrantAssignments: number;
+  effectiveAccesses: number;
+};
+
+export type GovernanceJourneyCatalogItem = {
+  type: GovernanceJourneyType;
+  title: string;
+  description: string;
+  actionLabel: string;
+  icon: LucideIcon;
+  tone: "blue" | "green" | "amber" | "red" | "purple";
+  targetTab: Exclude<GovernanceTab, "mesa">;
+  count: (counts: GovernanceJourneyCounts) => number;
+  countLabel: (count: number) => string;
+};
+
+export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] = [
+  {
+    type: "review-invites",
+    title: "Revisar convites e solicitações",
+    description: "Aprovar, rejeitar ou corrigir solicitações de acesso pendentes.",
+    actionLabel: "Abrir solicitações",
+    icon: MailPlus,
+    tone: "purple",
+    targetTab: "convites",
+    count: (counts) => counts.pendingInvites,
+    countLabel: (count) => `${count} pendente${count === 1 ? "" : "s"}`,
+  },
+  {
+    type: "invite-user",
+    title: "Convidar usuário para o ambiente",
+    description: "Registrar uma pessoa com unidade, papel, módulos e tarefas escolhidas.",
+    actionLabel: "Iniciar convite",
+    icon: UserPlus,
+    tone: "blue",
+    targetTab: "convites",
+    count: () => 0,
+    countLabel: () => "Nova jornada",
+  },
+  {
+    type: "review-access",
+    title: "Resolver acessos para revisar",
+    description: "Investigar pessoas sem acesso efetivo e permissões com inconsistências.",
+    actionLabel: "Revisar usuários",
+    icon: ShieldAlert,
+    tone: "red",
+    targetTab: "usuarios",
+    count: (counts) => counts.usersWithoutEffectiveAccess + counts.assignmentsToReview,
+    countLabel: (count) => `${count} item${count === 1 ? "" : "ns"} para revisar`,
+  },
+  {
+    type: "manage-assignment",
+    title: "Conceder ou alterar atribuição",
+    description: "Definir papel, unidade, módulos, tarefas e vigência de uma atribuição.",
+    actionLabel: "Gerenciar atribuições",
+    icon: KeyRound,
+    tone: "green",
+    targetTab: "atribuicoes",
+    count: (counts) => counts.assignmentsToReview,
+    countLabel: (count) => `${count} atribuição${count === 1 ? "" : "ões"} em atenção`,
+  },
+  {
+    type: "manage-task-grants",
+    title: "Revisar permissões por tarefa",
+    description: "Ajustar tarefas específicas sem conceder acesso automaticamente pelo papel.",
+    actionLabel: "Abrir grants",
+    icon: ClipboardCheck,
+    tone: "amber",
+    targetTab: "tarefas",
+    count: (counts) => counts.taskGrantAssignments,
+    countLabel: (count) => `${count} atribuição${count === 1 ? "" : "ões"} elegível`,
+  },
+  {
+    type: "consult-effective-access",
+    title: "Consultar acessos efetivos",
+    description: "Ver quem pode fazer o quê, em qual módulo e sob qual atribuição.",
+    actionLabel: "Consultar acessos",
+    icon: Search,
+    tone: "blue",
+    targetTab: "acessos",
+    count: (counts) => counts.effectiveAccesses,
+    countLabel: (count) => `${count} acesso${count === 1 ? "" : "s"} efetivo${count === 1 ? "" : "s"}`,
+  },
+];
+
+export function createGovernanceJourney(type: GovernanceJourneyType, origin: GovernanceJourneyContext["origin"] = "mesa"): GovernanceJourneyContext {
+  return {
+    journeyId: crypto.randomUUID(),
+    type,
+    origin,
+    step: "start",
+    selectedIds: {},
+    collectedData: {},
+    status: "active",
+    expiresAt: null,
+    events: [{ at: new Date().toISOString(), type: "journey_started", data: { origin, type } }],
+    error: null,
+  };
+}
