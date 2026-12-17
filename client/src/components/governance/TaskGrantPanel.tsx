@@ -34,6 +34,7 @@ type TaskGrantPanelProps = {
   assignments: TaskGrantAssignmentOption[];
   moduleLabel: string;
   onSaved?: () => void | Promise<void>;
+  journeyFocus?: "grants";
   service?: TaskGrantService;
 };
 
@@ -72,7 +73,7 @@ function taskRiskLabel(risk: string) {
   return labels[risk] || risk.replaceAll("_", " ") || "Tarefa do módulo";
 }
 
-export function TaskGrantPanel({ assignments, moduleLabel, onSaved, service = defaultTaskGrantService }: TaskGrantPanelProps) {
+export function TaskGrantPanel({ assignments, moduleLabel, onSaved, journeyFocus, service = defaultTaskGrantService }: TaskGrantPanelProps) {
   const eligibleAssignments = useMemo(
     () => assignments.filter((assignment) => assignment.id && assignment.active && assignment.moduleIds.includes(PURCHASES_MODULE_ID)),
     [assignments],
@@ -228,6 +229,7 @@ export function TaskGrantPanel({ assignments, moduleLabel, onSaved, service = de
 
   if (!eligibleAssignments.length) {
     return <section className="task-grants-panel">
+      {journeyFocus && <div className="governance-journey-focus-note"><ShieldCheck size={16} /><span><strong>Jornada: conceder permissões por tarefa</strong><small>Revise o conjunto de tarefas da atribuição. O módulo, a lotação e as grants continuam sendo controles independentes.</small></span></div>}
       <header className="governance-panel-head governance-panel-head--compact"><div className="governance-panel-head-copy"><span className="governance-panel-kicker">Concessões granulares</span><h2>Permissões por tarefa</h2><p>Gerencie tarefas da {moduleLabel} por atribuição, sem alterar a lotação ou o acesso ao módulo.</p></div></header>
       <div className="task-grants-empty"><ClipboardList size={22} /><div><strong>Nenhuma atribuição ativa vinculada ao módulo</strong><p>Associe o módulo Gestão de Saldos, Pedidos e Entregas à atribuição em “Atribuições de acesso”. Depois, volte aqui para administrar as tarefas.</p></div></div>
     </section>;
@@ -239,6 +241,7 @@ export function TaskGrantPanel({ assignments, moduleLabel, onSaved, service = de
   });
 
   return <section className="task-grants-panel">
+    {journeyFocus && <div className="governance-journey-focus-note"><ShieldCheck size={16} /><span><strong>Jornada: conceder permissões por tarefa</strong><small>Revise o conjunto de tarefas da atribuição. O módulo, a lotação e as grants continuam sendo controles independentes.</small></span></div>}
     <header className="governance-panel-head governance-panel-head--compact"><div className="governance-panel-head-copy"><span className="governance-panel-kicker">Concessões granulares</span><h2>Permissões por tarefa</h2><p>Selecione uma atribuição que já possua o módulo {moduleLabel}; as tarefas são independentes da lotação e do acesso de entrada ao módulo.</p></div></header>
 
     <div className="task-grants-scope-note"><ShieldCheck size={17} /><div><strong>Escopo desta tela: o conjunto completo de tarefas Compras.</strong><p>Ao salvar, a RPC valida novamente a atribuição e desativa grants <code>compras.*</code> que não estejam selecionados. Tarefas de outros módulos não são alteradas. O acesso ao módulo, a lotação e as tarefas são controles separados.</p></div></div>

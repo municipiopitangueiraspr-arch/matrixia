@@ -18,9 +18,16 @@ type Props = {
 export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNavigate }: Props) {
   function startJourney(type: GovernanceJourneyType, targetTab: GovernanceTab) {
     const journey = createGovernanceJourney(type);
-    if (type === "invite-user" || type === "review-invites") {
-      journey.collectedData = { focus: type === "invite-user" ? "form" : "queue" };
-    }
+    const focusByJourney: Partial<Record<GovernanceJourneyType, string>> = {
+      "invite-user": "form",
+      "review-invites": "queue",
+      "review-access": "diagnosis",
+      "manage-assignment": "assignment",
+      "manage-task-grants": "grants",
+      "consult-effective-access": "effective-access",
+    };
+    const focus = focusByJourney[type];
+    if (focus) journey.collectedData = { focus };
     onStartJourney(journey);
     onNavigate(targetTab);
   }
