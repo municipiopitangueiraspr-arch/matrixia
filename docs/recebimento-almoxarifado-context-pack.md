@@ -47,3 +47,23 @@ Implementar um módulo frontend vertical e seguro usando as RPCs atuais, sem dup
 - `pnpm build:static`
 - `git diff --check`
 - inspeção do status Git e publicação apenas após validação; nenhuma migration remota será aplicada nesta primeira onda sem contrato aprovado.
+
+## Regras operacionais confirmadas pelo usuário
+
+O recebimento hoje é executado por uma única pessoa, mas pode acontecer em locais diferentes. O local deve ser informado na entrada: **Central do Almoxarifado** ou **diretamente no departamento**. Na central ficam normalmente alimentos não perecíveis, material de limpeza e material de expediente; nos departamentos ficam principalmente alimentos perecíveis. Quando o recebimento for direto no departamento, a unidade/departamento deve ser selecionada.
+
+Cada entrega pode ser integral ou parcial, e a conferência deve acontecer por item. Se foram solicitadas 10 unidades e chegaram 8, o sistema deve gravar 8 como recebido, manter 2 pendentes e permitir uma observação específica daquele item, por exemplo: “O fornecedor não trouxe porque não encontrou no mercado; previsão de chegada em X dias”. A observação geral da entrega não substitui a observação por item.
+
+Também existe recebimento com composição física diferente da composição esperada. Exemplo: o pedido espera um pacote com 8 rolos de 50 metros, mas o fornecedor entrega um pacote com 8 rolos de 30 metros. A tela deve funcionar como uma calculadora: registrar quantidade e composição esperadas, quantidade e composição efetivamente recebidas, calcular a quantidade equivalente (400 m esperados contra 240 m recebidos, fator equivalente de 0,6), manter o saldo equivalente e permitir aceitar a entrega sem recusar o fornecedor.
+
+Essa equivalência não deve ser tratada automaticamente como divergência bloqueante. A pessoa deve poder aceitar a entrega, registrar a diferença e justificar por item. A próxima onda deve estender o contrato de recebimento com local, composição esperada/recebida, fator de equivalência, quantidade equivalente e observação por item, preservando a quantidade física para auditoria.
+
+## Fluxo confirmado de operação em campo
+
+O local da entrega é informado pelo operador no momento da criação do pedido. A jornada de recebimento não deve pedir que o conferente escolha o local novamente. Ela deve exibir o local já informado no pedido como contexto da conferência. Se houver diferença entre o local comunicado pelo fornecedor e o local do pedido, isso deve ser tratado como alerta/ocorrência, não como simples edição silenciosa.
+
+O fornecedor normalmente avisa que está a caminho para entregar determinado pedido em determinado local. A mesma pessoa confere tanto na Central do Almoxarifado quanto nos departamentos, usando um tablet. Por isso, a entrada da jornada deve permitir localizar rapidamente o pedido por número, fornecedor, local de entrega ou outros dados relevantes e iniciar a conferência no próprio local.
+
+Na conferência de cada item, a opção padrão será **Entrega completa**. Quando o operador marcar **Entrega parcial**, a tela abrirá a quantidade entregue, o saldo restante, a observação do motivo e, quando necessário, os campos da composição física alternativa. A decisão de parcialidade é por item: uma mesma entrega pode completar alguns itens e deixar outros parcialmente recebidos.
+
+O módulo deverá ganhar uma navegação lateral própria. A primeira opção será sempre **Mesa de Trabalho**, seguida pelas telas de retaguarda, como Conferências/Recebimentos, Pendências e divergências, Histórico e Consultas. A Mesa de Trabalho será composta por cards das jornadas: iniciar conferência, registrar recebimento, acompanhar parciais, tratar divergência, acompanhar entregas atrasadas/cobranças e consultar histórico.
