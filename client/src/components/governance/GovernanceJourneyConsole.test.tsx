@@ -27,8 +27,11 @@ function mountConsole(props: Partial<React.ComponentProps<typeof GovernanceJourn
   const root = createRoot(container);
   const onUpdate = vi.fn();
   const onInvite = vi.fn(async () => true);
-  const onSaveAssignment = vi.fn(async () => true);
+  const onSaveAssignment = vi.fn(async () => ({ ok: true, assignmentId: "assignment-saved" }));
   const onReviewInvite = vi.fn(async () => true);
+  const onCreateUnit = vi.fn(async (data: { name: string; code: string; unit_type: string; parent_id: string }) => ({ id: "unidade-nova", label: data.name, is_active: true }));
+  const onSetUserActive = vi.fn(async () => true);
+  const onManageAssignments = vi.fn();
   const onCancel = vi.fn();
   const onOpenBackoffice = vi.fn();
   const journey = props.journey || createGovernanceJourney("invite-user");
@@ -39,6 +42,7 @@ function mountConsole(props: Partial<React.ComponentProps<typeof GovernanceJourn
     units={units}
     modules={modules}
     tasks={tasks}
+    scopes={[]}
     catalogReady
     catalogError=""
     invites={[]}
@@ -47,10 +51,13 @@ function mountConsole(props: Partial<React.ComponentProps<typeof GovernanceJourn
     onInvite={onInvite}
     onReviewInvite={onReviewInvite}
     onSaveAssignment={onSaveAssignment}
+    onCreateUnit={onCreateUnit}
+    onSetUserActive={onSetUserActive}
+    onManageAssignments={onManageAssignments}
     onOpenBackoffice={onOpenBackoffice}
     {...props}
   />));
-  return { root, container, onUpdate, onInvite, onSaveAssignment, onReviewInvite, onCancel, onOpenBackoffice };
+  return { root, container, onUpdate, onInvite, onSaveAssignment, onReviewInvite, onCreateUnit, onSetUserActive, onManageAssignments, onCancel, onOpenBackoffice };
 }
 
 function clickButton(container: HTMLElement, text: string) {
@@ -146,7 +153,7 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
     expect(view.onInvite).not.toHaveBeenCalled();
   });
 
-  it("preserva grants existentes e permite adicionar tarefas de Compras na atribuição geral", async () => {
+  it("preserva grants existentes e envia as datas e o estado editados na atribuição geral", async () => {
     const journey = createGovernanceJourney("manage-assignment");
     const view = mountConsole({
       journey,
@@ -161,27 +168,277 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
           org_unit_id: "administracao",
           module_ids: ["compras"],
           task_ids: ["compras.alertas.consultar"],
+          valid_from: "2026-01-01",
+          valid_until: "2026-12-31",
+          active: true,
         }],
       }],
     });
     root = view.root;
 
     clickButton(view.container, "ana@example.test");
-    clickButton(view.container, "Definir atribuição");
+    clickButton(view.container, "Continuar");
+    clickButton(view.container, "Definir lotação e papel");
+    clickButton(view.container, "Escolher módulos");
     expect(controlFor(view.container, "Consultar fila de alertas")).toHaveProperty("checked", true);
     toggleCheckbox(view.container, "Aprovar pedido");
+    clickButton(view.container, "Definir vigência");
+    expect(controlFor(view.container, "Início da vigência")).toHaveProperty("value", "2026-01-01");
+    expect(controlFor(view.container, "Fim da vigência")).toHaveProperty("value", "2026-12-31");
     setValue(view.container, "Justificativa", "Atribuição operacional de Compras.");
-    clickButton(view.container, "Revisar");
+    clickButton(view.container, "Revisar alterações");
+    expect(view.container.textContent).toContain("Consultar fila de alertas → Consultar fila de alertas, Aprovar pedido");
     expect(view.container.textContent).toContain("Consultar fila de alertas");
     expect(view.container.textContent).toContain("Aprovar pedido");
-    clickButton(view.container, "Continuar");
-    clickButton(view.container, "Gravar atribuição");
+    clickButton(view.container, "Continuar para confirmação");
+    expect(view.container.textContent).toContain("Confirmar e salvar alterações");
+    clickButton(view.container, "Confirmar e salvar alterações");
     await settle();
 
     expect(view.onSaveAssignment).toHaveBeenCalledWith(expect.objectContaining({
       id: "assignment-42",
       module_ids: ["compras"],
       task_ids: ["compras.alertas.consultar", "compras.pedidos.aprovar"],
+      active: true,
+      valid_from: "2026-01-01",
+      valid_until: "2026-12-31",
+      justification: "Atribuição operacional de Compras.",
+    }));
+  });
+
+  it("cria nova atribuição e preserva o contexto quando o salvamento falha", async () => {
+    const journey = createGovernanceJourney("manage-assignment");
+    const saveAttempt = vi.fn(async () => ({ ok: false }));
+    const view = mountConsole({
+      journey,
+      users: [{ user_id: 7, name: "João Lima", email: "joao@example.test", ativo: true, assignments: [] }],
+      onSaveAssignment: saveAttempt,
+    });
+    root = view.root;
+
+    clickButton(view.container, "joao@example.test");
+    clickButton(view.container, "Continuar");
+    clickButton(view.container, "Definir lotação e papel");
+    setValue(view.container, "Papel organizacional", "operador");
+    setValue(view.container, "Secretaria, departamento ou unidade", "administracao");
+    clickButton(view.container, "Escolher módulos");
+    toggleCheckbox(view.container, "Gestão de Saldos, Pedidos e Entregas");
+    toggleCheckbox(view.container, "Consultar fila de alertas");
+    clickButton(view.container, "Definir vigência");
+    setValue(view.container, "Início da vigência", "2026-12-17");
+    setValue(view.container, "Fim da vigência", "2027-12-17");
+    toggleCheckbox(view.container, "Atribuição ativa");
+    setValue(view.container, "Justificativa administrativa", "Atribuição de teste operacional.");
+    clickButton(view.container, "Revisar alterações");
+    expect(view.container.textContent).toContain("Sem atribuição → Operador");
+    expect(view.container.textContent).toContain("Sem atribuição anterior → Inativa · 2026-12-17 até 2027-12-17");
+    clickButton(view.container, "Continuar para confirmação");
+    expect(view.container.textContent).toContain("Papel e lotação");
+    expect(view.container.textContent).toContain("Operador · Secretaria de Administração e Finanças");
+    expect(view.container.textContent).toContain("Gestão de Saldos, Pedidos e Entregas");
+    expect(view.container.textContent).toContain("Consultar fila de alertas");
+    clickButton(view.container, "Confirmar e criar atribuição");
+    await settle();
+
+    expect(view.container.textContent).toContain("Confirmação explícita da alteração");
+    clickButton(view.container, "Voltar");
+    clickButton(view.container, "Voltar");
+    expect(controlFor(view.container, "Justificativa administrativa")).toHaveProperty("value", "Atribuição de teste operacional.");
+    expect(saveAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      id: "",
+      user_id: "7",
+      role_id: "operador",
+      org_unit_id: "administracao",
+      module_ids: ["compras"],
+      task_ids: ["compras.alertas.consultar"],
+      active: false,
+      valid_from: "2026-12-17",
+      valid_until: "2027-12-17",
+      justification: "Atribuição de teste operacional.",
+    }));
+  });
+
+  it("cria uma unidade na etapa organizacional e mantém pessoa e papel selecionados", async () => {
+    const journey = createGovernanceJourney("manage-assignment");
+    const view = mountConsole({ journey, users: [{ user_id: 8, name: "Maria Reis", email: "maria@example.test", ativo: true, assignments: [] }] });
+    root = view.root;
+
+    clickButton(view.container, "maria@example.test");
+    clickButton(view.container, "Continuar");
+    clickButton(view.container, "Definir lotação e papel");
+    setValue(view.container, "Papel organizacional", "operador");
+    clickButton(view.container, "Criar sem sair da jornada");
+    setValue(view.container, "Nome da unidade", "Secretaria de Teste");
+    setValue(view.container, "Código da unidade", "STESTE");
+    expect(view.onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      collectedData: expect.objectContaining({ inlineUnitOpen: true, inlineUnit: expect.objectContaining({ name: "Secretaria de Teste", code: "STESTE" }) }),
+    }));
+    clickButton(view.container, "Revisar criação da unidade");
+    expect(view.container.textContent).toContain("Se a atribuição falhar depois, a unidade continuará cadastrada.");
+    expect(view.onCreateUnit).not.toHaveBeenCalled();
+    clickButton(view.container, "Confirmar e criar unidade");
+    await settle();
+
+    expect(view.onCreateUnit).toHaveBeenCalledWith(expect.objectContaining({ id: expect.any(String), name: "Secretaria de Teste", code: "STESTE", unit_type: "SECRETARIA", parent_id: "" }));
+    expect(controlFor(view.container, "Secretaria, departamento ou unidade")).toHaveProperty("value", "unidade-nova");
+    expect(controlFor(view.container, "Papel organizacional")).toHaveProperty("value", "operador");
+    clickButton(view.container, "Escolher módulos");
+    expect(view.container.textContent).toContain("Quais módulos, tarefas e áreas serão concedidos?");
+    expect(view.onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      collectedData: expect.objectContaining({ roleId: "operador", unitId: "unidade-nova", createdInlineUnitId: "unidade-nova" }),
+    }));
+  });
+
+  it("marca todas as tarefas ativas dos módulos escolhidos e permite desmarcá-las globalmente", () => {
+    const view = mountConsole();
+    root = view.root;
+
+    setValue(view.container, "Nome completo", "Ana Souza");
+    setValue(view.container, "E-mail institucional", "ana@example.test");
+    clickButton(view.container, "Continuar");
+    setValue(view.container, "Papel", "operador");
+    setValue(view.container, "Unidade", "administracao");
+    toggleCheckbox(view.container, "Gestão de Saldos, Pedidos e Entregas");
+    toggleCheckbox(view.container, "Gestão da Biblioteca Municipal");
+
+    clickButton(view.container, "Marcar todas as tarefas ativas dos módulos");
+    expect(controlFor(view.container, "Consultar fila de alertas")).toHaveProperty("checked", true);
+    expect(controlFor(view.container, "Aprovar pedido")).toHaveProperty("checked", true);
+    expect(controlFor(view.container, "Consultar livros")).toHaveProperty("checked", true);
+    clickButton(view.container, "Desmarcar todas as tarefas ativas dos módulos");
+    expect(controlFor(view.container, "Consultar fila de alertas")).toHaveProperty("checked", false);
+    expect(controlFor(view.container, "Aprovar pedido")).toHaveProperty("checked", false);
+    expect(controlFor(view.container, "Consultar livros")).toHaveProperty("checked", false);
+  });
+
+  it("carrega escopos, permite adicionar/remover e exibe a diferença antes de confirmar", async () => {
+    const view = mountConsole({
+      journey: createGovernanceJourney("manage-assignment"),
+      users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: true, assignments: [{ id: "assignment-42", role_id: "operador", org_unit_id: "administracao", module_ids: ["compras"], task_ids: [], active: true, valid_from: "2026-01-01" }] }],
+      scopes: [
+        { assignment_id: "assignment-42", scope_type: "ORG_UNIT", scope_key: "unidade-antiga" },
+        { assignment_id: "assignment-42", scope_type: "SECRETARIAT", scope_key: "secretaria-removida" },
+      ],
+    });
+    root = view.root;
+
+    clickButton(view.container, "ana@example.test");
+    clickButton(view.container, "Continuar");
+    clickButton(view.container, "Definir lotação e papel");
+    clickButton(view.container, "Escolher módulos");
+    expect(view.container.textContent).toContain("ORG_UNIT · unidade-antiga");
+    clickButton(view.container, "Remover da proposta");
+    clickButton(view.container, "Remover da proposta");
+    setValue(view.container, "Tipo de escopo", "MODULE");
+    setValue(view.container, "Chave do escopo", "biblioteca");
+    clickButton(view.container, "Adicionar escopo");
+    clickButton(view.container, "Definir vigência");
+    setValue(view.container, "Justificativa administrativa", "Delimitar atuação da biblioteca.");
+    clickButton(view.container, "Revisar alterações");
+    expect(view.container.textContent).toContain("ORG_UNIT: unidade-antiga; SECRETARIAT: secretaria-removida → MODULE: biblioteca");
+    clickButton(view.container, "Continuar para confirmação");
+    expect(view.container.textContent).toContain("Escopos propostos");
+    expect(view.container.textContent).toContain("MODULE: biblioteca");
+    expect(view.container.textContent).toContain("RPC protegida separada");
+    clickButton(view.container, "Confirmar e salvar alterações");
+    await settle();
+
+    expect(view.onSaveAssignment).toHaveBeenCalledWith(expect.objectContaining({
+      id: "assignment-42",
+      scopes: [{ scope_type: "MODULE", scope_key: "biblioteca" }],
+      assignmentAlreadySaved: false,
+    }));
+  });
+
+
+  it("revisa o estado e as atribuições vinculadas antes de inativar e permite manter vínculos depois", async () => {
+    const view = mountConsole({
+      journey: createGovernanceJourney("manage-user-state"),
+      users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: true, assignments: [
+        { id: "assignment-42", role_id: "operador", role_label: "Operador", org_unit_id: "administracao", org_unit_name: "Secretaria de Administração e Finanças", module_ids: ["compras"], task_ids: ["compras.alertas.consultar"], active: true, valid_from: "2026-01-01", valid_until: "2026-12-31" },
+        { id: "assignment-43", role_id: "operador", org_unit_id: "administracao", module_ids: ["biblioteca"], active: false },
+      ] }],
+    });
+    root = view.root;
+
+    clickButton(view.container, "ana@example.test");
+    clickButton(view.container, "Conferir atribuições");
+    expect(view.container.textContent).toContain("Atribuição ativa");
+    expect(view.container.textContent).toContain("Atribuição inativa");
+    clickButton(view.container, "Revisar mudança de estado");
+    expect(view.container.textContent).toContain("2 registro(s); 1 atualmente ativo(s) e 1 inativo(s)");
+    clickButton(view.container, "Continuar para confirmação");
+    expect(view.container.textContent).toContain("Confirmar e inativar usuário");
+    expect(view.onSetUserActive).not.toHaveBeenCalled();
+    clickButton(view.container, "Confirmar e inativar usuário");
+    await settle();
+
+    expect(view.onSetUserActive).toHaveBeenCalledTimes(1);
+    expect(view.onSetUserActive).toHaveBeenCalledWith({ user_id: 42, active: false });
+    expect(view.container.textContent).toContain("Estado atualizado pelo servidor");
+    clickButton(view.container, "Manter atribuições");
+    expect(view.onManageAssignments).toHaveBeenCalledWith(42);
+  });
+
+  it("permite selecionar conta inativa para manter atribuição existente e bloqueia nova atribuição", () => {
+    const view = mountConsole({
+      journey: createGovernanceJourney("manage-assignment"),
+      users: [{ user_id: 51, name: "Paulo Reis", email: "paulo@example.test", ativo: false, assignments: [
+        { id: "assignment-51", role_id: "operador", org_unit_id: "administracao", module_ids: ["compras"], task_ids: [], active: false, valid_from: "2026-01-01" },
+      ] }],
+    });
+    root = view.root;
+
+    clickButton(view.container, "paulo@example.test");
+    clickButton(view.container, "Continuar");
+    expect(view.container.textContent).toContain("A conta inativa");
+    const newAssignment = [...view.container.querySelectorAll("button")].find((button) => button.textContent?.includes("Criar nova atribuição"));
+    expect(newAssignment).toHaveProperty("disabled", true);
+    clickButton(view.container, "Inativa · 2026-01-01");
+    clickButton(view.container, "Definir lotação e papel");
+    clickButton(view.container, "Escolher módulos");
+    clickButton(view.container, "Definir vigência");
+    expect(view.container.textContent).toContain("A conta está inativa.");
+  });
+
+  it("preserva o UUID após falha parcial e retry tenta sincronizar sem recriar a atribuição", async () => {
+    const saveAttempt = vi.fn()
+      .mockResolvedValueOnce({ ok: false, partial: true, assignmentId: "assignment-created" })
+      .mockResolvedValueOnce({ ok: true, assignmentId: "assignment-created" });
+    const view = mountConsole({
+      journey: createGovernanceJourney("manage-assignment"),
+      users: [{ user_id: 7, name: "João Lima", email: "joao@example.test", ativo: true, assignments: [] }],
+      onSaveAssignment: saveAttempt,
+    });
+    root = view.root;
+
+    clickButton(view.container, "joao@example.test");
+    clickButton(view.container, "Continuar");
+    clickButton(view.container, "Definir lotação e papel");
+    setValue(view.container, "Papel organizacional", "operador");
+    setValue(view.container, "Secretaria, departamento ou unidade", "administracao");
+    clickButton(view.container, "Escolher módulos");
+    toggleCheckbox(view.container, "Gestão de Saldos, Pedidos e Entregas");
+    setValue(view.container, "Chave do escopo", "compras");
+    clickButton(view.container, "Adicionar escopo");
+    clickButton(view.container, "Definir vigência");
+    setValue(view.container, "Início da vigência", "2026-12-17");
+    setValue(view.container, "Justificativa administrativa", "Configuração de escopo operacional.");
+    clickButton(view.container, "Revisar alterações");
+    clickButton(view.container, "Continuar para confirmação");
+    clickButton(view.container, "Confirmar e criar atribuição");
+    await settle();
+
+    expect(view.onUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      collectedData: expect.objectContaining({ savedAssignmentId: "assignment-created" }),
+    }));
+    clickButton(view.container, "Tentar novamente a sincronização");
+    await settle();
+    expect(saveAttempt).toHaveBeenCalledTimes(2);
+    expect(saveAttempt).toHaveBeenLastCalledWith(expect.objectContaining({
+      id: "assignment-created",
+      scopes: [{ scope_type: "ORG_UNIT", scope_key: "compras" }],
+      assignmentAlreadySaved: true,
     }));
   });
 });

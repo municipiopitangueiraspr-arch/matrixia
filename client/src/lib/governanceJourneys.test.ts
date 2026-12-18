@@ -3,13 +3,14 @@ import { createGovernanceJourney, governanceJourneyCatalog } from "./governanceJ
 
 describe("governance journey catalog", () => {
   it("contains the foundation and retaguarda journeys with unique types", () => {
-    expect(governanceJourneyCatalog).toHaveLength(10);
-    expect(new Set(governanceJourneyCatalog.map((item) => item.type)).size).toBe(10);
+    expect(governanceJourneyCatalog).toHaveLength(11);
+    expect(new Set(governanceJourneyCatalog.map((item) => item.type)).size).toBe(11);
     expect(governanceJourneyCatalog.map((item) => item.targetTab)).toEqual([
       "convites",
       "convites",
       "usuarios",
       "atribuicoes",
+      "usuarios",
       "tarefas",
       "acessos",
       "unidades",
@@ -24,6 +25,7 @@ describe("governance journey catalog", () => {
       pendingInvites: 2,
       usersWithoutEffectiveAccess: 1,
       assignmentsToReview: 3,
+      inactiveUsers: 1,
       taskGrantAssignments: 4,
       effectiveAccesses: 12,
       units: 5,
@@ -31,7 +33,7 @@ describe("governance journey catalog", () => {
       notices: 2,
       auditEvents: 18,
     };
-    expect(governanceJourneyCatalog.map((item) => item.count(counts))).toEqual([2, 0, 4, 3, 4, 12, 5, 3, 2, 18]);
+    expect(governanceJourneyCatalog.map((item) => item.count(counts))).toEqual([2, 0, 4, 3, 1, 4, 12, 5, 3, 2, 18]);
     expect(governanceJourneyCatalog[0].countLabel(2)).toBe("2 pendentes");
   });
 

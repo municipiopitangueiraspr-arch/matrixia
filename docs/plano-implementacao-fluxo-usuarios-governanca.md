@@ -74,9 +74,9 @@ As definições completas das RPCs centrais de usuários, convites e atribuiçõ
 
 - A criação ou alteração de acesso deve passar pelas RPCs protegidas existentes.
 
-- O aceite do convite e a efetividade da atribuição devem aparecer como estados distintos.
+- O aceite do convite e a efetividade da atribuição devem aparecer como estados distintos. No convite global do Admin, usuário e atribuição ficam ativos desde o envio; o aceite registra o primeiro acesso. Solicitações delegadas efetivam o acesso após aprovação administrativa.
 
-- A auditoria deve registrar o evento real, sem transformar o envio do convite em concessão de acesso.
+- A auditoria e a interface devem distinguir o envio, a atribuição ativa do convite global e o aceite como conclusão do primeiro acesso.
 
 - O formulário deve preservar os dados preenchidos quando uma validação falhar.
 
@@ -149,13 +149,13 @@ O botão **Adicionar pessoa** deve abrir uma jornada com estas etapas:
 
 1. **Revisão:** resumo do convite e da atribuição planejada.
 
-1. **Envio:** convite aguardando aceite.
+1. **Envio:** convite enviado; conta e atribuição iniciais ativas, com aceite pendente.
 
 ### Critérios de aceite
 
 - O usuário entende se está criando um convite ou concedendo acesso.
 
-- A interface informa que o acesso efetivo depende do aceite e da validação.
+- A interface informa que o convite global registra usuário e atribuição ativos antes do aceite; a efetividade é confirmada pela consulta do servidor. No fluxo delegado, a aprovação administrativa é o marco de efetivação.
 
 - O formulário não apresenta o perfil legado com o mesmo peso visual das permissões atuais.
 
@@ -405,9 +405,9 @@ Conteúdo:
 
 - Tarefas selecionadas.
 
-- Estado após o envio: **aguardando aceite**.
+- Estado após o envio: **conta e atribuição ativas; aceite pendente**.
 
-- Aviso de que o acesso efetivo depende do aceite e da validação server-side.
+- Aviso de que o convite global deixa usuário e atribuição ativos antes do aceite; o acesso efetivo continua sendo calculado pelo servidor. No fluxo delegado, a aprovação administrativa ativa a atribuição e efetiva o acesso.
 
 Botões:
 
@@ -716,18 +716,18 @@ Preencher durante a implementação.
 | Acompanhamento do aceite | Implementado | Pacote 4 | Diretório exibe convite enviado, aceite registrado e estado da atribuição em colunas distintas. |
 | Revisão do vínculo | Implementado | Pacote 5 | Atribuições exibem pessoa, papel, lotação, unidade superior, vigência, justificativa e perfil legado como referência. |
 | Seleção de módulos e tarefas | Implementado | Pacote 6 | Convite e atribuição usam cartões de módulo/tarefa, contador, seleção individual e reconciliação de IDs; somente Biblioteca é oferecida no catálogo visual atual. |
-| Modal de revisão | Implementado | Fase 7 | Convites exibem última conferência com pessoa, vínculo, perfil legado, módulos, tarefas e estado aguardando aceite; abertura não grava e voltar preserva o formulário. |
+| Modal de revisão | Implementado | Fase 7 | Convites exibem última conferência com pessoa, vínculo, perfil legado, módulos, tarefas e aceite pendente separado da efetividade; abertura não grava e voltar preserva o formulário. |
 | Acesso efetivo | Implementado | Fase 8 | Tela consulta a RPC server-side, separa acessos efetivos de atribuições fora da efetividade e exibe pessoa, papel, unidade, módulo, tarefas, vigência, escopo e motivos. |
 | Auditoria | Implementado | Fase 8 | Trilha classifica convite/aceite, atribuição, acesso efetivo e conta; filtros por fase e comparativo antes/depois permanecem condicionados aos detalhes retornados pelo servidor. |
 | Contratos Supabase confirmados | Pendente | — | — |
 | Testes automatizados | Implementado | Fase 8 | `pnpm check`, 38 arquivos/314 testes e `pnpm build` aprovados. |
 | Validação visual publicada | Pendente | — | — |
 
-## Decisões que ainda precisam ser confirmadas
+## Decisões confirmadas e questões pendentes
 
 - O convite já cria uma atribuição persistida ou apenas uma solicitação pré-configurada?
 
-- O aceite do convite aprova automaticamente a pessoa ou exige decisão administrativa?
+- **Decisão confirmada:** no convite global do Admin, usuário e atribuição ficam ativos antes do aceite; o aceite registra a conclusão do primeiro acesso. Em solicitações delegadas, a efetivação ocorre na aprovação administrativa.
 
 - A atribuição inicial deve conter tarefas desde o convite ou deve ser configurada depois do aceite?
 

@@ -43,9 +43,9 @@ A Mesa de Trabalho deve ser o primeiro item operacional da Governança e a abert
 | P0 | **Revisar convite delegado** | Aprovar ou rejeitar uma solicitação recebida | Sensível | RPC de aprovação/rejeição já existe; falta transformar a fila em jornada |
 | P0 | **Corrigir acessos solicitados** | Revisar módulos e tarefas inválidos antes da decisão | Alteração sensível | RPC de atualização de tarefas já existe; falta etapa guiada e resumo |
 | P0 | **Resolver usuário sem acesso efetivo** | Entender por que uma pessoa não acessa o ambiente e corrigir a causa | Diagnóstico com alteração | Dados de usuários, atribuições, módulos, vigência e acessos efetivos já existem |
-| P0 | **Conceder ou alterar atribuição** | Definir papel, unidade, módulos, tarefas, vigência e escopos | Sensível | A Mesa agora permite selecionar tarefas por módulo e confirma o conjunto antes de gravar; datas e escopos detalhados continuam na retaguarda |
+| P0 | **Conceder ou alterar atribuição** | Definir papel, unidade, módulos, tarefas, datas, justificativa e escopos | Sensível | A jornada conduz a seleção individual, por módulo ou global das tarefas ativas, inclui escopos e compara o estado atual com a proposta; a sincronização de escopos continua separada da RPC transacional da atribuição |
 | P1 | **Revisar acessos efetivos** | Ver quem acessa cada módulo, unidade e tarefa | Consulta operacional | RPC de acessos efetivos já existe |
-| P1 | **Ativar ou inativar usuário** | Suspender ou restaurar a conta municipal | Sensível e reversível | RPC existente, com confirmação de impacto |
+| P1 | **Ativar, inativar, reativar e manter atribuições** | Alterar o estado da conta e depois revisar os vínculos existentes | Sensível e reversível | Jornada guiada local usa a RPC existente para o estado da conta, apresenta as atribuições afetadas e encaminha para manutenção; contas inativas não recebem nova atribuição. Sem alteração de contrato ou validação autenticada remota |
 | P1 | **Renovar atribuição** | Estender a vigência de uma atribuição próxima do vencimento | Sensível e reversível | A lógica de renovação já existe no módulo administrativo |
 | P1 | **Encerrar atribuição** | Remover um acesso organizacional sem apagar o histórico | Sensível | RPC existente, com proteção contra remoção da última atribuição |
 | P1 | **Conceder permissões por tarefa** | Ajustar tarefas específicas de uma atribuição | Sensível | Painel de grants já existe, inclusive para Compras |
@@ -97,11 +97,11 @@ A implementação deve manter o contexto durante a navegação e permitir voltar
 
 ### Convidar usuário para o ambiente
 
-A jornada coleta nome, e-mail, perfil municipal, unidade, papel, módulos e tarefas. Ela valida o catálogo antes de avançar, mostra o resumo final e confirma o envio. O resultado deve informar o usuário criado, a atribuição registrada e as tarefas concedidas.
+A jornada coleta nome, e-mail, perfil municipal, unidade, papel, módulos e tarefas. Ela valida o catálogo antes de avançar, mostra o resumo final e confirma o envio. No convite global do Admin, usuário e atribuição são registrados ativos antes do aceite; a efetividade é calculada pelo servidor. O aceite registra a conclusão do primeiro acesso.
 
 ### Revisar convite delegado
 
-A jornada começa pela fila de solicitações pendentes. Ela mostra solicitante, pessoa convidada, módulos, unidade, papel e tarefas. Antes da decisão, revalida tarefas ativas e pertencentes aos módulos. Aprovar e rejeitar exigem confirmação e exibem o efeito da decisão.
+A jornada começa pela fila de solicitações pendentes. Ela mostra solicitante, pessoa convidada, módulos, unidade, papel e tarefas. Antes da decisão, revalida tarefas ativas e pertencentes aos módulos. Aprovar e rejeitar exigem confirmação e exibem o efeito da decisão. No fluxo delegado, a aprovação administrativa cria/ativa a atribuição e efetiva o acesso; o aceite do e-mail permanece como estado separado.
 
 ### Corrigir acessos solicitados
 
@@ -154,3 +154,8 @@ A jornada começa pela pergunta operacional: pessoa, módulo, unidade ou tarefa.
 ## Pendências antes do código
 
 A persistência server-side de jornadas interrompidas ainda não faz parte do contrato atual. Para a primeira onda, o contexto pode permanecer no estado React e na navegação da sessão. Se a retomada entre sessões for requisito, será necessário aprovar uma tabela ou RPC própria antes de implementar essa parte.
+
+
+### Checkpoint — Fase 3 local (18/12/2026)
+
+A jornada de atribuição agora carrega, inclui e remove escopos na revisão e confirmação. Escopos são sincronizados por diferenças usando as RPCs existentes, depois de a RPC da atribuição retornar seu UUID. Como as RPCs são separadas, falhas parciais preservam o UUID e permitem retry sem salvar a atribuição novamente. A seleção global de tarefas ativas funciona entre os módulos escolhidos. Implementação e validações estão documentadas em `docs/checkpoint-governanca-fase-2-jornada-configuracao-acesso.md`; nada foi enviado ao Supabase nem publicado.

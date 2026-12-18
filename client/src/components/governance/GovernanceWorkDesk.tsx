@@ -8,6 +8,8 @@ import {
   type GovernanceTab,
 } from "@/lib/governanceJourneys";
 
+const conductedJourneyTypes: GovernanceJourneyType[] = ["review-invites", "invite-user", "review-access", "manage-assignment", "manage-user-state", "manage-task-grants", "consult-effective-access"];
+
 type Props = {
   counts: GovernanceJourneyCounts;
   activeJourney: GovernanceJourneyContext | null;
@@ -23,6 +25,7 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
       "review-invites": "queue",
       "review-access": "diagnosis",
       "manage-assignment": "assignment",
+      "manage-user-state": "user-state",
       "manage-task-grants": "grants",
       "consult-effective-access": "effective-access",
       "manage-org-units": "org-units",
@@ -33,8 +36,7 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
     const focus = focusByJourney[type];
     if (focus) journey.collectedData = { focus };
     onStartJourney(journey);
-    const conducted = ["review-invites", "invite-user", "review-access", "manage-assignment", "manage-task-grants", "consult-effective-access"];
-    if (!conducted.includes(type)) onNavigate(targetTab);
+    if (!conductedJourneyTypes.includes(type)) onNavigate(targetTab);
   }
 
   const activeItem = activeJourney ? governanceJourneyCatalog.find((item) => item.type === activeJourney.type) : null;
@@ -60,7 +62,7 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
             <strong>{activeItem.title}</strong>
             <small>Contexto preservado nesta sessão · etapa inicial</small>
           </div>
-          <button type="button" onClick={() => onNavigate(activeItem.targetTab)}>
+          <button type="button" onClick={() => onNavigate(conductedJourneyTypes.includes(activeJourney.type) ? "mesa" : activeItem.targetTab)}>
             Retomar <ArrowRight size={15} />
           </button>
         </div>

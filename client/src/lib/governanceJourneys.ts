@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Building2, ClipboardCheck, History, KeyRound, MailPlus, Megaphone, Search, Settings2, ShieldAlert, UserPlus } from "lucide-react";
+import { Building2, ClipboardCheck, History, KeyRound, MailPlus, Megaphone, Power, Search, Settings2, ShieldAlert, UserPlus } from "lucide-react";
 
 export type GovernanceTab =
   | "mesa"
@@ -19,6 +19,7 @@ export type GovernanceJourneyType =
   | "invite-user"
   | "review-access"
   | "manage-assignment"
+  | "manage-user-state"
   | "manage-task-grants"
   | "consult-effective-access"
   | "manage-org-units"
@@ -57,6 +58,7 @@ export type GovernanceJourneyCounts = {
   pendingInvites: number;
   usersWithoutEffectiveAccess: number;
   assignmentsToReview: number;
+  inactiveUsers: number;
   taskGrantAssignments: number;
   effectiveAccesses: number;
   units: number;
@@ -121,6 +123,17 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     targetTab: "atribuicoes",
     count: (counts) => counts.assignmentsToReview,
     countLabel: (count) => `${count} atribuição${count === 1 ? "" : "ões"} em atenção`,
+  },
+  {
+    type: "manage-user-state",
+    title: "Ativar ou inativar usuário",
+    description: "Revisar as atribuições vinculadas antes de suspender ou restaurar o estado da conta.",
+    actionLabel: "Revisar estado",
+    icon: Power,
+    tone: "amber",
+    targetTab: "usuarios",
+    count: (counts) => counts.inactiveUsers,
+    countLabel: (count) => `${count} usuário${count === 1 ? "" : "s"} inativo${count === 1 ? "" : "s"} para reativar`,
   },
   {
     type: "manage-task-grants",
