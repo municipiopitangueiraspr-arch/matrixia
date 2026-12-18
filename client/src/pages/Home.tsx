@@ -5,6 +5,7 @@ import { Droplets, Recycle } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { IntegratedTerritoryModule } from "@/components/IntegratedTerritoryModule";
+import { TerritoryModule } from "@/components/HealthTerritoryModule";
 import { HealthObligationsModule } from "@/components/HealthObligationsModule";
 import { HealthQuestionnairesModule } from "@/components/HealthQuestionnairesModule";
 import { LibraryManagementModule } from "@/components/LibraryManagementModule";
@@ -547,71 +548,6 @@ function EconomicDevelopmentModules({ user, onBack, onMinutesShortcut, onLogout 
           <span><MapPin size={14} /> Pitangueiras, Paraná</span>
           <span>Secretaria de Desenvolvimento Econômico</span>
           <button type="button" onClick={onLogout}>Sair da conta</button>
-        </footer>
-      </main>
-    </div>
-  );
-}
-
-type TerritoryTab = "map" | "units" | "teams" | "professionals" | "areas" | "catalogs";
-const territoryLabels: Record<TerritoryTab, string> = { map: "Mapa territorial", units: "Unidades", teams: "Equipes", professionals: "Profissionais", areas: "Áreas de atuação", catalogs: "Catálogos" };
-
-function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
-  const [tab, setTab] = useState<TerritoryTab>("map");
-  const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
-  const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
-
-  return (
-    <div className="dashboard-shell territory-shell">
-      <header className="app-header">
-        <button className="header-back-button" type="button" onClick={onBack}><ArrowRight size={16} className="header-back-icon" /> Voltar aos módulos</button>
-        <div className="user-menu">
-          <div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>
-          {avatarUrl ? <img className="user-avatar" src={avatarUrl} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials">{initials(user)}</div>}
-          <button className="user-menu-button" type="button" aria-label="Sair da conta" onClick={onLogout}><ChevronDown size={17} /></button>
-        </div>
-      </header>
-      <main className="territory-main">
-        <div className="territory-kicker"><span><Map size={14} /> Saúde e Vigilância Sanitária</span></div>
-        <div className="territory-heading">
-          <div>
-            <h1>Território, Unidades e Equipes</h1>
-            <p>Unidades, equipes, profissionais, áreas de atuação e catálogos relacionados à Saúde.</p>
-          </div>
-        </div>
-        <nav className="territory-tabs" aria-label="Seções do módulo territorial">
-          {(Object.keys(territoryLabels) as TerritoryTab[]).map((key) => (
-            <button type="button" className={tab === key ? "active" : ""} onClick={() => setTab(key)} key={key}>
-              {territoryLabels[key]}
-            </button>
-          ))}
-        </nav>
-        {tab === "map" ? (
-          <div className="territory-map-layout">
-            <div className="territory-map-card">
-              <div className="territory-map-card-head">
-                <div><span>Mapa territorial</span><strong>Território da Saúde</strong></div>
-              </div>
-              <div className="territory-map-empty">
-                <Map size={26} />
-                <strong>Nenhum registro territorial cadastrado</strong>
-                <span>Nenhum registro para exibir nesta visualização.</span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="territory-list-panel">
-            <div className="territory-list-toolbar">
-              <div><h2>{territoryLabels[tab]}</h2><p>Território da Saúde</p></div>
-            </div>
-            <div className="territory-table-wrap">
-              <p className="territory-empty">Nenhum registro para exibir.</p>
-            </div>
-          </div>
-        )}
-        <footer className="territory-footer">
-          <span>Pitangueiras, Paraná</span>
-          <span>Saúde e Vigilância Sanitária</span>
         </footer>
       </main>
     </div>
