@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { LucideIcon } from "lucide-react";
-import { BookOpen, Building2, Map, MapPin, Menu, Navigation, UserRound, UsersRound } from "lucide-react";
+import { BookOpen, Building2, Map, MapPin, Navigation, UserRound, UsersRound } from "lucide-react";
 import { CentralHeader } from "@/components/procurement/central/CentralHeader";
 
 type TerritoryTab = "work" | "map" | "units" | "teams" | "professionals" | "areas" | "catalogs";
@@ -29,7 +29,6 @@ const territoryDescriptions: Record<TerritoryTab, string> = {
 
 export function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
   const [tab, setTab] = useState<TerritoryTab>("map");
-  const [menuExpanded, setMenuExpanded] = useState(false);
   const activeLabel = territoryNavigation.find((item) => item.id === tab)?.label ?? "Mapa territorial";
 
   return (
@@ -41,39 +40,22 @@ export function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack
         contextArea="Saúde e Vigilância Sanitária"
         contextTitle="Território, Unidades e Equipes"
       />
-      <div className={`territory-workspace${menuExpanded ? " is-menu-expanded" : " is-menu-collapsed"}`}>
-        <aside className={`territory-sidebar${menuExpanded ? " is-expanded" : ""}`} aria-label="Navegação do módulo territorial">
-          <div className="territory-sidebar-head">
+      <div className="proc-operations-body territory-workspace">
+        <aside className="proc-sidebar territory-sidebar" role="navigation" aria-label="Navegação do módulo territorial">
+          {territoryNavigation.map(({ id, label, icon: Icon }) => (
             <button
-              className="territory-sidebar-toggle"
+              key={id}
               type="button"
-              aria-label={menuExpanded ? "Recolher menu lateral" : "Expandir menu lateral"}
-              aria-expanded={menuExpanded}
-              aria-controls="health-territory-navigation"
-              onClick={() => setMenuExpanded((expanded) => !expanded)}
+              title={label}
+              aria-label={label}
+              aria-current={tab === id ? "page" : undefined}
+              className={tab === id ? "active" : ""}
+              onClick={() => setTab(id)}
             >
-              <Menu size={18} aria-hidden="true" />
-              <span>{menuExpanded ? "Recolher menu" : "Abrir menu"}</span>
+              <Icon size={17} aria-hidden="true" />
+              <span><strong>{label}</strong>{id === "work" && <small>Em preparação</small>}</span>
             </button>
-            {menuExpanded && <span className="territory-sidebar-label">Navegação</span>}
-          </div>
-          <nav id="health-territory-navigation" aria-label="Seções de Território, Unidades e Equipes">
-            {territoryNavigation.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                title={label}
-                aria-label={label}
-                aria-current={tab === id ? "page" : undefined}
-                className={tab === id ? "active" : ""}
-                onClick={() => setTab(id)}
-              >
-                <Icon size={18} aria-hidden="true" />
-                <span>{label}</span>
-                {id === "work" && <small>Em preparação</small>}
-              </button>
-            ))}
-          </nav>
+          ))}
         </aside>
 
         <main className="territory-main">

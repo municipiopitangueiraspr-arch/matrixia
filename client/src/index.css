@@ -256,26 +256,9 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 /* Território da Saúde — identidade MatrixIA e navegação lateral retrátil. */
 .territory-shell { display: flex; min-height: 100vh; flex-direction: column; color: #102a43; }
 .territory-shell > .app-header { z-index: 30; }
-.territory-workspace { display: flex; flex: 1 1 auto; min-height: calc(100vh - 76px); padding-top: 76px; }
-.territory-sidebar { position: sticky; top: 76px; z-index: 10; display: flex; flex: 0 0 68px; width: 68px; height: calc(100vh - 76px); flex-direction: column; gap: 12px; overflow: hidden; padding: 15px 9px; border-right: 1px solid #e2ebf1; background: #fff; box-shadow: 3px 0 16px rgba(25, 70, 100, .025); transition: flex-basis .22s ease, width .22s ease, box-shadow .22s ease; }
-.territory-sidebar.is-expanded { flex-basis: 252px; width: 252px; padding-inline: 12px; box-shadow: 10px 0 26px rgba(20, 62, 86, .07); }
-.territory-sidebar-head { display: grid; gap: 10px; }
-.territory-sidebar-toggle { display: flex; min-height: 42px; align-items: center; justify-content: center; gap: 10px; overflow: hidden; padding: 0 11px; border: 0; border-radius: 9px; color: #28718f; background: #f1f8fb; font: inherit; font-size: 11px; font-weight: 800; white-space: nowrap; cursor: pointer; }
-.territory-sidebar-toggle:hover { color: #0c5574; background: #e7f4f9; }
-.territory-sidebar-toggle span { max-width: 0; overflow: hidden; opacity: 0; transition: max-width .18s ease, opacity .14s ease; }
-.territory-sidebar.is-expanded .territory-sidebar-toggle { justify-content: flex-start; }
-.territory-sidebar.is-expanded .territory-sidebar-toggle span { max-width: 180px; opacity: 1; }
-.territory-sidebar-label { padding: 0 9px; color: #8295a4; font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.territory-sidebar nav { display: grid; gap: 4px; overflow: auto; padding: 2px 0; }
-.territory-sidebar nav button { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 11px; overflow: hidden; padding: 0 10px; border: 0; border-radius: 9px; color: #5f7688; background: transparent; font: inherit; white-space: nowrap; cursor: pointer; }
-.territory-sidebar nav button:hover { color: #1d6f94; background: #f1f8fb; }
-.territory-sidebar nav button.active { color: #126e96; background: #eaf7fc; box-shadow: inset 3px 0 0 #087cb4; }
-.territory-sidebar nav button > span { max-width: 0; flex: 0 1 auto; overflow: hidden; opacity: 0; font-size: 11px; font-weight: 750; text-overflow: ellipsis; transition: max-width .2s ease, opacity .16s ease; }
-.territory-sidebar nav button > small { max-width: 0; overflow: hidden; opacity: 0; color: #8295a4; font-size: 8px; transition: max-width .2s ease, opacity .16s ease; }
-.territory-sidebar.is-expanded nav button { justify-content: flex-start; }
-.territory-sidebar.is-expanded nav button > span { max-width: 170px; flex: 1 1 auto; opacity: 1; }
-.territory-sidebar.is-expanded nav button > small { max-width: 84px; opacity: 1; }
-.territory-sidebar button:focus-visible { outline: 3px solid #75cde9; outline-offset: 2px; }
+.territory-workspace { display: flex; flex: 1 1 auto; min-height: calc(100vh - 76px); margin-top: 76px; padding-top: 0; padding-left: 68px; }
+.territory-sidebar.proc-sidebar { position: fixed; top: 76px; left: 0; z-index: 5; display: flex; flex: 0 0 68px; width: 68px; height: calc(100vh - 76px); max-height: calc(100vh - 76px); overflow-x: hidden; overflow-y: hidden; padding: 24px 10px; box-sizing: border-box; transition: flex-basis .24s ease, width .24s ease, box-shadow .24s ease; }
+.territory-sidebar.proc-sidebar:hover, .territory-sidebar.proc-sidebar:focus-within { top: 76px; z-index: 30; flex-basis: 270px; width: 270px; height: calc(100vh - 76px); max-height: calc(100vh - 76px); overflow-y: auto; box-shadow: 12px 0 28px rgba(20, 62, 86, .08); }
 .territory-main { display: flex; width: auto; max-width: none; min-width: 0; flex: 1 1 auto; flex-direction: column; margin: 0; padding: 31px clamp(18px, 3.2vw, 48px) 25px; }
 .territory-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
 .territory-page-kicker { display: block; margin-bottom: 8px; color: #19799f; font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
@@ -292,22 +275,13 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-map-card, .territory-list-panel { border-color: #dce7ee; border-radius: 14px; box-shadow: 0 3px 12px rgba(32, 79, 104, .035); }
 .territory-map-empty { background: #edf7f4; }
 @media (max-width: 760px) {
-  .territory-workspace { display: block; min-height: calc(100vh - 68px); padding-top: 68px; }
-  .territory-sidebar, .territory-sidebar.is-expanded { position: relative; top: auto; width: 100%; height: auto; max-height: none; padding: 9px 12px; border-right: 0; border-bottom: 1px solid #e2ebf1; box-shadow: none; }
-  .territory-sidebar-toggle, .territory-sidebar.is-expanded .territory-sidebar-toggle { width: fit-content; justify-content: flex-start; }
-  .territory-sidebar-toggle span, .territory-sidebar.is-expanded .territory-sidebar-toggle span { max-width: 180px; opacity: 1; }
-  .territory-sidebar nav { display: none; }
-  .territory-sidebar.is-expanded nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .territory-sidebar.is-expanded nav button { justify-content: flex-start; }
-  .territory-sidebar.is-expanded nav button > span { max-width: 170px; opacity: 1; }
-  .territory-sidebar.is-expanded nav button > small { max-width: 84px; opacity: 1; }
+  .territory-workspace { display: block; min-height: calc(100vh - 68px); margin-top: 68px; padding: 0; }
+  .territory-sidebar.proc-sidebar, .territory-sidebar.proc-sidebar:hover, .territory-sidebar.proc-sidebar:focus-within { position: relative; top: auto; left: auto; z-index: 5; width: 100%; height: auto; max-height: none; min-height: 0; padding: 10px; overflow: visible; border-right: 0; border-bottom: 1px solid #e2ebf1; box-shadow: none; }
   .territory-main { padding: 22px 16px 20px; }
   .territory-page-heading { margin-bottom: 17px; }
   .territory-footer { margin-top: 24px; }
 }
 @media (max-width: 480px) {
-  .territory-sidebar.is-expanded nav { grid-template-columns: 1fr; }
-  .territory-sidebar.is-expanded nav button > small { margin-left: auto; }
   .territory-work-placeholder { align-items: flex-start; flex-direction: column; }
   .territory-map-empty { min-height: 280px; }
   .territory-footer { flex-direction: column; gap: 6px; }
