@@ -9,10 +9,12 @@ const establishmentRows = [
 ];
 const teamRows = [{ id: "team-center", establishment_id: "est-central", org_unit_id: "org-health", ine: "INE-001", name: "Equipe APS Centro", team_type: "ESF", active: true }];
 const orgRows = [{ id: "org-health", name: "Secretaria de Saúde e Vigilância Sanitária", unit_type: "SECRETARIA", is_active: true }];
+const roleRows = [{ id: "ACS", label: "Agente Comunitário de Saúde", is_active: true }];
+const userRows = [{ id: 21, nome: "Renan Ricardo", email: "ti@pitangueiras.pr.gov.br", ativo: true }];
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: (table: string) => {
-      const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "municipalities" ? [{ id: "municipality-test" }] : orgRows;
+      const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const result = { data: rows, error: null };
       const builder: Record<string, unknown> = {};
       builder.select = () => builder; builder.order = () => builder; builder.limit = () => builder;
@@ -42,4 +44,6 @@ describe("Território da Saúde — navegação MatrixIA", () => {
   it("exibe a Mesa de Trabalho como área reservada", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Mesa de Trabalho"]'); expect(container.textContent).toContain("As jornadas e atividades serão incluídas quando esta área for implementada."); });
   it("carrega unidades do Supabase com mapa e edição", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-shared-map")).not.toBeNull(); expect(container.textContent).toContain("Unidade Básica Central"); expect(container.textContent).toContain("Unidade de Atendimento Norte"); click(container, 'button[aria-label="Editar Unidade de Atendimento Norte"]'); expect(container.textContent).toContain("Editar unidade"); expect(container.textContent).toContain("Confirmação antes de gravar"); });
   it("exige estabelecimento responsável ao iniciar uma equipe", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Equipes"]'); click(container, 'button[aria-label="Nova equipe"]'); expect(container.querySelector(".territory-entity-form")).not.toBeNull(); expect(container.querySelector('select[required]')).not.toBeNull(); expect(container.textContent).toContain("Confirmar equipe"); });
+  it("orienta o cadastro do profissional antes do vínculo", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Equipes"]'); click(container, 'button[aria-label="Editar Equipe APS Centro"]'); expect(container.textContent).toContain("Integrantes da equipe"); expect(container.textContent).toContain("Nenhum profissional ativo está cadastrado neste município."); expect(container.textContent).toContain("Remover integrante preserva o histórico do vínculo"); });
+  it("abre o cadastro de profissional com identidade municipal obrigatória", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Profissionais"]'); expect(container.textContent).toContain("Diretório oficial de profissionais de Saúde"); click(container, 'button[aria-label="Novo profissional"]'); expect(container.textContent).toContain("Novo profissional"); expect(container.querySelector('select[aria-label="Selecionar conta municipal"]')).not.toBeNull(); expect(container.textContent).toContain("Confirmar profissional"); });
 });

@@ -5053,3 +5053,19 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 @media (max-width: 1020px) { .territory-context-grid { grid-template-columns: minmax(0, 1fr) 220px; } .territory-form-fields { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 800px) { .territory-context-grid { grid-template-columns: 1fr; } .territory-context-card { min-height: 0; } .territory-map-canvas, .territory-map-canvas > svg { min-height: 310px; height: 310px; } .territory-local-data-note { align-self: flex-start; } }
 @media (max-width: 560px) { .territory-form-fields { grid-template-columns: 1fr; } .territory-form-fields label.wide { grid-column: auto; } .territory-form-actions { align-items: flex-start; flex-direction: column; } .territory-form-actions > div { width: 100%; justify-content: flex-end; } .territory-map-selection { right: 8px; top: 8px; } }
+
+/* Vínculos operacionais de integrantes das equipes. */
+.territory-members-panel { display: grid; gap: 12px; margin-top: 14px; padding: 14px; border: 1px solid #dce9e6; border-radius: 11px; background: #f8fcfb; }
+.territory-members-panel h4 { margin: 5px 0 0; color: #28566a; font-size: 14px; }
+.territory-members-panel .territory-form-heading > span { color: #6d858a; font-size: 10px; font-weight: 700; }
+.territory-members-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.territory-members-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid #e1ecea; border-radius: 8px; background: #fff; }
+.territory-members-list li > div { display: grid; gap: 3px; min-width: 0; }
+.territory-members-list strong { overflow: hidden; color: #315b69; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.territory-members-list small { color: #789095; font-size: 10px; }
+.territory-member-add { display: grid; grid-template-columns: 1.4fr 1fr auto; align-items: end; gap: 9px; padding-top: 5px; border-top: 1px solid #e2eeeb; }
+.territory-member-add label { display: grid; gap: 5px; color: #52727a; font-size: 10px; font-weight: 700; }
+.territory-member-add select { min-height: 34px; border: 1px solid #d6e4eb; border-radius: 7px; padding: 0 8px; color: #31566a; background: #fff; font: inherit; font-size: 11px; }
+.territory-member-add button { min-height: 34px; white-space: nowrap; }
+.territory-inline-note { margin: 0; padding: 9px 10px; border-radius: 7px; color: #6f7779; background: #fff8e8; font-size: 10px; line-height: 1.45; }
+@media (max-width: 700px) { .territory-member-add { grid-template-columns: 1fr; } .territory-member-add button { justify-self: start; } }
