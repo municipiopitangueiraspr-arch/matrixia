@@ -11,26 +11,38 @@ const teamRows = [{ id: "team-center", establishment_id: "est-central", org_unit
 const microareaRows: Array<Record<string, unknown>> = [];
 const mapLotRows: Array<Record<string, unknown>> = [];
 const zoneRows: Array<Record<string, unknown>> = [];
+const auditRows: Array<Record<string, unknown>> = [];
+const auditQueries: Array<{ table: string; filters: Array<[string, unknown]>; range: [number, number] | null; columns: string }> = [];
 const orgRows = [{ id: "org-health", name: "Secretaria de Saúde e Vigilância Sanitária", unit_type: "SECRETARIA", is_active: true }];
 const roleRows = [{ id: "ACS", label: "Agente Comunitário de Saúde", is_active: true }];
 const userRows = [{ id: 21, nome: "Renan Ricardo", email: "ti@pitangueiras.pr.gov.br", ativo: true }];
 const updateCalls: Array<{ table: string; payload: unknown; filters: Array<[string, unknown]> }> = [];
 let updateError: { message: string } | null = null;
+let auditError: { message: string } | null = null;
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: (table: string) => {
-      const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
-      const result = { data: rows, error: null };
+      const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipal_audit_events" ? auditRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const builder: Record<string, unknown> = {};
       let activeUpdate: { table: string; payload: unknown; filters: Array<[string, unknown]> } | null = null;
-      builder.select = () => builder; builder.order = () => builder; builder.limit = () => builder; builder.range = () => builder;
+      let activeQuery: (typeof auditQueries)[number] | null = null;
+      builder.select = (columns?: string) => { if (table === "municipal_audit_events") { activeQuery = { table, filters: [], range: null, columns: columns || "" }; auditQueries.push(activeQuery); } return builder; };
+      builder.order = () => builder; builder.limit = () => builder; builder.range = (start: number, end: number) => { if (activeQuery) activeQuery.range = [start, end]; return builder; };
       builder.insert = () => builder;
       builder.update = (payload: unknown) => { activeUpdate = { table, payload, filters: [] }; updateCalls.push(activeUpdate); return builder; };
-      builder.eq = (column: string, value: unknown) => { activeUpdate?.filters.push([column, value]); return builder; };
+      builder.eq = (column: string, value: unknown) => { if (activeUpdate) activeUpdate.filters.push([column, value]); else activeQuery?.filters.push([column, value]); return builder; };
+      builder.gte = (column: string, value: unknown) => { activeQuery?.filters.push([column, value]); return builder; };
+      builder.lt = (column: string, value: unknown) => { activeQuery?.filters.push([column, value]); return builder; };
       builder.is = (column: string, value: unknown) => { activeUpdate?.filters.push([column, value]); return builder; };
-      builder.single = () => Promise.resolve(result);
+      builder.single = () => Promise.resolve({ data: rows, error: null });
       builder.maybeSingle = () => Promise.resolve(activeUpdate ? { data: updateError ? null : { id: "microarea-updated" }, error: updateError } : { data: { id: "municipality-test" }, error: null });
-      builder.then = (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve);
+      builder.then = (resolve: (value: { data: Array<Record<string, unknown>>; error: { message: string } | null; count: number | null }) => unknown) => {
+        let selectedRows = rows;
+        activeQuery?.filters.forEach(([column, value]) => { selectedRows = selectedRows.filter((row) => String(row[column] ?? "") === String(value ?? "")); });
+        const total = selectedRows.length;
+        if (activeQuery?.range) selectedRows = selectedRows.slice(activeQuery.range[0], activeQuery.range[1] + 1);
+        return Promise.resolve({ data: selectedRows, error: table === "municipal_audit_events" ? auditError : null, count: table === "municipal_audit_events" ? total : null }).then(resolve);
+      };
       return builder;
     },
   },
@@ -52,7 +64,7 @@ function inputValue(container: HTMLElement, selector: string, value: string) { c
 function clickText(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); act(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); return button; }
 async function clickAndFlush(container: HTMLElement, selector: string) { const button = container.querySelector<HTMLElement>(selector); if (!button) throw new Error(`Elemento não encontrado: ${selector}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
 async function clickTextAndFlush(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
-afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); teamRows.splice(1); updateCalls.splice(0); updateError = null; });
+afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); updateError = null; auditError = null; });
 
 describe("Território da Saúde — navegação MatrixIA", () => {
   it("desenha lotes publicados e relaciona microáreas pela chave oficial da zona", async () => {
@@ -134,8 +146,30 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     updateError = { message: "new row violates row-level security policy" }; await clickTextAndFlush(container, "Confirmar vínculo");
     expect(updateCalls).toHaveLength(1); expect(updateCalls[0].filters).toContainEqual(["team_id", null]); expect(container.textContent).toContain("new row violates row-level security policy"); expect(container.querySelector(".territory-area-success")).toBeNull();
   });
-  it("usa o cabeçalho compartilhado e lista as sete seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".central-header-context")?.textContent).toContain("Território, Unidades e Equipes"); expect([...container.querySelectorAll<HTMLButtonElement>(".territory-sidebar > button")].map((item) => item.getAttribute("aria-label"))).toEqual(["Mesa de Trabalho", "Mapa territorial", "Unidades", "Equipes", "Profissionais", "Áreas de atuação", "Catálogos"]); });
-  it("mantém a navegação no trilho compacto e seleciona as seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".territory-sidebar-toggle")).toBeNull(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-page-heading h1")?.textContent).toBe("Unidades"); expect(container.querySelectorAll(".territory-sidebar > button")).toHaveLength(7); });
+  it("consulta e apresenta somente eventos de auditoria de microáreas, destacando a transferência e detalhes relevantes", async () => {
+    auditRows.push(
+      { id: 41, municipality_id: "municipality-test", actor_user_id: "actor-user-12345678", entity_type: "health_microareas", entity_id: "microarea-center", action: "UPDATE", before_data: { id: "microarea-center", code: "M-01", name: "Centro", team_id: "team-center", population_reference: 100, active: true }, after_data: { id: "microarea-center", code: "M-01", name: "Centro", team_id: "team-north", population_reference: 100, active: true }, reason: "Reorganização territorial", metadata: { private_payload: "não exibir" }, created_at: "2026-12-18T15:30:00.000Z" },
+      { id: 42, municipality_id: "municipality-test", actor_user_id: null, entity_type: "health_establishments", entity_id: "est-central", action: "DELETE", before_data: { name: "Unidade secreta" }, after_data: null, reason: null, metadata: {}, created_at: "2026-12-18T15:00:00.000Z" },
+    );
+    teamRows.push({ id: "team-north", establishment_id: "est-north", org_unit_id: "org-health", ine: "INE-002", name: "Equipe APS Norte", team_type: "ESF", active: true });
+    const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]');
+    expect(auditQueries).toHaveLength(1); expect(auditQueries[0].table).toBe("municipal_audit_events"); expect(auditQueries[0].filters).toContainEqual(["entity_type", "health_microareas"]); expect(auditQueries[0].range).toEqual([0, 19]); expect(auditQueries[0].columns).not.toContain("entity_type");
+    expect(container.textContent).toContain("M-01 · Centro"); expect(container.textContent).toContain("Transferência"); expect(container.textContent).toContain("Equipe APS Centro"); expect(container.textContent).toContain("Equipe APS Norte"); expect(container.textContent).toContain("Reorganização territorial"); expect(container.textContent).not.toContain("Unidade secreta"); expect(container.textContent).not.toContain("não exibir");
+    click(container, ".territory-audit-details summary"); expect(container.textContent).toContain("Equipe responsável"); expect(container.textContent).toContain("Responsável");
+    change(container, 'select[aria-label="Filtrar operação da auditoria"]', "DELETE"); await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); expect(auditQueries.at(-1)?.filters).toContainEqual(["action", "DELETE"]);
+  });
+  it("exibe estado vazio e pagina os eventos da auditoria", async () => {
+    for (let id = 1; id <= 21; id += 1) auditRows.push({ id, actor_user_id: "actor-12345678", entity_type: "health_microareas", entity_id: `microarea-${id}`, action: "INSERT", before_data: null, after_data: { code: `M-${id}`, name: `Área ${id}`, team_id: null, active: true }, reason: null, metadata: {}, created_at: `2026-12-18T12:${String(id % 60).padStart(2, "0")}:00.000Z` });
+    const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]');
+    expect(container.textContent).toContain("1–20 de 21 evento(s)"); await clickAndFlush(container, 'button[aria-label="Próxima página da auditoria"]'); expect(auditQueries.at(-1)?.range).toEqual([20, 39]); expect(container.textContent).toContain("21–21 de 21 evento(s)");
+    auditRows.splice(0); await clickTextAndFlush(container, "Atualizar"); expect(container.textContent).toContain("Nenhum evento de microárea encontrado.");
+  });
+  it("permite tentar novamente quando a consulta da auditoria falha", async () => {
+    auditError = { message: "Falha de leitura" }; const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]'); expect(container.textContent).toContain("Falha de leitura");
+    auditError = null; await clickTextAndFlush(container, "Tentar novamente"); expect(container.textContent).toContain("Nenhum evento de microárea encontrado.");
+  });
+  it("usa o cabeçalho compartilhado e lista as oito seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".central-header-context")?.textContent).toContain("Território, Unidades e Equipes"); expect([...container.querySelectorAll<HTMLButtonElement>(".territory-sidebar > button")].map((item) => item.getAttribute("aria-label"))).toEqual(["Mesa de Trabalho", "Mapa territorial", "Unidades", "Equipes", "Profissionais", "Áreas de atuação", "Catálogos", "Auditoria"]); });
+  it("mantém a navegação no trilho compacto e seleciona as seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".territory-sidebar-toggle")).toBeNull(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-page-heading h1")?.textContent).toBe("Unidades"); expect(container.querySelectorAll(".territory-sidebar > button")).toHaveLength(8); });
   it("exibe a Mesa de Trabalho como área reservada", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Mesa de Trabalho"]'); expect(container.textContent).toContain("As jornadas e atividades serão incluídas quando esta área for implementada."); });
   it("carrega unidades do Supabase com mapa e edição", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-shared-map")).not.toBeNull(); expect(container.textContent).toContain("Unidade Básica Central"); expect(container.textContent).toContain("Unidade de Atendimento Norte"); click(container, 'button[aria-label="Editar Unidade de Atendimento Norte"]'); expect(container.textContent).toContain("Editar unidade"); expect(container.textContent).toContain("Confirmação antes de gravar"); });
   it("exige estabelecimento responsável ao iniciar uma equipe", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Equipes"]'); click(container, 'button[aria-label="Nova equipe"]'); expect(container.querySelector(".territory-entity-form")).not.toBeNull(); expect(container.querySelector('select[required]')).not.toBeNull(); expect(container.textContent).toContain("Confirmar equipe"); });
