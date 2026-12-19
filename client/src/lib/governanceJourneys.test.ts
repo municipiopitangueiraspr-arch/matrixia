@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createGovernanceJourney, governanceJourneyCatalog } from "./governanceJourneys";
+import { createGovernanceJourney, createGovernanceJourneyEvent, governanceJourneyCatalog } from "./governanceJourneys";
 
 describe("governance journey catalog", () => {
+  it("cria eventos serializáveis com operação, resultado e horário", () => {
+    const event = createGovernanceJourneyEvent("assignment_saved", "completed", { assignmentId: "a-1" });
+    expect(event.type).toBe("assignment_saved");
+    expect(event.at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(event.data).toEqual({ assignmentId: "a-1", operation: "assignment_saved", result: "completed" });
+  });
+
   it("contains the foundation and retaguarda journeys with unique types", () => {
     expect(governanceJourneyCatalog).toHaveLength(11);
     expect(new Set(governanceJourneyCatalog.map((item) => item.type)).size).toBe(11);

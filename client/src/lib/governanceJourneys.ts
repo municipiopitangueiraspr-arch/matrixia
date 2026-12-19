@@ -54,6 +54,10 @@ export type GovernanceJourneyContext = {
   error: string | null;
 };
 
+export function createGovernanceJourneyEvent(type: string, result: GovernanceJourneyStatus, data: Record<string, unknown> = {}): GovernanceJourneyEvent {
+  return { at: new Date().toISOString(), type, data: { ...data, operation: type, result } };
+}
+
 export type GovernanceJourneyCounts = {
   pendingInvites: number;
   usersWithoutEffectiveAccess: number;
@@ -213,7 +217,7 @@ export function createGovernanceJourney(type: GovernanceJourneyType, origin: Gov
     collectedData: {},
     status: "active",
     expiresAt: null,
-    events: [{ at: new Date().toISOString(), type: "journey_started", data: { origin, type } }],
+    events: [createGovernanceJourneyEvent("journey_started", "active", { origin, type })],
     error: null,
   };
 }
