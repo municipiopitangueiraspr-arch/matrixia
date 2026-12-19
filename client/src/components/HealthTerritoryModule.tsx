@@ -1,111 +1,60 @@
-import { useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { LucideIcon } from "lucide-react";
-import { BookOpen, Building2, Map, MapPin, Navigation, UserRound, UsersRound } from "lucide-react";
+import { BookOpen, Building2, Check, LoaderCircle, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Search, UserRound, UsersRound, X } from "lucide-react";
 import { CentralHeader } from "@/components/procurement/central/CentralHeader";
+import { supabase } from "@/lib/supabase";
 
 type TerritoryTab = "work" | "map" | "units" | "teams" | "professionals" | "areas" | "catalogs";
 type TerritoryNavigationItem = { id: TerritoryTab; label: string; icon: LucideIcon };
+type RecordStatus = "Ativa" | "Inativa";
+type OrgUnit = { id: string; name: string; unit_type: string; is_active: boolean };
+type TerritoryUnit = { id: string; name: string; type: string; address: string; cnes: string; status: RecordStatus; orgUnitId: string; teamCount: number };
+type TerritoryTeam = { id: string; name: string; purpose: string; unitId: string; area: string; status: RecordStatus; members: number; ine: string };
+type LoadState = "idle" | "loading" | "ready" | "error";
 
 const territoryNavigation: TerritoryNavigationItem[] = [
-  { id: "work", label: "Mesa de Trabalho", icon: Navigation },
-  { id: "map", label: "Mapa territorial", icon: Map },
-  { id: "units", label: "Unidades", icon: Building2 },
-  { id: "teams", label: "Equipes", icon: UsersRound },
-  { id: "professionals", label: "Profissionais", icon: UserRound },
-  { id: "areas", label: "Áreas de atuação", icon: MapPin },
-  { id: "catalogs", label: "Catálogos", icon: BookOpen },
+  { id: "work", label: "Mesa de Trabalho", icon: Navigation }, { id: "map", label: "Mapa territorial", icon: MapIcon },
+  { id: "units", label: "Unidades", icon: Building2 }, { id: "teams", label: "Equipes", icon: UsersRound },
+  { id: "professionals", label: "Profissionais", icon: UserRound }, { id: "areas", label: "Áreas de atuação", icon: MapPin }, { id: "catalogs", label: "Catálogos", icon: BookOpen },
 ];
-
 const territoryDescriptions: Record<TerritoryTab, string> = {
-  work: "Acompanhe as atividades e pendências do território em uma mesa de trabalho. Esta área será disponibilizada em uma etapa futura.",
-  map: "Visualização territorial da Secretaria de Saúde.",
-  units: "Unidades vinculadas à rede municipal de Saúde.",
-  teams: "Equipes responsáveis pela organização do cuidado no território.",
-  professionals: "Profissionais vinculados às unidades e equipes de Saúde.",
-  areas: "Áreas de atuação e organização territorial da Saúde.",
-  catalogs: "Catálogos de apoio à gestão territorial da Saúde.",
+  work: "Acompanhe as atividades e pendências do território em uma mesa de trabalho. Esta área será disponibilizada em uma etapa futura.", map: "Visualização territorial de lotes e microáreas cadastradas.", units: "Cadastre e localize as unidades físicas ou administrativas que organizam o território.", teams: "Crie equipes de trabalho, defina sua responsabilidade e associe-as às unidades e áreas de atuação.", professionals: "Profissionais vinculados às unidades e equipes de Saúde.", areas: "Áreas de atuação e organização territorial da Saúde.", catalogs: "Catálogos de apoio à gestão territorial da Saúde.",
 };
+const unitTypes = ["UBS", "Unidade de saúde", "Órgão administrativo", "Equipamento público", "Escola"];
+const teamTypes = ["ESF", "ACS", "Vigilância", "Atenção especializada"];
+
+function addressToText(address: unknown) {
+  if (!address || typeof address !== "object") return "";
+  const value = address as Record<string, unknown>;
+  return String(value.formatted || [value.street, value.number, value.neighborhood, value.city].filter(Boolean).join(", ").replace(", ", " — "));
+}
+function textToAddress(text: string) {
+  return { formatted: text.trim() };
+}
+
+function TerritoryMap({ units, teams }: { units: TerritoryUnit[]; teams: TerritoryTeam[] }) {
+  return <section className="territory-map-card territory-shared-map" aria-label="Mapa territorial compartilhado"><div className="territory-map-card-head"><div><span>Mapa compartilhado</span><strong>Lotes e microáreas do território</strong></div><span className="territory-map-zoom">100%</span></div><div className="territory-map-canvas"><svg viewBox="0 0 100 100" role="img" aria-label="Base cartográfica territorial"><defs><pattern id="territory-grid" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M 8 0 L 0 0 0 8" fill="none" stroke="#d3e5e3" strokeWidth=".28" /></pattern></defs><rect width="100" height="100" fill="url(#territory-grid)" /><path d="M0 20 C19 10 26 24 42 18 S69 4 100 17 M-5 79 C18 58 31 84 48 70 S73 54 105 76 M18 0 C31 22 20 43 33 58 S49 77 55 104 M76 -4 C68 18 83 32 71 49 S66 77 82 104" fill="none" stroke="#c3ddda" strokeWidth="1.4" /><path d="M8 31 L27 23 44 30 38 48 16 52Z M49 22 L71 16 86 29 76 44 54 40Z M12 62 L32 55 47 69 39 91 17 84Z M53 56 L76 47 93 59 83 84 57 88Z" fill="#d9efeb" stroke="#9fc8c3" strokeWidth=".45" />{Array.from({ length: 20 }).map((_, index) => <path key={index} d={`M${8 + (index % 5) * 18} ${18 + Math.floor(index / 5) * 20} h12 v10 h-12z`} fill="#eaf5f2" stroke="#b5d5d1" strokeWidth=".35" />)}</svg><div className="territory-map-legend"><span><i className="lot" /> Lotes</span><span><i className="microarea" /> Microáreas</span></div><div className="territory-map-data-note"><strong>Localização das unidades</strong><span>O schema atual ainda não possui coordenadas geográficas. {units.length} unidade(s) e {teams.length} equipe(s) estão integradas ao cadastro, aguardando vínculo espacial.</span></div></div><p className="territory-map-note"><strong>Base cartográfica compartilhada</strong> O mapa permanece restrito a lotes e microáreas; unidades e equipes serão sobrepostas quando o contrato de localização for definido.</p></section>;
+}
+
+function UnitWorkspace({ units, setUnits, teams, orgUnits, municipalityId, selectedId, setSelectedId, onReload }: { units: TerritoryUnit[]; setUnits: (value: TerritoryUnit[]) => void; teams: TerritoryTeam[]; orgUnits: OrgUnit[]; municipalityId: string; selectedId: string | null; setSelectedId: (value: string | null) => void; onReload: () => void }) {
+  const [query, setQuery] = useState(""); const [editing, setEditing] = useState<TerritoryUnit | null>(null); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
+  const filtered = useMemo(() => units.filter((unit) => `${unit.name} ${unit.type} ${unit.address} ${unit.cnes}`.toLowerCase().includes(query.toLowerCase())), [units, query]);
+  const save = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!editing?.name.trim()) return; setSaving(true); setError(""); const payload = { municipality_id: municipalityId, name: editing.name.trim(), establishment_type: editing.type, cnes: editing.cnes.trim() || null, address: textToAddress(editing.address), active: editing.status === "Ativa", org_unit_id: editing.orgUnitId || null }; const result = editing.id.startsWith("new-") ? await supabase.from("health_establishments").insert(payload).select("id,org_unit_id,cnes,name,establishment_type,address,active").single() : await supabase.from("health_establishments").update(payload).eq("id", editing.id).select("id,org_unit_id,cnes,name,establishment_type,address,active").single(); if (result.error) setError(result.error.message); else { setEditing(null); onReload(); } setSaving(false); };
+  return <><div className="territory-context-grid"><TerritoryMap units={units} teams={teams} /><aside className="territory-context-card" aria-label="Resumo das unidades"><span className="territory-card-eyebrow">Jornada de unidade</span><strong>{units.filter((unit) => unit.status === "Ativa").length} unidades ativas</strong><p>Os dados são lidos diretamente de estabelecimentos de Saúde. A localização cartográfica permanece pendente no schema atual.</p><div className="territory-context-stats"><span><b>{teams.length}</b> equipes cadastradas</span><span><b>{units.filter((unit) => unit.teamCount === 0).length}</b> sem equipe</span></div></aside></div><section className="territory-list-panel" aria-labelledby="territory-list-title"><div className="territory-list-toolbar"><div><h2 id="territory-list-title">Unidades</h2><p>Cadastro oficial de estabelecimentos vinculado ao Supabase.</p></div><div className="territory-list-actions"><label><Search size={14} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar unidade" aria-label="Buscar unidade" /></label><button type="button" aria-label="Nova unidade" onClick={() => setEditing({ id: `new-${Date.now()}`, name: "", type: "UBS", address: "", cnes: "", status: "Ativa", orgUnitId: orgUnits[0]?.id || "", teamCount: 0 })}><Plus size={14} /> Nova unidade</button></div></div>{editing && <form className="territory-form territory-entity-form" onSubmit={save}><div className="territory-form-heading"><div><span className="territory-card-eyebrow">Confirmação antes de gravar</span><h3>{editing.id.startsWith("new-") ? "Nova unidade" : "Editar unidade"}</h3></div><button type="button" className="territory-icon-button" aria-label="Cancelar edição" onClick={() => setEditing(null)}><X size={16} /></button></div><div className="territory-form-fields"><label>Nome da unidade<input required value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label><label>Tipo<select value={editing.type} onChange={(event) => setEditing({ ...editing, type: event.target.value })}>{unitTypes.map((type) => <option key={type}>{type}</option>)}</select></label><label>Situação<select value={editing.status} onChange={(event) => setEditing({ ...editing, status: event.target.value as RecordStatus })}><option>Ativa</option><option>Inativa</option></select></label><label>CNES<input value={editing.cnes} onChange={(event) => setEditing({ ...editing, cnes: event.target.value })} placeholder="Opcional" /></label><label>Unidade organizacional<select value={editing.orgUnitId} onChange={(event) => setEditing({ ...editing, orgUnitId: event.target.value })}><option value="">Não vinculada</option>{orgUnits.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="wide">Endereço<input value={editing.address} onChange={(event) => setEditing({ ...editing, address: event.target.value })} placeholder="Rua, número — bairro" /></label></div>{error && <p className="territory-inline-error" role="alert">Não foi possível gravar: {error}</p>}<div className="territory-form-actions"><span>Coordenadas não suportadas pelo schema atual</span><div><button type="button" className="territory-cancel" onClick={() => setEditing(null)}>Cancelar</button><button type="submit" className="territory-save" disabled={saving}>{saving ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />} {saving ? "Gravando…" : "Confirmar unidade"}</button></div></div></form>}<div className="territory-table-wrap"><table className="territory-table"><thead><tr><th>Unidade</th><th>Tipo</th><th>CNES</th><th>Endereço</th><th>Equipes</th><th>Situação</th><th /></tr></thead><tbody>{filtered.map((unit) => <tr key={unit.id} className={selectedId === unit.id ? "is-selected" : ""} onClick={() => setSelectedId(unit.id)}><td><strong>{unit.name}</strong><small>{unit.orgUnitId ? orgUnits.find((item) => item.id === unit.orgUnitId)?.name || "Unidade organizacional" : "Sem unidade organizacional"}</small></td><td>{unit.type}</td><td>{unit.cnes || "—"}</td><td>{unit.address || "Endereço pendente"}</td><td>{unit.teamCount}</td><td><span className={`territory-status ${unit.status === "Inativa" ? "inactive" : ""}`}><i />{unit.status}</span></td><td><button type="button" aria-label={`Editar ${unit.name}`} onClick={(event) => { event.stopPropagation(); setEditing(unit); }}><Pencil size={13} /></button></td></tr>)}{filtered.length === 0 && <tr><td colSpan={7}><p className="territory-empty">Nenhuma unidade encontrada.</p></td></tr>}</tbody></table></div></section></>;
+}
+
+function TeamWorkspace({ units, teams, setTeams, orgUnits, municipalityId, selectedId, setSelectedId, onReload }: { units: TerritoryUnit[]; teams: TerritoryTeam[]; setTeams: (value: TerritoryTeam[]) => void; orgUnits: OrgUnit[]; municipalityId: string; selectedId: string | null; setSelectedId: (value: string | null) => void; onReload: () => void }) {
+  const [query, setQuery] = useState(""); const [editing, setEditing] = useState<TerritoryTeam | null>(null); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
+  const filtered = useMemo(() => teams.filter((team) => `${team.name} ${team.purpose} ${team.area} ${team.ine}`.toLowerCase().includes(query.toLowerCase())), [teams, query]);
+  const save = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!editing?.name.trim() || !editing.unitId) return; setSaving(true); setError(""); const result = editing.id.startsWith("new-") ? await supabase.from("health_teams").insert({ municipality_id: municipalityId, establishment_id: editing.unitId, org_unit_id: units.find((unit) => unit.id === editing.unitId)?.orgUnitId || null, name: editing.name.trim(), team_type: editing.purpose || "ESF", ine: editing.ine.trim() || null, active: editing.status === "Ativa" }).select("id,establishment_id,org_unit_id,ine,name,team_type,active").single() : await supabase.from("health_teams").update({ municipality_id: municipalityId, establishment_id: editing.unitId, org_unit_id: units.find((unit) => unit.id === editing.unitId)?.orgUnitId || null, name: editing.name.trim(), team_type: editing.purpose || "ESF", ine: editing.ine.trim() || null, active: editing.status === "Ativa" }).eq("id", editing.id).select("id,establishment_id,org_unit_id,ine,name,team_type,active").single(); if (result.error) setError(result.error.message); else { setEditing(null); onReload(); } setSaving(false); };
+  return <><div className="territory-context-grid"><TerritoryMap units={units} teams={teams} /><aside className="territory-context-card" aria-label="Resumo das equipes"><span className="territory-card-eyebrow">Jornada de equipe</span><strong>{teams.filter((team) => team.status === "Ativa").length} equipes ativas</strong><p>Equipes são persistidas no cadastro oficial de Saúde e vinculadas a um estabelecimento.</p><div className="territory-context-stats"><span><b>{teams.reduce((total, team) => total + team.members, 0)}</b> profissionais vinculados</span><span><b>{teams.filter((team) => !team.unitId).length}</b> sem estabelecimento</span></div></aside></div><section className="territory-list-panel" aria-labelledby="team-list-title"><div className="territory-list-toolbar"><div><h2 id="team-list-title">Equipes</h2><p>Cadastro oficial de equipes vinculado ao Supabase.</p></div><div className="territory-list-actions"><label><Search size={14} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar equipe" aria-label="Buscar equipe" /></label><button type="button" aria-label="Nova equipe" onClick={() => setEditing({ id: `new-${Date.now()}`, name: "", purpose: "ESF", unitId: units[0]?.id || "", area: "", status: "Ativa", members: 0, ine: "" })}><Plus size={14} /> Nova equipe</button></div></div>{editing && <form className="territory-form territory-entity-form" onSubmit={save}><div className="territory-form-heading"><div><span className="territory-card-eyebrow">Confirmação antes de gravar</span><h3>{editing.id.startsWith("new-") ? "Nova equipe" : "Editar equipe"}</h3></div><button type="button" className="territory-icon-button" aria-label="Cancelar edição" onClick={() => setEditing(null)}><X size={16} /></button></div><div className="territory-form-fields"><label>Nome da equipe<input required value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label><label>Estabelecimento responsável<select required value={editing.unitId} onChange={(event) => setEditing({ ...editing, unitId: event.target.value })}>{units.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></label><label>Tipo<select value={editing.purpose} onChange={(event) => setEditing({ ...editing, purpose: event.target.value })}>{teamTypes.map((type) => <option key={type}>{type}</option>)}</select></label><label>Situação<select value={editing.status} onChange={(event) => setEditing({ ...editing, status: event.target.value as RecordStatus })}><option>Ativa</option><option>Inativa</option></select></label><label>INE<input value={editing.ine} onChange={(event) => setEditing({ ...editing, ine: event.target.value })} placeholder="Opcional" /></label><label>Área de atuação<input value={editing.area} disabled placeholder="Será vinculada na jornada de Áreas de atuação" /></label></div>{error && <p className="territory-inline-error" role="alert">Não foi possível gravar: {error}</p>}<div className="territory-form-actions"><span>Profissionais e microáreas serão vinculados em suas jornadas próprias</span><div><button type="button" className="territory-cancel" onClick={() => setEditing(null)}>Cancelar</button><button type="submit" className="territory-save" disabled={saving}>{saving ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />} {saving ? "Gravando…" : "Confirmar equipe"}</button></div></div></form>}<div className="territory-table-wrap"><table className="territory-table"><thead><tr><th>Equipe</th><th>Estabelecimento</th><th>Tipo / INE</th><th>Integrantes</th><th>Situação</th><th /></tr></thead><tbody>{filtered.map((team) => <tr key={team.id} className={selectedId === team.id ? "is-selected" : ""} onClick={() => setSelectedId(team.id)}><td><strong>{team.name}</strong><small>{team.area || "Área será definida na jornada de atuação"}</small></td><td>{units.find((unit) => unit.id === team.unitId)?.name || "Estabelecimento pendente"}</td><td>{team.purpose}{team.ine ? ` · ${team.ine}` : ""}</td><td>{team.members}</td><td><span className={`territory-status ${team.status === "Inativa" ? "inactive" : ""}`}><i />{team.status}</span></td><td><button type="button" aria-label={`Editar ${team.name}`} onClick={(event) => { event.stopPropagation(); setEditing(team); }}><Pencil size={13} /></button></td></tr>)}{filtered.length === 0 && <tr><td colSpan={6}><p className="territory-empty">Nenhuma equipe encontrada.</p></td></tr>}</tbody></table></div></section></>;
+}
 
 export function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
-  const [tab, setTab] = useState<TerritoryTab>("map");
-  const activeLabel = territoryNavigation.find((item) => item.id === tab)?.label ?? "Mapa territorial";
-
-  return (
-    <div className="dashboard-shell territory-shell">
-      <CentralHeader
-        user={user}
-        onBack={onBack}
-        onLogout={onLogout}
-        contextArea="Saúde e Vigilância Sanitária"
-        contextTitle="Território, Unidades e Equipes"
-      />
-      <div className="proc-operations-body territory-workspace">
-        <aside className="proc-sidebar territory-sidebar" role="navigation" aria-label="Navegação do módulo territorial">
-          {territoryNavigation.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              title={label}
-              aria-label={label}
-              aria-current={tab === id ? "page" : undefined}
-              className={tab === id ? "active" : ""}
-              onClick={() => setTab(id)}
-            >
-              <Icon size={17} aria-hidden="true" />
-              <span><strong>{label}</strong>{id === "work" && <small>Em preparação</small>}</span>
-            </button>
-          ))}
-        </aside>
-
-        <main className="territory-main">
-          <div className="territory-page-heading">
-            <div>
-              <span className="territory-page-kicker">Saúde e Vigilância Sanitária</span>
-              <h1>{activeLabel}</h1>
-              <p>{territoryDescriptions[tab]}</p>
-            </div>
-          </div>
-
-          {tab === "work" ? (
-            <section className="territory-work-placeholder" aria-labelledby="territory-work-title">
-              <span className="territory-work-placeholder-icon"><Navigation size={25} aria-hidden="true" /></span>
-              <div>
-                <span className="territory-work-status">Em preparação</span>
-                <h2 id="territory-work-title">Mesa de Trabalho</h2>
-                <p>A navegação já está disponível. As jornadas e atividades serão incluídas quando esta área for implementada.</p>
-              </div>
-            </section>
-          ) : tab === "map" ? (
-            <div className="territory-map-layout">
-              <section className="territory-map-card" aria-label="Mapa territorial da Saúde">
-                <div className="territory-map-card-head">
-                  <div><span>Mapa territorial</span><strong>Território da Saúde</strong></div>
-                </div>
-                <div className="territory-map-empty" role="status">
-                  <Map size={26} aria-hidden="true" />
-                  <strong>Nenhum registro territorial cadastrado</strong>
-                  <span>Nenhum registro para exibir nesta visualização.</span>
-                </div>
-              </section>
-            </div>
-          ) : (
-            <section className="territory-list-panel" aria-labelledby="territory-list-title">
-              <div className="territory-list-toolbar">
-                <div><h2 id="territory-list-title">{activeLabel}</h2><p>Território da Saúde</p></div>
-              </div>
-              <div className="territory-table-wrap">
-                <p className="territory-empty">Nenhum registro para exibir.</p>
-              </div>
-            </section>
-          )}
-
-          <footer className="territory-footer">
-            <span>Pitangueiras, Paraná</span>
-            <span>Saúde e Vigilância Sanitária</span>
-          </footer>
-        </main>
-      </div>
-    </div>
-  );
+  const [tab, setTab] = useState<TerritoryTab>("map"); const [units, setUnits] = useState<TerritoryUnit[]>([]); const [teams, setTeams] = useState<TerritoryTeam[]>([]); const [orgUnits, setOrgUnits] = useState<OrgUnit[]>([]); const [municipalityId, setMunicipalityId] = useState(""); const [selectedId, setSelectedId] = useState<string | null>(null); const [loadState, setLoadState] = useState<LoadState>("idle"); const [loadError, setLoadError] = useState("");
+  const loadData = async () => { setLoadState("loading"); setLoadError(""); const [establishments, teamsResult, orgResult, municipalityResult] = await Promise.all([supabase.from("health_establishments").select("id,org_unit_id,cnes,name,establishment_type,address,active").order("name").limit(1000), supabase.from("health_teams").select("id,establishment_id,org_unit_id,ine,name,team_type,active").order("name").limit(1000), supabase.from("municipal_org_units").select("id,name,unit_type,is_active").order("name").limit(1000), supabase.from("municipalities").select("id").limit(1).maybeSingle()]); const error = establishments.error || teamsResult.error || orgResult.error || municipalityResult.error; if (error) { setLoadError(error.message); setLoadState("error"); return; } const rawTeams = (teamsResult.data || []) as Array<Record<string, unknown>>; const nextTeams = rawTeams.map((row) => ({ id: String(row.id), name: String(row.name || ""), purpose: String(row.team_type || "ESF"), unitId: String(row.establishment_id || ""), area: "", status: row.active ? "Ativa" : "Inativa" as RecordStatus, members: 0, ine: String(row.ine || "") })); const countByUnit = new Map<string, number>(); nextTeams.forEach((team) => countByUnit.set(team.unitId, (countByUnit.get(team.unitId) || 0) + 1)); const nextUnits = ((establishments.data || []) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.id), name: String(row.name || ""), type: String(row.establishment_type || "UBS"), address: addressToText(row.address), cnes: String(row.cnes || ""), status: row.active ? "Ativa" : "Inativa" as RecordStatus, orgUnitId: String(row.org_unit_id || ""), teamCount: countByUnit.get(String(row.id)) || 0 })); setUnits(nextUnits); setTeams(nextTeams); setOrgUnits((orgResult.data || []) as OrgUnit[]); setMunicipalityId(String(municipalityResult.data?.id || "")); setSelectedId(nextUnits[0]?.id || nextTeams[0]?.id || null); setLoadState("ready"); };
+  useEffect(() => { void loadData(); }, [user.id]);
+  const activeLabel = territoryNavigation.find((item) => item.id === tab)?.label ?? "Mapa territorial"; const selectTab = (nextTab: TerritoryTab) => { setTab(nextTab); setSelectedId(nextTab === "teams" ? teams[0]?.id || null : units[0]?.id || null); };
+  return <div className="dashboard-shell territory-shell"><CentralHeader user={user} onBack={onBack} onLogout={onLogout} contextArea="Saúde e Vigilância Sanitária" contextTitle="Território, Unidades e Equipes" /><div className="proc-operations-body territory-workspace"><aside className="proc-sidebar territory-sidebar" role="navigation" aria-label="Navegação do módulo territorial">{territoryNavigation.map(({ id, label, icon: Icon }) => <button key={id} type="button" title={label} aria-label={label} aria-current={tab === id ? "page" : undefined} className={tab === id ? "active" : ""} onClick={() => selectTab(id)}><Icon size={17} aria-hidden="true" /><span><strong>{label}</strong>{id === "work" && <small>Em preparação</small>}</span></button>)}</aside><main className="territory-main"><div className="territory-page-heading"><div><span className="territory-page-kicker">Saúde e Vigilância Sanitária</span><h1>{activeLabel}</h1><p>{territoryDescriptions[tab]}</p></div>{(tab === "units" || tab === "teams") && <span className="territory-local-data-note">Supabase · dados municipais</span>}</div>{loadState === "loading" && <div className="territory-inline-loading" role="status"><LoaderCircle size={16} className="spin" /> Carregando dados do Supabase…</div>}{loadState === "error" && <div className="territory-inline-error" role="alert">Não foi possível carregar as entidades territoriais: {loadError}<button type="button" onClick={() => void loadData()}>Tentar novamente</button></div>}{loadState === "ready" && (tab === "work" ? <section className="territory-work-placeholder" aria-labelledby="territory-work-title"><span className="territory-work-placeholder-icon"><Navigation size={25} aria-hidden="true" /></span><div><span className="territory-work-status">Em preparação</span><h2 id="territory-work-title">Mesa de Trabalho</h2><p>A navegação já está disponível. As jornadas e atividades serão incluídas quando esta área for implementada.</p></div></section> : tab === "map" ? <div className="territory-map-layout"><TerritoryMap units={units} teams={teams} /></div> : tab === "units" ? <UnitWorkspace units={units} setUnits={setUnits} teams={teams} orgUnits={orgUnits} municipalityId={municipalityId} selectedId={selectedId} setSelectedId={setSelectedId} onReload={() => void loadData()} /> : tab === "teams" ? <TeamWorkspace units={units} teams={teams} setTeams={setTeams} orgUnits={orgUnits} municipalityId={municipalityId} selectedId={selectedId} setSelectedId={setSelectedId} onReload={() => void loadData()} /> : <section className="territory-list-panel" aria-labelledby="territory-list-title"><div className="territory-list-toolbar"><div><h2 id="territory-list-title">{activeLabel}</h2><p>Esta jornada será detalhada na próxima etapa.</p></div></div><div className="territory-table-wrap"><p className="territory-empty">Área preparada para receber o fluxo funcional.</p></div></section>)}<footer className="territory-footer"><span>Pitangueiras, Paraná</span><span>Saúde e Vigilância Sanitária</span></footer></main></div></div>;
 }

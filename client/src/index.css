@@ -5011,3 +5011,45 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   border-top: 0;
   background: #ffffff;
 }
+
+
+/* Jornadas territoriais: mapa compartilhado e cadastros de unidades/equipes. */
+.territory-context-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 15px; margin-bottom: 16px; }
+.territory-shared-map { min-width: 0; }
+.territory-map-canvas { position: relative; min-height: 360px; overflow: hidden; background: #edf6f3; }
+.territory-map-canvas > svg { display: block; width: 100%; height: 360px; }
+.territory-map-marker, .territory-map-team-marker { cursor: pointer; outline: none; }
+.territory-map-marker:focus-visible circle:first-child, .territory-map-team-marker:focus-visible rect { stroke: #153f50; stroke-width: 1.8; }
+.territory-map-legend { position: absolute; left: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border: 1px solid #d5e5e1; border-radius: 9px; color: #54747a; background: #ffffffe8; box-shadow: 0 5px 15px #244e5314; font-size: 10px; }
+.territory-map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.territory-map-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #167b86; }
+.territory-map-legend i.team { border-radius: 2px; background: #27736a; }
+.territory-map-legend i.lot { border-radius: 2px; background: #d9efeb; border: 1px solid #9fc8c3; }
+.territory-map-selection { position: absolute; top: 13px; right: 13px; display: grid; gap: 3px; max-width: 220px; padding: 9px 11px; border: 1px solid #d2e3df; border-radius: 9px; background: #fffffff0; box-shadow: 0 5px 15px #244e5314; }
+.territory-map-selection strong { overflow: hidden; color: #2c5962; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.territory-map-selection span { color: #789095; font-size: 9px; }
+.territory-context-card { display: grid; align-content: start; gap: 9px; min-height: 100%; box-sizing: border-box; padding: 17px; border: 1px solid #dce7ee; border-radius: 14px; background: linear-gradient(145deg, #fff, #f6faf9); box-shadow: 0 3px 12px rgba(32,79,104,.035); }
+.territory-card-eyebrow { color: #19799f; font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.territory-context-card > strong { color: #28566a; font-family: Manrope, sans-serif; font-size: 18px; line-height: 1.25; }
+.territory-context-card > p { margin: 0; color: #71878e; font-size: 11px; line-height: 1.5; }
+.territory-context-stats { display: grid; gap: 7px; margin-top: 7px; padding-top: 11px; border-top: 1px solid #e5efed; color: #70868c; font-size: 10px; }
+.territory-context-stats span { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; }
+.territory-context-stats b { color: #27736a; font-size: 16px; }
+.territory-local-data-note { align-self: end; padding: 7px 10px; border: 1px solid #d8e7e4; border-radius: 999px; color: #5a7a7e; background: #f5fbf9; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.territory-form-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
+.territory-form-heading h3 { margin-top: 5px; }
+.territory-icon-button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #d7e4e8; border-radius: 7px; color: #66818c; background: #fff; cursor: pointer; }
+.territory-icon-button:hover { color: #a34d42; border-color: #e0bbb5; background: #fff8f6; }
+.territory-form-fields { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 11px; }
+.territory-form-fields label.wide { grid-column: 1 / -1; }
+.territory-form-fields textarea { min-height: 68px; resize: vertical; border: 1px solid #d6e4eb; border-radius: 7px; padding: 9px; outline: 0; color: #31566a; background: #fff; font: inherit; font-size: 11px; }
+.territory-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #80949b; font-size: 10px; }
+.territory-form-actions > div { display: flex; gap: 8px; }
+.territory-form-actions button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.territory-table tbody tr { cursor: pointer; transition: background .15s ease; }
+.territory-table tbody tr:hover, .territory-table tbody tr.is-selected { background: #f2f9f7; }
+.territory-status.inactive { color: #8d7774; }
+.territory-status.inactive i { background: #b18e87; }
+@media (max-width: 1020px) { .territory-context-grid { grid-template-columns: minmax(0, 1fr) 220px; } .territory-form-fields { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 800px) { .territory-context-grid { grid-template-columns: 1fr; } .territory-context-card { min-height: 0; } .territory-map-canvas, .territory-map-canvas > svg { min-height: 310px; height: 310px; } .territory-local-data-note { align-self: flex-start; } }
+@media (max-width: 560px) { .territory-form-fields { grid-template-columns: 1fr; } .territory-form-fields label.wide { grid-column: auto; } .territory-form-actions { align-items: flex-start; flex-direction: column; } .territory-form-actions > div { width: 100%; justify-content: flex-end; } .territory-map-selection { right: 8px; top: 8px; } }
