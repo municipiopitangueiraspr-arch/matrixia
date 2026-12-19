@@ -442,6 +442,41 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
     }));
   });
 
+  it("retoma a jornada de atribuição a partir da revisão serializada", () => {
+    const journey = createGovernanceJourney("manage-assignment");
+    journey.step = "console_5";
+    journey.selectedIds = { users: ["42"], assignments: ["assignment-42"] };
+    journey.collectedData = {
+      consoleStep: 5,
+      roleId: "operador",
+      unitId: "administracao",
+      moduleIds: ["compras"],
+      taskIds: ["compras.alertas.consultar"],
+      validFrom: "2026-01-01",
+      validUntil: "2026-12-31",
+      assignmentActive: true,
+      assignmentMode: "existing",
+      justification: "Retomada de revisão operacional.",
+    };
+    const view = mountConsole({ journey, users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: true, assignments: [{ id: "assignment-42", role_id: "operador", role_label: "Operador", org_unit_id: "administracao", org_unit_name: "Administração", module_ids: ["compras"], task_ids: ["compras.alertas.consultar"], active: true, valid_from: "2026-01-01", valid_until: "2026-12-31" }] }] });
+    root = view.root;
+
+    expect(view.container.textContent).toContain("Compare o estado atual com a alteração proposta");
+    expect(view.container.textContent).toContain("Retomada de revisão operacional.");
+    expect(view.container.textContent).toContain("Consultar fila de alertas");
+    expect(view.onSaveAssignment).not.toHaveBeenCalled();
+  });
+
+  it("permite cancelar a jornada de atribuição sem chamar gravação", () => {
+    const view = mountConsole({ journey: createGovernanceJourney("manage-assignment"), users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: true, assignments: [] }] });
+    root = view.root;
+    const cancel = view.container.querySelector('[aria-label="Cancelar jornada"]');
+    expect(cancel).not.toBeNull();
+    act(() => (cancel as HTMLButtonElement).click());
+    expect(view.onCancel).toHaveBeenCalledTimes(1);
+    expect(view.onSaveAssignment).not.toHaveBeenCalled();
+  });
+
   it("diagnostica conta inativa, exige confirmação e só então solicita reativação", async () => {
     const view = mountConsole({ journey: createGovernanceJourney("review-access"), users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: false, assignments: [{ id: "assignment-42", role_id: "operador", role_label: "Operador", org_unit_name: "Administração", module_ids: ["compras"], task_ids: ["compras.alertas.consultar"], active: true, valid_from: "2026-01-01", valid_until: "2026-12-31" }] }] });
     root = view.root;
