@@ -441,4 +441,49 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
       assignmentAlreadySaved: true,
     }));
   });
+
+  it("diagnostica conta inativa, exige confirmação e só então solicita reativação", async () => {
+    const view = mountConsole({ journey: createGovernanceJourney("review-access"), users: [{ user_id: 42, name: "Ana Souza", email: "ana@example.test", ativo: false, assignments: [{ id: "assignment-42", role_id: "operador", role_label: "Operador", org_unit_name: "Administração", module_ids: ["compras"], task_ids: ["compras.alertas.consultar"], active: true, valid_from: "2026-01-01", valid_until: "2026-12-31" }] }] });
+    root = view.root;
+    clickButton(view.container, "ana@example.test");
+    clickButton(view.container, "Analisar acesso");
+    expect(view.container.textContent).toContain("Conta inativa");
+    expect(view.container.textContent).toContain("Módulos: Gestão de Saldos");
+    expect(view.container.textContent).toContain("Tarefas: Consultar fila de alertas");
+    clickButton(view.container, "Ver próximo passo");
+    clickButton(view.container, "Preparar reativação");
+    expect(view.container.textContent).toContain("Confirmação explícita");
+    expect(view.onSetUserActive).not.toHaveBeenCalled();
+    clickButton(view.container, "Confirmar e reativar usuário");
+    await settle();
+    expect(view.onSetUserActive).toHaveBeenCalledWith({ user_id: 42, active: true });
+    expect(view.container.textContent).toContain("Reativação concluída pelo servidor");
+  });
+
+  it("encaminha pessoa sem atribuições para a retaguarda sem declarar gravação", () => {
+    const view = mountConsole({ journey: createGovernanceJourney("review-access"), users: [{ user_id: 7, name: "João Lima", email: "joao@example.test", ativo: true, assignments: [] }] });
+    root = view.root;
+    clickButton(view.container, "joao@example.test");
+    clickButton(view.container, "Analisar acesso");
+    expect(view.container.textContent).toContain("Nenhuma atribuição encontrada");
+    clickButton(view.container, "Ver próximo passo");
+    clickButton(view.container, "Configurar atribuição");
+    expect(view.container.textContent).toContain("Nenhuma alteração será gravada");
+    clickButton(view.container, "Abrir manutenção de atribuições");
+    expect(view.onManageAssignments).toHaveBeenCalledWith(7);
+  });
+
+  it("retoma o diagnóstico no passo serializado e não informa sucesso quando a reativação falha", async () => {
+    const journey = createGovernanceJourney("review-access");
+    journey.collectedData = { ...journey.collectedData, consoleStep: 3, accessResolution: "reactivate" };
+    journey.selectedIds = { ...journey.selectedIds, users: ["9"] };
+    const onSetUserActive = vi.fn(async () => false);
+    const view = mountConsole({ journey, users: [{ user_id: 9, name: "Falha Teste", email: "falha@example.test", ativo: false, assignments: [] }], onSetUserActive });
+    root = view.root;
+    expect(view.container.textContent).toContain("Confirmação explícita");
+    clickButton(view.container, "Confirmar e reativar usuário");
+    await settle();
+    expect(view.container.textContent).not.toContain("Reativação concluída pelo servidor");
+    expect(onSetUserActive).toHaveBeenCalledWith({ user_id: 9, active: true });
+  });
 });
