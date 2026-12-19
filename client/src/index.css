@@ -5127,6 +5127,26 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-open-team { display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; border: 1px solid #c9e0dc; border-radius: 7px; padding: 8px 10px; color: #26766e; background: #fff; font-size: 9px; font-weight: 800; }
 .territory-functional-map .territory-map-note { border-top: 1px solid #e5eef0; }
 .territory-functional-map .territory-map-note code { color: #376a6d; font-size: 9px; }
+.territory-area-search { flex: 1 1 240px; }
+.territory-map-filters .territory-area-search input { height: 34px; min-width: 220px; border: 1px solid #d7e4eb; border-radius: 7px; padding: 0 9px; color: #31566a; background: #fff; font: inherit; font-size: 10px; }
+.territory-map-filters .territory-area-search input:focus-visible, .territory-area-assignment select:focus-visible { outline: 3px solid rgba(39,126,136,.28); outline-offset: 2px; }
+.territory-area-assignment { display: grid; gap: 8px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #dfebe8; }
+.territory-area-assignment h4 { margin: 0; color: #31566a; font-size: 10px; }
+.territory-area-assignment > label { display: grid; gap: 5px; color: #708997; font-size: 9px; font-weight: 800; }
+.territory-area-assignment select { width: 100%; min-height: 34px; border: 1px solid #d7e4eb; border-radius: 7px; padding: 6px 8px; color: #31566a; background: #fff; font: inherit; font-size: 9px; }
+.territory-area-assignment .territory-open-team { margin: 0; }
+.territory-area-assignment button:disabled { cursor: not-allowed; opacity: .55; }
+.territory-area-review { display: grid; gap: 8px; padding: 10px; border: 1px solid #cbded8; border-radius: 8px; background: #f1f8f6; }
+.territory-area-review > p { margin: 0; color: #617b83; font-size: 9px; line-height: 1.5; }
+.territory-area-review dl { display: grid; gap: 6px; margin: 0; }
+.territory-area-review dl > div { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; }
+.territory-area-review dt { color: #8498a2; }
+.territory-area-review dd { max-width: 62%; margin: 0; color: #456879; font-weight: 800; text-align: right; }
+.territory-area-review-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.territory-area-review-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; border-radius: 7px; padding: 6px 8px; font-size: 9px; }
+.territory-area-review-actions .territory-cancel { border: 1px solid #d7e4eb; color: #557687; background: #fff; }
+.territory-area-review-actions .territory-save { border: 1px solid #267e77; color: #fff; background: #267e77; font-weight: 800; }
+.territory-area-success { margin: 0; color: #26766e; font-size: 9px; font-weight: 800; }
 @media (max-width: 980px) { .territory-functional-map-grid { grid-template-columns: minmax(0, 1fr) 290px; } }
 @media (max-width: 760px) { .territory-functional-map-grid { grid-template-columns: 1fr; } .territory-functional-canvas { min-height: 360px; border-right: 0; border-bottom: 1px solid #e3ecef; } .territory-functional-canvas .territory-map-empty, .territory-functional-map-svg { min-height: 360px; } .territory-microarea-list { max-height: 240px; } }
-@media (max-width: 480px) { .territory-map-filters { align-items: stretch; flex-direction: column; } .territory-map-filters label, .territory-map-filters select { width: 100%; } .territory-map-reset { align-self: flex-start; } .territory-functional-canvas, .territory-functional-canvas .territory-map-empty, .territory-functional-map-svg { min-height: 300px; } .territory-map-legend { left: 8px; right: 8px; justify-content: flex-start; font-size: 8px; } }
+@media (max-width: 480px) { .territory-map-filters { align-items: stretch; flex-direction: column; } .territory-map-filters label, .territory-map-filters select, .territory-map-filters input { width: 100%; } .territory-map-reset { align-self: flex-start; } .territory-functional-canvas, .territory-functional-canvas .territory-map-empty, .territory-functional-map-svg { min-height: 300px; } .territory-map-legend { left: 8px; right: 8px; justify-content: flex-start; font-size: 8px; } }
