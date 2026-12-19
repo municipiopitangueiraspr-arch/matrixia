@@ -17,6 +17,7 @@ const orgRows = [{ id: "org-health", name: "Secretaria de Saúde e Vigilância S
 const roleRows = [{ id: "ACS", label: "Agente Comunitário de Saúde", is_active: true }];
 const userRows = [{ id: 21, nome: "Renan Ricardo", email: "ti@pitangueiras.pr.gov.br", ativo: true }];
 const updateCalls: Array<{ table: string; payload: unknown; filters: Array<[string, unknown]> }> = [];
+const insertCalls: Array<{ table: string; payload: unknown }> = [];
 let updateError: { message: string } | null = null;
 let auditError: { message: string } | null = null;
 vi.mock("@/lib/supabase", () => ({
@@ -25,16 +26,24 @@ vi.mock("@/lib/supabase", () => ({
       const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipal_audit_events" ? auditRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const builder: Record<string, unknown> = {};
       let activeUpdate: { table: string; payload: unknown; filters: Array<[string, unknown]> } | null = null;
+      let activeInsert: { table: string; payload: Record<string, unknown> } | null = null;
       let activeQuery: (typeof auditQueries)[number] | null = null;
       builder.select = (columns?: string) => { if (table === "municipal_audit_events") { activeQuery = { table, filters: [], range: null, columns: columns || "" }; auditQueries.push(activeQuery); } return builder; };
       builder.order = () => builder; builder.limit = () => builder; builder.range = (start: number, end: number) => { if (activeQuery) activeQuery.range = [start, end]; return builder; };
-      builder.insert = () => builder;
+      builder.insert = (payload: Record<string, unknown>) => { activeInsert = { table, payload }; insertCalls.push(activeInsert); if (table === "health_microareas") microareaRows.push({ ...payload, id: "microarea-created" }); return builder; };
       builder.update = (payload: unknown) => { activeUpdate = { table, payload, filters: [] }; updateCalls.push(activeUpdate); return builder; };
       builder.eq = (column: string, value: unknown) => { if (activeUpdate) activeUpdate.filters.push([column, value]); else activeQuery?.filters.push([column, value]); return builder; };
       builder.gte = (column: string, value: unknown) => { activeQuery?.filters.push([column, value]); return builder; };
       builder.lt = (column: string, value: unknown) => { activeQuery?.filters.push([column, value]); return builder; };
       builder.is = (column: string, value: unknown) => { activeUpdate?.filters.push([column, value]); return builder; };
-      builder.single = () => Promise.resolve({ data: rows, error: null });
+      builder.single = () => {
+        if (activeUpdate && table === "health_microareas") {
+          const idFilter = activeUpdate.filters.find(([column]) => column === "id")?.[1];
+          const row = microareaRows.find((item) => String(item.id) === String(idFilter));
+          if (row) Object.assign(row, activeUpdate.payload);
+        }
+        return Promise.resolve({ data: activeInsert ? { ...activeInsert.payload, id: "microarea-created" } : rows, error: null });
+      };
       builder.maybeSingle = () => Promise.resolve(activeUpdate ? { data: updateError ? null : { id: "microarea-updated" }, error: updateError } : { data: { id: "municipality-test" }, error: null });
       builder.then = (resolve: (value: { data: Array<Record<string, unknown>>; error: { message: string } | null; count: number | null }) => unknown) => {
         let selectedRows = rows;
@@ -64,7 +73,7 @@ function inputValue(container: HTMLElement, selector: string, value: string) { c
 function clickText(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); act(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); return button; }
 async function clickAndFlush(container: HTMLElement, selector: string) { const button = container.querySelector<HTMLElement>(selector); if (!button) throw new Error(`Elemento não encontrado: ${selector}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
 async function clickTextAndFlush(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
-afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); updateError = null; auditError = null; });
+afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); insertCalls.splice(0); updateError = null; auditError = null; });
 
 describe("Território da Saúde — navegação MatrixIA", () => {
   it("desenha lotes publicados e relaciona microáreas pela chave oficial da zona", async () => {
@@ -145,6 +154,26 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     change(container, 'select[aria-label="Equipe de destino"]', "team-north"); clickText(container, "Revisar vínculo"); expect(container.querySelector('[aria-label="Revisão do vínculo da microárea"]')?.textContent).toContain("Sem equipe");
     updateError = { message: "new row violates row-level security policy" }; await clickTextAndFlush(container, "Confirmar vínculo");
     expect(updateCalls).toHaveLength(1); expect(updateCalls[0].filters).toContainEqual(["team_id", null]); expect(container.textContent).toContain("new row violates row-level security policy"); expect(container.querySelector(".territory-area-success")).toBeNull();
+  });
+  it("cria uma microárea pela tela de gestão, com equipe opcional, sem criar geometria paralela", async () => {
+    const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]');
+    click(container, 'button[aria-label="Nova microárea"]');
+    expect(container.querySelector('form[aria-label="Nova microárea"]')).not.toBeNull();
+    const form = container.querySelector<HTMLFormElement>('form[aria-label="Nova microárea"]')!;
+    const inputs = form.querySelectorAll<HTMLInputElement>("input");
+    inputValue(form, "input[placeholder=\"Ex.: M-01\"]", "M-09"); inputValue(form, "input[placeholder=\"Ex.: Centro\"]", "Jardim Novo"); inputValue(form, "input[type=number]", "210");
+    change(form, 'select[aria-label="Equipe responsável"]', "team-center");
+    await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(inputs).toHaveLength(3); expect(insertCalls).toHaveLength(1); expect(insertCalls[0]).toEqual({ table: "health_microareas", payload: { municipality_id: "municipality-test", code: "M-09", name: "Jardim Novo", population_reference: 210, active: true, team_id: "team-center" } });
+    expect(zoneRows).toHaveLength(0); expect(mapLotRows).toHaveLength(0); expect(container.querySelector('form[aria-label="Nova microárea"]')).toBeNull(); expect(container.textContent).toContain("M-09 · Jardim Novo");
+  });
+  it("edita uma microárea existente e permite inativá-la sem alterar lotes ou zonas", async () => {
+    microareaRows.push({ id: "microarea-center", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true });
+    zoneRows.push({ id: "zone-center", microarea_id: "microarea-center" }); mapLotRows.push({ id: "lot-center", import_id: "published-map", zone_id: "zone-center", is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
+    const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]'); click(container, ".territory-microarea-list button"); clickText(container, "Editar microárea");
+    expect(container.querySelector('form[aria-label="Editar microárea"]')).not.toBeNull(); inputValue(container, 'form[aria-label="Editar microárea"] input[placeholder="Ex.: Centro"]', "Centro Expandido"); change(container, 'form[aria-label="Editar microárea"] select:last-of-type', "Inativa");
+    await act(async () => { container.querySelector<HTMLFormElement>('form[aria-label="Editar microárea"]')!.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(updateCalls.some((call) => call.table === "health_microareas" && call.payload && JSON.stringify(call.payload).includes("Centro Expandido"))).toBe(true); expect(updateCalls.find((call) => call.table === "health_microareas")?.filters).toContainEqual(["id", "microarea-center"]); expect(zoneRows).toEqual([{ id: "zone-center", microarea_id: "microarea-center" }]); expect(mapLotRows[0].zone_id).toBe("zone-center"); expect(container.textContent).toContain("Centro Expandido");
   });
   it("consulta e apresenta somente eventos de auditoria de microáreas, destacando a transferência e detalhes relevantes", async () => {
     auditRows.push(

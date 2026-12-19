@@ -5109,6 +5109,16 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-microarea-panel-heading span { color: #8a9ca5; font-size: 8px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .territory-microarea-panel-heading strong { color: #31566a; font-size: 13px; }
 .territory-microarea-panel-heading b { display: grid; min-width: 25px; height: 25px; place-items: center; border-radius: 8px; color: #267e77; background: #eaf5f2; font-size: 10px; }
+.territory-microarea-panel-heading-actions { display: flex !important; align-items: center; gap: 7px; }
+.territory-microarea-panel-heading-actions .territory-open-team { width: auto; margin: 0; padding: 7px 9px; }
+.territory-microarea-editor { display: grid; gap: 12px; margin: 10px; padding: 12px; border: 1px solid #cfe3df; border-radius: 10px; background: #f7fbfa; }
+.territory-microarea-editor .territory-form-heading { margin: 0; }
+.territory-microarea-editor .territory-form-fields { grid-template-columns: 1fr 1fr; }
+.territory-microarea-editor .territory-form-actions { align-items: flex-end; }
+.territory-microarea-editor .territory-form-actions > span { max-width: 145px; line-height: 1.35; }
+.territory-microarea-editor label { display: grid; gap: 5px; color: #708997; font-size: 9px; font-weight: 800; }
+.territory-microarea-editor input, .territory-microarea-editor select { width: 100%; min-height: 32px; border: 1px solid #d6e4eb; border-radius: 7px; padding: 0 8px; color: #31566a; background: #fff; font: inherit; font-size: 10px; }
+.territory-microarea-editor input:focus-visible, .territory-microarea-editor select:focus-visible { outline: 3px solid rgba(39,126,136,.28); outline-offset: 2px; }
 .territory-microarea-list { display: grid; max-height: 290px; gap: 3px; overflow-y: auto; margin: 0; padding: 8px; list-style: none; }
 .territory-microarea-list button { display: flex; width: 100%; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; padding: 9px 8px; color: #69818d; background: transparent; text-align: left; }
 .territory-microarea-list button:hover, .territory-microarea-list button.is-selected { border-color: #d6e9e5; background: #f1f8f6; }
@@ -5136,6 +5146,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-area-assignment select { width: 100%; min-height: 34px; border: 1px solid #d7e4eb; border-radius: 7px; padding: 6px 8px; color: #31566a; background: #fff; font: inherit; font-size: 9px; }
 .territory-area-assignment .territory-open-team { margin: 0; }
 .territory-area-assignment button:disabled { cursor: not-allowed; opacity: .55; }
+.territory-microarea-details > .territory-open-team { margin-top: 10px; }
 .territory-area-review { display: grid; gap: 8px; padding: 10px; border: 1px solid #cbded8; border-radius: 8px; background: #f1f8f6; }
 .territory-area-review > p { margin: 0; color: #617b83; font-size: 9px; line-height: 1.5; }
 .territory-area-review dl { display: grid; gap: 6px; margin: 0; }
