@@ -5228,3 +5228,15 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-work-journey-card.is-planned > svg { color: #c0cbd1; }
 @media (max-width: 760px) { .territory-workdesk { gap: 18px; } .territory-work-journey-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .territory-work-journey-card { min-height: 84px; padding: 13px; gap: 10px; } .territory-work-journey-icon { width: 33px; height: 33px; } .territory-work-journey-card > svg { margin-top: 8px; } }
+
+/* Fase 5 — adoção acessível da Mesa de Trabalho territorial. */
+.territory-workdesk-adoption { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid #dce9ee; border-radius: 12px; color: #557383; background: #f8fcfd; font-size: 10px; }
+.territory-workdesk-adoption span { display: inline-flex; align-items: baseline; gap: 4px; padding-right: 10px; border-right: 1px solid #dce9ee; }
+.territory-workdesk-adoption span:last-of-type { border-right: 0; }
+.territory-workdesk-adoption strong { color: #236f84; font-size: 14px; }
+.territory-workdesk-adoption small { margin-left: auto; color: #849aa4; font-size: 9px; }
+.territory-workdesk-notice { margin: -8px 0 0; padding: 10px 12px; border: 1px solid #ead9af; border-radius: 9px; color: #785d20; background: #fff9e9; font-size: 11px; line-height: 1.45; }
+.territory-work-journey-card:focus-visible { outline: 3px solid rgba(39,126,136,.34); outline-offset: 3px; }
+.territory-work-journey-card.is-planned { cursor: pointer; }
+@media (max-width: 560px) { .territory-workdesk-adoption { align-items: flex-start; }.territory-workdesk-adoption span { flex: 1 1 42%; border-right: 0; }.territory-workdesk-adoption small { flex-basis: 100%; margin-left: 0; padding-top: 4px; } }
+@media (prefers-reduced-motion: reduce) { .territory-work-journey-card { transition: none; } }

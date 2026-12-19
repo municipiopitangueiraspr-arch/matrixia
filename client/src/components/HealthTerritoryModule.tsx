@@ -5,6 +5,7 @@ import { ArrowRight, ArrowRightLeft, BookOpen, Building2, Check, ChevronLeft, Ch
 import { CentralHeader } from "@/components/procurement/central/CentralHeader";
 import { supabase } from "@/lib/supabase";
 import { HealthTerritoryMap } from "@/components/HealthTerritoryMap";
+import { getTerritoryAdoptionSummary, recordTerritoryEvent } from "@/lib/territoryTelemetry";
 
 type TerritoryTab = "work" | "map" | "units" | "teams" | "professionals" | "areas" | "catalogs" | "audit";
 type TerritoryNavigationItem = { id: TerritoryTab; label: string; icon: LucideIcon };
@@ -83,12 +84,32 @@ function TerritoryMap({ units, teams }: { units: TerritoryUnit[]; teams: Territo
   </section>;
 }
 function TerritoryWorkDesk({ onOpen }: { onOpen: (tab: TerritoryTab) => void }) {
+  const [notice, setNotice] = useState("");
+  const [summary, setSummary] = useState(() => getTerritoryAdoptionSummary());
+  const announce = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 5000);
+  };
+  const openJourney = (journey: WorkJourneyCard) => {
+    recordTerritoryEvent("card_open", journey.title);
+    if (!journey.destination) {
+      recordTerritoryEvent("journey_blocked", journey.title);
+      setSummary(getTerritoryAdoptionSummary());
+      announce(`A tarefa “${journey.title}” está bloqueada: os indicadores operacionais ainda não estão disponíveis.`);
+      return;
+    }
+    recordTerritoryEvent("journey_start", journey.title);
+    setSummary(getTerritoryAdoptionSummary());
+    onOpen(journey.destination);
+  };
   return <section className="territory-workdesk" aria-labelledby="territory-work-title">
-    <div className="territory-workdesk-heading"><div><span className="territory-workdesk-kicker">Mesa de trabalho</span><h2 id="territory-work-title">O que você precisa resolver?</h2><p>Escolha uma tarefa para abrir a funcionalidade correspondente. Os cards encaminham às telas atuais; os fluxos conversacionais assistidos ainda serão implementados.</p></div></div>
+    <div className="territory-workdesk-heading"><div><span className="territory-workdesk-kicker">Mesa de trabalho</span><h2 id="territory-work-title">O que você precisa resolver?</h2><p>Escolha uma tarefa para abrir a funcionalidade correspondente. Os cards encaminham às telas atuais; os fluxos conversacionais assistidos ainda serão implementados; tarefas indisponíveis explicam o bloqueio sem simular uma resolução.</p></div></div>
+    <div className="territory-workdesk-adoption" aria-label="Resumo de adoção da Mesa"><span><strong>{summary.starts}</strong> início(s)</span><span><strong>{summary.completions}</strong> conclusão(ões)</span><span><strong>{summary.cancellations}</strong> cancelamento(s)</span><span><strong>{summary.blocked}</strong> bloqueio(s)</span><small>Dados locais, sem identificação pessoal</small></div>
+    {notice && <p className="territory-workdesk-notice" role="status">{notice}</p>}
     {workJourneyGroups.map((group) => <section className="territory-work-journey-group" aria-label={group.group} key={group.group}>
       <header><span>{group.group}</span></header>
-      <div className="territory-work-journey-grid">{group.cards.map((journey) => { const Icon = journey.icon; return <button key={journey.title} type="button" className={`territory-work-journey-card${journey.destination ? "" : " is-planned"}`} aria-label={`Abrir jornada: ${journey.title}`} disabled={!journey.destination} onClick={() => journey.destination && onOpen(journey.destination)}>
-        <span className="territory-work-journey-icon"><Icon size={17} aria-hidden="true" /></span><span className="territory-work-journey-body"><strong>{journey.title}</strong><small>{journey.description}</small>{!journey.destination && <em>Planejada · ainda sem consulta operacional</em>}</span><ArrowRight size={15} aria-hidden="true" />
+      <div className="territory-work-journey-grid">{group.cards.map((journey) => { const Icon = journey.icon; return <button key={journey.title} type="button" className={`territory-work-journey-card${journey.destination ? "" : " is-planned"}`} aria-label={`${journey.destination ? "Abrir jornada" : "Consultar bloqueio"}: ${journey.title}`} aria-describedby={!journey.destination ? `territory-blocked-${journey.title.replace(/\W+/g, "-")}` : undefined} onClick={() => openJourney(journey)}>
+        <span className="territory-work-journey-icon"><Icon size={17} aria-hidden="true" /></span><span className="territory-work-journey-body"><strong>{journey.title}</strong><small>{journey.description}</small>{!journey.destination && <em id={`territory-blocked-${journey.title.replace(/\W+/g, "-")}`}>Bloqueada · consultar após definição da fonte e da regra</em>}</span><ArrowRight size={15} aria-hidden="true" />
       </button>; })}</div>
     </section>)}
   </section>;
