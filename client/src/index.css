@@ -5068,4 +5068,6 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-member-add select { min-height: 34px; border: 1px solid #d6e4eb; border-radius: 7px; padding: 0 8px; color: #31566a; background: #fff; font: inherit; font-size: 11px; }
 .territory-member-add button { min-height: 34px; white-space: nowrap; }
 .territory-inline-note { margin: 0; padding: 9px 10px; border-radius: 7px; color: #6f7779; background: #fff8e8; font-size: 10px; line-height: 1.45; }
+.territory-microareas-panel { border-color: #cfe4df; background: #f6fbfa; }
+.territory-microarea-current { flex: 0 0 auto; padding: 4px 7px; border-radius: 99px; color: #2f7c68; background: #e5f5ef; font-size: 9px; font-weight: 800; }
 @media (max-width: 700px) { .territory-member-add { grid-template-columns: 1fr; } .territory-member-add button { justify-self: start; } }
