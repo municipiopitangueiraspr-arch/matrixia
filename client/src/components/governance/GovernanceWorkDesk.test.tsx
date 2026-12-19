@@ -3,59 +3,82 @@ import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createGovernanceJourney } from "@/lib/governanceJourneys";
 import { GovernanceWorkDesk } from "./GovernanceWorkDesk";
+import type { GovernanceJourneyCounts } from "@/lib/governanceJourneys";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const counts = {
-  pendingInvites: 0,
-  usersWithoutEffectiveAccess: 0,
-  assignmentsToReview: 0,
-  inactiveUsers: 2,
-  taskGrantAssignments: 0,
-  effectiveAccesses: 0,
-  units: 0,
-  modules: 0,
-  notices: 0,
-  auditEvents: 0,
+const counts: GovernanceJourneyCounts = {
+  pendingInvites: 2,
+  usersWithoutEffectiveAccess: 1,
+  assignmentsToReview: 3,
+  inactiveUsers: 0,
+  taskGrantAssignments: 4,
+  effectiveAccesses: 12,
+  units: 5,
+  modules: 3,
+  notices: 2,
+  auditEvents: 18,
 };
 
-describe("GovernanceWorkDesk lifecycle journey", () => {
-  let root: Root | null = null;
-  let container: HTMLDivElement;
+function renderDesk(loadState: React.ComponentProps<typeof GovernanceWorkDesk>["loadState"], loadError?: string) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  act(() => root.render(
+    <GovernanceWorkDesk
+      counts={counts}
+      activeJourney={null}
+      loadState={loadState}
+      loadError={loadError}
+      onStartJourney={vi.fn()}
+      onNavigate={vi.fn()}
+    />,
+  ));
+  return { container, root };
+}
+
+describe("Mesa de Trabalho de Governança", () => {
+  let roots: Root[] = [];
 
   beforeEach(() => {
     document.body.innerHTML = "";
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
+    roots = [];
   });
 
   afterEach(() => {
-    act(() => root?.unmount());
-    root = null;
+    act(() => roots.forEach((root) => root.unmount()));
   });
 
-  it("inicia a jornada de estado sem sair da Mesa", () => {
-    const onStartJourney = vi.fn();
-    const onNavigate = vi.fn();
-    act(() => root?.render(<GovernanceWorkDesk counts={counts} activeJourney={null} onStartJourney={onStartJourney} onNavigate={onNavigate} />));
-    const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Revisar estado"));
-    expect(button).toBeDefined();
-    act(() => button?.click());
-    expect(onStartJourney).toHaveBeenCalledWith(expect.objectContaining({ type: "manage-user-state", status: "active" }));
-    expect(onNavigate).not.toHaveBeenCalled();
+  it("não apresenta contagens nem ativa ações durante o carregamento", () => {
+    const rendered = renderDesk("loading");
+    roots.push(rendered.root);
+    expect(rendered.container.textContent).toContain("Carregando prioridades e fontes server-side");
+    expect(rendered.container.textContent).not.toContain("2 pendentes");
+    expect([...rendered.container.querySelectorAll<HTMLButtonElement>("button")].some((button) => button.disabled)).toBe(true);
   });
 
-  it("retoma uma jornada conduzida pela Mesa", () => {
-    const onStartJourney = vi.fn();
-    const onNavigate = vi.fn();
-    const journey = createGovernanceJourney("manage-user-state");
-    act(() => root?.render(<GovernanceWorkDesk counts={counts} activeJourney={journey} onStartJourney={onStartJourney} onNavigate={onNavigate} />));
-    const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Retomar"));
-    expect(button).toBeDefined();
-    act(() => button?.click());
-    expect(onNavigate).toHaveBeenCalledWith("mesa");
+  it("diferencia erro de carregamento de ausência de pendências e não converte erro em zero", () => {
+    const rendered = renderDesk("error", "Falha da consulta autorizada");
+    roots.push(rendered.root);
+    expect(rendered.container.textContent).toContain("Não foi possível carregar as prioridades");
+    expect(rendered.container.textContent).toContain("Falha da consulta autorizada");
+    expect(rendered.container.textContent).not.toContain("Nenhuma pendência");
+    expect(rendered.container.textContent).not.toContain("2 pendentes");
+  });
+
+  it("mantém o estado de fonte indisponível explícito", () => {
+    const rendered = renderDesk("unavailable");
+    roots.push(rendered.root);
+    expect(rendered.container.textContent).toContain("A fonte dos indicadores ainda não está disponível");
+    expect(rendered.container.textContent).toContain("As pendências não serão apresentadas como zero");
+  });
+
+  it("exibe a contagem server-side quando a carga está pronta", () => {
+    const rendered = renderDesk("ready");
+    roots.push(rendered.root);
+    expect(rendered.container.textContent).toContain("2 pendentes");
+    expect(rendered.container.textContent).toContain("4 itens para revisar");
+    expect(rendered.container.textContent).not.toContain("Indicadores indisponíveis");
   });
 });

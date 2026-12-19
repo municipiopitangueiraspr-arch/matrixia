@@ -13,11 +13,13 @@ const conductedJourneyTypes: GovernanceJourneyType[] = ["review-invites", "invit
 type Props = {
   counts: GovernanceJourneyCounts;
   activeJourney: GovernanceJourneyContext | null;
+  loadState: "loading" | "ready" | "error" | "unavailable";
+  loadError?: string;
   onStartJourney: (journey: GovernanceJourneyContext) => void;
   onNavigate: (tab: GovernanceTab) => void;
 };
 
-export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNavigate }: Props) {
+export function GovernanceWorkDesk({ counts, activeJourney, loadState, loadError, onStartJourney, onNavigate }: Props) {
   function startJourney(type: GovernanceJourneyType, targetTab: GovernanceTab) {
     const journey = createGovernanceJourney(type);
     const focusByJourney: Partial<Record<GovernanceJourneyType, string>> = {
@@ -40,6 +42,8 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
   }
 
   const activeItem = activeJourney ? governanceJourneyCatalog.find((item) => item.type === activeJourney.type) : null;
+  const indicatorsAvailable = loadState === "ready";
+  const stateLabel = loadState === "loading" ? "Carregando indicadores…" : loadState === "error" ? "Indicadores indisponíveis" : loadState === "unavailable" ? "Fonte não disponível" : "Indicadores atualizados pela consulta autorizada";
 
   return (
     <section className="governance-workdesk" aria-labelledby="governance-workdesk-title">
@@ -51,9 +55,13 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
         </div>
         <div className="governance-workdesk-status">
           <Clock3 size={17} />
-          <span>{activeJourney ? "Jornada em andamento" : "Nenhuma jornada em andamento"}</span>
+          <span>{activeJourney ? "Jornada em andamento" : stateLabel}</span>
         </div>
       </div>
+
+      {loadState === "error" && <div className="governance-notice governance-notice--error" role="alert">Não foi possível carregar as prioridades desta Mesa. {loadError || "Tente atualizar os dados antes de tomar uma decisão."}</div>}
+      {loadState === "unavailable" && <div className="governance-impact-note governance-impact-note--warning" role="status">A fonte dos indicadores ainda não está disponível. As pendências não serão apresentadas como zero.</div>}
+      {loadState === "loading" && <div className="governance-empty governance-empty--small" role="status">Carregando prioridades e fontes server-side…</div>}
 
       {activeJourney && activeItem && (
         <div className="governance-journey-resume" role="status">
@@ -77,13 +85,13 @@ export function GovernanceWorkDesk({ counts, activeJourney, onStartJourney, onNa
             <article className={`governance-journey-card governance-journey-card--${item.tone}${isActive ? " is-active" : ""}`} key={item.type}>
               <div className="governance-journey-card-head">
                 <span className="governance-journey-card-icon"><Icon size={19} /></span>
-                {count > 0 && <strong>{count}</strong>}
+                {indicatorsAvailable && count > 0 && <strong>{count}</strong>}
               </div>
               <h2>{item.title}</h2>
               <p>{item.description}</p>
               <div className="governance-journey-card-foot">
-                <small>{item.countLabel(count)}</small>
-                <button type="button" onClick={() => startJourney(item.type, item.targetTab)}>
+                <small>{indicatorsAvailable ? item.countLabel(count) : stateLabel}</small>
+                <button type="button" disabled={!indicatorsAvailable} onClick={() => startJourney(item.type, item.targetTab)}>
                   {item.actionLabel} <ArrowRight size={14} />
                 </button>
               </div>

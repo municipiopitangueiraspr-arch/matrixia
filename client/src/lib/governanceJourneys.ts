@@ -111,7 +111,7 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     tone: "red",
     targetTab: "usuarios",
     count: (counts) => counts.usersWithoutEffectiveAccess + counts.assignmentsToReview,
-    countLabel: (count) => `${count} item${count === 1 ? "" : "ns"} para revisar`,
+    countLabel: (count) => `${count} ${count === 1 ? "item" : "itens"} para revisar`,
   },
   {
     type: "manage-assignment",
@@ -122,7 +122,7 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     tone: "green",
     targetTab: "atribuicoes",
     count: (counts) => counts.assignmentsToReview,
-    countLabel: (count) => `${count} atribuição${count === 1 ? "" : "ões"} em atenção`,
+    countLabel: (count) => `${count} atribuiç${count === 1 ? "ão" : "ões"} em atenção`,
   },
   {
     type: "manage-user-state",
@@ -144,7 +144,7 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     tone: "amber",
     targetTab: "tarefas",
     count: (counts) => counts.taskGrantAssignments,
-    countLabel: (count) => `${count} atribuição${count === 1 ? "" : "ões"} elegível`,
+    countLabel: (count) => `${count} ${count === 1 ? "atribuição elegível" : "atribuições elegíveis"}`,
   },
   {
     type: "consult-effective-access",
@@ -199,7 +199,7 @@ export const governanceJourneyCatalog: readonly GovernanceJourneyCatalogItem[] =
     tone: "red",
     targetTab: "auditoria",
     count: (counts) => counts.auditEvents,
-    countLabel: (count) => `${count} evento${count === 1 ? "" : "s"} disponível${count === 1 ? "" : "eis"}`,
+    countLabel: (count) => `${count} evento${count === 1 ? "" : "s"} disponív${count === 1 ? "el" : "eis"}`,
   },
 ];
 
