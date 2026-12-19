@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { LucideIcon } from "lucide-react";
-import { BookOpen, Building2, Check, ChevronLeft, ChevronRight, ClipboardList, LoaderCircle, Map as MapIcon, MapPin, Navigation, Pencil, Plus, RefreshCw, Search, UserRound, UsersRound, X } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, BookOpen, Building2, Check, ChevronLeft, ChevronRight, ClipboardList, ClipboardPlus, Link2, LoaderCircle, Map as MapIcon, MapPin, MapPinned, Navigation, Pencil, Plus, RefreshCw, Search, UserMinus, UserPlus, UserRound, UsersRound, X } from "lucide-react";
 import { CentralHeader } from "@/components/procurement/central/CentralHeader";
 import { supabase } from "@/lib/supabase";
 import { HealthTerritoryMap } from "@/components/HealthTerritoryMap";
@@ -27,20 +27,27 @@ const territoryNavigation: TerritoryNavigationItem[] = [
 const territoryDescriptions: Record<TerritoryTab, string> = {
   work: "Acesse as tarefas de gestão territorial e avance para as seções correspondentes do módulo.", map: "Visualização territorial de lotes e microáreas cadastradas.", units: "Cadastre e localize as unidades físicas ou administrativas que organizam o território.", teams: "Crie equipes de trabalho, defina sua responsabilidade e associe-as às unidades e áreas de atuação.", professionals: "Profissionais vinculados às unidades e equipes de Saúde.", areas: "Consulte microáreas, equipes e unidades e gerencie seus vínculos oficiais.", catalogs: "Catálogos de apoio à gestão territorial da Saúde.", audit: "Consulte as alterações e transferências registradas para as microáreas.",
 };
-type WorkJourneyCard = { title: string; description: string; destination: TerritoryTab | null };
-const workJourneyCards: WorkJourneyCard[] = [
-  { title: "Cadastrar ou atualizar unidade", description: "Registrar estabelecimento, tipo, situação, CNES, endereço e vínculo organizacional.", destination: "units" },
-  { title: "Criar ou atualizar equipe", description: "Definir nome, estabelecimento responsável, tipo, situação e INE.", destination: "teams" },
-  { title: "Cadastrar ou atualizar profissional", description: "Vincular uma conta municipal e manter os dados profissionais.", destination: "professionals" },
-  { title: "Adicionar profissional à equipe", description: "Selecionar a equipe, o profissional e a função do vínculo.", destination: "teams" },
-  { title: "Encerrar vínculo com equipe", description: "Inativar o vínculo do integrante preservando seu histórico.", destination: "teams" },
-  { title: "Cadastrar microárea", description: "Informar código, nome, população de referência, situação e equipe opcional.", destination: "areas" },
-  { title: "Atualizar ou inativar microárea", description: "Revisar os dados oficiais da microárea sem alterar a geometria cartográfica.", destination: "areas" },
-  { title: "Vincular microárea a uma equipe", description: "Definir a equipe responsável após revisar o vínculo proposto.", destination: "areas" },
-  { title: "Transferir microárea entre equipes", description: "Revisar equipe e unidade de origem e destino antes de confirmar.", destination: "areas" },
-  { title: "Consultar mapa e responsáveis", description: "Localizar lotes e consultar a microárea, a equipe e a unidade relacionadas.", destination: "map" },
-  { title: "Revisar pendências de vínculos", description: "Consolidar unidades sem equipes, equipes sem integrantes, profissionais sem vínculo e microáreas sem equipe.", destination: null },
-  { title: "Investigar auditoria de microáreas", description: "Filtrar eventos por operação e período e consultar detalhes de alterações e transferências.", destination: "audit" },
+type WorkJourneyCard = { title: string; description: string; destination: TerritoryTab | null; icon: LucideIcon };
+type WorkJourneyGroup = { group: string; cards: WorkJourneyCard[] };
+const workJourneyGroups: WorkJourneyGroup[] = [
+  { group: "Unidades, equipes e profissionais", cards: [
+    { title: "Cadastrar ou atualizar unidade", description: "Manter estabelecimento, CNES, endereço e vínculo organizacional.", destination: "units", icon: Building2 },
+    { title: "Criar ou atualizar equipe", description: "Definir equipe, estabelecimento responsável, tipo e INE.", destination: "teams", icon: UsersRound },
+    { title: "Cadastrar ou atualizar profissional", description: "Vincular a conta municipal e manter os dados profissionais.", destination: "professionals", icon: UserRound },
+    { title: "Adicionar profissional à equipe", description: "Selecionar a equipe, o profissional e a função do vínculo.", destination: "teams", icon: UserPlus },
+    { title: "Encerrar vínculo com equipe", description: "Inativar o vínculo do integrante preservando seu histórico.", destination: "teams", icon: UserMinus },
+  ] },
+  { group: "Microáreas e atuação territorial", cards: [
+    { title: "Cadastrar microárea", description: "Informar código, nome, população de referência e equipe opcional.", destination: "areas", icon: MapPinned },
+    { title: "Atualizar ou inativar microárea", description: "Revisar os dados oficiais sem alterar a geometria cartográfica.", destination: "areas", icon: Pencil },
+    { title: "Vincular microárea a uma equipe", description: "Revisar a equipe responsável antes de confirmar o vínculo.", destination: "areas", icon: Link2 },
+    { title: "Transferir microárea entre equipes", description: "Conferir equipe e unidade de origem e destino.", destination: "areas", icon: ArrowRightLeft },
+  ] },
+  { group: "Consulta e acompanhamento", cards: [
+    { title: "Consultar mapa e responsáveis", description: "Localizar lotes e consultar microárea, equipe e unidade relacionadas.", destination: "map", icon: MapIcon },
+    { title: "Revisar pendências de vínculos", description: "Indicadores de unidades sem equipes, equipes sem integrantes, profissionais sem vínculo e microáreas sem equipe ainda não estão disponíveis.", destination: null, icon: ClipboardPlus },
+    { title: "Investigar auditoria de microáreas", description: "Filtrar eventos e consultar alterações e transferências registradas.", destination: "audit", icon: ClipboardList },
+  ] },
 ];
 const unitTypes = ["UBS", "Unidade de saúde", "Órgão administrativo", "Equipamento público", "Escola"];
 const teamTypes = ["ESF", "ACS", "Vigilância", "Atenção especializada"];
@@ -77,10 +84,13 @@ function TerritoryMap({ units, teams }: { units: TerritoryUnit[]; teams: Territo
 }
 function TerritoryWorkDesk({ onOpen }: { onOpen: (tab: TerritoryTab) => void }) {
   return <section className="territory-workdesk" aria-labelledby="territory-work-title">
-    <div className="territory-workdesk-intro"><div><span className="territory-card-eyebrow">12 jornadas mapeadas</span><h2 id="territory-work-title">O que você precisa resolver?</h2><p>Escolha uma tarefa para abrir a funcionalidade correspondente. Estes cards encaminham às telas atuais; os fluxos conversacionais assistidos ainda serão implementados.</p></div></div>
-    <div className="territory-workdesk-grid">{workJourneyCards.map((journey) => <button key={journey.title} type="button" className={`territory-work-journey-card${journey.destination ? "" : " is-planned"}`} aria-label={`Abrir jornada: ${journey.title}`} disabled={!journey.destination} onClick={() => journey.destination && onOpen(journey.destination)}>
-      <span className="territory-work-journey-status">{journey.destination ? "Retaguarda disponível" : "Planejada"}</span><strong>{journey.title}</strong><span className="territory-work-journey-description">{journey.description}</span><span className="territory-work-journey-action">{journey.destination ? `Abrir ${territoryNavigation.find((item) => item.id === journey.destination)?.label}` : "Indicadores ainda não disponíveis"}</span>
-    </button>)}</div>
+    <div className="territory-workdesk-heading"><div><span className="territory-workdesk-kicker">Mesa de trabalho</span><h2 id="territory-work-title">O que você precisa resolver?</h2><p>Escolha uma tarefa para abrir a funcionalidade correspondente. Os cards encaminham às telas atuais; os fluxos conversacionais assistidos ainda serão implementados.</p></div></div>
+    {workJourneyGroups.map((group) => <section className="territory-work-journey-group" aria-label={group.group} key={group.group}>
+      <header><span>{group.group}</span></header>
+      <div className="territory-work-journey-grid">{group.cards.map((journey) => { const Icon = journey.icon; return <button key={journey.title} type="button" className={`territory-work-journey-card${journey.destination ? "" : " is-planned"}`} aria-label={`Abrir jornada: ${journey.title}`} disabled={!journey.destination} onClick={() => journey.destination && onOpen(journey.destination)}>
+        <span className="territory-work-journey-icon"><Icon size={17} aria-hidden="true" /></span><span className="territory-work-journey-body"><strong>{journey.title}</strong><small>{journey.description}</small>{!journey.destination && <em>Planejada · ainda sem consulta operacional</em>}</span><ArrowRight size={15} aria-hidden="true" />
+      </button>; })}</div>
+    </section>)}
   </section>;
 }
 function UnitWorkspace({ units, setUnits, teams, orgUnits, municipalityId, selectedId, setSelectedId, onReload }: { units: TerritoryUnit[]; setUnits: (value: TerritoryUnit[]) => void; teams: TerritoryTeam[]; orgUnits: OrgUnit[]; municipalityId: string; selectedId: string | null; setSelectedId: (value: string | null) => void; onReload: () => void }) {
