@@ -380,6 +380,54 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
     expect(view.onManageAssignments).toHaveBeenCalledWith(42);
   });
 
+  it("reativa uma conta inativa somente depois da revisão e confirmação explícita", async () => {
+    const view = mountConsole({
+      journey: createGovernanceJourney("manage-user-state"),
+      users: [{ user_id: 43, name: "Bruna Lima", email: "bruna@example.test", ativo: false, assignments: [{ id: "assignment-43", role_id: "operador", role_label: "Operador", org_unit_name: "Administração", module_ids: ["compras"], active: false, valid_from: "2026-01-01" }] }],
+    });
+    root = view.root;
+
+    clickButton(view.container, "bruna@example.test");
+    clickButton(view.container, "Conferir atribuições");
+    expect(view.container.textContent).toContain("A conta está inativa");
+    clickButton(view.container, "Revisar mudança de estado");
+    clickButton(view.container, "Continuar para confirmação");
+    expect(view.container.textContent).toContain("Confirmar e reativar usuário");
+    expect(view.onSetUserActive).not.toHaveBeenCalled();
+    clickButton(view.container, "Confirmar e reativar usuário");
+    await settle();
+
+    expect(view.onSetUserActive).toHaveBeenCalledWith({ user_id: 43, active: true });
+    expect(view.container.textContent).toContain("Estado atualizado pelo servidor");
+  });
+
+  it("retoma a confirmação serializada e não informa sucesso quando a alteração falha", async () => {
+    const journey = createGovernanceJourney("manage-user-state");
+    journey.step = "console_3";
+    journey.selectedIds = { users: ["44"] };
+    journey.collectedData = { consoleStep: 3 };
+    const onSetUserActive = vi.fn(async () => false);
+    const view = mountConsole({ journey, users: [{ user_id: 44, name: "Erro Teste", email: "erro@example.test", ativo: true, assignments: [] }], onSetUserActive });
+    root = view.root;
+
+    expect(view.container.textContent).toContain("Confirmação explícita");
+    expect(view.container.textContent).toContain("Confirmar e inativar usuário");
+    clickButton(view.container, "Confirmar e inativar usuário");
+    await settle();
+    expect(onSetUserActive).toHaveBeenCalledWith({ user_id: 44, active: false });
+    expect(view.container.textContent).not.toContain("Estado atualizado pelo servidor");
+  });
+
+  it("cancela a jornada de estado sem chamar a operação server-side", () => {
+    const view = mountConsole({ journey: createGovernanceJourney("manage-user-state"), users: [{ user_id: 45, name: "Cancelamento Teste", email: "cancelamento@example.test", ativo: true, assignments: [] }] });
+    root = view.root;
+    const cancel = view.container.querySelector('[aria-label="Cancelar jornada"]');
+    expect(cancel).not.toBeNull();
+    act(() => (cancel as HTMLButtonElement).click());
+    expect(view.onCancel).toHaveBeenCalledTimes(1);
+    expect(view.onSetUserActive).not.toHaveBeenCalled();
+  });
+
   it("permite selecionar conta inativa para manter atribuição existente e bloqueia nova atribuição", () => {
     const view = mountConsole({
       journey: createGovernanceJourney("manage-assignment"),
