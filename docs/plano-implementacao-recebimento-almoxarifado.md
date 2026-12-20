@@ -577,3 +577,48 @@ A gravação da entrega passou a usar efetivamente a RPC idempotente `compras_re
 ### Limitações restantes
 
 Não foi criada migration nova porque as colunas de conferência física, composição e a RPC idempotente já existem nas migrations publicadas do domínio. A Fase 4 continua responsável pela evolução específica da composição alternativa, caso sejam necessários novos campos ou regras de aceite no backend. A validação remota autenticada da RPC ainda depende de fixture descartável/homologação com perfil autorizado; não foi simulada como sucesso.
+
+
+## Registro de implementação — Fase 4: Composição alternativa
+
+**Data do registro:** 20/12/2026
+**Status:** implementada e aplicada no Supabase; migration `compras_onda4_hardening_composicao` registrada remotamente.
+
+### Entregas realizadas
+
+A composição alternativa passou a ter persistência física mais completa e invariantes explícitos no banco. Foi adicionada a coluna `unidade_fisica`, preservando a unidade informada na conferência sem alterar a unidade canônica do item. A RPC transacional continua sendo a autoridade do cálculo: deriva o conteúdo esperado e recebido, o fator de equivalência e a quantidade equivalente a partir da composição enviada, enquanto a wrapper idempotente mantém o mesmo payload e a mesma transação.
+
+A migration de hardening também valida novos registros e alterações quanto a valores positivos, dados físicos completos e igualdade entre `quantidade` e `quantidade_equivalente`. A composição diferente continua sendo aceita como divergência informativa não bloqueante, com `divergencia_composicao`, `diferenca_equivalencia` e `composicao_aceita` recalculados no servidor. As restrições foram criadas como `NOT VALID` para não invalidar dados legados; elas passam a proteger novas operações.
+
+O serviço de frontend recebeu cobertura específica para confirmar que a composição é convertida para o contrato `snake_case` da RPC idempotente, incluindo unidade, conteúdos, fator, quantidade equivalente e classificação da divergência.
+
+### Arquivos envolvidos
+
+- `supabase/migrations/20261220100000_compras_onda4_hardening_composicao.sql` — coluna, comentários, restrições, trigger de validação e atualização da RPC transacional;
+- `client/src/lib/procurementService.test.ts` — teste do payload físico enviado à RPC idempotente;
+- `client/src/lib/receivingComposition.ts` — calculadora pura já integrada à conferência;
+- `client/src/lib/receivingComposition.test.ts` — zero, negativos, excesso, arredondamento e exemplo de 400/240 metros;
+- `client/src/components/procurement/journeys/ProcurementJourneyConsole.tsx` — conferência e aceite não bloqueante já expostos ao operador.
+
+### Critérios atendidos nesta fase
+
+- [x] Composição esperada e recebida são exibidas e enviadas à RPC.
+- [x] Conteúdo esperado e recebido são calculados no servidor.
+- [x] Fator e quantidade equivalente são persistidos.
+- [x] O saldo canônico usa a quantidade equivalente.
+- [x] Composição diferente permanece aceita sem bloqueio automático.
+- [x] Valores físicos inválidos são bloqueados no cliente e no banco.
+- [x] Excesso de quantidade equivalente em relação ao saldo é bloqueado pela regra transacional existente.
+- [x] A unidade física é preservada para auditoria.
+- [x] O payload da composição foi coberto por teste do serviço.
+
+### Validação executada
+
+- `pnpm vitest run client/src/lib/receivingComposition.test.ts client/src/lib/procurementService.test.ts client/src/components/procurement/journeys/ProcurementJourneyConsole.test.tsx` — **27 testes aprovados**;
+- `pnpm check` — **aprovado**;
+- `pnpm build:static` — **aprovado**, com os avisos conhecidos de bundle grande e imports do jsPDF;
+- `git diff --check` — **aprovado**.
+
+### Limitações restantes
+
+A validação de dados legados permanece pendente por desenho (`NOT VALID`). A execução funcional autenticada da RPC com fixture descartável continua recomendada para homologação, mas a migration e a definição da RPC já estão aplicadas no projeto Supabase.
