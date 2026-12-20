@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock3, PackageCheck, PhoneCall, RefreshCw, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Clock3, PackageCheck, PhoneCall, RefreshCw, Truck } from "lucide-react";
 import { formatDate, formatNumber, type AtasWorkspaceData } from "@/lib/atas";
 import { orderLabel } from "@/lib/procurementJourney";
 import type { ReceivingQueueRow, ReceivingQueueSummary } from "./receivingQueue";
@@ -28,14 +28,23 @@ function statusLabel(row: ReceivingQueueRow) {
   return "Aguardando recebimento";
 }
 
+function priorityLabel(row: ReceivingQueueRow) {
+  if (row.divergence) return "Resolver divergência";
+  if (row.late) return "Verificar atraso";
+  if (row.partial) return "Retomar recebimento";
+  return "Conferir entrega";
+}
+
 function Metric({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: string }) {
   return <article className={`receiving-metric receiving-metric--${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
 }
 
 export function ReceivingDeskPage({ data, rows, summary, busy, notice, error, onRefresh, onStartReceipt, onNavigate }: Props) {
+  const priorityRows = rows.slice(0, 3);
+
   return <div className="receiving-desk-page">
-    <div className="proc-page-heading receiving-heading">
-      <div><span className="section-kicker">Mesa de trabalho</span><h1>Recebimento e Almoxarifado</h1><p>Pedidos aprovados aparecem aqui como entregas a receber. Confira os itens no local indicado no pedido e registre recebimentos completos ou parciais.</p></div>
+    <div className="proc-page-heading receiving-heading receiving-command-heading">
+      <div><span className="section-kicker">Central operacional</span><h1>O que precisa de atenção hoje?</h1><p>Acompanhe a fila de entregas, priorize ocorrências e inicie uma conferência sem perder o contexto do pedido.</p></div>
       <button className="proc-button" type="button" onClick={onRefresh} disabled={busy}><RefreshCw size={15} /> Atualizar fila</button>
     </div>
     {notice && <p className="journey-access-note receiving-notice" role="status">{notice}</p>}
@@ -45,6 +54,17 @@ export function ReceivingDeskPage({ data, rows, summary, busy, notice, error, on
       <Metric label="Atrasados" value={summary.late} detail="cobrar ou confirmar previsão" tone="orange" />
       <Metric label="Recebimentos parciais" value={summary.partial} detail="continuam com saldo aberto" tone="purple" />
       <Metric label="Divergências" value={summary.divergences} detail="exigem tratamento" tone="red" />
+    </section>
+    <section className="receiving-priority-panel" aria-labelledby="receiving-priority-title">
+      <header className="receiving-panel-header">
+        <div><span className="section-kicker">Próximas ações</span><h2 id="receiving-priority-title">Prioridades da fila</h2></div>
+        <span>{priorityRows.length ? `${priorityRows.length} item(ns) em destaque` : "Fila em dia"}</span>
+      </header>
+      {priorityRows.length ? <div className="receiving-priority-list">{priorityRows.map((row) => <button type="button" className={`receiving-priority-row ${row.divergence ? "is-divergence" : row.late ? "is-late" : ""}`} key={row.pedido.id} onClick={() => onStartReceipt(row.pedido.id)}>
+        <span className="receiving-priority-icon">{row.divergence ? <AlertTriangle size={17} /> : row.late ? <Clock3 size={17} /> : <PackageCheck size={17} />}</span>
+        <span className="receiving-priority-main"><strong>{orderLabel(row.pedido)}</strong><small>{priorityLabel(row)} · {formatNumber(row.pendingUnits)} unidade(s) pendente(s)</small></span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </button>)}</div> : <div className="receiving-priority-empty"><CheckCircle2 size={19} /><span>Nenhuma entrega pendente exige ação imediata.</span><button type="button" onClick={() => onNavigate("historico")}>Consultar histórico <ArrowRight size={14} /></button></div>}
     </section>
     <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />
     <section className="receiving-action-grid" aria-label="Jornadas do almoxarifado">

@@ -187,3 +187,29 @@
   .receiving-user { gap:5px; }
 }
 @media (prefers-reduced-motion:reduce) { .receiving-sidebar nav > button, .receiving-sidebar nav > button > span { transition:none; } }
+
+/* Central operacional: prioridade antes da fila detalhada. */
+.receiving-command-heading { margin-bottom: 1.15rem; }
+.receiving-command-heading h1 { max-width: 720px; }
+.receiving-priority-panel { margin: 0 0 1.5rem; overflow: hidden; border: 1px solid #dce8ee; border-radius: 20px; background: #fff; box-shadow: 0 8px 24px rgba(28,74,96,.06); }
+.receiving-priority-list { display: grid; }
+.receiving-priority-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: .85rem; align-items: center; width: 100%; padding: .85rem 1.35rem; border: 0; border-bottom: 1px solid #edf2f4; color: #365d70; background: #fff; text-align: left; transition: background .15s ease, padding-left .15s ease; }
+.receiving-priority-row:last-child { border-bottom: 0; }
+.receiving-priority-row:hover, .receiving-priority-row:focus-visible { padding-left: 1.5rem; outline: none; background: #f7fbfc; }
+.receiving-priority-row > svg { color: #91a8b3; }
+.receiving-priority-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; color: #24718c; background: #edf7fa; }
+.receiving-priority-row.is-late .receiving-priority-icon { color: #a76b21; background: #fff6e9; }
+.receiving-priority-row.is-divergence .receiving-priority-icon { color: #b84949; background: #fff0ee; }
+.receiving-priority-main { display: grid; min-width: 0; gap: .2rem; }
+.receiving-priority-main strong { overflow: hidden; color: #173c52; text-overflow: ellipsis; white-space: nowrap; }
+.receiving-priority-main small { color: #718794; font-size: .78rem; }
+.receiving-priority-empty { display: flex; align-items: center; gap: .55rem; padding: 1.1rem 1.35rem; color: #5e7785; font-size: .85rem; }
+.receiving-priority-empty > svg { color: #2d7a61; }
+.receiving-priority-empty button { display: inline-flex; align-items: center; gap: .3rem; margin-left: auto; border: 0; color: #24718c; background: transparent; font-size: .8rem; font-weight: 800; }
+.receiving-priority-empty button:hover { color: #0c5574; }
+@media (max-width: 620px) {
+  .receiving-priority-row { padding-inline: 1rem; }
+  .receiving-priority-row:hover, .receiving-priority-row:focus-visible { padding-left: 1.1rem; }
+  .receiving-priority-empty { align-items: flex-start; flex-wrap: wrap; padding-inline: 1rem; }
+  .receiving-priority-empty button { flex-basis: 100%; margin-left: 0; padding-left: 1.55rem; }
+}
