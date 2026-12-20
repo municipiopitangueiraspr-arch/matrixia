@@ -462,3 +462,78 @@ O agente deve encerrar com:
 7. limitações restantes, se houver.
 
 Não afirmar que a composição foi calculada se apenas um texto livre foi salvo. Não afirmar que o fornecedor foi cobrado se não houver contato ou registro autorizado. Não criar uma entidade de agenda de entrega sem necessidade comprovada pelo contrato aprovado.
+
+## Registro de implementação — Fase 1: Fundação da central operacional
+
+**Data do registro:** 20/12/2026
+**Status:** implementada localmente; sem migration ou alteração de backend nesta fase.
+
+### Entregas realizadas
+
+A tela inicial passou a consumir um contrato único de Central Operacional, evitando que métricas, prioridades e regras de apresentação sejam calculadas de forma independente dentro do JSX.
+
+Foi criado o agregador `buildReceivingOperationalCenter`, em `client/src/components/procurement/receiving/receivingOperationalCenter.ts`, com `metrics`, `priorities`, `rows`, `summary` e `lastUpdatedAt`. A Mesa de Trabalho passou a consumir o novo contrato, e o cabeçalho passou a exibir o momento da última consolidação dos dados.
+
+### Decisões desta fase
+
+Não foi criada nova tabela, RPC ou migration. A agregação continua baseada em `buildReceivingQueue`, preservando as regras atuais de pedido pendente, atraso, parcial e divergência. O contrato foi preparado para receber fontes futuras de documentos, estoque e pendências sem alterar a API da tela.
+
+### Arquivos envolvidos
+
+- `client/src/components/procurement/receiving/receivingOperationalCenter.ts` — contrato e agregador;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifadoModule.tsx` — composição do agregador;
+- `client/src/components/procurement/receiving/ReceivingDeskPage.tsx` — consumo do contrato e última atualização;
+- `client/src/components/procurement/receiving/receivingQueue.test.tsx` — teste do contrato agregado.
+
+### Critérios atendidos
+
+- [x] Modelo único para métricas e prioridades.
+- [x] Fila detalhada, estado vazio e erro preservados.
+- [x] Última atualização exibida.
+- [x] Contrato coberto por teste unitário.
+- [x] Nenhuma jornada funcional removida.
+
+### Limitações restantes
+
+Ainda não há indicadores de estoque, documentos, tarefas atribuídas, SLA, atividade recente ou atualização automática.
+
+## Registro de implementação — Fase 2: Resumo operacional e prioridades contextuais
+
+**Data do registro:** 20/12/2026
+**Status:** implementada localmente; sem migration ou alteração de backend nesta fase.
+
+### Entregas realizadas
+
+A Central Operacional passou a conduzir o usuário para a retaguarda já com o contexto da ação escolhida. Os cards de recebimentos parciais, atrasos e divergências agora abrem a tela correspondente com o filtro operacional aplicado. O filtro também foi aplicado aos cards de prioridade e aos atalhos da Mesa de Trabalho.
+
+A regra de filtragem foi extraída para `matchesReceivingQueueFilter`, em `receivingQueue.ts`, evitando que a Central e a Retaguarda mantenham versões diferentes da mesma lógica. Os filtros disponíveis nesta fase são `TODOS`, `PARCIAL`, `ATRASO` e `DIVERGENCIA`.
+
+A prioridade preserva a ordenação canônica produzida pela fila, mas agora possui encaminhamento contextual. Divergências e atrasos levam à retaguarda de pendências; recebimentos parciais levam à retaguarda de conferências; entregas normais continuam abrindo diretamente o início da conferência.
+
+Os cards de métricas de parciais, atrasos e divergências passaram a ser interativos. A retaguarda recebe o filtro inicial pela composição do módulo e permite que o operador refine a busca por pedido, fornecedor ou local.
+
+### Arquivos envolvidos
+
+- `client/src/components/procurement/receiving/receivingQueue.ts` — novo tipo `ReceivingQueueFilter` e regra compartilhada de filtragem;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifadoModule.tsx` — preservação do filtro contextual entre a Mesa e a Retaguarda;
+- `client/src/components/procurement/receiving/ReceivingDeskPage.tsx` — métricas e prioridades com ações contextuais;
+- `client/src/components/procurement/receiving/ReceivingBackofficePage.tsx` — suporte ao filtro inicial e uso da regra compartilhada;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifado.css` — estados de foco, interação e responsividade dos filtros;
+- `client/src/components/procurement/receiving/receivingQueue.test.tsx` — cobertura do comportamento de filtros;
+- `docs/plano-implementacao-recebimento-almoxarifado.md` — este registro.
+
+### Critérios atendidos nesta fase
+
+- [x] Cards de parciais, atrasos e divergências são clicáveis.
+- [x] Os cards abrem a retaguarda correspondente com filtro aplicado.
+- [x] Prioridades de atraso e divergência têm destino contextual.
+- [x] A regra de filtragem é compartilhada entre Central e Retaguarda.
+- [x] A busca por pedido, fornecedor ou local continua disponível.
+- [x] O filtro pode ser refinado manualmente na retaguarda.
+- [x] A prioridade continua baseada apenas em dados canônicos disponíveis.
+- [x] A jornada de conferência direta continua preservada.
+- [x] O comportamento responsivo e os estados de foco foram mantidos.
+
+### Limitações restantes
+
+A fase ainda não implementa uma tela específica de resolução de divergência, atribuição de responsável, “Minhas pendências”, SLA, criticidade de material, impacto financeiro ou filtros por depósito, secretaria e período. A navegação para pendências contextualiza a fila, mas a resolução completa de uma ocorrência continua pertencendo às fases seguintes.

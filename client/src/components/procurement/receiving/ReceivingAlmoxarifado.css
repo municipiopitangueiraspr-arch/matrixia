@@ -213,3 +213,13 @@
   .receiving-priority-empty { align-items: flex-start; flex-wrap: wrap; padding-inline: 1rem; }
   .receiving-priority-empty button { flex-basis: 100%; margin-left: 0; padding-left: 1.55rem; }
 }
+
+.receiving-command-actions { display:flex; align-items:center; gap:.75rem; }
+.receiving-last-updated { color:#8295a4; font-size:.72rem; white-space:nowrap; }
+@media (max-width:620px) { .receiving-command-actions { width:100%; justify-content:space-between; } .receiving-last-updated { font-size:.68rem; } }
+
+.receiving-metric { width:100%; color:inherit; text-align:left; }
+button.receiving-metric { cursor:pointer; transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+button.receiving-metric:hover, button.receiving-metric:focus-visible { border-color:#6aa6be; outline:0; transform:translateY(-1px); box-shadow:0 10px 26px rgba(28,74,96,.1); }
+.receiving-backoffice-filters select:focus-visible, .receiving-backoffice-filters input:focus-visible { outline:2px solid rgba(55,134,167,.35); outline-offset:2px; }
+@media (max-width:620px) { .receiving-backoffice-filters { margin-bottom:.8rem; } }

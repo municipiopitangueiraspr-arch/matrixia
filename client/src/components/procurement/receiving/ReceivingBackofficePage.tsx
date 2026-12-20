@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardList, History, Search } from "lucide-react";
 import { formatDate, formatNumber, type AtasWorkspaceData, type Pedido } from "@/lib/atas";
 import { orderLabel } from "@/lib/procurementJourney";
-import type { ReceivingQueueRow } from "./receivingQueue";
+import { matchesReceivingQueueFilter, type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
 import type { ReceivingScreen } from "./ReceivingSidebar";
 import { ReceivingOrderLookup } from "./ReceivingOrderLookup";
 
@@ -13,7 +13,7 @@ const titles: Record<Exclude<ReceivingScreen, "mesa">, { kicker: string; title: 
   consultas: { kicker: "Retaguarda administrativa", title: "Consultar pedidos", description: "Localize pedidos aprovados por número, fornecedor ou local da entrega." },
 };
 
-type Props = { screen: Exclude<ReceivingScreen, "mesa">; data: AtasWorkspaceData; rows: ReceivingQueueRow[]; onStartReceipt: (pedidoId: number) => void };
+type Props = { screen: Exclude<ReceivingScreen, "mesa">; data: AtasWorkspaceData; rows: ReceivingQueueRow[]; initialFilter?: ReceivingQueueFilter; onStartReceipt: (pedidoId: number) => void };
 
 function supplierName(data: AtasWorkspaceData, pedido: Pedido) {
   const supplierId = pedido.fornecedor_id ?? data.atas.find(ata => ata.id === pedido.ata_id)?.fornecedor_id;
@@ -26,10 +26,10 @@ function itemName(data: AtasWorkspaceData, itemPedidoId: number) {
   return ataItem ? `${ataItem.item_numero} · ${ataItem.descricao}` : `Item #${itemPedidoId}`;
 }
 
-export function ReceivingBackofficePage({ screen, data, rows, onStartReceipt }: Props) {
+export function ReceivingBackofficePage({ screen, data, rows, initialFilter = "TODOS", onStartReceipt }: Props) {
   const content = titles[screen];
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("TODOS");
+  const [filter, setFilter] = useState<ReceivingQueueFilter>(initialFilter);
   const received = data.pedidos.filter(pedido => ["RECEBIDO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA"].includes(pedido.estado_fluxo || ""));
   const history = data.entregas
     .filter(delivery => received.some(pedido => pedido.id === delivery.pedido_id))
@@ -40,14 +40,14 @@ export function ReceivingBackofficePage({ screen, data, rows, onStartReceipt }: 
     if (!normalized) return true;
     return [orderLabel(pedido), pedido.local_entrega, supplierName(data, pedido)].some(value => String(value || "").toLocaleLowerCase("pt-BR").includes(normalized));
   };
-  const filteredRows = rows.filter(row => matches(row.pedido) && (filter === "TODOS" || filter === "PARCIAL" && row.partial || filter === "ATRASO" && row.late || filter === "DIVERGENCIA" && row.divergence));
+  const filteredRows = rows.filter(row => matches(row.pedido) && matchesReceivingQueueFilter(row, filter));
   const filteredHistory = history.filter(row => row.pedido && matches(row.pedido));
   const Icon = screen === "pendencias" ? AlertTriangle : screen === "historico" ? History : screen === "consultas" ? Search : ClipboardList;
 
   return <div className="receiving-backoffice-page">
     <div className="proc-page-heading"><div><span className="section-kicker">{content.kicker}</span><h1>{content.title}</h1><p>{content.description}</p></div></div>
     {screen === "consultas" && <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />}
-    {screen !== "consultas" && <div className="receiving-backoffice-filters" role="search"><label><Search size={15} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar pedido, fornecedor ou local" aria-label="Buscar pedido, fornecedor ou local" /></label><select value={filter} onChange={event => setFilter(event.target.value)} aria-label="Filtrar retaguarda"><option value="TODOS">Todos</option><option value="PARCIAL">Recebimentos parciais</option><option value="ATRASO">Atrasos</option><option value="DIVERGENCIA">Divergências</option></select></div>}
+    {screen !== "consultas" && <div className="receiving-backoffice-filters" role="search"><label><Search size={15} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar pedido, fornecedor ou local" aria-label="Buscar pedido, fornecedor ou local" /></label><select value={filter} onChange={event => setFilter(event.target.value as ReceivingQueueFilter)} aria-label="Filtrar retaguarda"><option value="TODOS">Todos</option><option value="PARCIAL">Recebimentos parciais</option><option value="ATRASO">Atrasos</option><option value="DIVERGENCIA">Divergências</option></select></div>}
     <section className="receiving-backoffice-panel" aria-label={content.title}>
       <header><div><Icon size={18} /><strong>{screen === "historico" ? `${filteredHistory.length} item(ns) recebido(s)` : `${filteredRows.length} item(ns) na fila`}</strong></div></header>
       {screen === "historico" ? <>{filteredHistory.length ? <div className="receiving-history-table">{filteredHistory.map(({ delivery, item, pedido }) => <article key={item.id}><div><strong>{pedido ? orderLabel(pedido) : "Pedido"}</strong><span>{pedido ? `${supplierName(data, pedido)} · ${pedido.local_entrega || "local não informado"}` : ""}</span><small>{itemName(data, item.item_pedido_id)} · conferido em {formatDate(delivery.data_entrega)}</small></div><div className="receiving-history-values"><span>Físico: <strong>{formatNumber(item.quantidade_fisica ?? item.quantidade)}</strong></span><span>Equivalente: <strong>{formatNumber(item.quantidade_equivalente ?? item.quantidade)}</strong></span><span>{item.divergencia_composicao ? `Composição ${item.divergencia_composicao.toLowerCase()}` : delivery.tipo}</span></div><small>{item.observacao || delivery.observacao || "Sem observação"}</small></article>)}</div> : <Empty text="Nenhum recebimento encontrado para os filtros atuais." />}</> : filteredRows.length ? <div className="receiving-backoffice-rows">{filteredRows.map(item => <article key={item.pedido.id}><div><strong>{orderLabel(item.pedido)}</strong><span>{supplierName(data, item.pedido)} · {item.pedido.local_entrega || "local não informado"}</span><small>{item.pendingUnits} unidade(s) pendente(s) · {item.late ? "atrasado" : item.partial ? "parcial" : "aguardando"}</small></div><button type="button" className="proc-primary" onClick={() => onStartReceipt(item.pedido.id)}>Abrir conferência</button></article>)}</div> : <Empty text="Nenhum registro para exibir com os filtros atuais." />}

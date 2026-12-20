@@ -6,11 +6,12 @@ import { clearProcurementJourney, createProcurementJourney, saveProcurementJourn
 import { cancelProcurementJourneyServer, saveProcurementJourneyServer } from "@/lib/procurementJourneyServer";
 import { supabaseProcurementService } from "@/lib/procurementService";
 import { ProcurementJourneyConsole } from "../journeys/ProcurementJourneyConsole";
-import { buildReceivingQueue } from "./receivingQueue";
+import { buildReceivingQueue, type ReceivingQueueFilter } from "./receivingQueue";
 import { ReceivingBackofficePage } from "./ReceivingBackofficePage";
 import { ReceivingDeskPage } from "./ReceivingDeskPage";
 import { ReceivingWorkspaceLayout } from "./ReceivingWorkspaceLayout";
 import type { ReceivingScreen } from "./ReceivingSidebar";
+import { buildReceivingOperationalCenter } from "./receivingOperationalCenter";
 import "../../ProcurementOperationsModule.css";
 import "../journeys/ProcurementJourney.css";
 import "./ReceivingAlmoxarifado.css";
@@ -29,6 +30,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   const [notice, setNotice] = useState("");
   const [journey, setJourney] = useState<ProcurementJourneyContext | null>(null);
   const [screen, setScreen] = useState<ReceivingScreen>("mesa");
+  const [backofficeFilter, setBackofficeFilter] = useState<ReceivingQueueFilter>("TODOS");
 
   const load = async () => {
     setLoading(true);
@@ -49,6 +51,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }, []);
 
   const queue = useMemo(() => (data ? buildReceivingQueue(data) : null), [data]);
+  const operationalCenter = useMemo(() => (data && queue ? buildReceivingOperationalCenter(data, queue.rows, queue.summary) : null), [data, queue]);
   const operatorName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Usuário";
 
   const persist = (next: ProcurementJourneyContext) => {
@@ -87,6 +90,11 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     setBusy(false);
   };
 
+  const navigateFromDesk = (nextScreen: Exclude<ReceivingScreen, "mesa">, filter: ReceivingQueueFilter = "TODOS") => {
+    setBackofficeFilter(filter);
+    setScreen(nextScreen);
+  };
+
   if (loading && !data) {
     return <div className="proc-boot"><RefreshCw className="proc-spin" /><strong>Carregando Recebimento e Almoxarifado</strong><span>Consultando pedidos aprovados, entregas e pendências autorizadas...</span></div>;
   }
@@ -100,6 +108,6 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" ? <ReceivingDeskPage data={data} rows={queue.rows} summary={queue.summary} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={(next) => setScreen(next)} /> : <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} onStartReceipt={startReceipt} />}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} /> : null}
   </ReceivingWorkspaceLayout>;
 }

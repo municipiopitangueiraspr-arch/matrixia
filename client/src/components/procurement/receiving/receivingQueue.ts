@@ -29,6 +29,15 @@ export type ReceivingQueueSummary = {
   received: number;
 };
 
+export type ReceivingQueueFilter = "TODOS" | "PARCIAL" | "ATRASO" | "DIVERGENCIA";
+
+export function matchesReceivingQueueFilter(row: ReceivingQueueRow, filter: ReceivingQueueFilter) {
+  if (filter === "PARCIAL") return row.partial;
+  if (filter === "ATRASO") return row.late;
+  if (filter === "DIVERGENCIA") return row.divergence;
+  return true;
+}
+
 export function buildReceivingQueue(data: AtasWorkspaceData, referenceDate = todayISO()) {
   const rows: ReceivingQueueRow[] = data.pedidos
     .map((pedido) => {

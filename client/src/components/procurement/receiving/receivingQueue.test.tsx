@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AtasWorkspaceData } from "@/lib/atas";
-import { buildReceivingQueue } from "./receivingQueue";
+import { buildReceivingQueue, matchesReceivingQueueFilter } from "./receivingQueue";
+import { buildReceivingOperationalCenter } from "./receivingOperationalCenter";
 
 function fixture(overrides: Partial<AtasWorkspaceData["pedidos"][number]> = {}): AtasWorkspaceData {
   return {
@@ -45,5 +46,28 @@ describe("fila de recebimento e almoxarifado", () => {
     const result = buildReceivingQueue(data, "2026-12-15");
     expect(result.summary.divergences).toBe(1);
     expect(result.rows[0].pedido.id).toBe(3);
+  });
+
+  it("agrega métricas, prioridades e momento da atualização em um contrato único", () => {
+    const data = fixture();
+    const queue = buildReceivingQueue(data, "2026-12-15");
+    const center = buildReceivingOperationalCenter(data, queue.rows, queue.summary, "2026-12-20T20:00:00.000Z");
+
+    expect(center.metrics.map((metric) => metric.key)).toEqual(["awaiting", "late", "partial", "divergences"]);
+    expect(center.metrics[0].value).toBe(queue.summary.awaiting);
+    expect(center.priorities).toHaveLength(1);
+    expect(center.priorities[0].title).toBe("PED-1");
+    expect(center.priorities[0].description).toBe("Verificar atraso");
+    expect(center.lastUpdatedAt).toBe("2026-12-20T20:00:00.000Z");
+    expect(center.rows).toBe(queue.rows);
+    expect(center.summary).toBe(queue.summary);
+  });
+
+  it("aplica os filtros operacionais sobre a mesma linha da fila", () => {
+    const queue = buildReceivingQueue(fixture(), "2026-12-15");
+    expect(matchesReceivingQueueFilter(queue.rows[0], "TODOS")).toBe(true);
+    expect(matchesReceivingQueueFilter(queue.rows[0], "ATRASO")).toBe(true);
+    expect(matchesReceivingQueueFilter(queue.rows[0], "PARCIAL")).toBe(false);
+    expect(matchesReceivingQueueFilter(queue.rows[0], "DIVERGENCIA")).toBe(false);
   });
 });
