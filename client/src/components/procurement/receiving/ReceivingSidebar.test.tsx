@@ -24,7 +24,7 @@ describe("sidebar de recebimento e almoxarifado", () => {
     const onBack = vi.fn();
     const onRefresh = vi.fn();
     act(() => {
-      root?.render(<ReceivingSidebar screen={screen} onNavigate={onNavigate} onBack={onBack} onRefresh={onRefresh} busy={false} />);
+      root?.render(<ReceivingSidebar screen={screen} onNavigate={onNavigate} />);
     });
     return { onNavigate, onBack, onRefresh };
   }
@@ -32,8 +32,8 @@ describe("sidebar de recebimento e almoxarifado", () => {
   it("apresenta Mesa de Trabalho como primeira opção ativa", () => {
     render();
     const buttons = [...container.querySelectorAll("button")];
-    expect(buttons[1]?.textContent).toContain("Mesa de trabalho");
-    expect(buttons[1]?.className).toContain("active");
+    expect(buttons[0]?.textContent).toContain("Mesa de trabalho");
+    expect(buttons[0]?.className).toContain("is-active");
   });
 
   it("navega para histórico e mantém rótulos das retaguardas", () => {
@@ -45,13 +45,10 @@ describe("sidebar de recebimento e almoxarifado", () => {
     expect(container.textContent).toContain("Consultar pedidos");
   });
 
-  it("oferece retorno, atualização e estado ocupado", () => {
-    const { onBack, onRefresh } = render();
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>("button")];
-    act(() => buttons[0]?.click());
-    expect(onBack).toHaveBeenCalledTimes(1);
-    const refresh = buttons.find((button) => button.textContent?.includes("Atualizar dados"));
-    act(() => refresh?.click());
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+  it("mantém a navegação acessível e marca a tela corrente", () => {
+    render("historico");
+    const history = container.querySelector<HTMLButtonElement>('button[aria-label="Histórico de recebimentos"]');
+    expect(history?.getAttribute("aria-current")).toBe("page");
+    expect(container.querySelector('aside.library-sidebar')).not.toBeNull();
   });
 });

@@ -5240,3 +5240,12 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-work-journey-card.is-planned { cursor: pointer; }
 @media (max-width: 560px) { .territory-workdesk-adoption { align-items: flex-start; }.territory-workdesk-adoption span { flex: 1 1 42%; border-right: 0; }.territory-workdesk-adoption small { flex-basis: 100%; margin-left: 0; padding-top: 4px; } }
 @media (prefers-reduced-motion: reduce) { .territory-work-journey-card { transition: none; } }
+/* Gestão visual de lotes por microárea */
+.territory-lot-assignment-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:9px 12px; border-top:1px solid #e5edf1; border-bottom:1px solid #e5edf1; background:#f8fbfc; color:#456678; font-size:10px; }
+.territory-lot-assignment-toolbar strong { margin-right:auto; color:#244d62; }
+.territory-lot-assignment-toolbar button { min-height:28px; padding:5px 9px; border:1px solid #c8dce4; border-radius:7px; color:#32677d; background:#fff; font-size:10px; font-weight:700; cursor:pointer; }
+.territory-lot-assignment-toolbar button.is-active, .territory-lot-assignment-toolbar button:hover { border-color:#4c9ab0; color:#fff; background:#397f95; }
+.territory-lot-assignment-toolbar button:disabled { opacity:.5; cursor:not-allowed; }
+.territory-selection-polygon { fill:rgba(52,139,161,.14); stroke:#287d93; stroke-width:1.2; stroke-dasharray:3 2; vector-effect:non-scaling-stroke; pointer-events:none; }
+.territory-selection-point { fill:#fff; stroke:#287d93; stroke-width:.8; vector-effect:non-scaling-stroke; pointer-events:none; }
+.territory-form-fields input[type="color"] { width:48px; min-height:32px; padding:2px; cursor:pointer; }

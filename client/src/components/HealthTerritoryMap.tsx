@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowUpRight, Check, LoaderCircle, MapPinned, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 type MapPoint = { x: number; y: number };
 type MapLot = { id: string; importId: string; zoneId: string | null; geometry: MapPoint[] };
 type MapZone = { id: string; microareaId: string | null };
-type Microarea = { id: string; teamId: string | null; code: string; name: string; populationReference: number | null; active: boolean };
+type Microarea = { id: string; teamId: string | null; code: string; name: string; populationReference: number | null; active: boolean; color: string };
 type Team = { id: string; name: string; status: "Ativa" | "Inativa"; unitId: string };
 type Unit = { id: string; name: string; status: "Ativa" | "Inativa" };
 type LoadState = "loading" | "ready" | "error";
@@ -17,10 +17,11 @@ type Props = {
   mode?: "map" | "management";
   initialTeamFilter?: string | null;
   onAssignMicroarea?: (microareaId: string, expectedTeamId: string | null, nextTeamId: string) => Promise<void>;
-  onSaveMicroarea?: (input: { id?: string; code: string; name: string; populationReference: number | null; active: boolean; teamId: string | null }) => Promise<void>;
+  onSaveMicroarea?: (input: { id?: string; code: string; name: string; populationReference: number | null; active: boolean; teamId: string | null; color: string }) => Promise<void>;
+  onAssignMapLots?: (zoneIds: string[], microareaId: string) => Promise<void>;
 };
 type RawRow = Record<string, unknown>;
-type MicroareaDraft = { id?: string; code: string; name: string; populationReference: string; active: boolean; teamId: string };
+type MicroareaDraft = { id?: string; code: string; name: string; populationReference: string; active: boolean; teamId: string; color: string };
 
 const PAGE_SIZE = 1000;
 const TEAM_COLORS = ["#267e77", "#2776a7", "#9062a8", "#b06c31", "#4c7d4b", "#b04d64", "#5e69aa", "#9b8129", "#367d91", "#80614c"];
@@ -88,6 +89,18 @@ function getMapViewBox(lots: MapLot[]) {
   return `${minX} ${-maxY} ${Math.max(1, maxX - minX)} ${Math.max(1, maxY - minY)}`;
 }
 
+function lotCenter(lot: MapLot): MapPoint {
+  return lot.geometry.reduce((acc, point) => ({ x: acc.x + point.x / lot.geometry.length, y: acc.y + point.y / lot.geometry.length }), { x: 0, y: 0 });
+}
+function pointInPolygon(point: MapPoint, polygon: MapPoint[]) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i]; const b = polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
 async function fetchZones(): Promise<RawRow[]> {
   const rows: RawRow[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
@@ -102,7 +115,7 @@ async function fetchZones(): Promise<RawRow[]> {
   }
 }
 
-export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, mode = "map", initialTeamFilter = null, onAssignMicroarea, onSaveMicroarea }: Props) {
+export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, mode = "map", initialTeamFilter = null, onAssignMicroarea, onSaveMicroarea, onAssignMapLots }: Props) {
   const isManagement = mode === "management";
   const [lots, setLots] = useState<MapLot[]>([]);
   const [zones, setZones] = useState<MapZone[]>([]);
@@ -119,9 +132,12 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
   const [assignmentError, setAssignmentError] = useState("");
   const [assignmentSuccess, setAssignmentSuccess] = useState("");
   const [microareaEditorOpen, setMicroareaEditorOpen] = useState(false);
-  const [microareaDraft, setMicroareaDraft] = useState<MicroareaDraft>({ code: "", name: "", populationReference: "", active: true, teamId: "" });
+  const [microareaDraft, setMicroareaDraft] = useState<MicroareaDraft>({ code: "", name: "", populationReference: "", active: true, teamId: "", color: "#2c7892" });
   const [microareaSaveState, setMicroareaSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [microareaSaveError, setMicroareaSaveError] = useState("");
+  const [selectionMode, setSelectionMode] = useState<"click" | "polygon">("click");
+  const [selectionPoints, setSelectionPoints] = useState<MapPoint[]>([]);
+  const [lotAssignmentState, setLotAssignmentState] = useState<"idle" | "saving">("idle");
 
   const loadMap = useCallback(async () => {
     setLoadState("loading");
@@ -219,7 +235,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
   };
 
   const openNewMicroarea = () => {
-    setMicroareaDraft({ code: "", name: "", populationReference: "", active: true, teamId: selectedMicroarea?.teamId || "" });
+    setMicroareaDraft({ code: "", name: "", populationReference: "", active: true, teamId: selectedMicroarea?.teamId || "", color: "#2c7892" });
     setMicroareaSaveError("");
     setMicroareaSaveState("idle");
     setMicroareaEditorOpen(true);
@@ -233,6 +249,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
       populationReference: microarea.populationReference == null ? "" : String(microarea.populationReference),
       active: microarea.active,
       teamId: microarea.teamId || "",
+      color: microarea.color || "#2c7892",
     });
     setMicroareaSaveError("");
     setMicroareaSaveState("idle");
@@ -251,13 +268,35 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
     setMicroareaSaveState("saving");
     setMicroareaSaveError("");
     try {
-      await onSaveMicroarea({ id: microareaDraft.id, code: microareaDraft.code.trim(), name: microareaDraft.name.trim(), populationReference: population, active: microareaDraft.active, teamId: microareaDraft.teamId || null });
+      await onSaveMicroarea({ id: microareaDraft.id, code: microareaDraft.code.trim(), name: microareaDraft.name.trim(), populationReference: population, active: microareaDraft.active, teamId: microareaDraft.teamId || null, color: microareaDraft.color });
       setMicroareaEditorOpen(false);
       setMicroareaSaveState("idle");
     } catch (error) {
       setMicroareaSaveError(error instanceof Error ? error.message : "Não foi possível salvar a microárea.");
       setMicroareaSaveState("error");
     }
+  };
+
+  const assignLots = async (selectedLots: MapLot[]) => {
+    if (!selectedMicroarea || !onAssignMapLots) return;
+    const zoneIds = [...new Set(selectedLots.map((lot) => lot.zoneId).filter((id): id is string => Boolean(id)))];
+    if (!zoneIds.length) { setAssignmentError("Os lotes selecionados não possuem zona cartográfica vinculável."); return; }
+    setLotAssignmentState("saving"); setAssignmentError(""); setAssignmentSuccess("");
+    try {
+      await onAssignMapLots(zoneIds, selectedMicroarea.id);
+      setZones((current) => current.map((zone) => zoneIds.includes(zone.id) ? { ...zone, microareaId: selectedMicroarea.id } : zone));
+      setAssignmentSuccess(`${selectedLots.length} lote(s), em ${zoneIds.length} zona(s), vinculado(s) à microárea ${selectedMicroarea.code}.`);
+      setSelectionPoints([]);
+    } catch (error) { setAssignmentError(error instanceof Error ? error.message : "Não foi possível vincular os lotes."); }
+    finally { setLotAssignmentState("idle"); }
+  };
+  const mapPointFromEvent = (event: MouseEvent<SVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect(); const [x0, y0, width, height] = mapViewBox.split(" ").map(Number);
+    return { x: x0 + ((event.clientX - rect.left) / rect.width) * width, y: -(y0 + ((event.clientY - rect.top) / rect.height) * height) };
+  };
+  const finishPolygon = () => {
+    if (selectionPoints.length < 3) return;
+    void assignLots(visibleLots.filter((lot) => pointInPolygon(lotCenter(lot), selectionPoints)));
   };
 
   return <section className={`territory-map-card territory-shared-map territory-functional-map${isManagement ? " territory-areas-workspace" : ""}`} aria-label={isManagement ? "Áreas de atuação" : "Mapa territorial compartilhado"}>
@@ -288,22 +327,25 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
       </label>
       <button type="button" className="territory-map-reset" onClick={clearFilters}><RotateCcw size={13} aria-hidden="true" /> Limpar filtros</button>
     </div>
+    {isManagement && <div className="territory-lot-assignment-toolbar" aria-label="Vínculo de lotes à microárea"><strong>{selectedMicroarea ? `Vincular lotes à ${selectedMicroarea.code}` : "Selecione uma microárea para vincular lotes"}</strong><button type="button" className={selectionMode === "click" ? "is-active" : ""} disabled={!selectedMicroarea || !onAssignMapLots} onClick={() => { setSelectionMode("click"); setSelectionPoints([]); }}>Clique nos lotes</button><button type="button" className={selectionMode === "polygon" ? "is-active" : ""} disabled={!selectedMicroarea || !onAssignMapLots} onClick={() => { setSelectionMode("polygon"); setSelectionPoints([]); }}>Desenhar seleção</button>{selectionMode === "polygon" && selectionPoints.length >= 3 && <button type="button" onClick={finishPolygon} disabled={lotAssignmentState === "saving"}>Fechar e vincular</button>}{selectionPoints.length > 0 && <button type="button" onClick={() => setSelectionPoints([])}>Cancelar</button>}</div>}
     <div className="territory-functional-map-grid">
       <div className="territory-map-canvas territory-functional-canvas">
         {loadState === "loading" ? <div className="territory-map-empty" role="status"><LoaderCircle size={21} className="spin" /><strong>Carregando geometria publicada</strong><span>A camada usa os lotes válidos da versão publicada e a relação oficial entre zonas e microáreas.</span></div>
           : loadState === "error" ? <div className="territory-map-empty territory-map-error" role="alert"><MapPinned size={23} /><strong>Não foi possível carregar a base territorial</strong><span>{loadError}</span><button type="button" onClick={() => void loadMap()}>Tentar novamente</button></div>
             : visibleLots.length === 0 ? <div className="territory-map-empty" role="status"><MapPinned size={23} /><strong>{lots.length ? "Nenhum lote corresponde aos filtros" : "Nenhum lote publicado disponível nesta sessão"}</strong><span>{lots.length ? "Ajuste os filtros para consultar outras geometrias." : "O mapa não cria geometrias. Lotes válidos da versão publicada aparecerão aqui quando estiverem acessíveis."}</span></div>
-              : <svg className="territory-functional-map-svg" viewBox={mapViewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Geometrias dos lotes publicados, coloridas pela equipe responsável da microárea vinculada">
+              : <svg className="territory-functional-map-svg" viewBox={mapViewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Geometrias dos lotes publicados, coloridas pela microárea vinculada" onClick={(event) => { if (isManagement && selectionMode === "polygon" && event.target === event.currentTarget) setSelectionPoints((current) => [...current, mapPointFromEvent(event)]); }}>
                 {visibleLots.map((lot) => {
                   const microareaId = microareaIdForLot(lot);
                   const microarea = microareaId ? microareaById.get(microareaId) : undefined;
                   const team = microarea?.teamId ? teamById.get(microarea.teamId) : undefined;
                   const selected = microarea?.id === selectedMicroareaId;
-                  const fill = team ? getTeamColor(team.id, teams) : "#aebfca";
-                  return <polygon key={`${lot.importId}:${lot.id}`} data-lot-id={lot.id} data-microarea-id={microarea?.id || ""} className={`territory-lot-shape${selected ? " is-selected" : ""}${selectedMicroareaId && !selected ? " is-dimmed" : ""}`} points={lot.geometry.map((point) => `${point.x},${-point.y}`).join(" ")} fill={fill} role="button" tabIndex={0} aria-pressed={selected} aria-label={`Lote ${lot.id}${microarea ? `, microárea ${microarea.code} ${microarea.name}` : ", sem microárea vinculada"}`} onClick={() => setSelectedMicroareaId(microarea?.id || null)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedMicroareaId(microarea?.id || null); } }}>
+                  const fill = microarea?.color || (team ? getTeamColor(team.id, teams) : "#aebfca");
+                  return <polygon key={`${lot.importId}:${lot.id}`} data-lot-id={lot.id} data-microarea-id={microarea?.id || ""} className={`territory-lot-shape${selected ? " is-selected" : ""}${selectedMicroareaId && !selected ? " is-dimmed" : ""}`} points={lot.geometry.map((point) => `${point.x},${-point.y}`).join(" ")} fill={fill} role="button" tabIndex={0} aria-pressed={selected} aria-label={`Lote ${lot.id}${microarea ? `, microárea ${microarea.code} ${microarea.name}` : ", sem microárea vinculada"}`} onClick={(event) => { if (isManagement && selectionMode === "polygon" && selectedMicroarea) { event.stopPropagation(); setSelectionPoints((current) => [...current, mapPointFromEvent(event)]); } else if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]); else setSelectedMicroareaId(microarea?.id || null); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]); else setSelectedMicroareaId(microarea?.id || null); } }}>
                     <title>{`Lote ${lot.id}${microarea ? ` · Microárea ${microarea.code} · ${microarea.name}` : " · Sem vínculo a microárea"}${team ? ` · Equipe ${team.name}` : ""}`}</title>
                   </polygon>;
                 })}
+                {selectionPoints.length > 0 && <polyline className="territory-selection-polygon" points={selectionPoints.map((point) => `${point.x},${-point.y}`).join(" ")} />}
+                {selectionPoints.map((point, index) => <circle key={`${point.x}-${point.y}-${index}`} className="territory-selection-point" cx={point.x} cy={-point.y} r="0.8" />)}
               </svg>}
         {loadState === "ready" && visibleLots.length > 0 && <div className="territory-map-legend" aria-label="Legenda"><span><i className="territory-map-legend-team" /> Cor por equipe responsável</span><span><i className="territory-map-legend-unassigned" /> Sem equipe vinculada</span>{selectedMicroarea && <span><i className="territory-map-legend-selected" /> Microárea selecionada</span>}</div>}
       </div>
@@ -311,7 +353,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
         <div className="territory-microarea-panel-heading"><div><span>{isManagement ? "Cadastro oficial de Saúde" : "Cadastro de Saúde"}</span><strong>Microáreas</strong></div><div className="territory-microarea-panel-heading-actions"><b>{visibleMicroareas.length}</b>{isManagement && onSaveMicroarea && <button type="button" className="territory-open-team" aria-label="Nova microárea" onClick={openNewMicroarea}><Plus size={14} /> Nova microárea</button>}</div></div>
         {isManagement && microareaEditorOpen && <form className="territory-microarea-editor" onSubmit={saveMicroarea} aria-label={microareaDraft.id ? "Editar microárea" : "Nova microárea"}>
           <div className="territory-form-heading"><div><span className="territory-card-eyebrow">Cadastro operacional da Saúde</span><h3>{microareaDraft.id ? "Editar microárea" : "Nova microárea"}</h3></div><button type="button" className="territory-icon-button" aria-label="Cancelar edição da microárea" onClick={() => setMicroareaEditorOpen(false)}><X size={16} /></button></div>
-          <div className="territory-form-fields"><label>Código<input required value={microareaDraft.code} onChange={(event) => setMicroareaDraft({ ...microareaDraft, code: event.target.value })} placeholder="Ex.: M-01" /></label><label>Nome<input required value={microareaDraft.name} onChange={(event) => setMicroareaDraft({ ...microareaDraft, name: event.target.value })} placeholder="Ex.: Centro" /></label><label>População de referência<input type="number" min="0" step="1" value={microareaDraft.populationReference} onChange={(event) => setMicroareaDraft({ ...microareaDraft, populationReference: event.target.value })} placeholder="Opcional" /></label><label>Equipe responsável<select aria-label="Equipe responsável" value={microareaDraft.teamId} onChange={(event) => setMicroareaDraft({ ...microareaDraft, teamId: event.target.value })}><option value="">Sem equipe vinculada</option>{teams.filter((team) => team.status === "Ativa" || team.id === microareaDraft.teamId).map((team) => <option key={team.id} value={team.id}>{team.name} · {unitById.get(team.unitId)?.name || "Sem unidade"}</option>)}</select></label><label>Situação<select value={microareaDraft.active ? "Ativa" : "Inativa"} onChange={(event) => setMicroareaDraft({ ...microareaDraft, active: event.target.value === "Ativa" })}><option>Ativa</option><option>Inativa</option></select></label></div>
+          <div className="territory-form-fields"><label>Código<input required value={microareaDraft.code} onChange={(event) => setMicroareaDraft({ ...microareaDraft, code: event.target.value })} placeholder="Ex.: M-01" /></label><label>Nome<input required value={microareaDraft.name} onChange={(event) => setMicroareaDraft({ ...microareaDraft, name: event.target.value })} placeholder="Ex.: Centro" /></label><label>População de referência<input type="number" min="0" step="1" value={microareaDraft.populationReference} onChange={(event) => setMicroareaDraft({ ...microareaDraft, populationReference: event.target.value })} placeholder="Opcional" /></label><label>Cor da microárea<input type="color" aria-label="Cor da microárea" value={microareaDraft.color} onChange={(event) => setMicroareaDraft({ ...microareaDraft, color: event.target.value })} /></label><label>Equipe responsável<select aria-label="Equipe responsável" value={microareaDraft.teamId} onChange={(event) => setMicroareaDraft({ ...microareaDraft, teamId: event.target.value })}><option value="">Sem equipe vinculada</option>{teams.filter((team) => team.status === "Ativa" || team.id === microareaDraft.teamId).map((team) => <option key={team.id} value={team.id}>{team.name} · {unitById.get(team.unitId)?.name || "Sem unidade"}</option>)}</select></label><label>Situação<select value={microareaDraft.active ? "Ativa" : "Inativa"} onChange={(event) => setMicroareaDraft({ ...microareaDraft, active: event.target.value === "Ativa" })}><option>Ativa</option><option>Inativa</option></select></label></div>
           {microareaSaveError && <p className="territory-inline-error" role="alert">Não foi possível salvar a microárea: {microareaSaveError}</p>}<div className="territory-form-actions"><span>A geometria continuará sendo lida do mapa publicado.</span><div><button type="button" className="territory-cancel" onClick={() => setMicroareaEditorOpen(false)}>Cancelar</button><button type="submit" className="territory-save" disabled={microareaSaveState === "saving"}>{microareaSaveState === "saving" ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />} {microareaDraft.id ? "Confirmar alteração" : "Confirmar microárea"}</button></div></div>
         </form>}
         {visibleMicroareas.length === 0 ? <p className="territory-empty">{microareas.length ? "Nenhuma microárea corresponde aos filtros." : "Nenhuma microárea cadastrada para consulta."}</p>
@@ -320,7 +362,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
             const unit = team?.unitId ? unitById.get(team.unitId) : undefined;
             const isSelected = selectedMicroareaId === microarea.id;
             return <li key={microarea.id}><button type="button" className={isSelected ? "is-selected" : ""} aria-pressed={isSelected} onClick={() => setSelectedMicroareaId(microarea.id)}>
-              <i style={{ backgroundColor: team ? getTeamColor(team.id, teams) : "#aebfca" }} aria-hidden="true" />
+              <i style={{ backgroundColor: microarea.color || "#aebfca" }} aria-hidden="true" />
               <span><strong>{microarea.code || "Sem código"} · {microarea.name || "Microárea sem nome"}</strong><small>{team?.name || "Sem equipe responsável"} · {unit?.name || "Sem unidade"} · {microarea.active ? "Ativa" : "Inativa"}</small></span>
               <small>{(lotCountByMicroarea.get(microarea.id) || 0).toLocaleString("pt-BR")} lote(s)</small>
             </button></li>;

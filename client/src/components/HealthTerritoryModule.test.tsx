@@ -164,7 +164,7 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     inputValue(form, "input[placeholder=\"Ex.: M-01\"]", "M-09"); inputValue(form, "input[placeholder=\"Ex.: Centro\"]", "Jardim Novo"); inputValue(form, "input[type=number]", "210");
     change(form, 'select[aria-label="Equipe responsável"]', "team-center");
     await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(inputs).toHaveLength(3); expect(insertCalls).toHaveLength(1); expect(insertCalls[0]).toEqual({ table: "health_microareas", payload: { municipality_id: "municipality-test", code: "M-09", name: "Jardim Novo", population_reference: 210, active: true, team_id: "team-center" } });
+    expect(inputs).toHaveLength(4); expect(insertCalls).toHaveLength(1); expect(insertCalls[0]).toEqual({ table: "health_microareas", payload: { municipality_id: "municipality-test", code: "M-09", name: "Jardim Novo", population_reference: 210, active: true, team_id: "team-center", color: "#2c7892" } });
     expect(zoneRows).toHaveLength(0); expect(mapLotRows).toHaveLength(0); expect(container.querySelector('form[aria-label="Nova microárea"]')).toBeNull(); expect(container.textContent).toContain("M-09 · Jardim Novo");
   });
   it("edita uma microárea existente e permite inativá-la sem alterar lotes ou zonas", async () => {

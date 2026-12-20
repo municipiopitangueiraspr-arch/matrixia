@@ -138,3 +138,52 @@
 @media (max-width: 780px) { .receiving-topbar { padding:.8rem 1rem; } .receiving-topbar-kicker { font-size:.62rem; } .receiving-body { display:block; } .receiving-sidebar { min-height:auto; width:100%; } .receiving-sidebar-title { display:none; } .receiving-sidebar { display:flex; overflow-x:auto; align-items:stretch; padding:.5rem; gap:.35rem; } .receiving-sidebar .proc-sidebar-back { flex:0 0 auto; padding:.65rem .7rem; } .receiving-sidebar > button:not(.proc-sidebar-back) { flex:0 0 auto; min-width:max-content; padding:.65rem .7rem; } .receiving-sidebar > button span { display:block; } .receiving-sidebar-footer { display:none; } .receiving-main { padding:1.2rem .8rem 2rem; } }
 @media (max-width: 620px) { .receiving-backoffice-filters { flex-direction:column; } .receiving-backoffice-filters > select { max-width:none; } .receiving-history-table article { grid-template-columns:1fr; } .receiving-history-values { justify-items:start; } }
 @media (max-width: 520px) { .receiving-topbar { align-items:flex-start; flex-direction:column; } .receiving-user { width:100%; justify-content:space-between; } .receiving-backoffice-rows article { align-items:flex-start; flex-direction:column; } }
+
+
+/* Shell compartilhado com a Biblioteca Municipal */
+.receiving-shell { min-height:100vh; color:#102a43; background:#f4f8fc; }
+.receiving-app-header { border-bottom-color:transparent; box-shadow:0 4px 22px rgba(25,70,100,.025); }
+.receiving-header-context { display:grid; min-width:0; gap:3px; margin-right:auto; margin-left:18px; }
+.receiving-header-context > span { overflow:hidden; color:#71899a; font-size:9px; font-weight:800; letter-spacing:.14em; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; }
+.receiving-header-context > strong { overflow:hidden; color:#173a53; font-family:Manrope,sans-serif; font-size:16px; font-weight:800; letter-spacing:-.04em; text-overflow:ellipsis; white-space:nowrap; }
+.receiving-header-back { flex:0 0 auto; gap:7px; color:#28718f; font-size:11px; font-weight:800; }
+.receiving-header-back:hover { color:#0c5574; }
+.receiving-user { margin-left:auto; gap:9px; color:#8295a4; }
+.receiving-user-copy { display:grid; gap:2px; text-align:right; }
+.receiving-user-copy strong { color:#315d72; font-size:11px; }
+.receiving-user-copy span { color:#8295a4; font-size:10px; }
+.receiving-refresh { display:grid; place-items:center; width:32px; height:32px; border:1px solid #d8e3ec; border-radius:9px; color:#28718f; background:#fff; cursor:pointer; }
+.receiving-refresh:hover { color:#0c5574; background:#edf5f9; }
+.receiving-refresh:disabled { opacity:.5; cursor:not-allowed; }
+.receiving-operations-body { margin-top:76px; }
+.receiving-sidebar { flex:0 0 68px; width:68px; padding:22px 10px; }
+.receiving-sidebar:hover, .receiving-sidebar:focus-within { flex-basis:258px; width:258px; }
+.receiving-sidebar nav { display:flex; flex:1; min-height:0; flex-direction:column; gap:5px; overflow-x:hidden; overflow-y:auto; scrollbar-width:none; }
+.receiving-sidebar nav::-webkit-scrollbar { width:0; height:0; }
+.receiving-sidebar nav > button { width:100%; min-height:42px; justify-content:center; }
+.receiving-sidebar nav > button > span { min-width:0; max-width:0; overflow:hidden; opacity:0; transition:max-width .2s ease,opacity .16s ease; }
+.receiving-sidebar:hover nav > button, .receiving-sidebar:focus-within nav > button { justify-content:flex-start; }
+.receiving-sidebar:hover nav > button > span, .receiving-sidebar:focus-within nav > button > span { max-width:190px; opacity:1; }
+.receiving-main { min-width:0; padding:30px clamp(20px,3vw,42px) 42px; overflow:hidden; }
+.receiving-main-content { width:100%; max-width:1420px; margin:0 auto; }
+.receiving-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:1420px; margin:28px auto 0; padding-top:14px; border-top:1px solid #e2ebf1; color:#8295a4; font-size:10px; }
+.receiving-footer button { border:0; color:#28718f; background:transparent; font:inherit; font-weight:800; cursor:pointer; }
+@media (max-width:760px) {
+  .receiving-operations-body { display:block; min-height:0; margin-top:68px; }
+  .receiving-app-header { height:68px; gap:0; padding-inline:12px; }
+  .receiving-header-context { max-width:38vw; margin-left:9px; }
+  .receiving-header-context > span { display:none; }
+  .receiving-header-context > strong { font-size:11px; }
+  .receiving-sidebar, .receiving-sidebar:hover, .receiving-sidebar:focus-within { position:relative; top:auto; width:100%; height:auto; max-height:none; min-height:0; padding:8px 12px 6px; overflow:visible; border-right:0; border-bottom:1px solid #dce6ec; box-shadow:none; }
+  .receiving-sidebar nav, .receiving-sidebar:hover nav, .receiving-sidebar:focus-within nav { flex-direction:row; gap:6px; overflow-x:auto; overflow-y:hidden; padding-bottom:3px; }
+  .receiving-sidebar nav > button, .receiving-sidebar:hover nav > button, .receiving-sidebar:focus-within nav > button { width:auto; min-height:38px; justify-content:flex-start; padding:8px 10px; }
+  .receiving-sidebar nav > button > span, .receiving-sidebar:hover nav > button > span, .receiving-sidebar:focus-within nav > button > span { max-width:none; opacity:1; }
+  .receiving-sidebar nav strong { font-size:10px; }
+  .receiving-main { padding:22px 16px 28px; }
+  .receiving-footer { align-items:flex-start; flex-direction:column; }
+}
+@media (max-width:480px) {
+  .receiving-user-copy { display:none; }
+  .receiving-user { gap:5px; }
+}
+@media (prefers-reduced-motion:reduce) { .receiving-sidebar nav > button, .receiving-sidebar nav > button > span { transition:none; } }
