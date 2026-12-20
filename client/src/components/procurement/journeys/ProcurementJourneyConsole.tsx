@@ -1454,6 +1454,7 @@ export function ProcurementJourneyConsole({
           : "PARCIAL" as const;
         const deliveryResult = await service.registrarEntrega({
           pedidoId: pedido.id,
+          requestId: journey.data.requestId ?? journey.journeyId,
           itens: rows,
           tipo,
           dataEntrega: todayISO(),

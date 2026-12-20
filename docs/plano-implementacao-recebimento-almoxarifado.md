@@ -537,3 +537,43 @@ Os cards de métricas de parciais, atrasos e divergências passaram a ser intera
 ### Limitações restantes
 
 A fase ainda não implementa uma tela específica de resolução de divergência, atribuição de responsável, “Minhas pendências”, SLA, criticidade de material, impacto financeiro ou filtros por depósito, secretaria e período. A navegação para pendências contextualiza a fila, mas a resolução completa de uma ocorrência continua pertencendo às fases seguintes.
+## Registro de implementação — Fase 3: Conferência completa e parcial
+
+**Data do registro:** 20/12/2026
+**Status:** implementada localmente; sem migration nova ou alteração remota de backend nesta fase.
+
+### Entregas realizadas
+
+A jornada de recebimento passou a preservar a conferência por item com três modos explícitos: **Entrega completa**, **Entrega parcial** e **Composição alternativa**. A entrega completa inicia como padrão e usa automaticamente o saldo pendente do item. A entrega parcial solicita quantidade recebida, calcula o saldo restante e exige observação vinculada ao item. Uma mesma entrega pode combinar itens completos e parciais.
+
+A gravação da entrega passou a usar efetivamente a RPC idempotente `compras_registrar_entrega_idempotente`. O `journeyId` é reutilizado como `request_id`, preservando a proteção contra repetição após recarregamento, falha de transporte ou duplo acionamento da confirmação. A confirmação continua sendo obrigatória antes da chamada ao serviço.
+
+### Arquivos envolvidos
+
+- `client/src/components/procurement/journeys/ProcurementJourneyConsole.tsx` — conferência por item e envio do `request_id` persistente da jornada;
+- `client/src/lib/procurementService.ts` — `DeliveryInput.requestId` e chamada exclusiva à RPC idempotente;
+- `client/src/components/procurement/journeys/ProcurementJourneyConsole.test.tsx` — cobertura de entrega parcial, entrega completa padrão, idempotência e mistura de itens completos/parciais;
+- `client/src/lib/receivingComposition.ts` — cálculo puro de equivalência física, já integrado à conferência condicional;
+- `client/src/lib/receivingComposition.test.ts` — zero, negativos, excesso, arredondamento e exemplo de equivalência 400/240 metros.
+
+### Critérios atendidos nesta fase
+
+- [x] Cada item inicia como completo.
+- [x] O operador consegue marcar item parcial.
+- [x] Item parcial abre quantidade, saldo calculado e observação obrigatória.
+- [x] A mesma entrega suporta itens completos e parciais.
+- [x] O saldo é calculado por item.
+- [x] A observação fica vinculada ao item.
+- [x] A confirmação mostra os valores antes da gravação.
+- [x] A chamada de recebimento usa RPC idempotente com `request_id` da jornada.
+- [x] A composição alternativa permanece aceita como divergência não bloqueante, com equivalência calculada.
+
+### Validação executada
+
+- `pnpm vitest run client/src/components/procurement/journeys/ProcurementJourneyConsole.test.tsx client/src/lib/receivingComposition.test.ts` — **26 testes aprovados**;
+- `pnpm check` — aprovado;
+- `git diff --check` — aprovado antes da atualização documental.
+
+### Limitações restantes
+
+Não foi criada migration nova porque as colunas de conferência física, composição e a RPC idempotente já existem nas migrations publicadas do domínio. A Fase 4 continua responsável pela evolução específica da composição alternativa, caso sejam necessários novos campos ou regras de aceite no backend. A validação remota autenticada da RPC ainda depende de fixture descartável/homologação com perfil autorizado; não foi simulada como sucesso.

@@ -41,6 +41,7 @@ export type OrderDecision = "aprovar" | "devolver" | "rejeitar";
 
 export type DeliveryInput = {
   pedidoId: number;
+  requestId?: string | null;
   itens: Array<{
     item_pedido_id: number;
     quantidade: number;
@@ -394,8 +395,9 @@ export const supabaseProcurementService: ProcurementService = {
 
   registrarEntrega(input) {
     return run<Record<string, unknown>>(
-      "compras_registrar_entrega",
+      "compras_registrar_entrega_idempotente",
       {
+        p_request_id: input.requestId || crypto.randomUUID(),
         p_pedido_id: input.pedidoId,
         p_itens: input.itens.map(item => ({
           item_pedido_id: item.item_pedido_id,

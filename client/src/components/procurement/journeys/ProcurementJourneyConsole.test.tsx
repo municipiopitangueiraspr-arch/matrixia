@@ -671,8 +671,56 @@ describe("console das jornadas de compras", () => {
 
     expect(service.registrarEntrega).toHaveBeenCalledWith(expect.objectContaining({
       pedidoId: 1,
+      requestId: expect.any(String),
       tipo: "PARCIAL",
       itens: [{ item_pedido_id: 11, quantidade: 8, observacao: "Fornecedor entregará o restante amanhã." }],
+    }));
+  });
+
+  it("aceita itens completos e parciais na mesma entrega", async () => {
+    const mixed: AtasWorkspaceData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], status: "APROVADO", status_aprovacao: "APROVADO", estado_fluxo: "APROVADO" }],
+      itens: [
+        ...data.itens,
+        { ...data.itens[0], id: 2, item_numero: "2", descricao: "Caneta azul", unidade_medida: "caixa", quantidade_contratada: 50, saldo_quantidade: 20, saldo_valor: 200, valor_total: 500 },
+      ],
+      itensPedidos: [
+        ...data.itensPedidos,
+        { ...data.itensPedidos[0], id: 12, item_ata_id: 2, quantidade_solicitada: 20, valor_total: 200 },
+      ],
+    };
+    const journey = createProcurementJourney("entrega", "mesa-almoxarifado", { ids: { pedidoId: 1 } });
+    const rendered = renderConsole(journey, undefined, mixed);
+    root = rendered.root;
+    container = rendered.container;
+
+    clickByText(container, "PED-0001");
+    await settle();
+    const partialOptions = [...container.querySelectorAll<HTMLButtonElement>(".receiving-conference-option")]
+      .filter(button => button.textContent?.includes("Entrega parcial"));
+    expect(partialOptions).toHaveLength(2);
+    act(() => partialOptions[1].click());
+    await settle();
+    const quantities = container.querySelectorAll<HTMLInputElement>('input[type="number"]');
+    typeInto(quantities[0], "5");
+    typeInto(container.querySelector<HTMLTextAreaElement>("textarea")!, "Parte do lote chegará amanhã.");
+    await settle();
+    clickByText(container, "Continuar");
+    await settle();
+    clickByText(container, "Sem divergência");
+    await settle();
+    clickByText(container, "Revisar entrega");
+    await settle();
+    clickByText(container, "Confirmar");
+    await settle(20);
+
+    expect(service.registrarEntrega).toHaveBeenCalledWith(expect.objectContaining({
+      tipo: "PARCIAL",
+      itens: [
+        { item_pedido_id: 11, quantidade: 40, observacao: "" },
+        { item_pedido_id: 12, quantidade: 5, observacao: "Parte do lote chegará amanhã." },
+      ],
     }));
   });
 
