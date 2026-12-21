@@ -38,6 +38,31 @@ describe("fila de recebimento e almoxarifado", () => {
     expect(received.summary.received).toBe(1);
   });
 
+  it("preserva físico, equivalente, saldo e última observação dos itens pendentes", () => {
+    const data = fixture({ estado_fluxo: "PARCIALMENTE_RECEBIDO" });
+    data.entregas = [{ id: "e1", pedido_id: 1, numero: 1, data_entrega: "2026-12-03", tipo: "PARCIAL", documento_referencia: null, observacao: null }];
+    data.entregasItens = [{
+      id: "ei1",
+      entrega_id: "e1",
+      pedido_id: 1,
+      item_pedido_id: 11,
+      quantidade: 4,
+      quantidade_fisica: 2,
+      quantidade_equivalente: 4,
+      observacao: "Restante previsto para amanhã.",
+    }];
+
+    const [row] = buildReceivingQueue(data, "2026-12-05").rows;
+    expect(row.pendingItems).toEqual([{
+      itemPedidoId: 11,
+      requested: 10,
+      physicalDelivered: 2,
+      equivalentDelivered: 4,
+      remaining: 6,
+      lastObservation: "Restante previsto para amanhã.",
+    }]);
+  });
+
   it("prioriza divergências abertas na fila", () => {
     const data = fixture({ id: 2, numero_pedido: "PED-2" });
     data.pedidos.push({ ...data.pedidos[0], id: 3, numero_pedido: "PED-3" });

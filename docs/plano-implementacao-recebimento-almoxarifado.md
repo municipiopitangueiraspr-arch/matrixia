@@ -622,3 +622,89 @@ O serviço de frontend recebeu cobertura específica para confirmar que a compos
 ### Limitações restantes
 
 A validação de dados legados permanece pendente por desenho (`NOT VALID`). A execução funcional autenticada da RPC com fixture descartável continua recomendada para homologação, mas a migration e a definição da RPC já estão aplicadas no projeto Supabase.
+
+
+## Registro de implementação — Fase 5: Pendências, atrasos e histórico — checkpoint 1
+
+**Data do registro:** 20/12/2026
+**Status:** checkpoint implementado localmente; ainda não commitado nem publicado.
+
+### Entregas realizadas
+
+A Retaguarda de Recebimento passou a detalhar, em cada pedido parcial, os itens ainda pendentes, a quantidade solicitada, o físico recebido, o equivalente recebido, o saldo restante e a última observação registrada por item. O cálculo reutiliza os dados canônicos de `pedidos_entregas_itens`, sem criar totais aproximados ou substituir a quantidade equivalente pelo físico.
+
+O Histórico de recebimentos passou a oferecer filtros por período e situação, permitindo consultar todos os registros, somente divergências ou somente entregas com composição. A unidade física também passou a ser carregada no contrato do histórico e exibida quando informada.
+
+A área de Pendências passou a listar ocorrências abertas e oferecer uma jornada curta de tratamento: seleção da ocorrência, coleta da resolução, revisão com confirmação explícita e gravação exclusivamente pela RPC autorizada `compras_resolver_ocorrencia`. Após o sucesso, a Mesa é atualizada para refletir o estado canônico. Para atrasos sem contato confiável cadastrado, a interface apenas apresenta a fila para cobrança externa e não simula envio de mensagem.
+
+### Arquivos envolvidos
+
+- `client/src/components/procurement/receiving/ReceivingBackofficePage.tsx` — filtros de histórico, detalhamento de parciais e resolução confirmada de ocorrências;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifadoModule.tsx` — conexão da retaguarda com o serviço autorizado e atualização da Mesa;
+- `client/src/components/procurement/receiving/receivingQueue.ts` — contrato dos itens pendentes por pedido;
+- `client/src/components/procurement/receiving/receivingQueue.test.tsx` — cobertura de físico, equivalente, saldo e última observação;
+- `client/src/lib/atas.ts` — carregamento da unidade física dos itens de entrega.
+
+### Critérios atendidos neste checkpoint
+
+- [x] A fila parcial mostra itens pendentes e saldo restante.
+- [x] A fila mostra quantidade física e quantidade equivalente recebida.
+- [x] A última observação por item é preservada e exibida.
+- [x] O histórico permite filtrar por período.
+- [x] O histórico permite filtrar por divergência e composição.
+- [x] Pendências abertas podem ser revisadas antes da resolução.
+- [x] A resolução exige justificativa e confirmação explícita.
+- [x] A resolução usa exclusivamente RPC autorizada e atualiza a Mesa após sucesso.
+- [x] Atrasos sem contato confiável não geram ação de comunicação simulada.
+
+### Validação executada
+
+- `pnpm vitest run client/src/components/procurement/receiving/receivingQueue.test.tsx client/src/components/procurement/receiving/ReceivingOrderLookup.test.tsx client/src/components/procurement/journeys/ProcurementJourneyConsole.test.tsx` — **26 testes aprovados**;
+- `pnpm check` — **aprovado**;
+- `git diff --check` — **aprovado**.
+
+### Próximas lacunas da Fase 5
+
+Ainda falta integrar a paginação e os filtros server-side das RPCs existentes à Retaguarda, evitando que a tela dependa exclusivamente do snapshot completo carregado por `loadAtasWorkspace`. Também falta ampliar a visão histórica com filtros por fornecedor, local, situação do pedido e responsável, além de validar a resolução com fixture autenticada de homologação.
+
+## Registro de implementação — Fase 5: retaguarda server-side
+
+**Data do registro:** 21/12/2026
+**Status:** implementada localmente; aguardando aplicação da migration e publicação.
+
+### Entregas realizadas
+
+A Retaguarda passou a consultar histórico de recebimentos e ocorrências abertas pela RPC paginada canônica `compras_recebimento_retaguarda_pagina`, usando os recursos `HISTORICO` e `OCORRENCIAS`. O contrato retorna totais, página atual, quantidade de páginas, contexto do pedido, fornecedor e, no histórico, os valores físico e equivalente da entrega. A busca por pedido, fornecedor, local e descrição de ocorrência e o período são enviados ao servidor; os filtros de situação da composição continuam sendo refinados no conjunto retornado quando o contrato remoto não os expõe.
+
+A interface ganhou estados explícitos de carregamento, erro e vazio, paginação anterior/próxima e total server-side. A resolução continua exigindo justificativa e confirmação antes de chamar `compras_resolver_ocorrencia`; após o sucesso, a fonte server-side e a Mesa são atualizadas. Nenhuma gravação direta foi introduzida no navegador.
+
+### Arquivos envolvidos
+
+- `supabase/migrations/20261221000001_compras_recebimento_retaguarda_paginada.sql` — registro local da atualização de retaguarda;
+- `supabase/migrations/20261221000002_compras_recebimento_retaguarda_remover_sobrecarga.sql` — remoção da sobrecarga experimental, mantendo a assinatura canônica;
+- `client/src/lib/procurementScale.ts` — contratos e loader da retaguarda;
+- `client/src/components/procurement/receiving/ReceivingBackofficePage.tsx` — consulta, filtros, estados, paginação e resolução;
+- `client/src/lib/procurementScale.test.ts` — cobertura de normalização, filtros e erro server-side;
+- `docs/plano-implementacao-recebimento-almoxarifado.md` — registro desta etapa.
+
+### Critérios atendidos
+
+- [x] Histórico e ocorrências consultados por RPC paginada server-side.
+- [x] Total e paginação retornados pelo servidor e exibidos na retaguarda.
+- [x] Busca por pedido, fornecedor, local e descrição de ocorrência enviada ao servidor.
+- [x] Histórico filtrado por período e situação de composição.
+- [x] Estados de carregamento, erro e lista vazia preservados.
+- [x] Resolução continua protegida pela RPC autorizada e por confirmação explícita.
+- [x] Atualização server-side executada após resolução bem-sucedida.
+
+### Validação executada
+
+- `pnpm check` — aprovado;
+- testes focados de escala, recebimento e jornada — **36 testes aprovados**;
+- `git diff --check` — aprovado.
+
+No Supabase, a assinatura canônica já existente foi conferida como `compras_recebimento_retaguarda_pagina(text, integer, integer, text, integer, text)`, com `anon_execute=false` e `authenticated_execute=true`. As migrations remotas registradas para essa superfície são `20261221005807 — compras_recebimento_retaguarda_paginada` e as duas migrations de alinhamento aplicadas nesta atualização.
+
+### Limitações restantes
+
+A Mesa de Trabalho e a fila de conferência ainda mantêm o contrato derivado localmente para preservar a jornada atual; a remoção completa do snapshot amplo exige migrar também o resumo operacional, o detalhe sob demanda da jornada e os rótulos de fornecedor/unidade. A resolução autenticada com fixture descartável de homologação continua recomendada antes da publicação final.

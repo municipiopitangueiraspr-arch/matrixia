@@ -108,6 +108,6 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} /> : null}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onRefresh={refresh} service={supabaseProcurementService} /> : null}
   </ReceivingWorkspaceLayout>;
 }

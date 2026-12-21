@@ -47,6 +47,25 @@ export type OrderDetail = {
   consumos: Array<Record<string, unknown>>;
 };
 
+export type ReceivingHistoryRow = EntregaItem & {
+  entrega: Entrega;
+  pedido: Pedido;
+  fornecedor_nome: string | null;
+  unidade_nome: string | null;
+  item_descricao: string | null;
+};
+
+export type ReceivingOccurrenceRow = PedidoOcorrencia & {
+  pedido: Pedido;
+  fornecedor_nome: string | null;
+  unidade_nome: string | null;
+};
+
+export type ReceivingBackofficePage = {
+  history: PageResult<ReceivingHistoryRow>;
+  occurrences: PageResult<ReceivingOccurrenceRow>;
+};
+
 type RpcPage<T> = {
   rows?: T[];
   total?: number;
@@ -152,5 +171,50 @@ export async function loadOrderDetail(pedidoId: number): Promise<OrderDetail> {
       : [],
     ocorrencias: Array.isArray(result.ocorrencias) ? result.ocorrencias : [],
     consumos: Array.isArray(result.consumos) ? result.consumos : [],
+  };
+}
+
+export async function loadReceivingBackofficePage(input: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  historyFrom?: string | null;
+  historyTo?: string | null;
+  historySituation?: "TODOS" | "DIVERGENCIA" | "COMPOSICAO";
+  filter?: "TODOS" | "PARCIAL" | "ATRASO" | "DIVERGENCIA";
+}): Promise<ReceivingBackofficePage> {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Math.floor(input.pageSize ?? 25)));
+  const periodDays = input.historyFrom
+    ? Math.max(1, Math.ceil((Date.now() - new Date(`${input.historyFrom}T00:00:00Z`).getTime()) / 86_400_000))
+    : null;
+  const [historyResult, occurrenceResult] = await Promise.all([
+    callAtaRpc<RpcPage<Record<string, unknown>>>("compras_recebimento_retaguarda_pagina", {
+      p_recurso: "HISTORICO", p_page: page, p_page_size: pageSize, p_busca: input.search?.trim() || null, p_periodo_dias: periodDays, p_filtro: "TODOS",
+    }),
+    callAtaRpc<RpcPage<Record<string, unknown>>>("compras_recebimento_retaguarda_pagina", {
+      p_recurso: "OCORRENCIAS", p_page: page, p_page_size: pageSize, p_busca: input.search?.trim() || null, p_periodo_dias: periodDays, p_filtro: input.filter && input.filter !== "TODOS" ? input.filter : "TODOS",
+    }),
+  ]);
+  const historyRows = (historyResult?.rows ?? []).map(row => ({
+    ...row,
+    id: String(row.item_id ?? row.id),
+    entrega: { id: String(row.entrega_id), pedido_id: Number(row.pedido_id), numero: Number(row.numero ?? 0), data_entrega: String(row.data_entrega ?? ""), tipo: String(row.tipo ?? ""), documento_referencia: (row.documento_referencia as string | null) ?? null, observacao: (row.observacao_entrega as string | null) ?? null },
+    pedido: { id: Number(row.pedido_id), numero_pedido: (row.numero_pedido as string | null) ?? null, local_entrega: (row.local_entrega as string | null) ?? null } as Pedido,
+    fornecedor_nome: (row.fornecedor as string | null) ?? null,
+    unidade_nome: null,
+    item_descricao: (row.item_descricao as string | null) ?? null,
+  })) as ReceivingHistoryRow[];
+  const occurrenceRows = (occurrenceResult?.rows ?? []).map(row => ({
+    ...row,
+    id: Number(row.id),
+    pedido_id: Number(row.pedido_id),
+    pedido: { id: Number(row.pedido_id), numero_pedido: (row.numero_pedido as string | null) ?? null, local_entrega: (row.local_entrega as string | null) ?? null } as Pedido,
+    fornecedor_nome: (row.fornecedor as string | null) ?? null,
+    unidade_nome: null,
+  })) as ReceivingOccurrenceRow[];
+  return {
+    history: { ...pageFromRpc({ ...historyResult, rows: historyRows }, page, pageSize), rows: historyRows },
+    occurrences: { ...pageFromRpc({ ...occurrenceResult, rows: occurrenceRows }, page, pageSize), rows: occurrenceRows },
   };
 }

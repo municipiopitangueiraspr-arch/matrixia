@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { callAtaRpc } from "@/lib/atasOperations";
-import { loadOrderDetail, loadScalePage } from "./procurementScale";
+import { loadOrderDetail, loadReceivingBackofficePage, loadScalePage } from "./procurementScale";
 
 vi.mock("@/lib/atasOperations", () => ({
   callAtaRpc: vi.fn(),
@@ -76,5 +76,23 @@ describe("contrato das consultas de escala de Compras", () => {
   it("recusa detalhe sem pedido autorizado", async () => {
     rpc.mockResolvedValueOnce({ itens: [], reservas: [], entregas: [] });
     await expect(loadOrderDetail(999999)).rejects.toThrow("não foi localizado");
+  });
+
+  it("normaliza histórico e ocorrências paginados com filtros server-side", async () => {
+    rpc.mockResolvedValueOnce({ rows: [{ item_id: "ei-1", pedido_id: 46, entrega_id: "e-1", numero_pedido: "PED-46" }], total: 1, page: 2, page_size: 25, page_count: 2, has_previous: true, has_next: false });
+    rpc.mockResolvedValueOnce({ rows: [], total: 0, page: 2, page_size: 25, page_count: 1, has_previous: true, has_next: false });
+
+    const result = await loadReceivingBackofficePage({ page: 2, search: "Papelaria", historyFrom: "2026-12-01", historyTo: "2026-12-31", historySituation: "COMPOSICAO", filter: "TODOS" });
+
+    expect(result.history.rows[0].id).toBe("ei-1");
+    expect(result.history.page).toBe(2);
+    expect(result.occurrences.total).toBe(0);
+    expect(rpc).toHaveBeenCalledWith("compras_recebimento_retaguarda_pagina", expect.objectContaining({ p_recurso: "HISTORICO", p_page: 2, p_busca: "Papelaria", p_filtro: "TODOS" }));
+    expect(rpc).toHaveBeenCalledWith("compras_recebimento_retaguarda_pagina", expect.objectContaining({ p_recurso: "OCORRENCIAS", p_page: 2, p_filtro: "TODOS" }));
+  });
+
+  it("propaga indisponibilidade da retaguarda server-side", async () => {
+    rpc.mockRejectedValueOnce(new Error("retaguarda indisponível"));
+    await expect(loadReceivingBackofficePage({ page: 1 })).rejects.toThrow("retaguarda indisponível");
   });
 });

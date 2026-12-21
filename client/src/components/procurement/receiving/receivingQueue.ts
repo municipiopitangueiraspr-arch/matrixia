@@ -12,6 +12,14 @@ export const RECEIVING_STATES = [
 export type ReceivingQueueRow = {
   pedido: Pedido;
   estado: string;
+  pendingItems: Array<{
+    itemPedidoId: number;
+    requested: number;
+    physicalDelivered: number;
+    equivalentDelivered: number;
+    remaining: number;
+    lastObservation: string | null;
+  }>;
   pendingUnits: number;
   deliveredUnits: number;
   requestedUnits: number;
@@ -46,6 +54,21 @@ export function buildReceivingQueue(data: AtasWorkspaceData, referenceDate = tod
       const requestedUnits = progress.reduce((sum, row) => sum + Number(row.requested || 0), 0);
       const deliveredUnits = progress.reduce((sum, row) => sum + Number(row.delivered || 0), 0);
       const pendingUnits = progress.reduce((sum, row) => sum + Number(row.pendingDelivery || 0), 0);
+      const pendingItems = progress
+        .filter((row) => Number(row.pendingDelivery || 0) > 0)
+        .map((row) => {
+          const itemDeliveries = data.entregasItens
+            .filter((item) => item.item_pedido_id === row.item.id)
+            .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+          return {
+            itemPedidoId: row.item.id,
+            requested: Number(row.requested || 0),
+            physicalDelivered: itemDeliveries.reduce((sum, item) => sum + Number(item.quantidade_fisica ?? item.quantidade ?? 0), 0),
+            equivalentDelivered: itemDeliveries.reduce((sum, item) => sum + Number(item.quantidade_equivalente ?? item.quantidade ?? 0), 0),
+            remaining: Number(row.pendingDelivery || 0),
+            lastObservation: itemDeliveries[0]?.observacao ?? null,
+          };
+        });
       const divergence = estado === "COM_DIVERGENCIA" || data.ocorrencias.some(
         (occurrence) => occurrence.pedido_id === pedido.id && !occurrence.resolvida,
       );
@@ -57,6 +80,7 @@ export function buildReceivingQueue(data: AtasWorkspaceData, referenceDate = tod
       return {
         pedido,
         estado,
+        pendingItems,
         pendingUnits,
         deliveredUnits,
         requestedUnits,
