@@ -700,7 +700,7 @@ O código da fase 5 foi revisado para publicação: resolução de pendências p
 
 ### Commit e publicação
 
-- Commit: será atualizado após o amend final, com o trailer `Co-authored-by: Manus <dev-agent@manus.ai>`;
+- Commit: `7d3e6d52f2ef3179141affccc9bf66a2e27202da` (`feat(recebimento): concluir fase 6 de seguranca e publicacao`), com o trailer `Co-authored-by: Manus <dev-agent@manus.ai>`;
 - Push: será confirmado após o envio para `origin/main`.
 
 ### Limitações restantes
