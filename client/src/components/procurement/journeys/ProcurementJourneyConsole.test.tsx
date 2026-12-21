@@ -4,7 +4,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProcurementJourneyConsole } from "./ProcurementJourneyConsole";
+import * as procurementScale from "@/lib/procurementScale";
 import type { AtasWorkspaceData } from "@/lib/atas";
+import type { OrderDetail } from "@/lib/procurementScale";
 import type { ProcurementService } from "@/lib/procurementService";
 import {
   createProcurementJourney,
@@ -137,15 +139,17 @@ function Harness({
   initial,
   onChange,
   workspaceData = data,
+  omitWorkspace = false,
 }: {
   initial: ProcurementJourneyContext;
   onChange?: (journey: ProcurementJourneyContext) => void;
   workspaceData?: AtasWorkspaceData;
+  omitWorkspace?: boolean;
 }) {
   const [journey, setJourney] = React.useState(initial);
   return (
     <ProcurementJourneyConsole
-      data={workspaceData}
+      {...(omitWorkspace ? { loadServerOrderDetail: true as const } : { data: workspaceData })}
       journey={journey}
       operatorName="Ana Souza"
       service={service}
@@ -164,13 +168,14 @@ function Harness({
 function renderConsole(
   initial: ProcurementJourneyContext,
   onChange?: (journey: ProcurementJourneyContext) => void,
-  workspaceData: AtasWorkspaceData = data
+  workspaceData: AtasWorkspaceData = data,
+  omitWorkspace = false
 ) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
   act(() => {
-    root.render(<Harness initial={initial} onChange={onChange} workspaceData={workspaceData} />);
+    root.render(<Harness initial={initial} onChange={onChange} workspaceData={workspaceData} omitWorkspace={omitWorkspace} />);
   });
   return { container, root };
 }
@@ -240,6 +245,7 @@ describe("console das jornadas de compras", () => {
   });
   afterEach(() => {
     act(() => root?.unmount());
+    vi.restoreAllMocks();
     root = null;
     container = null;
   });
@@ -675,6 +681,39 @@ describe("console das jornadas de compras", () => {
       tipo: "PARCIAL",
       itens: [{ item_pedido_id: 11, quantidade: 8, observacao: "Fornecedor entregará o restante amanhã." }],
     }));
+  });
+
+  it("conduz recebimento com detalhe server-side sem receber workspace de compatibilidade", async () => {
+    const approved: AtasWorkspaceData = {
+      ...data,
+      pedidos: [{ ...data.pedidos[0], status: "APROVADO", status_aprovacao: "APROVADO", estado_fluxo: "APROVADO" }],
+    };
+    const detail: OrderDetail = {
+      pedido: approved.pedidos[0],
+      ata: approved.atas[0],
+      fornecedor: approved.fornecedores[0],
+      orgao: approved.orgaos[0],
+      unidade: approved.unidades[0],
+      itensAta: approved.itens,
+      itens: approved.itensPedidos,
+      reservas: [],
+      entregas: [],
+      ocorrencias: [],
+      consumos: [],
+    };
+    const loadDetail = vi.spyOn(procurementScale, "loadOrderDetail").mockResolvedValue(detail);
+    const journey = createProcurementJourney("entrega", "mesa-almoxarifado", { ids: { pedidoId: 1 } });
+    const rendered = renderConsole(journey, undefined, data, true);
+    root = rendered.root;
+    container = rendered.container;
+    await settle();
+
+    expect(loadDetail).toHaveBeenCalledWith(1);
+    expect(container.textContent).toContain("PED-0001");
+    clickByText(container, "PED-0001");
+    await settle();
+    expect(container.textContent).toContain("Papel A4 75g");
+    expect(container.textContent).toContain("saldo pendente 40");
   });
 
   it("aceita itens completos e parciais na mesma entrega", async () => {

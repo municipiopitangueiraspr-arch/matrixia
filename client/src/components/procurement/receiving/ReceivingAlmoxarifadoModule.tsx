@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { RefreshCw } from "lucide-react";
-import type { AtasWorkspaceData } from "@/lib/atas";
 import { loadReceivingQueuePage } from "@/lib/procurementScale";
 import { clearProcurementJourney, createProcurementJourney, saveProcurementJourney, type ProcurementJourneyContext } from "@/lib/procurementJourney";
 import { cancelProcurementJourneyServer, saveProcurementJourneyServer } from "@/lib/procurementJourneyServer";
@@ -21,13 +20,6 @@ type Props = {
   user: User;
   onBack: () => void;
   onLogout: () => void;
-};
-
-const EMPTY_RECEIVING_WORKSPACE: AtasWorkspaceData = {
-  atas: [], fornecedores: [], orgaos: [], itens: [], pedidos: [], itensPedidos: [],
-  atasOrgaos: [], historico: [], unidades: [], reservas: [], entregas: [], entregasItens: [],
-  eventos: [], ocorrencias: [], consumos: [], documentos: [], importacoes: [], estornos: [],
-  listasCompra: [], saldosCanonicos: [],
 };
 
 export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
@@ -135,7 +127,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   if (journey) {
-    return <ProcurementJourneyConsole data={EMPTY_RECEIVING_WORKSPACE} journey={journey} operatorName={operatorName} service={supabaseProcurementService} loadServerOrderDetail onChange={handleJourneyChange} onClose={closeJourney} onRestart={() => startReceipt(journey.ids.pedidoId ?? 0)} onRefresh={refresh} onStartJourney={(type, ids) => type === "entrega" && ids?.pedidoId ? startReceipt(ids.pedidoId) : undefined} />;
+    return <ProcurementJourneyConsole journey={journey} operatorName={operatorName} service={supabaseProcurementService} loadServerOrderDetail onChange={handleJourneyChange} onClose={closeJourney} onRestart={() => startReceipt(journey.ids.pedidoId ?? 0)} onRefresh={refresh} onStartJourney={(type, ids) => type === "entrega" && ids?.pedidoId ? startReceipt(ids.pedidoId) : undefined} />;
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>

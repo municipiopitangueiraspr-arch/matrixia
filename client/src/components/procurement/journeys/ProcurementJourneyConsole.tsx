@@ -66,8 +66,7 @@ import { calculateCompositionEquivalence } from "@/lib/receivingComposition";
 import { loadAllScalePages, loadOrderDetail, type OrderDetail } from "@/lib/procurementScale";
 import "./ProcurementJourney.css";
 
-type Props = {
-  data: AtasWorkspaceData;
+type SharedProps = {
   journey: ProcurementJourneyContext;
   operatorName?: string;
   service?: ProcurementService;
@@ -85,6 +84,11 @@ type Props = {
   onOpenScreen?: (screen: string) => void;
 };
 
+type Props = SharedProps & (
+  | { data: AtasWorkspaceData; loadServerOrderDetail?: boolean }
+  | { data?: never; loadServerOrderDetail: true }
+);
+
 type Patch = Partial<
   Pick<
     ProcurementJourneyContext,
@@ -100,6 +104,12 @@ const RECEIPT_STATES = [
   "COM_DIVERGENCIA",
 ];
 const CONSUMPTION_STATES = [...RECEIPT_STATES, "RECEBIDO"];
+const EMPTY_JOURNEY_WORKSPACE: AtasWorkspaceData = {
+  atas: [], fornecedores: [], orgaos: [], itens: [], pedidos: [], itensPedidos: [],
+  atasOrgaos: [], historico: [], unidades: [], reservas: [], entregas: [], entregasItens: [],
+  eventos: [], ocorrencias: [], consumos: [], documentos: [], importacoes: [], estornos: [],
+  listasCompra: [], saldosCanonicos: [],
+};
 const EDITABLE_STATES = [
   "RASCUNHO",
   "ENVIADO_PARA_ANALISE",
@@ -694,7 +704,7 @@ function answerFor(
 // ---------------------------------------------------------------------------
 
 export function ProcurementJourneyConsole({
-  data,
+  data: providedData,
   journey,
   operatorName,
   service = supabaseProcurementService,
@@ -708,6 +718,9 @@ export function ProcurementJourneyConsole({
   onStartJourney,
   onOpenScreen,
 }: Props) {
+  // Server-detail callers may omit the legacy workspace prop. Generic helpers
+  // retain an empty base while the selected order is loaded from the RPC.
+  const data = providedData ?? EMPTY_JOURNEY_WORKSPACE;
   const [term, setTerm] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<ProcurementFriendlyError | null>(null);

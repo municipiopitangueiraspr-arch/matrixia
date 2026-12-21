@@ -858,11 +858,12 @@ Com isso, a segunda lacuna fica concluída e o trabalho pode prosseguir para a f
 - Removida a prop `data: AtasWorkspaceData` da Retaguarda; o componente não usa o snapshot e agora recebe apenas a fila e os callbacks de operação.
 - Removida a dependência do snapshot da Mesa. O fornecedor exibido vem de `fornecedorNome`, entregue pela fila server-side, sem fallback em atas/fornecedores locais.
 - Removido o parâmetro sem uso de `buildReceivingOperationalCenter` e atualizados seu callsite e teste.
-- O workspace vazio `EMPTY_RECEIVING_WORKSPACE` permanece exclusivamente como adaptador para `ProcurementJourneyConsole`. A console é compartilhada e seus contratos genéricos ainda exigem `AtasWorkspaceData` para as jornadas legadas; removê-lo agora implicaria refatorar e testar outras jornadas fora do escopo desta etapa. Esse objeto permanece vazio, não representa snapshot real e não é mais passado à Mesa nem à Retaguarda.
+- Removido do módulo o objeto `EMPTY_RECEIVING_WORKSPACE` e removido o envio de `data` à console na jornada de recebimento.
+- O contrato de `ProcurementJourneyConsole` agora aceita a ausência de `data` somente junto de `loadServerOrderDetail: true`; os demais callers seguem obrigados a fornecer o workspace. As jornadas genéricas recebem uma base interna vazia para seus helpers, enquanto a jornada de recebimento compõe o pedido selecionado a partir do detalhe RPC carregado sob demanda.
 
 ### Avaliação da retirada do workspace vazio
 
-A inspeção de `ProcurementJourneyConsole` confirmou que o contrato amplo `data` ainda alimenta várias jornadas genéricas (atas, pedidos, saldos, eventos, ocorrências e contexto de unidades) e serve como base/fallback ao compor detalhes server-side. Portanto, tornar a prop opcional ou retirar o adaptador nesta etapa ampliaria a mudança para fluxos compartilhados que não pertencem ao Recebimento. A decisão é manter o objeto estritamente vazio até que uma refatoração própria da console ou um console de recebimento dedicado seja planejado e testado. Isso não bloqueia nem reintroduz carregamento amplo no módulo.
+A análise confirmou que a prop ampla continua necessária para outros callers compartilhados. Em vez de refatorar as jornadas não relacionadas, a console usa uma união discriminada: omitir `data` só é permitido quando `loadServerOrderDetail` está ativo. Assim, o adaptador deixou de existir no módulo de Recebimento sem relaxar o contrato dos demais fluxos. O fallback interno vazio é apenas uma base para helpers genéricos; o fluxo de recebimento continua dependente do detalhe autorizado server-side.
 
 ### Critérios atendidos
 
@@ -870,12 +871,15 @@ A inspeção de `ProcurementJourneyConsole` confirmou que o contrato amplo `data
 - [x] Nome do fornecedor na Mesa usa o campo server-side da linha da fila.
 - [x] Agregador operacional não declara dependência de snapshot.
 - [x] Console genérico e jornada de recebimento permanecem preservados.
+- [x] Módulo de Recebimento não cria nem passa workspace vazio à console.
+- [x] Teste conduz recebimento pelo detalhe RPC sem prop de workspace.
 - [x] Testes focados de Recebimento: 11 testes aprovados em 3 arquivos.
 - [x] `pnpm check` — aprovado.
-- [x] Suíte completa: 422 testes aprovados em 56 arquivos.
-- [x] `pnpm build:static` — aprovado. Permanecem avisos de chunk acima de 500 kB e imports mistos (estático/dinâmico) do jsPDF/relatórios.
+- [x] Console de jornadas: 19 testes aprovados, incluindo detalhe server-side sem workspace.
+- [x] Suíte completa: 423 testes aprovados em 56 arquivos.
+- [x] `pnpm build:static` — aprovado; permanecem avisos conhecidos de chunk acima de 500 kB e imports mistos do jsPDF/relatórios.
 - [x] `git diff --check` — aprovado.
 
 ### Publicação
 
-Validações completas e publicação confirmada por fast-forward. Commit de implementação: `837614c3c81ec6d5a80d631ffc04c2e92e266841` (`refactor(receiving): remove residual snapshot contracts`). A atualização deste registro fecha a documentação da fase. Nenhuma migration ou alteração remota de banco foi necessária.
+O Passo 1 foi publicado no commit `837614c3c81ec6d5a80d631ffc04c2e92e266841` (`refactor(receiving): remove residual snapshot contracts`). Esta extensão remove o workspace adaptador do módulo e aguarda apenas a publicação do commit atual. Nenhuma migration ou alteração remota de banco é necessária.
