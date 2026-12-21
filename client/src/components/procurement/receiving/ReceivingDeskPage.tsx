@@ -17,6 +17,7 @@ type Props = {
 };
 
 function supplierName(data: AtasWorkspaceData, row: ReceivingQueueRow) {
+  if (row.fornecedorNome) return row.fornecedorNome;
   const supplierId = row.pedido.fornecedor_id ?? data.atas.find((ata) => ata.id === row.pedido.ata_id)?.fornecedor_id;
   return data.fornecedores.find((supplier) => supplier.id === supplierId)?.razao_social ?? "Fornecedor não informado";
 }

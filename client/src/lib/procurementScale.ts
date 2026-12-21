@@ -61,6 +61,32 @@ export type ReceivingOccurrenceRow = PedidoOcorrencia & {
   numero_pedido?: string | null; local_entrega?: string | null; fornecedor?: string | null;
 };
 
+export type ReceivingServerQueueRow = {
+  pedido: Pedido;
+  fornecedor_nome?: string | null;
+  unidade_nome?: string | null;
+  estado: string;
+  pending_units: number;
+  delivered_units: number;
+  requested_units: number;
+  late: boolean;
+  partial: boolean;
+  divergence: boolean;
+  delivery_count: number;
+};
+
+export type ReceivingDeskSummary = {
+  awaiting: number;
+  late: number;
+  partial: number;
+  divergences: number;
+  received: number;
+};
+
+export type ReceivingQueuePage = PageResult<ReceivingServerQueueRow> & {
+  summary: ReceivingDeskSummary;
+};
+
 type RpcPage<T> = {
   rows?: T[];
   total?: number;
@@ -165,6 +191,30 @@ export async function loadReceivingBackofficePage(input: {
       p_filtro: input.filter ?? "TODOS" },
   );
   return pageFromRpc(result, page, pageSize);
+}
+
+export async function loadReceivingQueuePage(input: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  filter?: "TODOS" | "PARCIAL" | "ATRASO" | "DIVERGENCIA";
+}): Promise<ReceivingQueuePage> {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Math.floor(input.pageSize ?? 25)));
+  const result = await callAtaRpc<RpcPage<ReceivingServerQueueRow> & { summary?: Partial<ReceivingDeskSummary> }>(
+    "compras_recebimento_fila_pagina",
+    { p_page: page, p_page_size: pageSize, p_busca: input.search?.trim() || null, p_filtro: input.filter ?? "TODOS" },
+  );
+  return {
+    ...pageFromRpc(result, page, pageSize),
+    summary: {
+      awaiting: Number(result?.summary?.awaiting ?? 0),
+      late: Number(result?.summary?.late ?? 0),
+      partial: Number(result?.summary?.partial ?? 0),
+      divergences: Number(result?.summary?.divergences ?? 0),
+      received: Number(result?.summary?.received ?? 0),
+    },
+  };
 }
 
 export async function loadOrderDetail(pedidoId: number): Promise<OrderDetail> {

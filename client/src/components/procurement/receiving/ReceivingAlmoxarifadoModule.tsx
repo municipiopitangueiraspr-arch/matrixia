@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { RefreshCw } from "lucide-react";
 import { loadAtasWorkspace, type AtasWorkspaceData } from "@/lib/atas";
+import { loadReceivingQueuePage } from "@/lib/procurementScale";
 import { clearProcurementJourney, createProcurementJourney, saveProcurementJourney, type ProcurementJourneyContext } from "@/lib/procurementJourney";
 import { cancelProcurementJourneyServer, saveProcurementJourneyServer } from "@/lib/procurementJourneyServer";
 import { supabaseProcurementService } from "@/lib/procurementService";
 import { ProcurementJourneyConsole } from "../journeys/ProcurementJourneyConsole";
-import { buildReceivingQueue, type ReceivingQueueFilter } from "./receivingQueue";
+import { buildReceivingQueue, type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
 import { ReceivingBackofficePage } from "./ReceivingBackofficePage";
 import { ReceivingDeskPage } from "./ReceivingDeskPage";
 import { ReceivingWorkspaceLayout } from "./ReceivingWorkspaceLayout";
@@ -24,6 +25,7 @@ type Props = {
 
 export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   const [data, setData] = useState<AtasWorkspaceData | null>(null);
+  const [serverQueue, setServerQueue] = useState<Awaited<ReturnType<typeof loadReceivingQueuePage>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +38,9 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     setLoading(true);
     setError("");
     try {
-      setData(await loadAtasWorkspace());
+      const [workspace, queuePage] = await Promise.all([loadAtasWorkspace(), loadReceivingQueuePage({ page: 1, pageSize: 100 })]);
+      setData(workspace);
+      setServerQueue(queuePage);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar a fila do almoxarifado.");
     } finally {
@@ -50,7 +54,24 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const queue = useMemo(() => (data ? buildReceivingQueue(data) : null), [data]);
+  const queue = useMemo(() => {
+    if (!data) return null;
+    if (!serverQueue) return buildReceivingQueue(data);
+    const rows: ReceivingQueueRow[] = serverQueue.rows.map(row => ({
+      pedido: row.pedido,
+      fornecedorNome: row.fornecedor_nome,
+      unidadeNome: row.unidade_nome,
+      estado: row.estado,
+      pendingUnits: Number(row.pending_units),
+      deliveredUnits: Number(row.delivered_units),
+      requestedUnits: Number(row.requested_units),
+      late: Boolean(row.late),
+      partial: Boolean(row.partial),
+      divergence: Boolean(row.divergence),
+      deliveryCount: Number(row.delivery_count),
+    }));
+    return { rows, summary: serverQueue.summary };
+  }, [data, serverQueue]);
   const operationalCenter = useMemo(() => (data && queue ? buildReceivingOperationalCenter(data, queue.rows, queue.summary) : null), [data, queue]);
   const operatorName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Usuário";
 

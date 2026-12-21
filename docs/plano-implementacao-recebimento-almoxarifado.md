@@ -756,3 +756,33 @@ Foi inventariado o uso de `AtasWorkspaceData` no módulo de Recebimento e Almoxa
 A análise confirmou que `receivingOperationalCenter.ts` não utiliza efetivamente o parâmetro `data`, que `ReceivingOrderLookup.tsx` já usa a paginação de pedidos mas ainda depende do snapshot para nomes de fornecedor e unidade, e que `ReceivingBackofficePage.tsx` já isolou o histórico e as ocorrências nas consultas server-side da lacuna anterior. O documento detalhado da matriz está em `docs/recebimento-almoxarifado-lacuna2-mapeamento.md`.
 
 A próxima implementação deve começar pela RPC server-side da fila operacional e pelo contrato `ReceivingQueuePage`/`ReceivingDeskSummary`. Em seguida, a consulta de pedidos deve receber os rótulos necessários no próprio payload e a console deve migrar para detalhe sob demanda antes da remoção do snapshot principal.
+
+## Segunda lacuna — Passo 2: contrato e fila operacional server-side
+
+**Data:** 21/12/2026
+**Status:** implementado e aplicado no Supabase; remoção total do snapshot ainda pendente.
+
+Foi criado o contrato `ReceivingQueuePage`, com linhas de fila contendo pedido, fornecedor, unidade, estado, quantidades solicitadas/recebidas/pendentes, quantidade de entregas e indicadores de atraso, parcial e divergência. O loader `loadReceivingQueuePage` normaliza a resposta da RPC para o padrão de paginação já utilizado no frontend.
+
+A migration `20261221093000_compras_recebimento_fila_server_side.sql` criou `compras_recebimento_fila_pagina`, que calcula a fila e o resumo da Mesa no servidor, aplica escopo municipal, busca, filtros operacionais e paginação. A Mesa passou a consumir essa fila server-side de forma incremental. O snapshot amplo ainda é carregado temporariamente para manter a compatibilidade da console de jornada e dos detalhes já existentes.
+
+### Critérios atendidos
+
+- [x] Contrato tipado de fila server-side criado.
+- [x] RPC retorna linhas paginadas e resumo operacional.
+- [x] Busca e filtros `TODOS`, `PARCIAL`, `ATRASO` e `DIVERGENCIA` são aplicados no servidor.
+- [x] Mesa de Trabalho passou a usar a fila server-side.
+- [x] Jornada de conferência existente foi preservada.
+- [x] RPC possui `SECURITY DEFINER`, escopo municipal e grants apenas para `authenticated`.
+
+### Validação executada
+
+- `pnpm check` — aprovado;
+- `pnpm vitest run client/src/components/procurement/receiving --passWithNoTests` — **10 testes aprovados em 3 arquivos**;
+- `pnpm build:static` — aprovado, com os avisos conhecidos de bundle grande e imports do jsPDF;
+- `git diff --check` — aprovado;
+- assinatura e grants remotos conferidos: `anon_execute=false`, `authenticated_execute=true`.
+
+### Pendência para o próximo passo
+
+A consulta de pedidos ainda usa o snapshot para nomes de fornecedor e unidade, e a `ProcurementJourneyConsole` ainda recebe `AtasWorkspaceData` completo. O próximo passo será migrar a busca/consulta de pedidos para payloads server-side enriquecidos e preparar o detalhe sob demanda antes de retirar o carregamento amplo.
