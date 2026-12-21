@@ -253,6 +253,9 @@ export function TerritoryModule({ user, onBack, onLogout }: { user: User; onBack
   useEffect(() => { void loadData(); }, [user.id]);
   const saveMicroarea = async (input: { id?: string; code: string; name: string; populationReference: number | null; active: boolean; teamId: string | null; color: string }) => {
     if (!municipalityId) throw new Error("Município não identificado; atualize a tela antes de tentar novamente.");
+    const normalizedCode = input.code.trim().toLocaleLowerCase("pt-BR");
+    const duplicatedCode = microareas.some((area) => area.id !== input.id && area.code.trim().toLocaleLowerCase("pt-BR") === normalizedCode);
+    if (duplicatedCode) throw new Error(`Já existe uma microárea com o código “${input.code.trim()}” neste município.`);
     const payload = { municipality_id: municipalityId, code: input.code, name: input.name, population_reference: input.populationReference, active: input.active, team_id: input.teamId, color: input.color };
     const result = input.id
       ? await supabase.from("health_microareas").update(payload).eq("id", input.id).select("id,team_id,code,name,population_reference,active,color").single()

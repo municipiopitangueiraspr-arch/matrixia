@@ -136,6 +136,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
   const [microareaDraft, setMicroareaDraft] = useState<MicroareaDraft>({ code: "", name: "", populationReference: "", active: true, teamId: "", color: "#2c7892" });
   const [microareaSaveState, setMicroareaSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [microareaSaveError, setMicroareaSaveError] = useState("");
+  const [microareaSaveSuccess, setMicroareaSaveSuccess] = useState("");
   const [selectionMode, setSelectionMode] = useState<"click" | "polygon">("click");
   const [selectionPoints, setSelectionPoints] = useState<MapPoint[]>([]);
   const [lotAssignmentState, setLotAssignmentState] = useState<"idle" | "saving">("idle");
@@ -244,6 +245,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
   const openNewMicroarea = () => {
     setMicroareaDraft({ code: "", name: "", populationReference: "", active: true, teamId: selectedMicroarea?.teamId || "", color: "#2c7892" });
     setMicroareaSaveError("");
+    setMicroareaSaveSuccess("");
     setMicroareaSaveState("idle");
     setMicroareaEditorOpen(true);
   };
@@ -259,6 +261,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
       color: microarea.color || "#2c7892",
     });
     setMicroareaSaveError("");
+    setMicroareaSaveSuccess("");
     setMicroareaSaveState("idle");
     setMicroareaEditorOpen(true);
   };
@@ -278,6 +281,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
       await onSaveMicroarea({ id: microareaDraft.id, code: microareaDraft.code.trim(), name: microareaDraft.name.trim(), populationReference: population, active: microareaDraft.active, teamId: microareaDraft.teamId || null, color: microareaDraft.color });
       setMicroareaEditorOpen(false);
       setMicroareaSaveState("idle");
+      setMicroareaSaveSuccess(microareaDraft.id ? `Microárea ${microareaDraft.code.trim()} atualizada com sucesso.` : `Microárea ${microareaDraft.code.trim()} criada com sucesso.`);
     } catch (error) {
       setMicroareaSaveError(error instanceof Error ? error.message : "Não foi possível salvar a microárea.");
       setMicroareaSaveState("error");
@@ -363,6 +367,7 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
           <div className="territory-form-fields"><label>Código<input required value={microareaDraft.code} onChange={(event) => setMicroareaDraft({ ...microareaDraft, code: event.target.value })} placeholder="Ex.: M-01" /></label><label>Nome<input required value={microareaDraft.name} onChange={(event) => setMicroareaDraft({ ...microareaDraft, name: event.target.value })} placeholder="Ex.: Centro" /></label><label>População de referência<input type="number" min="0" step="1" value={microareaDraft.populationReference} onChange={(event) => setMicroareaDraft({ ...microareaDraft, populationReference: event.target.value })} placeholder="Opcional" /></label><label>Cor da microárea<input type="color" aria-label="Cor da microárea" value={microareaDraft.color} onChange={(event) => setMicroareaDraft({ ...microareaDraft, color: event.target.value })} /></label><label>Equipe responsável<select aria-label="Equipe responsável" value={microareaDraft.teamId} onChange={(event) => setMicroareaDraft({ ...microareaDraft, teamId: event.target.value })}><option value="">Sem equipe vinculada</option>{teams.filter((team) => team.status === "Ativa" || team.id === microareaDraft.teamId).map((team) => <option key={team.id} value={team.id}>{team.name} · {unitById.get(team.unitId)?.name || "Sem unidade"}</option>)}</select></label><label>Situação<select value={microareaDraft.active ? "Ativa" : "Inativa"} onChange={(event) => setMicroareaDraft({ ...microareaDraft, active: event.target.value === "Ativa" })}><option>Ativa</option><option>Inativa</option></select></label></div>
           {microareaSaveError && <p className="territory-inline-error" role="alert">Não foi possível salvar a microárea: {microareaSaveError}</p>}<div className="territory-form-actions"><span>A geometria continuará sendo lida do mapa publicado.</span><div><button type="button" className="territory-cancel" onClick={() => setMicroareaEditorOpen(false)}>Cancelar</button><button type="submit" className="territory-save" disabled={microareaSaveState === "saving"}>{microareaSaveState === "saving" ? <LoaderCircle size={14} className="spin" /> : <Check size={14} />} {microareaDraft.id ? "Confirmar alteração" : "Confirmar microárea"}</button></div></div>
         </form>}
+        {microareaSaveSuccess && <p className="territory-area-success" role="status">{microareaSaveSuccess}</p>}
         {visibleMicroareas.length === 0 ? <p className="territory-empty">{microareas.length ? "Nenhuma microárea corresponde aos filtros." : "Nenhuma microárea cadastrada para consulta."}</p>
           : <ul className="territory-microarea-list">{visibleMicroareas.map((microarea) => {
             const team = microarea.teamId ? teamById.get(microarea.teamId) : undefined;

@@ -747,6 +747,12 @@ O escopo desta etapa não declara concluída a transação de domínio com motiv
 
 ## 4.1 Cadastrar microárea
 
+### Incremento entregue após a Etapa 3
+
+O formulário existente passou a validar, antes da gravação, a duplicidade do código entre as microáreas carregadas do município corrente. Depois da operação autorizada de `insert` ou `update`, a interface apresenta um recibo explícito de criação ou atualização e mantém a geometria cartográfica exclusivamente na fonte publicada de lotes e zonas.
+
+Essa validação é uma proteção antecipada do cliente e não substitui uma constraint, view ou RPC server-side de unicidade. A conclusão integral desta jornada ainda depende da confirmação desse contrato no schema e da adoção de revisão multi-etapas quando a operação exigir gravação composta.
+
 Etapas:
 
 1. código e nome;
