@@ -745,3 +745,14 @@ A resolução continua exclusivamente pela RPC existente `compras_resolver_ocorr
 ### Segunda lacuna identificada
 
 `ReceivingAlmoxarifadoModule` ainda carrega o snapshot amplo de `loadAtasWorkspace()` para a Mesa de Trabalho, consultas de pedidos e apoio da fila operacional. A próxima etapa deve migrar esses consumidores remanescentes para loaders/RPCs server-side menores, sem alterar a jornada de conferência nem a RPC transacional de gravação.
+
+## Segunda lacuna — Passo 1: mapeamento de consumidores
+
+**Data:** 21/12/2026
+**Status:** concluído; nenhuma alteração funcional nesta etapa.
+
+Foi inventariado o uso de `AtasWorkspaceData` no módulo de Recebimento e Almoxarifado. O carregamento amplo é consumido principalmente por `receivingQueue.ts`, que deriva a fila combinando pedidos, itens de pedido, itens de ata, entregas, itens de entrega, consumos e ocorrências; por `ReceivingDeskPage.tsx`, que enriquece a fila com fornecedor e unidade; e por `ProcurementJourneyConsole.tsx`, que ainda precisa do detalhe completo do pedido selecionado para conduzir e retomar a conferência.
+
+A análise confirmou que `receivingOperationalCenter.ts` não utiliza efetivamente o parâmetro `data`, que `ReceivingOrderLookup.tsx` já usa a paginação de pedidos mas ainda depende do snapshot para nomes de fornecedor e unidade, e que `ReceivingBackofficePage.tsx` já isolou o histórico e as ocorrências nas consultas server-side da lacuna anterior. O documento detalhado da matriz está em `docs/recebimento-almoxarifado-lacuna2-mapeamento.md`.
+
+A próxima implementação deve começar pela RPC server-side da fila operacional e pelo contrato `ReceivingQueuePage`/`ReceivingDeskSummary`. Em seguida, a consulta de pedidos deve receber os rótulos necessários no próprio payload e a console deve migrar para detalhe sob demanda antes da remoção do snapshot principal.
