@@ -849,12 +849,20 @@ Com isso, a segunda lacuna fica concluída e o trabalho pode prosseguir para a f
 
 ## Fase 8 — Passo 1: remoção dos contratos residuais do snapshot
 
+**Data:** 21/12/2026
+
+**Status:** concluída e publicada em `origin/main`.
+
 ### Implementação
 
 - Removida a prop `data: AtasWorkspaceData` da Retaguarda; o componente não usa o snapshot e agora recebe apenas a fila e os callbacks de operação.
 - Removida a dependência do snapshot da Mesa. O fornecedor exibido vem de `fornecedorNome`, entregue pela fila server-side, sem fallback em atas/fornecedores locais.
 - Removido o parâmetro sem uso de `buildReceivingOperationalCenter` e atualizados seu callsite e teste.
 - O workspace vazio `EMPTY_RECEIVING_WORKSPACE` permanece exclusivamente como adaptador para `ProcurementJourneyConsole`. A console é compartilhada e seus contratos genéricos ainda exigem `AtasWorkspaceData` para as jornadas legadas; removê-lo agora implicaria refatorar e testar outras jornadas fora do escopo desta etapa. Esse objeto permanece vazio, não representa snapshot real e não é mais passado à Mesa nem à Retaguarda.
+
+### Avaliação da retirada do workspace vazio
+
+A inspeção de `ProcurementJourneyConsole` confirmou que o contrato amplo `data` ainda alimenta várias jornadas genéricas (atas, pedidos, saldos, eventos, ocorrências e contexto de unidades) e serve como base/fallback ao compor detalhes server-side. Portanto, tornar a prop opcional ou retirar o adaptador nesta etapa ampliaria a mudança para fluxos compartilhados que não pertencem ao Recebimento. A decisão é manter o objeto estritamente vazio até que uma refatoração própria da console ou um console de recebimento dedicado seja planejado e testado. Isso não bloqueia nem reintroduz carregamento amplo no módulo.
 
 ### Critérios atendidos
 
@@ -870,4 +878,4 @@ Com isso, a segunda lacuna fica concluída e o trabalho pode prosseguir para a f
 
 ### Publicação
 
-Validações completas; confirmar que `origin/main` permanece no ancestral esperado e publicar por fast-forward, sem migration ou alteração remota de banco neste passo.
+Validações completas e publicação confirmada por fast-forward. Commit de implementação: `837614c3c81ec6d5a80d631ffc04c2e92e266841` (`refactor(receiving): remove residual snapshot contracts`). A atualização deste registro fecha a documentação da fase. Nenhuma migration ou alteração remota de banco foi necessária.
