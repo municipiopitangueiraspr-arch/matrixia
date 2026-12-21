@@ -11,6 +11,8 @@ export const RECEIVING_STATES = [
 
 export type ReceivingQueueRow = {
   pedido: Pedido;
+  fornecedorNome?: string | null;
+  unidadeNome?: string | null;
   estado: string;
   pendingItems: Array<{
     itemPedidoId: number;

@@ -17,6 +17,7 @@ type Props = {
 };
 
 function supplierName(data: AtasWorkspaceData, row: ReceivingQueueRow) {
+  if (row.fornecedorNome) return row.fornecedorNome;
   const supplierId = row.pedido.fornecedor_id ?? data.atas.find((ata) => ata.id === row.pedido.ata_id)?.fornecedor_id;
   return data.fornecedores.find((supplier) => supplier.id === supplierId)?.razao_social ?? "Fornecedor não informado";
 }
@@ -58,7 +59,7 @@ export function ReceivingDeskPage({ data, center, busy, notice, error, onRefresh
         <ArrowRight size={16} aria-hidden="true" />
       </button>)}</div> : <div className="receiving-priority-empty"><CheckCircle2 size={19} /><span>Nenhuma entrega pendente exige ação imediata.</span><button type="button" onClick={() => onNavigate("historico")}>Consultar histórico <ArrowRight size={14} /></button></div>}
     </section>
-    <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />
+    <ReceivingOrderLookup onStartReceipt={onStartReceipt} />
     <section className="receiving-action-grid" aria-label="Jornadas do almoxarifado">
       <button type="button" className="receiving-action-card receiving-action-card--primary" onClick={() => rows[0] && onStartReceipt(rows[0].pedido.id)} disabled={!rows.length}><PackageCheck size={20} /><span><strong>Registrar recebimento</strong><small>Conferir quantidades, documento e divergência antes de gravar.</small></span><b>{rows.length ? "Iniciar" : "Fila vazia"}</b></button>
       <button type="button" className="receiving-action-card" onClick={() => onNavigate("conferencias", "PARCIAL")}><PackageCheck size={20} /><span><strong>Acompanhar parciais</strong><small>Retomar pedidos com saldo pendente após uma entrega parcial.</small></span><b>{summary.partial}</b></button>

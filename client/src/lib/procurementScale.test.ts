@@ -60,6 +60,9 @@ describe("contrato das consultas de escala de Compras", () => {
   it("normaliza o detalhe server-side com reservas e entregas aninhadas", async () => {
     rpc.mockResolvedValueOnce({
       pedido: { id: 46, numero_pedido: "PED-0046" },
+      ata: { id: 10, numero_ata: "045/2026" },
+      fornecedor: { id: 3, razao_social: "Fornecedor Teste" },
+      itens_ata: [{ id: 9, ata_id: 10, item_numero: "1", descricao: "Item", quantidade_contratada: 10 }],
       itens: [{ id: 1, pedido_id: 46, item_ata_id: 9, quantidade_solicitada: 2 }],
       reservas: [{ id: "r1", pedido_id: 46, item_pedido_id: 1, item_ata_id: 9, quantidade: 2, valor: 10, status: "ATIVA", criada_em: "2026-12-01" }],
       entregas: [{ entrega: { id: "e1", pedido_id: 46, numero: 1, data_entrega: "2026-12-10", tipo: "TOTAL" }, itens: [{ id: "ei1", entrega_id: "e1", pedido_id: 46, item_pedido_id: 1, quantidade: 2 }] }],
@@ -68,6 +71,9 @@ describe("contrato das consultas de escala de Compras", () => {
     });
     const result = await loadOrderDetail(46);
     expect(result.pedido.numero_pedido).toBe("PED-0046");
+    expect(result.ata?.numero_ata).toBe("045/2026");
+    expect(result.fornecedor?.razao_social).toBe("Fornecedor Teste");
+    expect(result.itensAta).toHaveLength(1);
     expect(result.reservas).toHaveLength(1);
     expect(result.entregas[0].itens[0].quantidade).toBe(2);
     expect(rpc).toHaveBeenCalledWith("compras_onda3_detalhe_pedido", { p_pedido_id: 46 });
@@ -78,21 +84,18 @@ describe("contrato das consultas de escala de Compras", () => {
     await expect(loadOrderDetail(999999)).rejects.toThrow("não foi localizado");
   });
 
-  it("normaliza histórico e ocorrências paginados com filtros server-side", async () => {
-    rpc.mockResolvedValueOnce({ rows: [{ item_id: "ei-1", pedido_id: 46, entrega_id: "e-1", numero_pedido: "PED-46" }], total: 1, page: 2, page_size: 25, page_count: 2, has_previous: true, has_next: false });
-    rpc.mockResolvedValueOnce({ rows: [], total: 0, page: 2, page_size: 25, page_count: 1, has_previous: true, has_next: false });
+  it("normaliza histórico paginado com filtros server-side", async () => {
+    rpc.mockResolvedValueOnce({ rows: [{ item_id: "ei-1", pedido_id: 46, numero_pedido: "PED-46" }], total: 1, page: 2, page_size: 25, page_count: 2, has_previous: true, has_next: false });
 
-    const result = await loadReceivingBackofficePage({ page: 2, search: "Papelaria", historyFrom: "2026-12-01", historyTo: "2026-12-31", historySituation: "COMPOSICAO", filter: "TODOS" });
+    const result = await loadReceivingBackofficePage({ resource: "HISTORICO", page: 2, search: "Papelaria", periodDays: 30, filter: "TODOS" });
 
-    expect(result.history.rows[0].id).toBe("ei-1");
-    expect(result.history.page).toBe(2);
-    expect(result.occurrences.total).toBe(0);
-    expect(rpc).toHaveBeenCalledWith("compras_recebimento_retaguarda_pagina", expect.objectContaining({ p_recurso: "HISTORICO", p_page: 2, p_busca: "Papelaria", p_filtro: "TODOS" }));
-    expect(rpc).toHaveBeenCalledWith("compras_recebimento_retaguarda_pagina", expect.objectContaining({ p_recurso: "OCORRENCIAS", p_page: 2, p_filtro: "TODOS" }));
+    expect(result.rows[0].item_id).toBe("ei-1");
+    expect(result.page).toBe(2);
+    expect(rpc).toHaveBeenCalledWith("compras_recebimento_retaguarda_pagina", expect.objectContaining({ p_recurso: "HISTORICO", p_page: 2, p_busca: "Papelaria", p_periodo_dias: 30 }));
   });
 
   it("propaga indisponibilidade da retaguarda server-side", async () => {
     rpc.mockRejectedValueOnce(new Error("retaguarda indisponível"));
-    await expect(loadReceivingBackofficePage({ page: 1 })).rejects.toThrow("retaguarda indisponível");
+    await expect(loadReceivingBackofficePage({ resource: "OCORRENCIAS", page: 1 })).rejects.toThrow("retaguarda indisponível");
   });
 });

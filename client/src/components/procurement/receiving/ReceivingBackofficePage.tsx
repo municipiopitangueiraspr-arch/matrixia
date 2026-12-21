@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardList, History, RefreshCw, Search, ShieldCheck } from "lucide-react";
-import { formatDate, formatNumber, type AtasWorkspaceData, type Pedido } from "@/lib/atas";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, ClipboardList, History, Search, ShieldCheck } from "lucide-react";
+import { formatDate, formatNumber, type AtasWorkspaceData } from "@/lib/atas";
 import { orderLabel } from "@/lib/procurementJourney";
-import type { ProcurementService } from "@/lib/procurementService";
 import { loadReceivingBackofficePage, type ReceivingHistoryRow, type ReceivingOccurrenceRow } from "@/lib/procurementScale";
 import { matchesReceivingQueueFilter, type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
 import type { ReceivingScreen } from "./ReceivingSidebar";
@@ -15,165 +14,59 @@ const titles: Record<Exclude<ReceivingScreen, "mesa">, { kicker: string; title: 
   consultas: { kicker: "Retaguarda administrativa", title: "Consultar pedidos", description: "Localize pedidos aprovados por número, fornecedor ou local da entrega." },
 };
 
-type Props = {
-  screen: Exclude<ReceivingScreen, "mesa">;
-  data: AtasWorkspaceData;
-  rows: ReceivingQueueRow[];
-  initialFilter?: ReceivingQueueFilter;
-  onStartReceipt: (pedidoId: number) => void;
-  onRefresh: () => Promise<void> | void;
-  service: ProcurementService;
-};
+type Props = { screen: Exclude<ReceivingScreen, "mesa">; data: AtasWorkspaceData; rows: ReceivingQueueRow[]; initialFilter?: ReceivingQueueFilter; onStartReceipt: (pedidoId: number) => void; onResolveOccurrence: (occurrenceId: number, resolution: string) => Promise<void> };
 
-function supplierName(data: AtasWorkspaceData, pedido: Pedido) {
-  const supplierId = pedido.fornecedor_id ?? data.atas.find(ata => ata.id === pedido.ata_id)?.fornecedor_id;
-  return data.fornecedores.find(supplier => supplier.id === supplierId)?.razao_social ?? "Fornecedor não informado";
-}
-
-function itemName(data: AtasWorkspaceData, itemPedidoId: number) {
-  const item = data.itensPedidos.find(row => row.id === itemPedidoId);
-  const ataItem = item ? data.itens.find(row => row.id === item.item_ata_id) : null;
-  return ataItem ? `${ataItem.item_numero} · ${ataItem.descricao}` : `Item #${itemPedidoId}`;
-}
-
-export function ReceivingBackofficePage({ screen, data, rows, initialFilter = "TODOS", onStartReceipt, onRefresh, service }: Props) {
+export function ReceivingBackofficePage({ screen, data, rows, initialFilter = "TODOS", onStartReceipt, onResolveOccurrence }: Props) {
   const content = titles[screen];
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ReceivingQueueFilter>(initialFilter);
-  const [historyFrom, setHistoryFrom] = useState("");
-  const [historyTo, setHistoryTo] = useState("");
-  const [historySituation, setHistorySituation] = useState<"TODOS" | "DIVERGENCIA" | "COMPOSICAO">("TODOS");
-  const [resolution, setResolution] = useState("");
-  const [pendingResolutionId, setPendingResolutionId] = useState<number | null>(null);
-  const [resolving, setResolving] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [serverPage, setServerPage] = useState(1);
-  const [serverLoading, setServerLoading] = useState(false);
-  const [serverError, setServerError] = useState("");
-  const [serverHistory, setServerHistory] = useState<ReceivingHistoryRow[]>([]);
-  const [serverOccurrences, setServerOccurrences] = useState<ReceivingOccurrenceRow[]>([]);
-  const [serverTotal, setServerTotal] = useState(0);
-  const [serverPageCount, setServerPageCount] = useState(1);
-  const received = data.pedidos.filter(pedido => ["RECEBIDO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA"].includes(pedido.estado_fluxo || ""));
-  const history = data.entregas
-    .filter(delivery => received.some(pedido => pedido.id === delivery.pedido_id))
-    .flatMap(delivery => data.entregasItens.filter(item => item.entrega_id === delivery.id).map(item => ({ delivery, item, pedido: data.pedidos.find(pedido => pedido.id === delivery.pedido_id) })))
-    .filter(row => row.pedido);
-  const normalized = search.trim().toLocaleLowerCase("pt-BR");
-  const matches = (pedido: Pedido) => {
-    if (!normalized) return true;
-    return [orderLabel(pedido), pedido.local_entrega, supplierName(data, pedido)].some(value => String(value || "").toLocaleLowerCase("pt-BR").includes(normalized));
-  };
-  const filteredRows = rows.filter(row => matches(row.pedido) && matchesReceivingQueueFilter(row, filter));
-  const filteredHistory = history.filter(row => {
-    if (!row.pedido || !matches(row.pedido)) return false;
-    if (historyFrom && row.delivery.data_entrega < historyFrom) return false;
-    if (historyTo && row.delivery.data_entrega > historyTo) return false;
-    if (historySituation === "DIVERGENCIA" && !row.item.divergencia_composicao) return false;
-    if (historySituation === "COMPOSICAO" && !row.item.composicao_recebida) return false;
-    return true;
-  });
-  const openOccurrences = data.ocorrencias.filter(occurrence => !occurrence.resolvida && data.pedidos.some(pedido => pedido.id === occurrence.pedido_id && matches(pedido)));
-  const selectedOccurrence = serverOccurrences.find(occurrence => occurrence.id === pendingResolutionId) ?? openOccurrences.find(occurrence => occurrence.id === pendingResolutionId) ?? null;
-  const visibleServerHistory = serverHistory.filter(row => {
-    if (historyFrom && row.entrega.data_entrega < historyFrom) return false;
-    if (historyTo && row.entrega.data_entrega > historyTo) return false;
-    if (historySituation === "DIVERGENCIA" && !row.divergencia_composicao) return false;
-    if (historySituation === "COMPOSICAO" && !row.composicao_recebida) return false;
-    return true;
-  });
-  const Icon = screen === "pendencias" ? AlertTriangle : screen === "historico" ? History : screen === "consultas" ? Search : ClipboardList;
-
-  const loadServerPage = async (page = serverPage) => {
-    if (screen !== "historico" && screen !== "pendencias") return;
-    setServerLoading(true);
-    setServerError("");
-    try {
-      const result = await loadReceivingBackofficePage({
-        page,
-        pageSize: 25,
-        search,
-        historyFrom,
-        historyTo,
-        historySituation,
-        filter,
-      });
-      const source = screen === "historico" ? result.history : result.occurrences;
-      setServerHistory(result.history.rows);
-      setServerOccurrences(result.occurrences.rows);
-      setServerTotal(source.total);
-      setServerPageCount(source.pageCount);
-      setServerPage(source.page);
-    } catch (reason) {
-      setServerError(reason instanceof Error ? reason.message : "Não foi possível consultar a retaguarda no servidor.");
-      setServerHistory([]);
-      setServerOccurrences([]);
-      setServerTotal(0);
-    } finally {
-      setServerLoading(false);
-    }
-  };
+  const [period, setPeriod] = useState<"TODOS" | "30" | "90">("TODOS");
+  const [page, setPage] = useState(1);
+  const [serverPage, setServerPage] = useState<{ rows: Array<ReceivingHistoryRow | ReceivingOccurrenceRow>; page: number; pageCount: number; total: number; hasPrevious: boolean; hasNext: boolean }>({ rows: [], page: 1, pageCount: 1, total: 0, hasPrevious: false, hasNext: false });
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [resolving, setResolving] = useState<number | null>(null);
+  const [resolution, setResolution] = useState<Record<number, string>>({});
 
   useEffect(() => {
-    setServerPage(1);
-    void loadServerPage(1);
-    // A consulta é deliberadamente reexecutada quando os filtros operacionais mudam.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, search, historyFrom, historyTo, historySituation, filter]);
+    if (screen !== "historico" && screen !== "pendencias") return;
+    let active = true;
+    setLoading(true); setLoadError(null);
+    void loadReceivingBackofficePage({ resource: screen === "historico" ? "HISTORICO" : "OCORRENCIAS", page, pageSize: 25, search, periodDays: period === "TODOS" ? null : Number(period), filter })
+      .then(result => { if (active) setServerPage({ rows: result.rows, page: result.page, pageCount: result.pageCount, total: result.total, hasPrevious: result.hasPrevious, hasNext: result.hasNext }); })
+      .catch(error => { if (active) setLoadError(error instanceof Error ? error.message : "Não foi possível consultar a retaguarda."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [screen, page, search, period, filter]);
 
-  const requestResolution = (occurrenceId: number) => {
-    setFeedback("");
-    setResolution("");
-    setPendingResolutionId(occurrenceId);
-  };
+  const filteredRows = rows.filter(row => matchesReceivingQueueFilter(row, filter));
+  const Icon = screen === "pendencias" ? AlertTriangle : screen === "historico" ? History : screen === "consultas" ? Search : ClipboardList;
+  const serverRows = serverPage.rows;
 
-  const confirmResolution = async () => {
-    if (!selectedOccurrence || resolution.trim().length < 5) return;
-    setResolving(true);
-    setFeedback("");
-    try {
-      await service.resolverOcorrencia(selectedOccurrence.id, resolution.trim());
-      setPendingResolutionId(null);
-      setResolution("");
-      setFeedback(`Pendência #${selectedOccurrence.id} resolvida com auditoria.`);
-      await onRefresh();
-      await loadServerPage(serverPage);
-    } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "A pendência não pôde ser resolvida.");
-    } finally {
-      setResolving(false);
-    }
+  const resolve = async (occurrenceId: number) => {
+    const text = resolution[occurrenceId]?.trim(); if (!text) return;
+    setResolving(occurrenceId);
+    try { await onResolveOccurrence(occurrenceId, text); setResolution(current => ({ ...current, [occurrenceId]: "" })); setPage(current => Math.min(current, serverPage.pageCount)); }
+    finally { setResolving(null); }
   };
 
   return <div className="receiving-backoffice-page">
     <div className="proc-page-heading"><div><span className="section-kicker">{content.kicker}</span><h1>{content.title}</h1><p>{content.description}</p></div></div>
-    {feedback && <p className="journey-access-note receiving-notice" role="status">{feedback}</p>}
-    {screen === "consultas" && <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />}
-    {screen !== "consultas" && <div className="receiving-backoffice-filters" role="search">
-      <label><Search size={15} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar pedido, fornecedor ou local" aria-label="Buscar pedido, fornecedor ou local" /></label>
-      {screen !== "historico" && <select value={filter} onChange={event => setFilter(event.target.value as ReceivingQueueFilter)} aria-label="Filtrar retaguarda"><option value="TODOS">Todos</option><option value="PARCIAL">Recebimentos parciais</option><option value="ATRASO">Atrasos</option><option value="DIVERGENCIA">Divergências</option></select>}
-      {screen === "historico" && <><label>De <input type="date" value={historyFrom} onChange={event => setHistoryFrom(event.target.value)} aria-label="Histórico a partir de" /></label><label>Até <input type="date" value={historyTo} onChange={event => setHistoryTo(event.target.value)} aria-label="Histórico até" /></label><select value={historySituation} onChange={event => setHistorySituation(event.target.value as typeof historySituation)} aria-label="Situação do histórico"><option value="TODOS">Todas as situações</option><option value="DIVERGENCIA">Com divergência</option><option value="COMPOSICAO">Com composição</option></select></>}
-    </div>}
+    {screen === "consultas" && <ReceivingOrderLookup onStartReceipt={onStartReceipt} />}
+    {screen !== "consultas" && <div className="receiving-backoffice-filters" role="search"><label><Search size={15} /><input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar pedido, fornecedor ou local" aria-label="Buscar pedido, fornecedor ou local" /></label><select value={filter} onChange={event => { setFilter(event.target.value as ReceivingQueueFilter); setPage(1); }} aria-label="Filtrar retaguarda"><option value="TODOS">Todos</option><option value="PARCIAL">Recebimentos parciais</option><option value="ATRASO">Atrasos</option><option value="DIVERGENCIA">Divergências</option></select><select value={period} onChange={event => { setPeriod(event.target.value as typeof period); setPage(1); }} aria-label="Filtrar período"><option value="TODOS">Qualquer período</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></div>}
     <section className="receiving-backoffice-panel" aria-label={content.title}>
-      <header><div><Icon size={18} /><strong>{screen === "historico" ? `${filteredHistory.length} item(ns) recebido(s)` : `${filteredRows.length} item(ns) na fila`}</strong></div></header>
-      {serverError && <p className="journey-access-note receiving-error" role="alert">{serverError}</p>}
-      {screen === "historico" ? <>{serverLoading ? <Loading /> : visibleServerHistory.length ? <div className="receiving-history-table">{visibleServerHistory.map(row => <article key={row.id}><div><strong>{orderLabel(row.pedido)}</strong><span>{row.fornecedor_nome || "Fornecedor não informado"} · {row.pedido.local_entrega || row.unidade_nome || "local não informado"}</span><small>{row.item_descricao || `Item #${row.item_pedido_id}`} · conferido em {formatDate(row.entrega.data_entrega)}</small></div><div className="receiving-history-values"><span>Físico: <strong>{formatNumber(row.quantidade_fisica ?? row.quantidade)}{row.unidade_fisica ? ` ${row.unidade_fisica}` : ""}</strong></span><span>Equivalente: <strong>{formatNumber(row.quantidade_equivalente ?? row.quantidade)}</strong></span><span>{row.divergencia_composicao ? `Composição ${row.divergencia_composicao.toLowerCase()}` : row.entrega.tipo}</span></div><small>{row.observacao || row.entrega.observacao || "Sem observação"}</small></article>)}</div> : <Empty text="Nenhum recebimento encontrado para os filtros atuais." />}</> : filteredRows.length ? <div className="receiving-backoffice-rows">{filteredRows.map(item => <article key={item.pedido.id}><div><strong>{orderLabel(item.pedido)}</strong><span>{supplierName(data, item.pedido)} · {item.pedido.local_entrega || "local não informado"}</span><small>{item.pendingUnits} unidade(s) pendente(s) · {item.late ? "atrasado" : item.partial ? "parcial" : "aguardando"}</small>{item.pendingItems.map(pending => <small key={pending.itemPedidoId}>{itemName(data, pending.itemPedidoId)}: solicitado {formatNumber(pending.requested)} · físico recebido {formatNumber(pending.physicalDelivered)} · equivalente recebido {formatNumber(pending.equivalentDelivered)} · saldo {formatNumber(pending.remaining)}{pending.lastObservation ? ` · última observação: ${pending.lastObservation}` : ""}</small>)}</div><button type="button" className="proc-primary" onClick={() => onStartReceipt(item.pedido.id)}>Abrir conferência</button></article>)}</div> : <Empty text="Nenhum registro para exibir com os filtros atuais." />}
-      {screen === "historico" && <Pagination page={serverPage} pageCount={serverPageCount} total={serverTotal} busy={serverLoading} onChange={page => void loadServerPage(page)} />}
+      <header><div><Icon size={18} /><strong>{screen === "historico" ? `${serverPage.total} item(ns) recebido(s)` : screen === "pendencias" ? `${serverPage.total} ocorrência(s) aberta(s)` : `${filteredRows.length} item(ns) na fila`}</strong></div></header>
+      {screen === "historico" ? <ServerState loading={loading} error={loadError} empty={!serverRows.length} emptyText="Nenhum recebimento encontrado para os filtros atuais."><div className="receiving-history-table">{serverRows.map(row => { const item = row as ReceivingHistoryRow; return <article key={item.item_id}><div><strong>{item.numero_pedido || `Pedido #${item.pedido_id}`}</strong><span>{item.fornecedor || "Fornecedor não informado"} · {item.local_entrega || "local não informado"}</span><small>{[item.item_numero, item.item_descricao].filter(Boolean).join(" · ") || `Item #${item.item_pedido_id}`} · conferido em {formatDate(item.data_entrega)}</small></div><div className="receiving-history-values"><span>Físico: <strong>{formatNumber(item.quantidade_fisica ?? item.quantidade)}</strong></span><span>Equivalente: <strong>{formatNumber(item.quantidade_equivalente ?? item.quantidade)}</strong></span><span>{item.divergencia_composicao ? `Composição ${item.divergencia_composicao.toLowerCase()}` : item.tipo}</span></div><small>{item.observacao || item.observacao_entrega || "Sem observação"}</small></article>; })}</div></ServerState> : screen === "pendencias" ? <ServerState loading={loading} error={loadError} empty={!serverRows.length} emptyText="Nenhuma pendência aberta para os filtros atuais."><div className="receiving-backoffice-rows">{serverRows.map(row => { const occurrence = row as ReceivingOccurrenceRow; return <article className="receiving-backoffice-detail" key={occurrence.id}><strong>{occurrence.tipo} · {occurrence.numero_pedido || `Pedido #${occurrence.pedido_id}`}</strong><span>{occurrence.fornecedor || "Fornecedor não informado"} · {occurrence.local_entrega || "local não informado"}</span><span>{occurrence.descricao} · severidade {occurrence.severidade}{occurrence.bloqueante ? " · bloqueante" : " · não bloqueante"}</span><div className="receiving-resolution"><textarea value={resolution[occurrence.id] || ""} onChange={event => setResolution(current => ({ ...current, [occurrence.id]: event.target.value }))} placeholder="Justificativa da resolução" aria-label={`Justificativa da resolução da ocorrência ${occurrence.id}`} /><button type="button" className="proc-primary" disabled={resolving === occurrence.id || !resolution[occurrence.id]?.trim()} onClick={() => void resolve(occurrence.id)}><ShieldCheck size={14} /> {resolving === occurrence.id ? "Resolvendo..." : "Resolver pela RPC"}</button></div></article>; })}</div></ServerState> : filteredRows.length ? <div className="receiving-backoffice-rows">{filteredRows.map(item => <article key={item.pedido.id}><div><strong>{orderLabel(item.pedido)}</strong><span>{item.pedido.local_entrega || "local não informado"}</span><small>{item.pendingUnits} unidade(s) pendente(s) · {item.late ? "atrasado" : item.partial ? "parcial" : "aguardando"}</small></div><button type="button" className="proc-primary" onClick={() => onStartReceipt(item.pedido.id)}>Abrir conferência</button></article>)}</div> : <Empty text="Nenhum registro para exibir com os filtros atuais." />}
+      {((screen === "historico" || screen === "pendencias") && !loadError) && <nav className="receiving-backoffice-pagination" aria-label="Paginação"><button type="button" disabled={!serverPage.hasPrevious || loading} onClick={() => setPage(current => current - 1)}>Anterior</button><span>Página {serverPage.page} de {serverPage.pageCount}</span><button type="button" disabled={!serverPage.hasNext || loading} onClick={() => setPage(current => current + 1)}>Próxima</button></nav>}
     </section>
-    {screen === "pendencias" && <>
-      <section className="receiving-backoffice-panel receiving-composition-panel"><header><div><AlertTriangle size={18} /><strong>Divergências de composição registradas</strong></div></header>{data.entregasItens.filter(item => item.divergencia_composicao && data.pedidos.some(pedido => pedido.id === item.pedido_id && matches(pedido))).map(item => <article className="receiving-backoffice-detail" key={item.id}><strong>{itemName(data, item.item_pedido_id)}</strong><span>{item.divergencia_composicao} · físico {formatNumber(item.quantidade_fisica)} · equivalente {formatNumber(item.quantidade_equivalente)} · diferença {formatNumber(item.diferenca_equivalencia)}</span><small>{item.observacao || "Sem observação"}</small></article>)}</section>
-      <section className="receiving-backoffice-panel" aria-label="Ocorrências pendentes"><header><div><ShieldCheck size={18} /><strong>{serverTotal} pendência(s) aguardando tratamento</strong></div></header>{serverLoading ? <Loading /> : serverOccurrences.length ? <div className="receiving-backoffice-rows">{serverOccurrences.map(occurrence => <article key={occurrence.id}><div><strong>#{occurrence.id} · {occurrence.tipo}</strong><span>{orderLabel(occurrence.pedido)} · {occurrence.fornecedor_nome || "Fornecedor não informado"}</span><small>{occurrence.descricao} · {occurrence.bloqueante ? "bloqueante" : "não bloqueante"}</small></div><button type="button" className="proc-primary" onClick={() => requestResolution(occurrence.id)}>Tratar pendência</button></article>)}</div> : <Empty text="Nenhuma pendência aberta para os filtros atuais." />}<Pagination page={serverPage} pageCount={serverPageCount} total={serverTotal} busy={serverLoading} onChange={page => void loadServerPage(page)} /></section>
-      {selectedOccurrence && <section className="receiving-backoffice-panel" aria-label="Confirmar resolução de pendência"><header><div><ShieldCheck size={18} /><strong>Confirmar resolução da pendência #{selectedOccurrence.id}</strong></div></header><p className="journey-summary-note">A resolução será gravada pela RPC autorizada e ficará na auditoria da ocorrência. Revise antes de confirmar.</p><textarea rows={3} value={resolution} onChange={event => setResolution(event.target.value)} placeholder="Descreva como a pendência foi resolvida (mínimo de 5 caracteres)." aria-label="Justificativa da resolução" /><div className="journey-actions"><button type="button" className="journey-secondary" onClick={() => setPendingResolutionId(null)} disabled={resolving}>Cancelar</button><button type="button" className="journey-primary" onClick={() => void confirmResolution()} disabled={resolving || resolution.trim().length < 5}>{resolving ? "Gravando..." : "Confirmar resolução"}</button></div></section>}
-    </>}
-    {screen === "pendencias" && <p className="journey-summary-note">Atrasos sem contato confiável cadastrado são apresentados para cobrança externa; o sistema não simula envio de mensagem nem registra contato sem RPC autorizada.</p>}
+    {screen === "pendencias" && <section className="receiving-backoffice-panel receiving-composition-panel"><header><div><AlertTriangle size={18} /><strong>Divergências de composição registradas</strong></div></header><div className="receiving-backoffice-detail"><span>As ocorrências abertas são consultadas acima diretamente no servidor. Esta seção permanece como apoio da fila atual de conferências.</span></div></section>}
   </div>;
 }
 
-function Empty({ text }: { text: string }) { return <div className="receiving-backoffice-empty"><CheckCircle2 size={22} /><strong>{text}</strong><span>Atualize a Mesa de Trabalho após uma nova conferência.</span></div>; }
-
-function Loading() { return <div className="receiving-backoffice-empty"><RefreshCw className="proc-spin" size={22} /><strong>Consultando a retaguarda autorizada...</strong></div>; }
-
-function Pagination({ page, pageCount, total, busy, onChange }: { page: number; pageCount: number; total: number; busy: boolean; onChange: (page: number) => void }) {
-  if (pageCount <= 1 && total === 0) return null;
-  return <div className="journey-actions" aria-label="Paginação da retaguarda"><button type="button" className="journey-secondary" disabled={busy || page <= 1} onClick={() => onChange(page - 1)}>Anterior</button><span>Página {page} de {pageCount} · {total} registro(s)</span><button type="button" className="journey-secondary" disabled={busy || page >= pageCount} onClick={() => onChange(page + 1)}>Próxima</button></div>;
+function ServerState({ loading, error, empty, emptyText, children }: { loading: boolean; error: string | null; empty: boolean; emptyText: string; children: ReactNode }) {
+  if (loading) return <div className="receiving-backoffice-empty"><strong>Consultando no servidor...</strong></div>;
+  if (error) return <div className="receiving-backoffice-empty"><strong>Não foi possível carregar a consulta.</strong><span>{error}</span></div>;
+  if (empty) return <Empty text={emptyText} />;
+  return children;
 }
+function Empty({ text }: { text: string }) { return <div className="receiving-backoffice-empty"><CheckCircle2 size={22} /><strong>{text}</strong><span>Atualize a Mesa de Trabalho após uma nova conferência.</span></div>; }
