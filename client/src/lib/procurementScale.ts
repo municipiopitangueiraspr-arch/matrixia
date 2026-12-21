@@ -47,6 +47,20 @@ export type OrderDetail = {
   consumos: Array<Record<string, unknown>>;
 };
 
+export type ReceivingHistoryRow = {
+  entrega_id: string; pedido_id: number; numero: number; data_entrega: string; tipo: string;
+  documento_referencia?: string | null; observacao_entrega?: string | null; item_id: string;
+  item_pedido_id: number; quantidade: number; observacao?: string | null;
+  quantidade_fisica?: number | null; quantidade_equivalente?: number | null;
+  divergencia_composicao?: string | null; diferenca_equivalencia?: number | null;
+  numero_pedido?: string | null; local_entrega?: string | null; fornecedor?: string | null;
+  item_numero?: string | null; item_descricao?: string | null;
+};
+
+export type ReceivingOccurrenceRow = PedidoOcorrencia & {
+  numero_pedido?: string | null; local_entrega?: string | null; fornecedor?: string | null;
+};
+
 type RpcPage<T> = {
   rows?: T[];
   total?: number;
@@ -136,6 +150,21 @@ export async function loadMesaResumo(): Promise<MesaResumo> {
     late_deliveries: Number(result?.late_deliveries ?? 0),
     generated_at: result?.generated_at,
   };
+}
+
+export async function loadReceivingBackofficePage(input: {
+  resource: "HISTORICO" | "OCORRENCIAS";
+  page?: number; pageSize?: number; search?: string; periodDays?: number | null; filter?: string;
+}): Promise<PageResult<ReceivingHistoryRow | ReceivingOccurrenceRow>> {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Math.floor(input.pageSize ?? 25)));
+  const result = await callAtaRpc<RpcPage<ReceivingHistoryRow | ReceivingOccurrenceRow>>(
+    "compras_recebimento_retaguarda_pagina",
+    { p_recurso: input.resource, p_page: page, p_page_size: pageSize,
+      p_busca: input.search?.trim() || null, p_periodo_dias: input.periodDays ?? null,
+      p_filtro: input.filter ?? "TODOS" },
+  );
+  return pageFromRpc(result, page, pageSize);
 }
 
 export async function loadOrderDetail(pedidoId: number): Promise<OrderDetail> {
