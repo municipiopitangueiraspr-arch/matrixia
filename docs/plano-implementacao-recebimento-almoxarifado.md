@@ -817,3 +817,32 @@ A migration `20261221100000_compras_recebimento_pedidos_busca_enriquecida.sql` c
 ### Pendência para o próximo passo
 
 A `ProcurementJourneyConsole` ainda recebe `AtasWorkspaceData` completo e o módulo ainda carrega `loadAtasWorkspace()` para compatibilidade com a jornada. O próximo passo será criar o detalhe server-side sob demanda para o pedido selecionado, adaptar a console e só então remover progressivamente o snapshot amplo.
+
+## Segunda lacuna — Passo 4: detalhe da jornada sob demanda
+
+**Data:** 21/12/2026
+**Status:** concluído e aplicado no Supabase; segunda lacuna técnica encerrada.
+
+O detalhe do pedido passou a ser carregado exclusivamente quando a jornada de Recebimento é aberta. A RPC `compras_onda3_detalhe_pedido(integer)` foi enriquecida para retornar, além de itens, reservas, entregas, ocorrências e consumos, a ata, fornecedor, órgão, unidade e os itens da ata vinculados ao pedido. O escopo municipal, `SECURITY DEFINER` e grants autenticados foram mantidos.
+
+`ProcurementJourneyConsole` recebeu a opção explícita `loadServerOrderDetail` e, no módulo de Recebimento, monta o contexto operacional a partir do detalhe autorizado do pedido. O módulo deixou de chamar `loadAtasWorkspace()` e mantém apenas um workspace vazio de compatibilidade para componentes legados; a fila, a consulta de pedidos e o detalhe são carregados sob demanda por RPCs menores. As demais jornadas da Central continuam com o comportamento anterior, sem mudança implícita de carregamento.
+
+### Critérios atendidos
+
+- [x] O módulo de Recebimento não carrega mais `loadAtasWorkspace()`.
+- [x] A jornada busca o detalhe somente para o pedido selecionado.
+- [x] Ata, fornecedor, unidade e itens da ata vêm do servidor.
+- [x] Entregas, reservas, ocorrências e consumos permanecem no detalhe autorizado.
+- [x] A confirmação e a gravação continuam usando a RPC transacional idempotente existente.
+- [x] O comportamento das demais jornadas da Central foi preservado.
+
+### Validação executada
+
+- `pnpm check` — aprovado;
+- testes focados de jornada, recebimento e escala — **33 testes aprovados em 5 arquivos**;
+- `pnpm build:static` — aprovado, com os avisos conhecidos de bundle grande e imports do jsPDF;
+- `git diff --check` — aprovado;
+- assinatura remota conferida: `compras_onda3_detalhe_pedido(integer)`;
+- grants remotos conferidos: `anon_execute=false`, `authenticated_execute=true`.
+
+Com isso, a segunda lacuna fica concluída e o trabalho pode prosseguir para a fase 8.

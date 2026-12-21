@@ -40,6 +40,11 @@ export type ScaleRowMap = {
 
 export type OrderDetail = {
   pedido: Pedido;
+  ata?: Ata | null;
+  fornecedor?: import("@/lib/atas").Fornecedor | null;
+  orgao?: import("@/lib/atas").Orgao | null;
+  unidade?: import("@/lib/atas").Unidade | null;
+  itensAta?: ItemAta[];
   itens: ItemPedido[];
   reservas: Reserva[];
   entregas: Array<{ entrega: Entrega; itens: EntregaItem[] }>;
@@ -238,10 +243,16 @@ export async function loadReceivingOrderPage(input: { page?: number; pageSize?: 
 export async function loadOrderDetail(pedidoId: number): Promise<OrderDetail> {
   const result = await callAtaRpc<Partial<OrderDetail> & {
     entregas?: Array<{ entrega?: Entrega; itens?: EntregaItem[] }>;
+    itens_ata?: ItemAta[];
   }>("compras_onda3_detalhe_pedido", { p_pedido_id: pedidoId });
   if (!result?.pedido) throw new Error("O pedido não foi localizado no município autorizado.");
   return {
     pedido: result.pedido,
+    ata: result.ata ?? null,
+    fornecedor: result.fornecedor ?? null,
+    orgao: result.orgao ?? null,
+    unidade: result.unidade ?? null,
+    itensAta: Array.isArray(result.itens_ata) ? result.itens_ata : [],
     itens: Array.isArray(result.itens) ? result.itens : [],
     reservas: Array.isArray(result.reservas) ? result.reservas : [],
     entregas: Array.isArray(result.entregas)

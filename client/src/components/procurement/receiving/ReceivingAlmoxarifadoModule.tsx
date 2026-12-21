@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { RefreshCw } from "lucide-react";
-import { loadAtasWorkspace, type AtasWorkspaceData } from "@/lib/atas";
+import type { AtasWorkspaceData } from "@/lib/atas";
 import { loadReceivingQueuePage } from "@/lib/procurementScale";
 import { clearProcurementJourney, createProcurementJourney, saveProcurementJourney, type ProcurementJourneyContext } from "@/lib/procurementJourney";
 import { cancelProcurementJourneyServer, saveProcurementJourneyServer } from "@/lib/procurementJourneyServer";
 import { supabaseProcurementService } from "@/lib/procurementService";
 import { ProcurementJourneyConsole } from "../journeys/ProcurementJourneyConsole";
-import { buildReceivingQueue, type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
+import { type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
 import { ReceivingBackofficePage } from "./ReceivingBackofficePage";
 import { ReceivingDeskPage } from "./ReceivingDeskPage";
 import { ReceivingWorkspaceLayout } from "./ReceivingWorkspaceLayout";
@@ -23,8 +23,14 @@ type Props = {
   onLogout: () => void;
 };
 
+const EMPTY_RECEIVING_WORKSPACE: AtasWorkspaceData = {
+  atas: [], fornecedores: [], orgaos: [], itens: [], pedidos: [], itensPedidos: [],
+  atasOrgaos: [], historico: [], unidades: [], reservas: [], entregas: [], entregasItens: [],
+  eventos: [], ocorrencias: [], consumos: [], documentos: [], importacoes: [], estornos: [],
+  listasCompra: [], saldosCanonicos: [],
+};
+
 export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
-  const [data, setData] = useState<AtasWorkspaceData | null>(null);
   const [serverQueue, setServerQueue] = useState<Awaited<ReturnType<typeof loadReceivingQueuePage>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -38,9 +44,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     setLoading(true);
     setError("");
     try {
-      const [workspace, queuePage] = await Promise.all([loadAtasWorkspace(), loadReceivingQueuePage({ page: 1, pageSize: 100 })]);
-      setData(workspace);
-      setServerQueue(queuePage);
+      setServerQueue(await loadReceivingQueuePage({ page: 1, pageSize: 100 }));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar a fila do almoxarifado.");
     } finally {
@@ -55,8 +59,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }, []);
 
   const queue = useMemo(() => {
-    if (!data) return null;
-    if (!serverQueue) return buildReceivingQueue(data);
+    if (!serverQueue) return null;
     const rows: ReceivingQueueRow[] = serverQueue.rows.map(row => ({
       pedido: row.pedido,
       fornecedorNome: row.fornecedor_nome,
@@ -71,8 +74,8 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
       deliveryCount: Number(row.delivery_count),
     }));
     return { rows, summary: serverQueue.summary };
-  }, [data, serverQueue]);
-  const operationalCenter = useMemo(() => (data && queue ? buildReceivingOperationalCenter(data, queue.rows, queue.summary) : null), [data, queue]);
+  }, [serverQueue]);
+  const operationalCenter = useMemo(() => (queue ? buildReceivingOperationalCenter(EMPTY_RECEIVING_WORKSPACE, queue.rows, queue.summary) : null), [queue]);
   const operatorName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Usuário";
 
   const persist = (next: ProcurementJourneyContext) => {
@@ -81,7 +84,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   };
 
   const startReceipt = (pedidoId: number) => {
-    if (!data || !pedidoId) return;
+    if (!pedidoId) return;
     const next = createProcurementJourney("entrega", "mesa-almoxarifado", { ids: { pedidoId } });
     setJourney(next);
     setNotice("");
@@ -122,19 +125,19 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     await refresh();
   };
 
-  if (loading && !data) {
+  if (loading && !queue) {
     return <div className="proc-boot"><RefreshCw className="proc-spin" /><strong>Carregando Recebimento e Almoxarifado</strong><span>Consultando pedidos aprovados, entregas e pendências autorizadas...</span></div>;
   }
 
-  if (!data || !queue) {
+  if (!queue) {
     return <div className="proc-boot proc-boot--error"><strong>Não foi possível abrir Recebimento e Almoxarifado</strong><span>{error}</span><button className="proc-primary" type="button" onClick={() => void load()}>Tentar novamente</button></div>;
   }
 
   if (journey) {
-    return <ProcurementJourneyConsole data={data} journey={journey} operatorName={operatorName} service={supabaseProcurementService} onChange={handleJourneyChange} onClose={closeJourney} onRestart={() => startReceipt(journey.ids.pedidoId ?? 0)} onRefresh={refresh} onStartJourney={(type, ids) => type === "entrega" && ids?.pedidoId ? startReceipt(ids.pedidoId) : undefined} />;
+    return <ProcurementJourneyConsole data={EMPTY_RECEIVING_WORKSPACE} journey={journey} operatorName={operatorName} service={supabaseProcurementService} loadServerOrderDetail onChange={handleJourneyChange} onClose={closeJourney} onRestart={() => startReceipt(journey.ids.pedidoId ?? 0)} onRefresh={refresh} onStartJourney={(type, ids) => type === "entrega" && ids?.pedidoId ? startReceipt(ids.pedidoId) : undefined} />;
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={EMPTY_RECEIVING_WORKSPACE} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={EMPTY_RECEIVING_WORKSPACE} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
   </ReceivingWorkspaceLayout>;
 }

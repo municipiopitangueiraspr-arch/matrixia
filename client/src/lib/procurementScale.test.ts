@@ -60,6 +60,9 @@ describe("contrato das consultas de escala de Compras", () => {
   it("normaliza o detalhe server-side com reservas e entregas aninhadas", async () => {
     rpc.mockResolvedValueOnce({
       pedido: { id: 46, numero_pedido: "PED-0046" },
+      ata: { id: 10, numero_ata: "045/2026" },
+      fornecedor: { id: 3, razao_social: "Fornecedor Teste" },
+      itens_ata: [{ id: 9, ata_id: 10, item_numero: "1", descricao: "Item", quantidade_contratada: 10 }],
       itens: [{ id: 1, pedido_id: 46, item_ata_id: 9, quantidade_solicitada: 2 }],
       reservas: [{ id: "r1", pedido_id: 46, item_pedido_id: 1, item_ata_id: 9, quantidade: 2, valor: 10, status: "ATIVA", criada_em: "2026-12-01" }],
       entregas: [{ entrega: { id: "e1", pedido_id: 46, numero: 1, data_entrega: "2026-12-10", tipo: "TOTAL" }, itens: [{ id: "ei1", entrega_id: "e1", pedido_id: 46, item_pedido_id: 1, quantidade: 2 }] }],
@@ -68,6 +71,9 @@ describe("contrato das consultas de escala de Compras", () => {
     });
     const result = await loadOrderDetail(46);
     expect(result.pedido.numero_pedido).toBe("PED-0046");
+    expect(result.ata?.numero_ata).toBe("045/2026");
+    expect(result.fornecedor?.razao_social).toBe("Fornecedor Teste");
+    expect(result.itensAta).toHaveLength(1);
     expect(result.reservas).toHaveLength(1);
     expect(result.entregas[0].itens[0].quantidade).toBe(2);
     expect(rpc).toHaveBeenCalledWith("compras_onda3_detalhe_pedido", { p_pedido_id: 46 });

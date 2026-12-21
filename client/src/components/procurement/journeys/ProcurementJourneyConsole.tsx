@@ -9,6 +9,7 @@ import {
   ClipboardList,
   PackageCheck,
   RotateCcw,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Truck,
@@ -70,6 +71,7 @@ type Props = {
   journey: ProcurementJourneyContext;
   operatorName?: string;
   service?: ProcurementService;
+  loadServerOrderDetail?: boolean;
   allowedApprovalOrderIds?: number[];
   completedApprovalOrderIds?: number[];
   onChange: (journey: ProcurementJourneyContext) => void;
@@ -696,6 +698,7 @@ export function ProcurementJourneyConsole({
   journey,
   operatorName,
   service = supabaseProcurementService,
+  loadServerOrderDetail = false,
   allowedApprovalOrderIds = [],
   completedApprovalOrderIds = [],
   onChange,
@@ -720,11 +723,13 @@ export function ProcurementJourneyConsole({
   const steps = visibleSteps(journey.type);
   const currentIndex = steps.findIndex(step => step.id === journey.step);
   const done = journey.status === "completed";
-  const ata = data.atas.find(row => row.id === journey.ids.ataId) ?? null;
-  const item = data.itens.find(row => row.id === journey.ids.itemId) ?? null;
-  const pedido = data.pedidos.find(row => row.id === journey.ids.pedidoId) ?? serverOrderDetail?.pedido ?? null;
   const journeyData = useMemo(() => serverOrderDetail ? {
     ...data,
+    atas: serverOrderDetail.ata ? [serverOrderDetail.ata] : data.atas,
+    fornecedores: serverOrderDetail.fornecedor ? [serverOrderDetail.fornecedor] : data.fornecedores,
+    orgaos: serverOrderDetail.orgao ? [serverOrderDetail.orgao] : data.orgaos,
+    unidades: serverOrderDetail.unidade ? [serverOrderDetail.unidade] : data.unidades,
+    itens: serverOrderDetail.itensAta ?? data.itens,
     pedidos: data.pedidos.some(row => row.id === serverOrderDetail.pedido.id)
       ? data.pedidos.map(row => row.id === serverOrderDetail.pedido.id ? serverOrderDetail.pedido : row)
       : [...data.pedidos, serverOrderDetail.pedido],
@@ -735,6 +740,9 @@ export function ProcurementJourneyConsole({
     ocorrencias: serverOrderDetail.ocorrencias,
   } : data, [data, serverOrderDetail]);
   const queueData = useMemo(() => serverApprovalQueue ? { ...data, pedidos: serverApprovalQueue } : data, [data, serverApprovalQueue]);
+  const ata = journeyData.atas.find(row => row.id === journey.ids.ataId) ?? (serverOrderDetail?.ata ?? null);
+  const item = journeyData.itens.find(row => row.id === journey.ids.itemId) ?? null;
+  const pedido = journeyData.pedidos.find(row => row.id === journey.ids.pedidoId) ?? serverOrderDetail?.pedido ?? null;
   const balance = item ? itemBalance(item, journeyData) : null;
   const progress = pedido ? orderProgress(pedido.id, journeyData) : [];
   const pendingReversal = pedido ? pendingReversalsOf(pedido.id, journeyData) : [];
@@ -780,7 +788,7 @@ export function ProcurementJourneyConsole({
   }, [journey.step, journey.status, error]);
 
   useEffect(() => {
-    if (!journey.ids.pedidoId) {
+    if (!loadServerOrderDetail || !journey.ids.pedidoId) {
       setServerOrderDetail(null);
       setServerDetailError(null);
       return;
@@ -792,7 +800,7 @@ export function ProcurementJourneyConsole({
       if (active) setServerDetailError(error instanceof Error ? error.message : "Detalhe server-side indisponível; usando o contexto autorizado disponível.");
     });
     return () => { active = false; };
-  }, [journey.ids.pedidoId]);
+  }, [loadServerOrderDetail, journey.ids.pedidoId]);
 
   useEffect(() => {
     if (journey.type !== "aprovacao") {
@@ -805,6 +813,8 @@ export function ProcurementJourneyConsole({
       .catch(() => { if (active) setServerApprovalQueue(null); });
     return () => { active = false; };
   }, [journey.type, journey.status]);
+
+  const detailLoading = loadServerOrderDetail && Boolean(journey.ids.pedidoId) && !serverOrderDetail && !serverDetailError;
 
   const go = (
     step: string,
@@ -985,8 +995,8 @@ export function ProcurementJourneyConsole({
               : EDITABLE_STATES;
 
   const orderResults = useMemo(
-    () => searchOrders(data, term, orderStates, 8),
-    [data, term, orderStates]
+    () => searchOrders(journeyData, term, orderStates, 8),
+    [journeyData, term, orderStates]
   );
 
   const chooseOrder = (chosen: Pedido) => {
@@ -1015,7 +1025,7 @@ export function ProcurementJourneyConsole({
           orgaoId: chosen.orgao_solicitante_id,
         },
         data: {
-          itens: orderProgress(chosen.id, data).map(row => ({
+          itens: orderProgress(chosen.id, journeyData).map(row => ({
             itemPedidoId: row.item.id,
             quantidade: journey.type === "entrega" ? row.pendingDelivery : row.requested,
             ...(journey.type === "entrega" ? { modo: "COMPLETA" as const, observacao: null } : {}),
@@ -1704,7 +1714,7 @@ export function ProcurementJourneyConsole({
         <div className="journey-choices">
           {(term ? itemResults : criticalItems.map(entry => entry.row)).map(
             ataItem => {
-              const itemExec = itemBalance(ataItem, data);
+              const itemExec = itemBalance(ataItem, journeyData);
               return (
                 <Choice
                   key={ataItem.id}
@@ -1746,14 +1756,14 @@ export function ProcurementJourneyConsole({
         </Field>
         <div className="journey-choices">
           {orderResults.map(row => {
-            const rowProgress = orderProgress(row.id, data);
-            const next = nextStepForOrder(row, data);
-            const reversals = pendingReversalsOf(row.id, data);
+            const rowProgress = orderProgress(row.id, journeyData);
+            const next = nextStepForOrder(row, journeyData);
+            const reversals = pendingReversalsOf(row.id, journeyData);
             return (
               <Choice
                 key={row.id}
                 title={orderLabel(row)}
-                subtitle={`${ataLabel(data.atas.find(ataRow => ataRow.id === row.ata_id))} · ${orderStateLabel(row)}${journey.type === "entrega" ? ` · local: ${row.local_entrega || "não informado"}` : ""}`}
+                subtitle={`${ataLabel(journeyData.atas.find(ataRow => ataRow.id === row.ata_id))} · ${orderStateLabel(row)}${journey.type === "entrega" ? ` · local: ${row.local_entrega || "não informado"}` : ""}`}
                 meta={`${rowProgress.length} item(ns) · ${formatMoney(row.valor_total)}${row.data_prevista_entrega ? ` · prazo ${formatDateBR(row.data_prevista_entrega)}` : ""}${reversals.length ? " · estorno pendente" : ""}`}
                 onClick={() => chooseOrder(row)}
                 tone={next.journey === "pendencia" ? "warning" : undefined}
@@ -4169,6 +4179,14 @@ export function ProcurementJourneyConsole({
     .slice(0, currentIndex < 0 ? steps.length : currentIndex)
     .map(step => answerFor(journey, step.id, data))
     .filter((value): value is string => Boolean(value));
+
+  if (detailLoading) {
+    return <div className="proc-boot"><RefreshCw className="proc-spin" /><strong>Carregando detalhe do pedido</strong><span>Consultando itens, entregas, reservas e pendências autorizadas...</span></div>;
+  }
+
+  if (serverDetailError && journey.type === "entrega" && journey.ids.pedidoId && !serverOrderDetail) {
+    return <div className="proc-boot proc-boot--error"><strong>Não foi possível carregar o pedido</strong><span>{serverDetailError}</span><button className="proc-primary" type="button" onClick={() => void onRefresh()}>Atualizar Mesa</button></div>;
+  }
 
   const title = JOURNEY_LABEL[journey.type];
 
