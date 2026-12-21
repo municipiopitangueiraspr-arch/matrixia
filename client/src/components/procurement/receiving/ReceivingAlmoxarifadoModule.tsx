@@ -76,7 +76,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     }));
     return { rows, summary: serverQueue.summary };
   }, [serverQueue]);
-  const operationalCenter = useMemo(() => (queue ? buildReceivingOperationalCenter(EMPTY_RECEIVING_WORKSPACE, queue.rows, queue.summary) : null), [queue]);
+  const operationalCenter = useMemo(() => (queue ? buildReceivingOperationalCenter(queue.rows, queue.summary) : null), [queue]);
   const operatorName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || "Usuário";
 
   const persist = (next: ProcurementJourneyContext) => {
@@ -139,6 +139,6 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={EMPTY_RECEIVING_WORKSPACE} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={EMPTY_RECEIVING_WORKSPACE} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
   </ReceivingWorkspaceLayout>;
 }

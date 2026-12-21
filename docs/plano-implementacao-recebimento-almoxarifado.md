@@ -846,3 +846,28 @@ O detalhe do pedido passou a ser carregado exclusivamente quando a jornada de Re
 - grants remotos conferidos: `anon_execute=false`, `authenticated_execute=true`.
 
 Com isso, a segunda lacuna fica concluída e o trabalho pode prosseguir para a fase 8.
+
+## Fase 8 — Passo 1: remoção dos contratos residuais do snapshot
+
+### Implementação
+
+- Removida a prop `data: AtasWorkspaceData` da Retaguarda; o componente não usa o snapshot e agora recebe apenas a fila e os callbacks de operação.
+- Removida a dependência do snapshot da Mesa. O fornecedor exibido vem de `fornecedorNome`, entregue pela fila server-side, sem fallback em atas/fornecedores locais.
+- Removido o parâmetro sem uso de `buildReceivingOperationalCenter` e atualizados seu callsite e teste.
+- O workspace vazio `EMPTY_RECEIVING_WORKSPACE` permanece exclusivamente como adaptador para `ProcurementJourneyConsole`. A console é compartilhada e seus contratos genéricos ainda exigem `AtasWorkspaceData` para as jornadas legadas; removê-lo agora implicaria refatorar e testar outras jornadas fora do escopo desta etapa. Esse objeto permanece vazio, não representa snapshot real e não é mais passado à Mesa nem à Retaguarda.
+
+### Critérios atendidos
+
+- [x] Mesa e Retaguarda não recebem `AtasWorkspaceData`.
+- [x] Nome do fornecedor na Mesa usa o campo server-side da linha da fila.
+- [x] Agregador operacional não declara dependência de snapshot.
+- [x] Console genérico e jornada de recebimento permanecem preservados.
+- [x] Testes focados de Recebimento: 11 testes aprovados em 3 arquivos.
+- [x] `pnpm check` — aprovado.
+- [x] Suíte completa: 422 testes aprovados em 56 arquivos.
+- [x] `pnpm build:static` — aprovado. Permanecem avisos de chunk acima de 500 kB e imports mistos (estático/dinâmico) do jsPDF/relatórios.
+- [x] `git diff --check` — aprovado.
+
+### Publicação
+
+Validações completas; confirmar que `origin/main` permanece no ancestral esperado e publicar por fast-forward, sem migration ou alteração remota de banco neste passo.

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardList, History, Search, ShieldCheck } from "lucide-react";
-import { formatDate, formatNumber, type AtasWorkspaceData } from "@/lib/atas";
+import { formatDate, formatNumber } from "@/lib/atas";
 import { orderLabel } from "@/lib/procurementJourney";
 import { loadReceivingBackofficePage, type ReceivingHistoryRow, type ReceivingOccurrenceRow } from "@/lib/procurementScale";
 import { matchesReceivingQueueFilter, type ReceivingQueueFilter, type ReceivingQueueRow } from "./receivingQueue";
@@ -14,9 +14,9 @@ const titles: Record<Exclude<ReceivingScreen, "mesa">, { kicker: string; title: 
   consultas: { kicker: "Retaguarda administrativa", title: "Consultar pedidos", description: "Localize pedidos aprovados por número, fornecedor ou local da entrega." },
 };
 
-type Props = { screen: Exclude<ReceivingScreen, "mesa">; data: AtasWorkspaceData; rows: ReceivingQueueRow[]; initialFilter?: ReceivingQueueFilter; onStartReceipt: (pedidoId: number) => void; onResolveOccurrence: (occurrenceId: number, resolution: string) => Promise<void> };
+type Props = { screen: Exclude<ReceivingScreen, "mesa">; rows: ReceivingQueueRow[]; initialFilter?: ReceivingQueueFilter; onStartReceipt: (pedidoId: number) => void; onResolveOccurrence: (occurrenceId: number, resolution: string) => Promise<void> };
 
-export function ReceivingBackofficePage({ screen, data, rows, initialFilter = "TODOS", onStartReceipt, onResolveOccurrence }: Props) {
+export function ReceivingBackofficePage({ screen, rows, initialFilter = "TODOS", onStartReceipt, onResolveOccurrence }: Props) {
   const content = titles[screen];
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ReceivingQueueFilter>(initialFilter);

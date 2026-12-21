@@ -1,5 +1,4 @@
 import { orderLabel } from "@/lib/procurementJourney";
-import type { AtasWorkspaceData } from "@/lib/atas";
 import type { ReceivingQueueRow, ReceivingQueueSummary } from "./receivingQueue";
 
 export type ReceivingOperationalMetric = {
@@ -34,7 +33,6 @@ function priorityFor(row: ReceivingQueueRow): Pick<ReceivingPriorityItem, "descr
 }
 
 export function buildReceivingOperationalCenter(
-  data: AtasWorkspaceData,
   rows: ReceivingQueueRow[],
   summary: ReceivingQueueSummary,
   lastUpdatedAt = new Date().toISOString(),
@@ -51,10 +49,6 @@ export function buildReceivingOperationalCenter(
     title: orderLabel(row.pedido),
     ...priorityFor(row),
   }));
-
-  // data is part of the contract so the aggregator can grow with document and stock sources
-  // without changing the page API. It is intentionally unused in this foundation phase.
-  void data;
 
   return { metrics, priorities, rows, summary, lastUpdatedAt };
 }

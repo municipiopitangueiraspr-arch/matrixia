@@ -76,7 +76,7 @@ describe("fila de recebimento e almoxarifado", () => {
   it("agrega métricas, prioridades e momento da atualização em um contrato único", () => {
     const data = fixture();
     const queue = buildReceivingQueue(data, "2026-12-15");
-    const center = buildReceivingOperationalCenter(data, queue.rows, queue.summary, "2026-12-20T20:00:00.000Z");
+    const center = buildReceivingOperationalCenter(queue.rows, queue.summary, "2026-12-20T20:00:00.000Z");
 
     expect(center.metrics.map((metric) => metric.key)).toEqual(["awaiting", "late", "partial", "divergences"]);
     expect(center.metrics[0].value).toBe(queue.summary.awaiting);
