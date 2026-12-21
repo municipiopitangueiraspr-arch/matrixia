@@ -739,6 +739,12 @@ Cada pendência deve possuir regra, severidade, entidade afetada e destino de re
 
 # Fase 4 — Jornadas de microáreas
 
+## Etapa 3 — primeira jornada corretiva entregue
+
+A Mesa agora encaminha pendências determinísticas de microárea para a gestão de Áreas de atuação com a microárea afetada já selecionada. O encaminhamento cobre as regras de microárea sem equipe, equipe inativa e população de referência ausente, preserva o município corrente e reutiliza o fluxo existente de seleção de equipe, revisão, confirmação e cancelamento do mapa, sem criar uma jornada paralela. Ao retornar à Mesa, o resumo e as pendências são reconsultados pelo carregamento server-side existente.
+
+O escopo desta etapa não declara concluída a transação de domínio com motivo obrigatório e auditoria explícita. A operação atual de transferência ainda usa a atualização condicional já existente no cliente; a substituição por RPC transacional só deve ocorrer após a confirmação, no schema local/remoto autorizado, dos campos de motivo, autorização e comportamento das triggers de `municipal_audit_events`. Assim, a etapa entrega o contexto corretivo sem inventar contrato de auditoria nem aplicar migration ou DML remoto.
+
 ## 4.1 Cadastrar microárea
 
 Etapas:

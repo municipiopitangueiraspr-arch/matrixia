@@ -16,6 +16,7 @@ type Props = {
   onOpenTeam: (teamId: string) => void;
   mode?: "map" | "management";
   initialTeamFilter?: string | null;
+  initialMicroareaId?: string | null;
   onAssignMicroarea?: (microareaId: string, expectedTeamId: string | null, nextTeamId: string) => Promise<void>;
   onSaveMicroarea?: (input: { id?: string; code: string; name: string; populationReference: number | null; active: boolean; teamId: string | null; color: string }) => Promise<void>;
   onAssignMapLots?: (zoneIds: string[], microareaId: string) => Promise<void>;
@@ -115,7 +116,7 @@ async function fetchZones(): Promise<RawRow[]> {
   }
 }
 
-export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, mode = "map", initialTeamFilter = null, onAssignMicroarea, onSaveMicroarea, onAssignMapLots }: Props) {
+export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, mode = "map", initialTeamFilter = null, initialMicroareaId = null, onAssignMicroarea, onSaveMicroarea, onAssignMapLots }: Props) {
   const isManagement = mode === "management";
   const [lots, setLots] = useState<MapLot[]>([]);
   const [zones, setZones] = useState<MapZone[]>([]);
@@ -158,6 +159,12 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
 
   useEffect(() => { void loadMap(); }, [loadMap]);
   useEffect(() => { setTeamFilter(initialTeamFilter || "all"); }, [initialTeamFilter, mode]);
+  useEffect(() => {
+    if (isManagement && initialMicroareaId && microareas.some((microarea) => microarea.id === initialMicroareaId)) {
+      setSelectedMicroareaId(initialMicroareaId);
+      setSearch(""); setUnitFilter("all"); setTeamFilter("all"); setStatusFilter("all");
+    }
+  }, [initialMicroareaId, isManagement, microareas]);
 
   const microareaById = useMemo(() => new Map(microareas.map((item) => [item.id, item])), [microareas]);
   const zoneById = useMemo(() => new Map(zones.map((item) => [item.id, item])), [zones]);
