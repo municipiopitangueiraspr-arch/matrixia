@@ -52,7 +52,7 @@ export function ReceivingBackofficePage({ screen, data, rows, initialFilter = "T
 
   return <div className="receiving-backoffice-page">
     <div className="proc-page-heading"><div><span className="section-kicker">{content.kicker}</span><h1>{content.title}</h1><p>{content.description}</p></div></div>
-    {screen === "consultas" && <ReceivingOrderLookup data={data} onStartReceipt={onStartReceipt} />}
+    {screen === "consultas" && <ReceivingOrderLookup onStartReceipt={onStartReceipt} />}
     {screen !== "consultas" && <div className="receiving-backoffice-filters" role="search"><label><Search size={15} /><input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar pedido, fornecedor ou local" aria-label="Buscar pedido, fornecedor ou local" /></label><select value={filter} onChange={event => { setFilter(event.target.value as ReceivingQueueFilter); setPage(1); }} aria-label="Filtrar retaguarda"><option value="TODOS">Todos</option><option value="PARCIAL">Recebimentos parciais</option><option value="ATRASO">Atrasos</option><option value="DIVERGENCIA">Divergências</option></select><select value={period} onChange={event => { setPeriod(event.target.value as typeof period); setPage(1); }} aria-label="Filtrar período"><option value="TODOS">Qualquer período</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></div>}
     <section className="receiving-backoffice-panel" aria-label={content.title}>
       <header><div><Icon size={18} /><strong>{screen === "historico" ? `${serverPage.total} item(ns) recebido(s)` : screen === "pendencias" ? `${serverPage.total} ocorrência(s) aberta(s)` : `${filteredRows.length} item(ns) na fila`}</strong></div></header>

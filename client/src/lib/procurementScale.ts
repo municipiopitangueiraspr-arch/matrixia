@@ -87,6 +87,14 @@ export type ReceivingQueuePage = PageResult<ReceivingServerQueueRow> & {
   summary: ReceivingDeskSummary;
 };
 
+export type ReceivingOrderLookupRow = Pedido & {
+  fornecedor_nome?: string | null;
+  unidade_nome?: string | null;
+  requested_units?: number;
+  delivered_units?: number;
+  pending_units?: number;
+};
+
 type RpcPage<T> = {
   rows?: T[];
   total?: number;
@@ -215,6 +223,16 @@ export async function loadReceivingQueuePage(input: {
       received: Number(result?.summary?.received ?? 0),
     },
   };
+}
+
+export async function loadReceivingOrderPage(input: { page?: number; pageSize?: number; search: string }): Promise<PageResult<ReceivingOrderLookupRow>> {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = Math.min(50, Math.max(1, Math.floor(input.pageSize ?? 8)));
+  const result = await callAtaRpc<RpcPage<ReceivingOrderLookupRow>>(
+    "compras_recebimento_pedidos_pagina",
+    { p_page: page, p_page_size: pageSize, p_busca: input.search.trim() || null },
+  );
+  return pageFromRpc(result, page, pageSize);
 }
 
 export async function loadOrderDetail(pedidoId: number): Promise<OrderDetail> {

@@ -786,3 +786,34 @@ A migration `20261221093000_compras_recebimento_fila_server_side.sql` criou `com
 ### Pendência para o próximo passo
 
 A consulta de pedidos ainda usa o snapshot para nomes de fornecedor e unidade, e a `ProcurementJourneyConsole` ainda recebe `AtasWorkspaceData` completo. O próximo passo será migrar a busca/consulta de pedidos para payloads server-side enriquecidos e preparar o detalhe sob demanda antes de retirar o carregamento amplo.
+
+## Segunda lacuna — Passo 3: consulta de pedidos server-side enriquecida
+
+**Data:** 21/12/2026
+**Status:** implementado e aplicado no Supabase; detalhe da jornada e remoção total do snapshot ainda pendentes.
+
+A consulta de pedidos foi desacoplada de `AtasWorkspaceData`. `ReceivingOrderLookup` agora utiliza `loadReceivingOrderPage`, com paginação e busca sob demanda, e recebe do servidor os rótulos de fornecedor e unidade, além das quantidades solicitadas, entregues e pendentes. Os usos na Mesa e no backoffice foram ajustados sem alterar o início da jornada de recebimento.
+
+A migration `20261221100000_compras_recebimento_pedidos_busca_enriquecida.sql` criou `compras_recebimento_pedidos_pagina(integer, integer, text)`, com `SECURITY DEFINER`, escopo municipal, estados elegíveis para recebimento, filtro por número/local/fornecedor/unidade, cálculo de saldo pendente e paginação. A execução foi revogada para `PUBLIC` e `anon`, permanecendo concedida apenas a `authenticated`.
+
+### Critérios atendidos
+
+- [x] Consulta de pedidos não depende mais do snapshot amplo.
+- [x] Fornecedor e unidade são retornados server-side.
+- [x] Quantidades solicitadas, entregues e pendentes são calculadas server-side.
+- [x] Busca e paginação continuam disponíveis sob demanda.
+- [x] Jornada de conferência e RPC transacional existente foram preservadas.
+- [x] Escopo municipal e grants autenticados foram preservados.
+
+### Validação executada
+
+- `pnpm check` — aprovado;
+- `pnpm vitest run client/src/components/procurement/receiving --passWithNoTests` — **10 testes aprovados em 3 arquivos**;
+- `pnpm build:static` — aprovado, com os avisos conhecidos de bundle grande e imports do jsPDF;
+- `git diff --check` — aprovado;
+- assinatura remota conferida: `compras_recebimento_pedidos_pagina(integer,integer,text)`;
+- grants remotos conferidos: `anon_execute=false`, `authenticated_execute=true`.
+
+### Pendência para o próximo passo
+
+A `ProcurementJourneyConsole` ainda recebe `AtasWorkspaceData` completo e o módulo ainda carrega `loadAtasWorkspace()` para compatibilidade com a jornada. O próximo passo será criar o detalhe server-side sob demanda para o pedido selecionado, adaptar a console e só então remover progressivamente o snapshot amplo.
