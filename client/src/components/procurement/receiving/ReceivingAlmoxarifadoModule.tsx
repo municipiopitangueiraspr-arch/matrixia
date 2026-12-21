@@ -95,6 +95,12 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     setScreen(nextScreen);
   };
 
+  const resolveOccurrence = async (occurrenceId: number, resolution: string) => {
+    await supabaseProcurementService.resolverOcorrencia(occurrenceId, resolution);
+    setNotice("Pendência resolvida com auditoria. Atualize a fila para refletir o estado canônico.");
+    await refresh();
+  };
+
   if (loading && !data) {
     return <div className="proc-boot"><RefreshCw className="proc-spin" /><strong>Carregando Recebimento e Almoxarifado</strong><span>Consultando pedidos aprovados, entregas e pendências autorizadas...</span></div>;
   }
@@ -108,6 +114,6 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} /> : null}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage data={data} center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} data={data} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
   </ReceivingWorkspaceLayout>;
 }

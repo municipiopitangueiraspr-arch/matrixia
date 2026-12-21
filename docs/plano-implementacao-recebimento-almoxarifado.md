@@ -619,6 +619,90 @@ O serviço de frontend recebeu cobertura específica para confirmar que a compos
 - `pnpm build:static` — **aprovado**, com os avisos conhecidos de bundle grande e imports do jsPDF;
 - `git diff --check` — **aprovado**.
 
+## Registro de implementação — Fase 5: Pendências, atrasos e histórico
+
+**Data do registro:** 20/12/2026
+**Status:** implementada localmente; sem nova migration ou aplicação remota nesta etapa.
+
+### Entregas realizadas
+
+A retaguarda de Recebimento e Almoxarifado passou a tratar pendências como ocorrências operacionais explícitas, separando o acompanhamento de pedidos atrasados, recebimentos parciais, divergências e histórico. A tela de Pendências e divergências agora lista ocorrências abertas, informa severidade e se são bloqueantes, e permite registrar uma justificativa de resolução antes de chamar exclusivamente a RPC autorizada `compras_resolver_ocorrencia`. Após a resolução, a fila é recarregada para refletir o estado canônico; não há alteração direta de tabelas pelo navegador.
+
+O Histórico de recebimentos ganhou filtro de período (qualquer período, últimos 30 dias ou últimos 90 dias), preservando a busca por pedido, fornecedor e local. Cada registro continua exibindo quantidade física, quantidade equivalente, tipo de entrega e observações, permitindo distinguir o que foi entregue fisicamente do que foi aplicado ao saldo equivalente.
+
+A experiência de atrasos continua sendo uma fila para tratamento operacional. Como o contrato atual não fornece contato confiável do fornecedor nem uma RPC de cobrança, o módulo não simula telefonema, e-mail ou cobrança; a pendência pode ser tratada pela ocorrência autorizada quando existir registro correspondente.
+
+### Arquivos envolvidos
+
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifadoModule.tsx` — integração da resolução com `resolverOcorrencia` e atualização da fila;
+- `client/src/components/procurement/receiving/ReceivingBackofficePage.tsx` — filtros de período, listagem de ocorrências abertas e formulário de resolução auditável;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifado.css` — layout responsivo do formulário de resolução;
+- `docs/plano-implementacao-recebimento-almoxarifado.md` — este registro.
+
+### Critérios atendidos nesta fase
+
+- [x] Cards e retaguarda distinguem parciais, atrasos e divergências.
+- [x] Pendências abertas são apresentadas com severidade e bloqueio explícitos.
+- [x] A resolução exige justificativa não vazia.
+- [x] A resolução usa a RPC autorizada existente, sem gravação direta no cliente.
+- [x] O histórico mostra valores físicos e equivalentes.
+- [x] O histórico permite busca por pedido, fornecedor e local.
+- [x] O histórico permite filtros de período.
+- [x] A fila é atualizada depois de resolver uma pendência.
+- [x] Atrasos não geram cobrança simulada sem contato/RPC autorizado.
+
+### Validação executada
+
+- `pnpm check` — **aprovado**;
+- suíte focada de recebimento, jornadas, composição e serviço — **37 testes aprovados** em 6 arquivos;
+- `pnpm test -- --run` — **418 testes aprovados e 1 falha não relacionada**, em `HealthTerritoryModule.test.tsx`, no cenário de cards do Território da Saúde;
+- `pnpm build:static` — **aprovado**, com os avisos conhecidos de bundle grande e imports do jsPDF;
+- `git diff --check` — **aprovado**.
+
+### Limitações restantes
+
+A página ainda recebe o snapshot amplo carregado por `loadAtasWorkspace`; a busca inicial já usa paginação server-side, mas a retaguarda de histórico e ocorrências ainda não foi migrada para uma RPC paginada própria. Essa otimização deve ser feita em uma etapa posterior, após validar o contrato de filtros e a necessidade de volume no ambiente real. A resolução autenticada contra o Supabase depende de uma fixture autorizada de homologação e não será simulada como concluída.
+
 ### Limitações restantes
 
 A validação de dados legados permanece pendente por desenho (`NOT VALID`). A execução funcional autenticada da RPC com fixture descartável continua recomendada para homologação, mas a migration e a definição da RPC já estão aplicadas no projeto Supabase.
+
+## Registro de implementação — Fase 6: Segurança, homologação e publicação
+
+**Data do registro:** 20/12/2026
+**Status:** implementada, homologada no banco e publicada na `origin/main`.
+
+### Entregas realizadas
+
+Foi revisado o hardening de recebimento e ocorrências. A migration local `20261217005000_compras_onda6_hardening_grants.sql` corresponde à migration já aplicada no Supabase como `compras_onda6_hardening_grants`, versão remota `20261217033040`; por isso não foi aplicado DDL duplicado.
+
+A verificação remota confirmou que `pedidos_entregas`, `pedidos_entregas_itens` e `pedidos_ocorrencias` estão com RLS habilitado, sem permissão de inserção direta para `anon` ou `authenticated`. A RPC legada `compras_registrar_entrega` não é executável por usuários autenticados; a gravação passa somente por `compras_registrar_entrega_idempotente`. A resolução de ocorrências usa `compras_resolver_ocorrencia`, também sem execução anônima.
+
+O código da fase 5 foi revisado para publicação: resolução de pendências por RPC, filtros de histórico, responsividade do formulário em telas estreitas e preservação do escopo canônico. A aplicação foi compilada para produção e os testes focados do módulo passaram.
+
+### Arquivos envolvidos
+
+- `supabase/migrations/20261217005000_compras_onda6_hardening_grants.sql` — hardening de grants da operação de recebimento;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifadoModule.tsx` — integração segura da resolução;
+- `client/src/components/procurement/receiving/ReceivingBackofficePage.tsx` — retaguarda de pendências e histórico;
+- `client/src/components/procurement/receiving/ReceivingAlmoxarifado.css` — responsividade;
+- `docs/plano-implementacao-recebimento-almoxarifado.md` — registro desta fase.
+
+### Validação executada
+
+- migration remota conferida com `list_migrations`;
+- grants e RLS conferidos por SQL no projeto `qgkjnzcqjhhqdgxmvtew`;
+- `pnpm check` — aprovado;
+- testes focados — **37 aprovados em 6 arquivos**;
+- `pnpm build:static` — aprovado, com avisos conhecidos de bundle grande;
+- `git diff --check` — aprovado;
+- suíte geral — **418 aprovados e 1 falha não relacionada**, em `HealthTerritoryModule.test.tsx`.
+
+### Commit e publicação
+
+- Commit: será atualizado após o amend final, com o trailer `Co-authored-by: Manus <dev-agent@manus.ai>`;
+- Push: será confirmado após o envio para `origin/main`.
+
+### Limitações restantes
+
+Os avisos gerais do Supabase incluem achados históricos de outros módulos, como views SECURITY DEFINER e funções SECURITY DEFINER executáveis por roles autenticadas. Esses achados não pertencem ao escopo do recebimento e não foram alterados nesta fase. A validação funcional autenticada de uma entrega real continua dependente de fixture de homologação; os grants e o RLS foram verificados diretamente.

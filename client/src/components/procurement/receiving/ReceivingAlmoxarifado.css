@@ -135,9 +135,13 @@
 .receiving-composition-panel { margin-top:1.5rem; }
 .receiving-backoffice-detail { display:grid; gap:.25rem; padding:1rem 1.3rem; border-bottom:1px solid #edf2f4; }
 .receiving-backoffice-detail span,.receiving-backoffice-detail small { color:#718794; font-size:.82rem; }
+.receiving-resolution { display:flex; gap:.65rem; align-items:flex-start; margin-top:.45rem; }
+.receiving-resolution textarea { flex:1; min-height:60px; resize:vertical; border:1px solid #b9d0da; border-radius:10px; padding:.65rem .75rem; color:#173c52; font:inherit; }
+.receiving-resolution textarea:focus { outline:2px solid rgba(55,134,167,.25); border-color:#3786a7; }
 @media (max-width: 780px) { .receiving-topbar { padding:.8rem 1rem; } .receiving-topbar-kicker { font-size:.62rem; } .receiving-body { display:block; } .receiving-sidebar { min-height:auto; width:100%; } .receiving-sidebar-title { display:none; } .receiving-sidebar { display:flex; overflow-x:auto; align-items:stretch; padding:.5rem; gap:.35rem; } .receiving-sidebar .proc-sidebar-back { flex:0 0 auto; padding:.65rem .7rem; } .receiving-sidebar > button:not(.proc-sidebar-back) { flex:0 0 auto; min-width:max-content; padding:.65rem .7rem; } .receiving-sidebar > button span { display:block; } .receiving-sidebar-footer { display:none; } .receiving-main { padding:1.2rem .8rem 2rem; } }
 @media (max-width: 620px) { .receiving-backoffice-filters { flex-direction:column; } .receiving-backoffice-filters > select { max-width:none; } .receiving-history-table article { grid-template-columns:1fr; } .receiving-history-values { justify-items:start; } }
 @media (max-width: 520px) { .receiving-topbar { align-items:flex-start; flex-direction:column; } .receiving-user { width:100%; justify-content:space-between; } .receiving-backoffice-rows article { align-items:flex-start; flex-direction:column; } }
+@media (max-width: 620px) { .receiving-resolution { flex-direction:column; } .receiving-resolution button { width:100%; justify-content:center; } }
 
 
 /* Shell compartilhado com a Biblioteca Municipal */
