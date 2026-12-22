@@ -8,7 +8,7 @@ A fonte local foi reconstruída, em 14/12/2026, a partir do código integral da 
 9b65d193c33936614b39164b320eec361f9bdb53ff64cb913810acb4e10cf1fd
 ```
 
-A versão publicada exige JWT (`verify_jwt=true`). A fonte local contém a mesma alteração coordenada publicada na versão 8: resolução de contexto municipal do ator autenticado no fluxo global e envio de `actor_user_id`/`municipality_id` resolvidos pelo servidor à assinatura ampliada da RPC de registro da atribuição.
+A versão publicada exige JWT (`verify_jwt=true`). A fonte local contém a mesma alteração coordenada publicada na versão 8: resolução de contexto municipal do ator autenticado no fluxo global e envio de `actor_user_id`/`municipality_id` resolvidos pelo servidor à assinatura ampliada da RPC de registro da atribuição. Na versão 9, publicada em 22/12/2026, foi acrescentada somente a origem exata `http://localhost:4000` à allowlist CORS; o código de autenticação e autorização não foi alterado.
 
 ## Segurança e entrada
 
@@ -24,7 +24,7 @@ A migration `20261216134154_governance_delegated_invites_multi_module.sql` foi a
 
 ## Compatibilidade durante a implantação
 
-A Edge Function publicada está na versão 8, com `verify_jwt=true`, e usa a nova RPC somente no fluxo delegado. A migration foi aplicada antes do deploy para evitar incompatibilidade de contrato. A aprovação continua sendo transacional/idempotente nas RPCs existentes e cria as atribuições correspondentes a todas as linhas de acesso do pedido.
+A Edge Function publicada está na versão 9, com `verify_jwt=true`, e usa a nova RPC somente no fluxo delegado. A migration foi aplicada antes do deploy para evitar incompatibilidade de contrato. A aprovação continua sendo transacional/idempotente nas RPCs existentes e cria as atribuições correspondentes a todas as linhas de acesso do pedido.
 
 ## Auditoria canônica e E2E
 

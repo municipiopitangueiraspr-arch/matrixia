@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const fallbackPortal = "https://municipiopitangueiraspr-arch.github.io/inteligencia-municipal/";
 const portalUrl = Deno.env.get("MUNICIPAL_PORTAL_URL") || fallbackPortal;
-const allowedOrigins = new Set<string>([new URL(portalUrl).origin, "http://localhost:5173", "http://127.0.0.1:5173"]);
+const allowedOrigins = new Set<string>([new URL(portalUrl).origin, "http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:4000"]);
 const profiles = new Set(["ADMIN", "PREFEITO", "SECRETARIO", "ADMINISTRATIVO"]);
 type JsonBody = Record<string, unknown>;
 type SupabaseClient = ReturnType<typeof createClient>;
