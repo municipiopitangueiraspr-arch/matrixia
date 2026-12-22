@@ -163,7 +163,7 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     click(container, 'button[aria-label="Nova microárea"]');
     const form = container.querySelector<HTMLFormElement>('form[aria-label="Nova microárea"]')!;
     expect(form).not.toBeNull();
-    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
+    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.childNodes[0]?.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
     expect(form.querySelectorAll("input")).toHaveLength(3);
     expect(form.querySelector('input[type="number"]')).toBeNull(); expect(form.querySelector('select[aria-label="Equipe responsável"]')).toBeNull();
     inputValue(form, 'input[placeholder="Ex.: M-01"]', "M-09"); inputValue(form, 'input[placeholder="Ex.: Centro"]', "Jardim Novo"); inputValue(form, 'input[aria-label="Cor da microárea"]', "#c04a35");
@@ -178,7 +178,7 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]'); click(container, ".territory-microarea-list button"); clickText(container, "Editar microárea");
     const form = container.querySelector<HTMLFormElement>('form[aria-label="Editar microárea"]')!;
     expect(form).not.toBeNull();
-    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
+    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.childNodes[0]?.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
     expect(form.querySelector('input[type="number"]')).toBeNull(); expect(form.querySelector('select[aria-label="Equipe responsável"]')).toBeNull();
     inputValue(form, 'input[placeholder="Ex.: Centro"]', "Centro Expandido"); change(form, 'select[aria-label="Situação da microárea"]', "Inativa");
     await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
