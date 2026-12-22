@@ -61,7 +61,7 @@ export default function AssistantChatWidget() {
             <div className="matrixia-chat-brand-icon"><Bot size={21} strokeWidth={1.9} /></div>
             <div className="matrixia-chat-heading">
               <strong>Assistente MatrixIA</strong>
-              <span><i /> Protótipo visual</span>
+              <span>Protótipo visual</span>
             </div>
             <button className="matrixia-chat-icon-button" type="button" onClick={() => setMinimized(true)} aria-label="Minimizar conversa"><Minimize2 size={17} /></button>
             <button className="matrixia-chat-icon-button" type="button" onClick={() => setOpen(false)} aria-label="Fechar conversa"><X size={19} /></button>
@@ -107,9 +107,8 @@ export default function AssistantChatWidget() {
 
       {!open && (
         <button className="matrixia-assistant-launcher" type="button" onClick={() => { setOpen(true); setMinimized(false); }} aria-label="Abrir assistente MatrixIA">
-          <Bot size={27} strokeWidth={1.8} />
+          <span className="matrixia-assistant-launcher-icon" aria-hidden="true"><Bot size={22} strokeWidth={1.8} /></span>
           <span className="matrixia-assistant-launcher-label">Assistente</span>
-          <span className="matrixia-assistant-launcher-dot" />
         </button>
       )}
     </div>
