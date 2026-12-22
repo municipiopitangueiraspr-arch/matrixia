@@ -1,28 +1,32 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, MessageCircle, Minimize2, Send, Sparkles, X } from "lucide-react";
+import { supabase } from "../lib/supabase";
 import "./AssistantChatWidget.css";
 
 type Message = { id: number; role: "assistant" | "user"; text: string };
+type AssistantResponse = { answer?: string; error?: string };
 
 const initialMessages: Message[] = [
   {
     id: 1,
     role: "assistant",
-    text: "Olá! Sou o assistente do MatrixIA. Este é um protótipo visual — em breve poderei ajudar você a explorar informações da plataforma.",
+    text: "Olá! Sou o assistente do MatrixIA. Faça uma pergunta sobre os dados da plataforma; neste ambiente de testes, as consultas são somente para leitura.",
   },
 ];
 
 const suggestions = [
-  "Quantas famílias ainda preciso visitar?",
+  "Quantas famílias ainda preciso visitar este mês?",
   "O que posso acompanhar no MatrixIA?",
 ];
 
-function demoReply(question: string) {
-  const normalized = question.toLocaleLowerCase("pt-BR");
-  if (normalized.includes("família") || normalized.includes("visita")) {
-    return "Essa pergunta poderá ser respondida quando o assistente estiver conectado aos dados. Por enquanto, esta conversa é apenas demonstrativa e não consulta informações reais.";
+async function responseError(error: unknown): Promise<string> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (context instanceof Response) {
+    const payload = await context.clone().json().catch(() => null) as AssistantResponse | null;
+    if (payload?.error) return payload.error;
+    if (context.status === 401) return "Entre novamente no MatrixIA para continuar.";
   }
-  return "Boa pergunta! Nesta etapa estou apenas simulando a conversa. Ainda não estou conectado à inteligência artificial nem aos dados do MatrixIA.";
+  return error instanceof Error ? error.message : "Não foi possível consultar o assistente agora.";
 }
 
 export default function AssistantChatWidget() {
@@ -30,44 +34,64 @@ export default function AssistantChatWidget() {
   const [minimized, setMinimized] = useState(false);
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [loading, setLoading] = useState(false);
   const nextId = useRef(2);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open && !minimized) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, open, minimized]);
+  }, [messages, open, minimized, loading]);
 
-  const sendMessage = (text: string) => {
+  const sendMessage = async (text: string) => {
     const question = text.trim();
-    if (!question) return;
-    setMessages((current) => [
-      ...current,
-      { id: nextId.current++, role: "user", text: question },
-      { id: nextId.current++, role: "assistant", text: demoReply(question) },
-    ]);
+    if (!question || loading) return;
+
+    const history = messages.slice(-10).map(({ role, text: messageText }) => ({ role, text: messageText }));
+    setMessages((current) => [...current, { id: nextId.current++, role: "user", text: question }]);
     setDraft("");
+    setLoading(true);
+
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) throw new Error("Entre novamente no MatrixIA para usar o assistente.");
+
+      const { data, error } = await supabase.functions.invoke<AssistantResponse>("matrixia-assistant", {
+        body: { question, history },
+      });
+      if (error) throw new Error(await responseError(error));
+      if (data?.error) throw new Error(data.error);
+      if (typeof data?.answer !== "string" || !data.answer.trim()) {
+        throw new Error("O assistente não retornou uma resposta. Tente novamente.");
+      }
+      setMessages((current) => [...current, { id: nextId.current++, role: "assistant", text: data.answer!.trim() }]);
+    } catch (error) {
+      const message = await responseError(error);
+      setMessages((current) => [...current, { id: nextId.current++, role: "assistant", text: message }]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    sendMessage(draft);
+    void sendMessage(draft);
   };
 
   return (
     <div className="matrixia-assistant" aria-live="polite">
       {open && !minimized && (
-        <section className="matrixia-chat-panel" aria-label="Chat demonstrativo do MatrixIA">
+        <section className="matrixia-chat-panel" aria-label="Chat do assistente MatrixIA" aria-busy={loading}>
           <header className="matrixia-chat-header">
             <div className="matrixia-chat-brand-icon"><Bot size={21} strokeWidth={1.9} /></div>
             <div className="matrixia-chat-heading">
               <strong>Assistente MatrixIA</strong>
-              <span>Protótipo visual</span>
+              <span>Qwen 3 8B · somente leitura</span>
             </div>
             <button className="matrixia-chat-icon-button" type="button" onClick={() => setMinimized(true)} aria-label="Minimizar conversa"><Minimize2 size={17} /></button>
             <button className="matrixia-chat-icon-button" type="button" onClick={() => setOpen(false)} aria-label="Fechar conversa"><X size={19} /></button>
           </header>
 
-          <div className="matrixia-chat-notice"><Sparkles size={14} /> Demonstração: sem conexão com IA ou dados reais.</div>
+          <div className="matrixia-chat-notice"><Sparkles size={14} /> Ambiente de testes · consultas não gravam dados.</div>
 
           <div className="matrixia-chat-messages" role="log" aria-label="Mensagens da conversa">
             <div className="matrixia-chat-day">HOJE</div>
@@ -77,11 +101,17 @@ export default function AssistantChatWidget() {
                 <p className="matrixia-chat-bubble">{message.text}</p>
               </div>
             ))}
+            {loading && (
+              <div className="matrixia-chat-row matrixia-chat-row--assistant" role="status">
+                <span className="matrixia-chat-avatar"><Bot size={16} /></span>
+                <p className="matrixia-chat-bubble">Consultando os dados em modo somente leitura…</p>
+              </div>
+            )}
             {messages.length === 1 && (
               <div className="matrixia-chat-suggestions">
                 <span>Experimente perguntar</span>
                 {suggestions.map((suggestion) => (
-                  <button type="button" key={suggestion} onClick={() => sendMessage(suggestion)}>{suggestion}</button>
+                  <button type="button" key={suggestion} onClick={() => void sendMessage(suggestion)} disabled={loading}>{suggestion}</button>
                 ))}
               </div>
             )}
@@ -91,11 +121,11 @@ export default function AssistantChatWidget() {
           <form className="matrixia-chat-compose" onSubmit={handleSubmit}>
             <label className="matrixia-chat-input-wrap">
               <span className="sr-only">Escreva sua mensagem</span>
-              <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Escreva sua pergunta..." />
+              <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Escreva sua pergunta..." disabled={loading} maxLength={2000} />
             </label>
-            <button type="submit" className="matrixia-chat-send" disabled={!draft.trim()} aria-label="Enviar mensagem"><Send size={17} /></button>
+            <button type="submit" className="matrixia-chat-send" disabled={!draft.trim() || loading} aria-label="Enviar mensagem"><Send size={17} /></button>
           </form>
-          <div className="matrixia-chat-footnote">Respostas ilustrativas · MatrixIA</div>
+          <div className="matrixia-chat-footnote">Consultas somente leitura · MatrixIA</div>
         </section>
       )}
 
