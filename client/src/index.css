@@ -5266,7 +5266,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-operational-search-pagination button:disabled { cursor: not-allowed; opacity: .45; }
 .territory-operational-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 14px 0; }
 .territory-operational-metrics > button { display: grid; min-height: 92px; align-content: center; gap: 5px; border: 1px solid #d9e8ed; border-radius: 10px; padding: 11px; color: #31566a; background: #fff; text-align: left; cursor: pointer; }
-.territory-operational-metrics > button:hover { border-color: #8fbec8; transform: translateY(-1px); }
+.territory-operational-metrics > button:hover { border-color: #8fbec8; transform: translateY(-1px); } .territory-operational-metrics > button:disabled { cursor: not-allowed; opacity: .7; transform: none; }
 .territory-operational-metrics > button.is-warning { border-color: #ecd4a8; background: #fffaf0; }
 .territory-operational-metrics strong { color: #267b92; font: 800 23px/1 Manrope, sans-serif; }
 .territory-operational-metrics span { color: #486c79; font-size: 9px; font-weight: 800; line-height: 1.25; }
@@ -5291,10 +5291,14 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .territory-issue-item small { color: #96a6aa; font-size: 8px; }
 .territory-issue-severity { display: inline-flex; align-items: center; min-height: 19px; border-radius: 99px; padding: 0 7px; font-size: 8px; font-weight: 900; }
 .territory-issue-severity.error { color: #a2524d; background: #fff0ee; }
-.territory-issue-severity.warning { color: #8b6725; background: #fff5dc; }
+.territory-issue-severity.warning { color: #8b6725; background: #fff5dc; } .territory-issue-severity.info { color: #4b7080; background: #eaf3f7; }
 .territory-issue-item > button { flex: 0 0 auto; min-height: 30px; border: 1px solid #cde1dc; border-radius: 6px; padding: 0 9px; color: #39776f; background: #f7fcfa; font: inherit; font-size: 9px; font-weight: 800; }
 .territory-issues-empty { display: grid; justify-items: center; gap: 6px; padding: 22px; color: #7b9298; text-align: center; }
 .territory-issues-empty svg { color: #39776f; }
 .territory-issues-empty strong { color: #47716f; font-size: 11px; }
 .territory-issues-empty span { font-size: 9px; }
+.territory-issues-unavailable { margin: 0; border-left: 3px solid #9cb9c4; padding: 8px 10px; color: #617c87; background: #f4f8fa; font-size: 10px; line-height: 1.45; }
+.territory-issues-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; color: #708893; font-size: 10px; }
+.territory-issues-pagination button { border: 1px solid #d6e4eb; border-radius: 6px; padding: 6px 9px; color: #426b7b; background: #fff; }
+.territory-issues-pagination button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 600px) { .territory-issues-head, .territory-issues-toolbar, .territory-issue-item { align-items: stretch; flex-direction: column; } .territory-issues-toolbar select { width: 100%; min-width: 0; } .territory-issue-item > button { width: 100%; } }

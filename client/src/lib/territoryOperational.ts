@@ -1,17 +1,17 @@
 import { supabase } from "@/lib/supabase";
 
 export type TerritoryOperationalSummary = {
-  activeUnits: number;
-  unitsWithoutTeam: number;
-  activeTeams: number;
-  teamsWithoutProfessionals: number;
-  activeProfessionals: number;
-  professionalsWithoutTeam: number;
-  activeMicroareas: number;
-  microareasWithoutTeam: number;
-  expiredAssignments: number;
-  criticalPending: number;
-  recentTransfers: number;
+  activeUnits: number | null;
+  unitsWithoutTeam: number | null;
+  activeTeams: number | null;
+  teamsWithoutProfessionals: number | null;
+  activeProfessionals: number | null;
+  professionalsWithoutTeam: number | null;
+  activeMicroareas: number | null;
+  microareasWithoutTeam: number | null;
+  expiredAssignments: number | null;
+  criticalPending: number | null;
+  recentTransfers: number | null;
   recentTransferSamples: Array<{ id: string; entityId: string; createdAt: string }>;
 };
 
@@ -31,37 +31,41 @@ export type TerritorySearchPage = {
   pageSize: number;
 };
 
-function numberValue(value: unknown) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
+type OperationalMetric = { available?: unknown; count?: unknown };
+
+function metricCount(metrics: Record<string, unknown>, key: string): number | null {
+  const metric = metrics[key] && typeof metrics[key] === "object"
+    ? metrics[key] as OperationalMetric
+    : null;
+  if (!metric || metric.available !== true || metric.count == null) return null;
+  const count = Number(metric.count);
+  return Number.isFinite(count) ? count : null;
 }
 
 function normalizeSummary(value: unknown): TerritoryOperationalSummary {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
-  const samples = Array.isArray(raw.recent_transfer_samples) ? raw.recent_transfer_samples : [];
+  const metrics = raw.metrics && typeof raw.metrics === "object"
+    ? raw.metrics as Record<string, unknown>
+    : {};
   return {
-    activeUnits: numberValue(raw.active_units),
-    unitsWithoutTeam: numberValue(raw.units_without_team),
-    activeTeams: numberValue(raw.active_teams),
-    teamsWithoutProfessionals: numberValue(raw.teams_without_professionals),
-    activeProfessionals: numberValue(raw.active_professionals),
-    professionalsWithoutTeam: numberValue(raw.professionals_without_team),
-    activeMicroareas: numberValue(raw.active_microareas),
-    microareasWithoutTeam: numberValue(raw.microareas_without_team),
-    expiredAssignments: numberValue(raw.expired_assignments),
-    criticalPending: numberValue(raw.critical_pending),
-    recentTransfers: numberValue(raw.recent_transfers),
-    recentTransferSamples: samples.slice(0, 5).flatMap((sample) => {
-      if (!sample || typeof sample !== "object") return [];
-      const item = sample as Record<string, unknown>;
-      return [{ id: String(item.id || ""), entityId: String(item.entity_id || ""), createdAt: String(item.created_at || "") }];
-    }),
+    activeUnits: metricCount(metrics, "activeUnits"),
+    unitsWithoutTeam: metricCount(metrics, "unitsWithoutTeams"),
+    activeTeams: metricCount(metrics, "activeTeams"),
+    teamsWithoutProfessionals: metricCount(metrics, "teamsWithoutProfessionals"),
+    activeProfessionals: metricCount(metrics, "activeProfessionals"),
+    professionalsWithoutTeam: metricCount(metrics, "professionalsWithoutTeams"),
+    activeMicroareas: metricCount(metrics, "activeMicroareas"),
+    microareasWithoutTeam: metricCount(metrics, "microareasWithoutTeams"),
+    expiredAssignments: metricCount(metrics, "expiredAssignments"),
+    criticalPending: metricCount(metrics, "criticalIssues"),
+    recentTransfers: metricCount(metrics, "recentTransfers"),
+    recentTransferSamples: [],
   };
 }
 
 export async function fetchTerritoryOperationalSummary(municipalityId: string) {
   if (!municipalityId) throw new Error("Município não identificado.");
-  const result = await supabase.rpc("health_territory_operational_summary", { p_municipality_id: municipalityId });
+  const result = await supabase.rpc("health_territory_workdesk_summary", { p_municipality_id: municipalityId });
   if (result.error) throw new Error(result.error.message);
   return normalizeSummary(result.data);
 }
