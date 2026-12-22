@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, MessageCircle, Minimize2, Send, Sparkles, X } from "lucide-react";
-import type { User } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
 import "./AssistantChatWidget.css";
 
 type Message = { id: number; role: "assistant" | "user"; text: string };
@@ -28,8 +26,6 @@ function demoReply(question: string) {
 }
 
 export default function AssistantChatWidget() {
-  const [user, setUser] = useState<User | null>(null);
-  const [sessionReady, setSessionReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [draft, setDraft] = useState("");
@@ -38,31 +34,8 @@ export default function AssistantChatWidget() {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setUser(data.session?.user ?? null);
-      setSessionReady(true);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (!session?.user) {
-        setOpen(false);
-        setMessages(initialMessages);
-        nextId.current = 2;
-      }
-    });
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
     if (open && !minimized) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, open, minimized]);
-
-  if (!sessionReady || !user) return null;
 
   const sendMessage = (text: string) => {
     const question = text.trim();
