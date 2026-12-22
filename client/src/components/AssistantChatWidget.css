@@ -1,0 +1,94 @@
+.matrixia-assistant {
+  --chat-ink: #183a4b;
+  --chat-muted: #6f8792;
+  --chat-teal: #147f87;
+  --chat-teal-dark: #116b76;
+  --chat-border: #e0e9eb;
+  position: fixed;
+  z-index: 90;
+  right: 24px;
+  bottom: 24px;
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: var(--chat-ink);
+}
+
+.matrixia-assistant-launcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 20px 0 16px;
+  color: #fff;
+  background: linear-gradient(135deg, #178b90, #236987);
+  box-shadow: 0 8px 24px #16485b42, 0 2px 5px #103d4c20;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.matrixia-assistant-launcher:hover { transform: translateY(-2px); box-shadow: 0 12px 30px #16485b52, 0 2px 5px #103d4c20; }
+.matrixia-assistant-launcher:focus-visible, .matrixia-chat-icon-button:focus-visible, .matrixia-chat-send:focus-visible, .matrixia-chat-suggestions button:focus-visible, .matrixia-chat-minimized:focus-visible { outline: 3px solid #7dd1ca; outline-offset: 3px; }
+.matrixia-assistant-launcher-label { font-size: 14px; font-weight: 700; letter-spacing: .01em; }
+.matrixia-assistant-launcher-dot { position: absolute; top: 5px; right: 7px; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; background: #72d7a8; }
+
+.matrixia-chat-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 32px));
+  height: min(570px, calc(100dvh - 105px));
+  min-height: 400px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid #dce7e9;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 65px #173d4b2b, 0 4px 14px #173d4b12;
+  animation: matrixia-chat-in 170ms ease-out;
+}
+@keyframes matrixia-chat-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+.matrixia-chat-header { display: flex; align-items: center; gap: 11px; min-height: 76px; padding: 13px 15px; color: #fff; background: linear-gradient(112deg, #176e7d, #236e8b); }
+.matrixia-chat-brand-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border: 1px solid #ffffff48; border-radius: 14px; color: #fff; background: #ffffff1e; }
+.matrixia-chat-heading { display: grid; flex: 1; gap: 5px; }
+.matrixia-chat-heading strong { font-size: 14px; font-weight: 750; letter-spacing: .01em; }
+.matrixia-chat-heading span { display: flex; align-items: center; gap: 6px; color: #d7edef; font-size: 11px; }
+.matrixia-chat-heading i { width: 7px; height: 7px; border-radius: 50%; background: #83dbb0; box-shadow: 0 0 0 3px #83dbb02b; }
+.matrixia-chat-icon-button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 9px; color: #eaf6f6; background: transparent; cursor: pointer; }
+.matrixia-chat-icon-button:hover { background: #ffffff20; }
+
+.matrixia-chat-notice { display: flex; align-items: center; gap: 7px; min-height: 35px; padding: 0 15px; border-bottom: 1px solid #e7eeee; color: #55727e; background: #f4f9f8; font-size: 10px; }
+.matrixia-chat-notice svg { color: var(--chat-teal); }
+.matrixia-chat-messages { display: flex; flex: 1; flex-direction: column; gap: 14px; overflow-y: auto; padding: 18px 15px 15px; background: linear-gradient(180deg, #fbfdfd, #f8fbfb); }
+.matrixia-chat-day { align-self: center; margin: 0 0 1px; color: #99aab0; font-size: 9px; font-weight: 800; letter-spacing: .1em; }
+.matrixia-chat-row { display: flex; align-items: flex-end; gap: 8px; max-width: 94%; }
+.matrixia-chat-row--user { align-self: flex-end; }
+.matrixia-chat-row--assistant { align-self: flex-start; }
+.matrixia-chat-avatar { display: grid; flex: 0 0 27px; width: 27px; height: 27px; place-items: center; border: 1px solid #d5e8e6; border-radius: 9px; color: var(--chat-teal); background: #edf7f5; }
+.matrixia-chat-bubble { max-width: 100%; margin: 0; border: 1px solid #e4ebec; border-radius: 14px 14px 14px 4px; padding: 11px 12px; color: #345361; background: #fff; box-shadow: 0 2px 6px #22445408; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.matrixia-chat-row--user .matrixia-chat-bubble { border-color: #197d87; border-radius: 14px 14px 4px 14px; color: #fff; background: linear-gradient(140deg, #17878b, #246f88); }
+.matrixia-chat-suggestions { display: grid; gap: 7px; margin: 2px 0 0 35px; }
+.matrixia-chat-suggestions > span { margin-bottom: 1px; color: #83979e; font-size: 10px; font-weight: 650; }
+.matrixia-chat-suggestions button { width: fit-content; max-width: 100%; border: 1px solid #d9e9e7; border-radius: 11px; padding: 8px 10px; color: #28717a; background: #f7fcfb; font: inherit; font-size: 11px; line-height: 1.35; text-align: left; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+.matrixia-chat-suggestions button:hover { border-color: #9fcac5; background: #eef8f6; }
+
+.matrixia-chat-compose { display: flex; align-items: center; gap: 9px; margin: 0 13px; padding: 11px 0 8px; border-top: 1px solid #edf1f2; }
+.matrixia-chat-input-wrap { display: block; flex: 1; }
+.matrixia-chat-input-wrap input { width: 100%; height: 42px; box-sizing: border-box; border: 1px solid #dce6e8; border-radius: 12px; padding: 0 13px; outline: none; color: #264754; background: #fbfdfd; font: inherit; font-size: 12px; }
+.matrixia-chat-input-wrap input::placeholder { color: #99a9af; }
+.matrixia-chat-input-wrap input:focus { border-color: #65aeb0; box-shadow: 0 0 0 3px #6ab2ae24; }
+.matrixia-chat-send { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border: 0; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #16868a, #226e88); cursor: pointer; transition: transform 140ms ease, opacity 140ms ease; }
+.matrixia-chat-send:hover:not(:disabled) { transform: translateY(-1px); }
+.matrixia-chat-send:disabled { cursor: default; opacity: .45; }
+.matrixia-chat-footnote { padding: 0 15px 11px; color: #9aabb0; font-size: 9px; text-align: center; }
+.matrixia-chat-minimized { display: flex; align-items: center; gap: 9px; min-height: 52px; margin-bottom: 14px; border: 1px solid #dce7e9; border-radius: 15px; padding: 5px 13px 5px 6px; color: #254c59; background: white; box-shadow: 0 8px 26px #173d4b24; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.matrixia-chat-minimized .matrixia-chat-brand-icon { flex-basis: 38px; width: 38px; height: 38px; border: 0; background: linear-gradient(135deg, #16868a, #226e88); }
+.matrixia-chat-minimized > svg { color: var(--chat-teal); }
+
+@media (max-width: 560px) {
+  .matrixia-assistant { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .matrixia-assistant-launcher { min-height: 54px; padding: 0 17px 0 14px; }
+  .matrixia-chat-panel { width: calc(100vw - 28px); height: min(640px, calc(100dvh - 96px)); min-height: 340px; margin-bottom: 11px; border-radius: 18px; }
+  .matrixia-chat-header { min-height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) { .matrixia-assistant-launcher, .matrixia-chat-panel, .matrixia-chat-suggestions button, .matrixia-chat-send { animation: none; transition: none; } }
