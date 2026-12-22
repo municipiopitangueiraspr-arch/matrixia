@@ -34,6 +34,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Run tests
+        run: pnpm test
+      - name: TypeScript check
+        run: pnpm check
       - name: Build
         run: pnpm build:static
       - name: Configure Pages

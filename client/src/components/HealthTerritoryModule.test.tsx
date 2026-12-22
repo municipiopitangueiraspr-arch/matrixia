@@ -156,25 +156,35 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     updateError = { message: "new row violates row-level security policy" }; await clickTextAndFlush(container, "Confirmar vínculo");
     expect(updateCalls).toHaveLength(1); expect(updateCalls[0].filters).toContainEqual(["team_id", null]); expect(container.textContent).toContain("new row violates row-level security policy"); expect(container.querySelector(".territory-area-success")).toBeNull();
   });
-  it("cria uma microárea pela tela de gestão, com equipe opcional, sem criar geometria paralela", async () => {
+  it("carrega o mapa compartilhado na gestão e cadastra microárea apenas com código, nome, cor e situação", async () => {
+    mapLotRows.push({ id: "lot-shared", import_id: "published-map", zone_id: null, is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
     const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]');
+    expect(container.querySelector('polygon[data-lot-id="lot-shared"]')).not.toBeNull();
     click(container, 'button[aria-label="Nova microárea"]');
-    expect(container.querySelector('form[aria-label="Nova microárea"]')).not.toBeNull();
     const form = container.querySelector<HTMLFormElement>('form[aria-label="Nova microárea"]')!;
-    const inputs = form.querySelectorAll<HTMLInputElement>("input");
-    inputValue(form, "input[placeholder=\"Ex.: M-01\"]", "M-09"); inputValue(form, "input[placeholder=\"Ex.: Centro\"]", "Jardim Novo"); inputValue(form, "input[type=number]", "210");
-    change(form, 'select[aria-label="Equipe responsável"]', "team-center");
+    expect(form).not.toBeNull();
+    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
+    expect(form.querySelectorAll("input")).toHaveLength(3);
+    expect(form.querySelector('input[type="number"]')).toBeNull(); expect(form.querySelector('select[aria-label="Equipe responsável"]')).toBeNull();
+    inputValue(form, 'input[placeholder="Ex.: M-01"]', "M-09"); inputValue(form, 'input[placeholder="Ex.: Centro"]', "Jardim Novo"); inputValue(form, 'input[aria-label="Cor da microárea"]', "#c04a35");
+    change(form, 'select[aria-label="Situação da microárea"]', "Inativa");
     await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(inputs).toHaveLength(4); expect(insertCalls).toHaveLength(1); expect(insertCalls[0]).toEqual({ table: "health_microareas", payload: { municipality_id: "municipality-test", code: "M-09", name: "Jardim Novo", population_reference: 210, active: true, team_id: "team-center", color: "#2c7892" } });
-    expect(zoneRows).toHaveLength(0); expect(mapLotRows).toHaveLength(0); expect(container.querySelector('form[aria-label="Nova microárea"]')).toBeNull(); expect(container.textContent).toContain("M-09 · Jardim Novo");
+    expect(insertCalls).toHaveLength(1); expect(insertCalls[0]).toEqual({ table: "health_microareas", payload: { municipality_id: "municipality-test", code: "M-09", name: "Jardim Novo", population_reference: null, active: false, team_id: null, color: "#c04a35" } });
+    expect(zoneRows).toHaveLength(0); expect(mapLotRows).toHaveLength(1); expect(container.querySelector('form[aria-label="Nova microárea"]')).toBeNull(); expect(container.textContent).toContain("M-09 · Jardim Novo");
   });
   it("edita uma microárea existente e permite inativá-la sem alterar lotes ou zonas", async () => {
     microareaRows.push({ id: "microarea-center", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true });
     zoneRows.push({ id: "zone-center", microarea_id: "microarea-center" }); mapLotRows.push({ id: "lot-center", import_id: "published-map", zone_id: "zone-center", is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
     const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]'); click(container, ".territory-microarea-list button"); clickText(container, "Editar microárea");
-    expect(container.querySelector('form[aria-label="Editar microárea"]')).not.toBeNull(); inputValue(container, 'form[aria-label="Editar microárea"] input[placeholder="Ex.: Centro"]', "Centro Expandido"); change(container, 'form[aria-label="Editar microárea"] select:last-of-type', "Inativa");
-    await act(async () => { container.querySelector<HTMLFormElement>('form[aria-label="Editar microárea"]')!.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(updateCalls.some((call) => call.table === "health_microareas" && call.payload && JSON.stringify(call.payload).includes("Centro Expandido"))).toBe(true); expect(updateCalls.find((call) => call.table === "health_microareas")?.filters).toContainEqual(["id", "microarea-center"]); expect(zoneRows).toEqual([{ id: "zone-center", microarea_id: "microarea-center" }]); expect(mapLotRows[0].zone_id).toBe("zone-center"); expect(container.textContent).toContain("Centro Expandido");
+    const form = container.querySelector<HTMLFormElement>('form[aria-label="Editar microárea"]')!;
+    expect(form).not.toBeNull();
+    expect([...form.querySelectorAll<HTMLElement>(".territory-form-fields > label")].map((label) => label.textContent?.trim())).toEqual(["Código", "Nome", "Cor da microárea", "Situação"]);
+    expect(form.querySelector('input[type="number"]')).toBeNull(); expect(form.querySelector('select[aria-label="Equipe responsável"]')).toBeNull();
+    inputValue(form, 'input[placeholder="Ex.: Centro"]', "Centro Expandido"); change(form, 'select[aria-label="Situação da microárea"]', "Inativa");
+    await act(async () => { form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const update = updateCalls.find((call) => call.table === "health_microareas");
+    expect(update?.payload).toEqual({ municipality_id: "municipality-test", code: "M-01", name: "Centro Expandido", population_reference: 125, active: false, team_id: "team-center", color: "#2c7892" });
+    expect(update?.filters).toContainEqual(["id", "microarea-center"]); expect(zoneRows).toEqual([{ id: "zone-center", microarea_id: "microarea-center" }]); expect(mapLotRows[0].zone_id).toBe("zone-center"); expect(container.textContent).toContain("Centro Expandido");
   });
   it("consulta e apresenta somente eventos de auditoria de microáreas, destacando a transferência e detalhes relevantes", async () => {
     auditRows.push(
