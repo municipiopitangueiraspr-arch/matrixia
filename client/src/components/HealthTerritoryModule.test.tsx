@@ -22,7 +22,7 @@ let updateError: { message: string } | null = null;
 let auditError: { message: string } | null = null;
 vi.mock("@/lib/supabase", () => ({
   supabase: {
-    rpc: (name: string) => Promise.resolve({ data: name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }),
+    rpc: (name: string) => Promise.resolve({ data: name === "health_current_municipality_id" ? "municipality-test" : name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }),
     from: (table: string) => {
       const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipal_audit_events" ? auditRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const builder: Record<string, unknown> = {};
@@ -155,6 +155,31 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     change(container, 'select[aria-label="Equipe de destino"]', "team-north"); clickText(container, "Revisar vínculo"); expect(container.querySelector('[aria-label="Revisão do vínculo da microárea"]')?.textContent).toContain("Sem equipe");
     updateError = { message: "new row violates row-level security policy" }; await clickTextAndFlush(container, "Confirmar vínculo");
     expect(updateCalls).toHaveLength(1); expect(updateCalls[0].filters).toContainEqual(["team_id", null]); expect(container.textContent).toContain("new row violates row-level security policy"); expect(container.querySelector(".territory-area-success")).toBeNull();
+  });
+  it("captura coordenadas da seleção poligonal antes da atualização de estado", async () => {
+    microareaRows.push({ id: "microarea-center", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true });
+    mapLotRows.push({ id: "lot-select", import_id: "published-map", zone_id: null, is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
+    const container = await renderTerritory();
+    await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]');
+    click(container, ".territory-microarea-list button");
+    await clickTextAndFlush(container, "Desenhar seleção");
+    const svg = container.querySelector<SVGSVGElement>(".territory-functional-map-svg")!;
+    const lot = container.querySelector<SVGPolygonElement>('polygon[data-lot-id="lot-select"]')!;
+    const bounds = { left: 10, top: 20, width: 100, height: 100 } as DOMRect;
+    Object.defineProperty(svg, "getBoundingClientRect", { configurable: true, value: () => bounds });
+    Object.defineProperty(lot, "getBoundingClientRect", { configurable: true, value: () => bounds });
+    const dispatchMapClick = (target: SVGElement, clientX: number, clientY: number) => act(() => {
+      target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }));
+    });
+    dispatchMapClick(lot, 40, 50);
+    dispatchMapClick(svg, 70, 60);
+    const points = [...container.querySelectorAll<SVGCircleElement>(".territory-selection-point")];
+    expect(points).toHaveLength(2);
+    const [viewX, viewY, viewWidth, viewHeight] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+    expect(Number(points[0].getAttribute("cx"))).toBeCloseTo(viewX + ((40 - bounds.left) / bounds.width) * viewWidth);
+    expect(Number(points[0].getAttribute("cy"))).toBeCloseTo(-(viewY + ((50 - bounds.top) / bounds.height) * viewHeight));
+    expect(Number(points[1].getAttribute("cx"))).toBeCloseTo(viewX + ((70 - bounds.left) / bounds.width) * viewWidth);
+    expect(Number(points[1].getAttribute("cy"))).toBeCloseTo(-(viewY + ((60 - bounds.top) / bounds.height) * viewHeight));
   });
   it("carrega o mapa compartilhado na gestão e cadastra microárea apenas com código, nome, cor e situação", async () => {
     mapLotRows.push({ id: "lot-shared", import_id: "published-map", zone_id: null, is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });

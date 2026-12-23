@@ -344,14 +344,26 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
         {loadState === "loading" ? <div className="territory-map-empty" role="status"><LoaderCircle size={21} className="spin" /><strong>Carregando geometria publicada</strong><span>A camada usa os lotes válidos da versão publicada e a relação oficial entre zonas e microáreas.</span></div>
           : loadState === "error" ? <div className="territory-map-empty territory-map-error" role="alert"><MapPinned size={23} /><strong>Não foi possível carregar a base territorial</strong><span>{loadError}</span><button type="button" onClick={() => void loadMap()}>Tentar novamente</button></div>
             : visibleLots.length === 0 ? <div className="territory-map-empty" role="status"><MapPinned size={23} /><strong>{lots.length ? "Nenhum lote corresponde aos filtros" : "Nenhum lote publicado disponível nesta sessão"}</strong><span>{lots.length ? "Ajuste os filtros para consultar outras geometrias." : "O mapa não cria geometrias. Lotes válidos da versão publicada aparecerão aqui quando estiverem acessíveis."}</span></div>
-              : <svg className="territory-functional-map-svg" viewBox={mapViewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Geometrias dos lotes publicados, coloridas pela microárea vinculada" onClick={(event) => { if (isManagement && selectionMode === "polygon" && event.target === event.currentTarget) setSelectionPoints((current) => [...current, mapPointFromEvent(event)]); }}>
+              : <svg className="territory-functional-map-svg" viewBox={mapViewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Geometrias dos lotes publicados, coloridas pela microárea vinculada" onClick={(event) => {
+                 if (isManagement && selectionMode === "polygon" && event.target === event.currentTarget) {
+                   const point = mapPointFromEvent(event);
+                   setSelectionPoints((current) => [...current, point]);
+                 }
+               }}>
                 {visibleLots.map((lot) => {
                   const microareaId = microareaIdForLot(lot);
                   const microarea = microareaId ? microareaById.get(microareaId) : undefined;
                   const team = microarea?.teamId ? teamById.get(microarea.teamId) : undefined;
                   const selected = microarea?.id === selectedMicroareaId;
                   const fill = microarea?.color || (team ? getTeamColor(team.id, teams) : "#aebfca");
-                  return <polygon key={`${lot.importId}:${lot.id}`} data-lot-id={lot.id} data-microarea-id={microarea?.id || ""} className={`territory-lot-shape${selected ? " is-selected" : ""}${selectedMicroareaId && !selected ? " is-dimmed" : ""}`} points={lot.geometry.map((point) => `${point.x},${-point.y}`).join(" ")} fill={fill} role="button" tabIndex={0} aria-pressed={selected} aria-label={`Lote ${lot.id}${microarea ? `, microárea ${microarea.code} ${microarea.name}` : ", sem microárea vinculada"}`} onClick={(event) => { if (isManagement && selectionMode === "polygon" && selectedMicroarea) { event.stopPropagation(); setSelectionPoints((current) => [...current, mapPointFromEvent(event)]); } else if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]); else setSelectedMicroareaId(microarea?.id || null); }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]); else setSelectedMicroareaId(microarea?.id || null); } }}>
+                  return <polygon key={`${lot.importId}:${lot.id}`} data-lot-id={lot.id} data-microarea-id={microarea?.id || ""} className={`territory-lot-shape${selected ? " is-selected" : ""}${selectedMicroareaId && !selected ? " is-dimmed" : ""}`} points={lot.geometry.map((point) => `${point.x},${-point.y}`).join(" ")} fill={fill} role="button" tabIndex={0} aria-pressed={selected} aria-label={`Lote ${lot.id}${microarea ? `, microárea ${microarea.code} ${microarea.name}` : ", sem microárea vinculada"}`} onClick={(event) => {
+                     if (isManagement && selectionMode === "polygon" && selectedMicroarea) {
+                       event.stopPropagation();
+                       const point = mapPointFromEvent(event);
+                       setSelectionPoints((current) => [...current, point]);
+                     } else if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]);
+                     else setSelectedMicroareaId(microarea?.id || null);
+                   }} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (isManagement && selectionMode === "click" && selectedMicroarea) void assignLots([lot]); else setSelectedMicroareaId(microarea?.id || null); } }}>
                     <title>{`Lote ${lot.id}${microarea ? ` · Microárea ${microarea.code} · ${microarea.name}` : " · Sem vínculo a microárea"}${team ? ` · Equipe ${team.name}` : ""}`}</title>
                   </polygon>;
                 })}
