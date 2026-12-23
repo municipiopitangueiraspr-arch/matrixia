@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions, auth, pg_catalog;
 
-select plan(22);
+select plan(26);
 
 select ok(
   (select c.relrowsecurity from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = 'census_map_dxf_entities'),
@@ -54,6 +54,9 @@ select ok(
 select ok(has_function_privilege('authenticated', 'public.census_map_publish_draft(uuid)', 'EXECUTE'), 'a RPC de publicação segue disponível para chamadas autenticadas, com guarda interna');
 select ok(not has_function_privilege('anon', 'public.census_map_publish_draft(uuid)', 'EXECUTE'), 'anon não pode invocar a RPC de publicação');
 
+select ok(has_function_privilege('authenticated', 'public.census_map_discard_draft(uuid)', 'EXECUTE'), 'a RPC de reinício de rascunho segue disponível para chamadas autenticadas, com guarda interna');
+select ok(not has_function_privilege('anon', 'public.census_map_discard_draft(uuid)', 'EXECUTE'), 'anon não pode invocar a RPC de reinício de rascunho');
+
 select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claims', '{}', true);
 select throws_ok(
@@ -61,6 +64,12 @@ select throws_ok(
   '42501',
   'Somente um administrador pode publicar uma versão do mapa.',
   'a RPC rejeita publicação sem identidade autenticada/autorizada antes de tocar em dados'
+);
+select throws_ok(
+  'select public.census_map_discard_draft(''00000000-0000-0000-0000-000000000001''::uuid)',
+  '42501',
+  'Somente um administrador pode reiniciar o rascunho do mapa.',
+  'a RPC de reinício rejeita descarte sem identidade autenticada/autorizada antes de tocar em dados'
 );
 
 select * from finish();

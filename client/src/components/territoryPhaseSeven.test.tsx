@@ -27,6 +27,10 @@ const zoneClassificationStyles = readFileSync(
   resolve(process.cwd(), "client/src/components/CensusLotZoneClassification.css"),
   "utf8",
 );
+const draftRestartMigration = readFileSync(
+  resolve(process.cwd(), "supabase/migrations/20261223173521_territory_draft_restart.sql"),
+  "utf8",
+);
 
 function referenceDxf() {
   return [
@@ -69,7 +73,8 @@ describe("fase sete — parser e semântica de importação DXF", () => {
       validLotPolygons: 1,
       invalidLotGeometries: 0,
       otherEntities: 4,
-      nonDrawableEntities: 1,
+      // CIRCLE com centro (10/20) é preservado como ponto desenhável da sua camada.
+      nonDrawableEntities: 0,
     });
     expect(summary.warnings).toContain("CRS não informado pelo DXF; sistema de coordenadas requer confirmação humana.");
   });
@@ -86,17 +91,24 @@ describe("fase sete — parser e semântica de importação DXF", () => {
 });
 
 describe("fase sete — contrato do fluxo de rascunho e publicação", () => {
-  it("rejeita arquivo não-DXF e rascunho concorrente antes do upload", () => {
+  it("rejeita arquivo não-DXF antes do upload e permite substituir o rascunho após gravação verificada", () => {
     expect(preparationSource).toMatch(/if \(!\/\\.dxf\$\/i\.test\(file\.name\)\)/);
-    expect(preparationSource).toMatch(/Já existe um rascunho em preparação\. Publique-o antes de importar outro mapa\./);
+    expect(preparationSource).not.toContain("Já existe um rascunho em preparação. Publique-o antes de importar outro mapa.");
+    expect(preparationSource).not.toContain("if (existingDrafts?.length) throw new Error('Já existe um rascunho em preparação.");
+    expect(preparationSource).toContain("Importar e substituir rascunho");
     expect(preparationSource.indexOf("if (!/\\.dxf$/i.test(file.name))")).toBeLessThan(preparationSource.indexOf("storage.from('census-maps').upload"));
   });
 
-  it("mantém o seletor de arquivo disponível e bloqueia a duplicidade somente no fluxo de importação", () => {
+  it("mantém o seletor de arquivo disponível e oferece reinício explícito do rascunho", () => {
     expect(preparationSource).toContain('aria-label="Selecionar arquivo DXF"');
     expect(preparationSource).toContain('disabled={loading || saving} onChange={(event) => setFile');
     expect(preparationSource).not.toContain('aria-label="Selecionar arquivo DXF" aria-describedby="census-file-picker-help" disabled={loading || saving || mapImport?.status === \'DRAFT\'}');
-    expect(preparationSource).toContain("if (existingDrafts?.length) throw new Error('Já existe um rascunho em preparação.");
+    expect(preparationSource).toContain("setPendingWrite('discard-draft')");
+    expect(preparationSource).toContain("Reiniciar rascunho");
+    expect(preparationSource).toContain("db.rpc('census_map_discard_draft'");
+    expect(preparationSource).toContain("async function discardDraft()");
+    expect(preparationSource).toContain("publishedDxfEntities");
+    expect(preparationSource).toContain("CAMADAS DO MAPA PUBLICADO");
   });
 
   it("preserva o original no Storage e cria o rascunho antes de persistir lotes e entidades", () => {
@@ -143,6 +155,18 @@ describe("fase sete — segurança das gravações", () => {
   it("protege a publicação não autorizada antes de tocar em dados", () => {
     expect(sqlSecurityTest).toContain("a RPC rejeita publicação sem identidade autenticada/autorizada antes de tocar em dados");
     expect(sqlSecurityTest).toContain("Somente um administrador pode publicar uma versão do mapa.");
+  });
+
+  it("protege o reinício do rascunho para somente DRAFT não vigente, sem tocar no publicado", () => {
+    expect(draftRestartMigration).toMatch(/auth\.uid\(\) IS NULL/i);
+    expect(draftRestartMigration).toMatch(/current_user_is_admin\(\)/i);
+    expect(draftRestartMigration).toMatch(/status <> 'DRAFT' OR v_is_current IS TRUE/i);
+    expect(draftRestartMigration).toMatch(/published_map_untouched/i);
+    expect(draftRestartMigration).toMatch(/GRANT EXECUTE[\s\S]*TO authenticated/i);
+    expect(draftRestartMigration).toMatch(/REVOKE ALL[\s\S]*FROM PUBLIC, anon/i);
+    expect(sqlSecurityTest).toContain("anon não pode invocar a RPC de reinício de rascunho");
+    expect(sqlSecurityTest).toContain("a RPC de reinício rejeita descarte sem identidade autenticada/autorizada antes de tocar em dados");
+    expect(sqlSecurityTest).toContain("Somente um administrador pode reiniciar o rascunho do mapa.");
   });
 });
 

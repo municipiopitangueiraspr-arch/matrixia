@@ -521,13 +521,17 @@ export function summarizeDxfEntities(entities: DxfEntity[], validLotPolygons: nu
   const warnings = [...sourceWarnings]
   if (duplicateHandles.size) warnings.push(`${duplicateHandles.size} handle(s) DXF duplicado(s).`)
   if (unsupportedTextCount) warnings.push(`${unsupportedTextCount} texto(s) contêm caractere de substituição; conferir a codificação original.`)
+  const hasRenderableGeometry = (entity: DxfEntity) => Boolean(
+    entity.geometry?.length
+    || (['POINT', 'INSERT', 'TEXT', 'MTEXT', 'CIRCLE', 'ARC'].includes(entity.entity_type) && entity.insertion_point),
+  )
   return {
     totalEntities: entities.length,
     lotCandidates: candidates.length,
     validLotPolygons,
     invalidLotGeometries,
     otherEntities: entities.length - candidates.length,
-    nonDrawableEntities: entities.filter((entity) => !entity.geometry?.length && !(['POINT', 'INSERT', 'TEXT', 'MTEXT'].includes(entity.entity_type) && entity.insertion_point)).length,
+    nonDrawableEntities: entities.filter((entity) => !hasRenderableGeometry(entity)).length,
     warnings,
   }
 }
@@ -541,7 +545,7 @@ export function parseDxfLotBoundaries(text: string, decodeOptions: { encoding?: 
   const sourceMetadata = sourceMetadataFromPairs(pairs, decodeOptions.encoding || 'windows-1252', decodeOptions.codePage || readHeaderValue(pairs, '$DWGCODEPAGE', '3'))
   const entities: DxfEntity[] = []
   let section = ''
-  let entity: { type: string; layer: string | null; handle: string | null; text: string[]; rawText: string[]; closed: boolean; raw: [string, string][] } | null = null
+  let entity: { type: string; layer: string | null; handle: string | null; text: string[]; rawText: string[]; closed: boolean; raw: [string, string][]; vertices: [number, number][]; pendingVertex: { x?: number } | null } | null = null
   const flush = () => {
     if (!entity || section !== 'ENTITIES') return
     const textRaw = entity.rawText.join('')
@@ -555,14 +559,27 @@ export function parseDxfLotBoundaries(text: string, decodeOptions: { encoding?: 
       if (closed && geometry.length > 2 && (geometry[0][0] !== geometry.at(-1)?.[0] || geometry[0][1] !== geometry.at(-1)?.[1])) geometry.push([...geometry[0]])
     } else if (entity.type === 'LINE' && linePoints.length >= 2) geometry = linePoints.slice(0, 2)
     else if (hatch) { geometry = hatch.geometry; closed = hatch.closed }
-    const pointTypes = new Set(['POINT', 'INSERT', 'TEXT', 'MTEXT'])
+    // POLYLINE legada (vertices VERTEX): preserva a geometria em vez de descartá-la.
+    else if (entity.type === 'POLYLINE' && entity.vertices.length >= 2) {
+      geometry = entity.vertices.map((vertex) => [...vertex] as [number, number])
+      if (closed && geometry.length > 2 && (geometry[0][0] !== geometry.at(-1)?.[0] || geometry[0][1] !== geometry.at(-1)?.[1])) geometry.push([...geometry[0]])
+    }
+    // CIRCLE/ARC: o centro (10/20) é o ponto de inserção; sem ele a camada sumia da revisão.
+    else if (entity.type === 'CIRCLE' || entity.type === 'ARC') {
+      const center = readCoordinatePairs(entity.raw, '10', '20')[0] || null
+      if (center) geometry = [center]
+    }
+    const pointTypes = new Set(['POINT', 'INSERT', 'TEXT', 'MTEXT', 'CIRCLE', 'ARC'])
     const insertionPair = pointTypes.has(entity.type) ? readCoordinatePairs(entity.raw, '10', '20')[0] || null : null
+    // HATCH sem boundary extraível: usa o primeiro par 10/20 como âncora para a entidade
+    // continuar visível/contável na camada (nunca como lote). INSERT/POINT já têm inserção real.
+    const hatchAnchor = entity.type === 'HATCH' && !insertionPair ? readCoordinatePairs(entity.raw, '10', '20')[0] || null : null
     const declaredVertexCount = entity.raw.find(([code]) => code === '90')?.[1]
     const bulgeCount = entity.raw.filter(([code, value]) => code === '42' && Number(value) !== 0).length
     const metadata: DxfEntity['metadata'] = {
       closed,
-      shape_kind: hatch ? 'hatch-boundary-polyline' : entity.type === 'LWPOLYLINE' ? 'polyline' : entity.type === 'LINE' ? 'line' : pointTypes.has(entity.type) ? 'point-or-text-insertion' : 'unsupported-or-non-linear',
-      geometry_supported: Boolean(geometry?.length || insertionPair),
+      shape_kind: hatch ? 'hatch-boundary-polyline' : entity.type === 'LWPOLYLINE' || entity.type === 'POLYLINE' ? 'polyline' : entity.type === 'LINE' ? 'line' : entity.type === 'CIRCLE' || entity.type === 'ARC' ? 'center-point' : pointTypes.has(entity.type) ? 'point-or-text-insertion' : 'unsupported-or-non-linear',
+      geometry_supported: Boolean(geometry?.length || insertionPair || hatchAnchor),
       declared_vertex_count: declaredVertexCount === undefined ? null : Number(declaredVertexCount),
       extracted_vertex_count: geometry?.length || 0,
       bulge_count: bulgeCount,
@@ -578,7 +595,7 @@ export function parseDxfLotBoundaries(text: string, decodeOptions: { encoding?: 
       handle: entity.handle,
       text_content: entity.text.length ? cleanDxfText(entity.text.join('')) : null,
       raw_text_content: textRaw || null,
-      insertion_point: insertionPair,
+      insertion_point: insertionPair || hatchAnchor,
       geometry,
       raw_pairs: entity.raw,
       metadata,
@@ -589,13 +606,31 @@ export function parseDxfLotBoundaries(text: string, decodeOptions: { encoding?: 
     if (code === '0' && control === 'SECTION') { flush(); entity = null; section = 'PENDING'; continue }
     if (section === 'PENDING' && code === '2') { section = control.toUpperCase(); continue }
     if (code === '0' && control === 'ENDSEC') { flush(); entity = null; section = ''; continue }
-    if (code === '0') { flush(); entity = section === 'ENTITIES' ? { type: control, layer: null, handle: null, text: [], rawText: [], closed: false, raw: [] } : null; continue }
+    if (code === '0') {
+      // VERTEX pertence à POLYLINE legada aberta: acumula vértices sem fechar a entidade.
+      if (control === 'VERTEX' && entity?.type === 'POLYLINE') {
+        entity.pendingVertex = {}
+        continue
+      }
+      flush()
+      entity = section === 'ENTITIES' ? { type: control, layer: null, handle: null, text: [], rawText: [], closed: false, raw: [], vertices: [], pendingVertex: null } : null
+      continue
+    }
     if (!entity || section !== 'ENTITIES') continue
+    if (entity.pendingVertex) {
+      if (code === '10') entity.pendingVertex.x = Number(value)
+      if (code === '20' && entity.pendingVertex.x !== undefined) {
+        const y = Number(value)
+        if (Number.isFinite(entity.pendingVertex.x) && Number.isFinite(y)) entity.vertices.push([entity.pendingVertex.x, y])
+        entity.pendingVertex = null
+      }
+      continue
+    }
     entity.raw.push([code, value])
     if (code === '5') entity.handle = value.trim() || null
     if (code === '8') entity.layer = value
     if (code === '1' || code === '3') { entity.text.push(value); entity.rawText.push(value) }
-    if (code === '70' && entity.type === 'LWPOLYLINE') entity.closed = (Number(value) & 1) === 1
+    if (code === '70' && (entity.type === 'LWPOLYLINE' || entity.type === 'POLYLINE')) entity.closed = (Number(value) & 1) === 1
   }
   flush()
 
