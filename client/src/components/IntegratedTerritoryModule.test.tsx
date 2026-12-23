@@ -106,11 +106,9 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector(".integrated-lots-workspace")?.classList.contains("is-hidden")).toBe(false);
     expect(container.textContent).not.toMatch(/Território Integrado|Núcleo compartilhado|Cadastros posteriores|Família|Pessoas|Zonas cadastradas|Exportar lotes/);
   });
-  it("consulta somente o catálogo oficial de zonas, sem acessar cadastros municipais, pessoas ou domicílios", async () => {
+  it("não consulta cadastros municipais, pessoas ou domicílios", async () => {
     const container = await renderTerritoryModule(); releaseMap(container);
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     const queriedTables = supabaseFromMock.mock.calls.map(([table]) => table);
-    expect(queriedTables.filter(table => table === "census_zones")).toHaveLength(1);
     for (const table of ["municipal_lots", "municipal_lot_types", "census_households", "census_families", "census_citizens", "census_family_members", "pessoas", "pessoa_identificadores"]) expect(queriedTables).not.toContain(table);
     expect(supabaseRpcMock).not.toHaveBeenCalled();
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Buscar lotes"]')!;
@@ -269,14 +267,16 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector(".integrated-lots-workspace")?.classList.contains("is-hidden")).toBe(true);
     expect(queryCalls).toContainEqual({ tableName: "census_map_imports", operation: "limit", args: [50] });
   });
-  it("mantém Importações e versões sem carregar o catálogo de zonas ou linguagem de atribuição ACS", async () => {
+  it("mantém a versão publicada em consulta, sem controles de escrita nem atribuição ACS", async () => {
     const container = await renderTerritoryModule();
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-    supabaseFromMock.mockClear();
     await navigateAndFlush(container, "Importações e versões");
-    expect(supabaseFromMock.mock.calls.map(([table]) => table)).not.toContain("census_zones");
-    expect(container.querySelector(".census-workspace")).not.toBeNull();
-    expect(container.textContent).not.toMatch(/\bACSs?\b|zonas?|microáreas?/i);
+    const classification = container.querySelector<HTMLElement>(".census-zone-classification");
+    expect(classification).not.toBeNull();
+    expect(classification?.textContent).toContain("Consulta somente leitura.");
+    expect(classification?.textContent).toContain("apenas enquanto o mapa estiver em rascunho");
+    expect(classification?.querySelector("button,select,input")).toBeNull();
+    expect(container.textContent).not.toMatch(/\bACSs?\b/i);
+    expect(supabaseRpcMock).not.toHaveBeenCalled();
   });
   it("exibe falha de histórico sem impedir leitura do mapa e sem substituí-lo por uma lista de lotes", async () => {
     responseFixtures.census_map_imports = { data: [], error: { message: "Histórico sintético indisponível" } };
