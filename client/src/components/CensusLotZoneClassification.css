@@ -1,32 +1,62 @@
 /* Classificação manual lote→zona no rascunho do Território compartilhado. */
-.census-zone-classification{display:grid;gap:10px;padding:13px;border:1px solid #d8e5ec;border-radius:12px;background:linear-gradient(145deg,#fbfdfe,#f3f8fa)}
-.census-zone-classification-heading{display:grid;gap:3px}
-.census-zone-classification-heading strong{color:#21475b;font-size:13px}
-.census-zone-classification-heading>span,.census-zone-classification>p,.census-zone-classification-footnote{color:#607987;font-size:10px;line-height:1.45}
-.census-zone-classification>p{margin:0}
-.census-zone-classification-actions{display:flex;flex-wrap:wrap;gap:7px}
-.census-zone-classification-actions>.fleet-primary-button,.census-zone-classification-actions>.fleet-secondary-button{flex:1 1 auto;justify-content:center;min-width:0}
-.census-zone-classification .fleet-primary-button,.census-zone-classification .fleet-secondary-button{min-height:38px;font-size:10px}
-.census-zone-classification .fleet-secondary-button.active{border-color:#4b91a4;background:#e7f3f5;color:#174e63}
-.census-zone-classification-selection{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;padding:9px 10px;border:1px solid #d7e5e9;border-radius:9px;background:#fff}
-.census-zone-classification-selection>strong{grid-row:span 2;color:#246e7e;font-size:20px;line-height:1}
-.census-zone-classification-selection>span{color:#264e61;font-size:10px;font-weight:700}
-.census-zone-classification-selection>small{color:#738994;font-size:9px}
-.census-zone-classification-warning{color:#a84924;font-size:10px;line-height:1.4}
-.census-zone-classification-field{display:grid;gap:5px;color:#335c6e;font-size:10px;font-weight:700}
-.census-zone-classification-field select,.census-zone-classification-field>input:not([type=color]){width:100%;min-height:38px;padding:8px 10px;border:1px solid #cedde4;border-radius:8px;background:#fff;color:#21475b;font:inherit;font-weight:500}
-.census-zone-classification-field select:focus-visible,.census-zone-classification-field>input:focus-visible{outline:3px solid #79bfd0;outline-offset:2px}
-.census-zone-classification-zone-list{display:grid;gap:6px;max-height:150px;overflow:auto;padding:2px}
-.census-zone-classification-zone-list>div{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 7px;border:1px solid #e2ebef;border-radius:8px;background:#fff}
-.census-zone-classification-zone-list>div.inactive{opacity:.62}
-.census-zone-classification-zone-list i{width:12px;height:12px;flex:none;border:1px solid rgba(15,45,60,.12);border-radius:50%}
-.census-zone-classification-zone-list span{display:grid;min-width:0;gap:2px}
-.census-zone-classification-zone-list strong{overflow-wrap:anywhere;color:#2a4f60;font-size:10px}
-.census-zone-classification-zone-list small{color:#718893;font-size:9px;line-height:1.35}
-.census-zone-classification-create{display:grid;gap:9px;padding:10px;border:1px solid #d8e6e9;border-radius:9px;background:#fff}
-.census-zone-color-picker{display:flex;align-items:center;gap:8px;min-height:38px}
-.census-zone-color-picker input{width:46px;height:34px;padding:2px;border:1px solid #cedde4;border-radius:7px;background:#fff;cursor:pointer}
-.census-zone-color-picker code{color:#506c79;font-size:10px}
-.census-zone-classification-footnote{padding-top:3px;border-top:1px solid #e0eaee}
-.census-zone-classification button:focus-visible{outline:3px solid #79bfd0;outline-offset:2px}
-@media(max-width:680px){.census-zone-classification{padding:11px}.census-zone-classification-actions{display:grid;grid-template-columns:1fr}.census-zone-classification-actions>.fleet-primary-button,.census-zone-classification-actions>.fleet-secondary-button{width:100%}}
+.census-workspace, .census-workspace *, .census-workspace *::before, .census-workspace *::after { box-sizing: border-box; }
+.census-workspace { width: 100%; max-width: 100%; min-width: 0; padding: clamp(12px, 1.3vw, 18px); gap: 16px; }
+.census-workspace > *, .census-workspace-grid, .census-workspace-grid > *, .census-workspace-top, .census-map-merge-summary, .census-map-version-comparison { min-width: 0; max-width: 100%; }
+.census-workspace-top, .census-map-merge-summary, .census-map-version-comparison, .census-workspace-grid, .census-workspace-map, .census-workspace-zones { width: 100%; }
+.census-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 320px); align-items: start; gap: 16px; }
+.census-workspace-map, .census-workspace-zones { min-width: 0; max-width: 100%; border-radius: 14px; }
+.census-workspace-zones { gap: 14px; padding: clamp(12px, 1.2vw, 16px); }
+.census-map-merge-summary { padding: clamp(14px, 1.5vw, 20px); border-radius: 14px; }
+.census-map-merge-heading { gap: 8px 16px; }
+.census-map-merge-summary > small { display: block; overflow-wrap: anywhere; }
+.census-map-merge-metrics > div { min-width: 0; overflow-wrap: anywhere; }
+.census-zone-classification { display: grid; width: 100%; max-width: 100%; min-width: 0; gap: 14px; padding: clamp(16px, 1.6vw, 22px); border: 1px solid #d4e1e8; border-radius: 16px; background: linear-gradient(135deg, #fff 0%, #f5f9fb 100%); box-shadow: 0 5px 16px rgba(27, 68, 91, .06); }
+.census-zone-classification-featured { margin: 2px 0 4px; }
+.census-zone-classification-heading { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.census-zone-classification-title { display: grid; min-width: 0; gap: 4px; }
+.census-zone-classification-title .fleet-kicker { color: #428194; font-size: 10px; letter-spacing: .08em; }
+.census-zone-classification-heading strong { color: #21475b; font-size: 16px; line-height: 1.3; }
+.census-zone-classification-heading > span { flex: 0 1 auto; padding: 7px 10px; border: 1px solid #d7e6ea; border-radius: 999px; background: #f4fafb; color: #456976; font-size: 11px; font-weight: 700; line-height: 1.35; text-align: center; }
+.census-zone-classification > p, .census-zone-classification-readonly p { margin: 0; color: #536f7d; font-size: 12px; line-height: 1.55; }
+.census-zone-classification-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 9px; min-width: 0; }
+.census-zone-classification-actions > .fleet-primary-button, .census-zone-classification-actions > .fleet-secondary-button, .census-zone-classification > .fleet-secondary-button { display: inline-flex; width: 100%; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 10px; font-size: 12px; line-height: 1.35; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.census-zone-classification .fleet-secondary-button.active { border-color: #4b91a4; background: #e7f3f5; color: #174e63; }
+.census-zone-classification-selection { display: grid; min-width: 0; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 11px 13px; border: 1px solid #d7e5e9; border-radius: 11px; background: #fff; }
+.census-zone-classification-selection > strong { grid-row: span 2; color: #246e7e; font-size: 24px; line-height: 1; }
+.census-zone-classification-selection > span { color: #264e61; font-size: 12px; font-weight: 700; }
+.census-zone-classification-selection > small, .census-zone-classification-footnote { color: #718893; font-size: 11px; line-height: 1.45; }
+.census-zone-classification-empty, .census-zone-classification-readonly { display: flex; min-width: 0; align-items: flex-start; gap: 11px; padding: 13px 14px; border: 1px solid #eadbb7; border-radius: 12px; background: #fffaf0; color: #735a2d; }
+.census-zone-classification-empty > svg, .census-zone-classification-readonly > svg { flex: 0 0 auto; margin-top: 2px; color: #ad7b2f; }
+.census-zone-classification-empty > span { display: grid; min-width: 0; gap: 4px; }
+.census-zone-classification-empty strong { color: #765b2b; font-size: 12px; line-height: 1.4; }
+.census-zone-classification-empty small { color: #806e4d; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.census-zone-classification-empty.is-warning { border-color: #d9e5e9; background: #f6fafb; color: #536f7d; }
+.census-zone-classification-empty.is-warning > svg { color: #538194; }
+.census-zone-classification-empty.is-warning strong { color: #355d70; }
+.census-zone-classification-empty.is-warning small { color: #607987; }
+.census-zone-classification-field { display: grid; min-width: 0; gap: 6px; color: #335c6e; font-size: 12px; font-weight: 700; }
+.census-zone-classification-field select, .census-zone-classification-field > input:not([type="color"]) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 9px 11px; border: 1px solid #cedde4; border-radius: 9px; background: #fff; color: #21475b; font: inherit; font-weight: 500; }
+.census-zone-classification-field select:focus-visible, .census-zone-classification-field > input:focus-visible, .census-zone-classification button:focus-visible { outline: 3px solid #79bfd0; outline-offset: 2px; }
+.census-zone-classification-zone-list { display: grid; max-width: 100%; max-height: 190px; gap: 7px; overflow: auto; padding: 2px; overscroll-behavior: contain; }
+.census-zone-classification-zone-list > div { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #e2ebef; border-radius: 9px; background: #fff; }
+.census-zone-classification-zone-list > div.inactive { opacity: .62; }
+.census-zone-classification-zone-list i { width: 13px; height: 13px; flex: 0 0 13px; border: 1px solid rgba(15, 45, 60, .14); border-radius: 50%; }
+.census-zone-classification-zone-list span { display: grid; min-width: 0; gap: 2px; }
+.census-zone-classification-zone-list strong { color: #2a4f60; font-size: 12px; overflow-wrap: anywhere; }
+.census-zone-classification-zone-list small { color: #718893; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.census-zone-classification-create { display: grid; min-width: 0; gap: 11px; padding: 13px; border: 1px solid #d8e6e9; border-radius: 11px; background: #fff; }
+.census-zone-color-picker { display: flex; align-items: center; gap: 9px; min-height: 42px; }
+.census-zone-color-picker input { box-sizing: border-box; width: 48px; height: 38px; padding: 3px; border: 1px solid #cedde4; border-radius: 8px; background: #fff; cursor: pointer; }
+.census-zone-color-picker code { color: #506c79; font-size: 11px; }
+.census-zone-classification-footnote { padding-top: 10px; border-top: 1px solid #e0eaee; }
+@media (max-width: 1120px) { .census-workspace-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 680px) {
+  .census-workspace { padding: 10px; gap: 12px; }
+  .census-workspace-grid { gap: 12px; }
+  .census-workspace-zones { padding: 12px; }
+  .census-zone-classification { padding: 14px; gap: 12px; border-radius: 13px; }
+  .census-zone-classification-heading { align-items: flex-start; flex-direction: column; gap: 9px; }
+  .census-zone-classification-heading > span { text-align: left; }
+  .census-zone-classification-actions { grid-template-columns: minmax(0, 1fr); }
+  .census-zone-classification-actions > .fleet-primary-button, .census-zone-classification-actions > .fleet-secondary-button { width: 100%; }
+}

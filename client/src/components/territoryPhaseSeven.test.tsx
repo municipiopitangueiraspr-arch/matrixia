@@ -23,6 +23,10 @@ const draftZoneMigration = readFileSync(
   resolve(process.cwd(), "supabase/migrations/20261223143327_territory_draft_lot_zone_classification.sql"),
   "utf8",
 );
+const zoneClassificationStyles = readFileSync(
+  resolve(process.cwd(), "client/src/components/CensusLotZoneClassification.css"),
+  "utf8",
+);
 
 function referenceDxf() {
   return [
@@ -158,6 +162,17 @@ describe("classificação lote→zona protegida no rascunho do Território compa
     expect(preparationSource).not.toContain(".from('census_map_lots').update");
     expect(preparationSource).not.toContain(".from('census_map_lots').delete");
     expect(preparationSource).not.toContain(".from('census_zones').insert");
+  });
+
+  it("destaca a classificação antes do mapa e explica rascunhos sem polígonos válidos", () => {
+    expect(preparationSource).toContain("census-zone-classification-featured");
+    expect(preparationSource).toContain("validLots.length === 0");
+    expect(preparationSource).toContain("Sem polígonos de lote válidos neste rascunho");
+    expect(preparationSource).toContain("mapImport?.status !== 'DRAFT'");
+    expect(preparationSource.indexOf("census-zone-classification-featured")).toBeLessThan(preparationSource.indexOf('<div className="census-workspace-grid">'));
+    expect(zoneClassificationStyles).toContain("box-sizing: border-box");
+    expect(zoneClassificationStyles).toContain("min-width: 0");
+    expect(zoneClassificationStyles).toContain("max-width: 100%");
   });
 
   it("mostra vínculos de microárea somente pela FK oficial, sem completar publicação como requisito", () => {
