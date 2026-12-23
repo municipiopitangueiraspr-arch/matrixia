@@ -177,9 +177,9 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     expect(points).toHaveLength(2);
     const [viewX, viewY, viewWidth, viewHeight] = svg.getAttribute("viewBox")!.split(" ").map(Number);
     expect(Number(points[0].getAttribute("cx"))).toBeCloseTo(viewX + ((40 - bounds.left) / bounds.width) * viewWidth);
-    expect(Number(points[0].getAttribute("cy"))).toBeCloseTo(-(viewY + ((50 - bounds.top) / bounds.height) * viewHeight));
+    expect(Number(points[0].getAttribute("cy"))).toBeCloseTo(viewY + ((50 - bounds.top) / bounds.height) * viewHeight);
     expect(Number(points[1].getAttribute("cx"))).toBeCloseTo(viewX + ((70 - bounds.left) / bounds.width) * viewWidth);
-    expect(Number(points[1].getAttribute("cy"))).toBeCloseTo(-(viewY + ((60 - bounds.top) / bounds.height) * viewHeight));
+    expect(Number(points[1].getAttribute("cy"))).toBeCloseTo(viewY + ((60 - bounds.top) / bounds.height) * viewHeight);
   });
   it("carrega o mapa compartilhado na gestão e cadastra microárea apenas com código, nome, cor e situação", async () => {
     mapLotRows.push({ id: "lot-shared", import_id: "published-map", zone_id: null, is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
