@@ -151,11 +151,11 @@ export function prepareDraftLotsForImport<D extends { geometry: [number, number]
   }))
 }
 
-export function assignLotToZone<T extends MapLotAssignment>(lots: T[], key: string, zoneId: string): T[] {
+export function assignLotToZone<T extends MapLotAssignment>(lots: T[], key: string, zoneId: string | null): T[] {
   return lots.map((lot) => getLotKey(lot) === key ? { ...lot, zone_id: zoneId, zone_number: null } : lot)
 }
 
-export function assignLotsToZone<T extends MapLotAssignment>(lots: T[], keys: Iterable<string>, zoneId: string): T[] {
+export function assignLotsToZone<T extends MapLotAssignment>(lots: T[], keys: Iterable<string>, zoneId: string | null): T[] {
   const selected = new Set(keys)
   return lots.map((lot) => selected.has(getLotKey(lot)) ? { ...lot, zone_id: zoneId, zone_number: null } : lot)
 }

@@ -5,7 +5,8 @@ import { supabase } from "@/lib/supabase"
 import { CensusWriteConfirmation } from "./CensusWriteConfirmation"
 import "./CensusModuleOriginal.css"
 import "./CensusDWG.css"
-import { decodeDxfBytes, getLotKey, prepareDraftLotsForImport, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, summarizeDxfEntities, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
+import "./CensusLotZoneClassification.css"
+import { assignLotsToZone, decodeDxfBytes, getLotKey, groupLotSaveAssignments, prepareDraftLotsForImport, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, summarizeDxfEntities, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
 import type { DxfEntity } from "./mapLogic"
 
 type Point = [number, number]
@@ -17,6 +18,8 @@ type Lot = {
   street_name?: string | null
   neighborhood_name?: string | null
   block_reference?: string | null
+  zone_id?: string | null
+  zone_number?: number | null
   layer_name: string
   geometry: Point[]
   area: number
@@ -31,6 +34,8 @@ type MapImport = {
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED" | "ERROR"; total_features: number; valid_features: number; problematic_features: number
   bbox: { minX: number; minY: number; maxX: number; maxY: number } | null; updated_at: string; published_at: string | null; division_saved_at: string | null; is_current?: boolean; raw_metadata?: Record<string, unknown> | null
 }
+type CensusZone = { id: string; name: string; color: string; active: boolean; microarea_id: string | null; microarea_code?: string | null; microarea_name?: string | null }
+type PendingZoneAssignment = { draftImportId: string; lotIds: string[]; selectedKeys: string[]; zoneId: string | null; newZoneName?: string; newZoneColor?: string; operation: "ASSIGN" | "CLEAR" | "CREATE_AND_ASSIGN"; zoneLabel: string }
 type DxfLayerSummary = { key: string; label: string; count: number; geometryCount: number; textCount: number; pointCount: number; typeCounts: Record<string, number>; typeSummary: string; color: string }
 type CensusNoticeTone = "success" | "error" | "info"
 type ImportProgress = 'uploading' | 'extracting' | 'completed' | null
@@ -129,7 +134,7 @@ async function chunks<T>(values: T[], size: number, callback: (chunk: T[]) => Pr
 async function fetchTerritoryLots(db: NonNullable<typeof supabase>, importId: string) {
   const rows: Lot[] = []
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
-    const { data, error } = await db.from("census_territory_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
+    const { data, error } = await db.from("census_territory_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,zone_id,zone_number,layer_name,geometry,area,is_valid").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar os lotes publicados: ${error.message}`)
     const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
@@ -137,10 +142,29 @@ async function fetchTerritoryLots(db: NonNullable<typeof supabase>, importId: st
 async function fetchPreparationLots(db: NonNullable<typeof supabase>, importId: string) {
   const rows: Lot[] = []
   for (let from = 0; ; from += TERRITORY_PAGE_SIZE) {
-    const { data, error } = await db.from("census_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,layer_name,geometry,area,is_valid,problem_reasons,matched_lot_id,merge_status").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
+    const { data, error } = await db.from("census_map_lots").select("id,source_handle,label,cadastral_label,street_name,neighborhood_name,block_reference,zone_id,zone_number,layer_name,geometry,area,is_valid,problem_reasons,matched_lot_id,merge_status").eq("import_id", importId).order("source_handle").order("id").range(from, from + TERRITORY_PAGE_SIZE - 1)
     if (error) throw new Error(`Não foi possível carregar o rascunho: ${error.message}`)
     const page = (data || []) as Lot[]; rows.push(...page.map((lot) => ({ ...lot, geometry: normalizeDxfGeometry(lot.geometry) }))); if (page.length < TERRITORY_PAGE_SIZE) return rows
   }
+}
+async function fetchZoneCatalog(db: NonNullable<typeof supabase>): Promise<CensusZone[]> {
+  const { data, error } = await db.from('census_zones').select('id,name,color,active,microarea_id').order('name').limit(TERRITORY_PAGE_SIZE)
+  if (error) throw new Error(`Não foi possível carregar as zonas cartográficas: ${error.message}`)
+  const zones = (data || []) as CensusZone[]
+  const microareaIds = [...new Set(zones.map((zone) => zone.microarea_id).filter((id): id is string => Boolean(id)))]
+  if (!microareaIds.length) return zones
+  const { data: microareas, error: microareaError } = await db.from('health_microareas').select('id,code,name').in('id', microareaIds).limit(TERRITORY_PAGE_SIZE)
+  if (microareaError) return zones
+  const byId = new Map((microareas || []).map((microarea) => [microarea.id, microarea]))
+  return zones.map((zone) => {
+    const microarea = zone.microarea_id ? byId.get(zone.microarea_id) : null
+    return { ...zone, microarea_code: microarea?.code ?? null, microarea_name: microarea?.name ?? null }
+  })
+}
+function describeZoneMicroarea(zone: CensusZone) {
+  if (!zone.microarea_id) return 'Sem vínculo de microárea'
+  const officialLabel = [zone.microarea_code, zone.microarea_name].filter(Boolean).join(' · ')
+  return officialLabel ? `Microárea ${officialLabel}` : `Microárea vinculada · ID ${zone.microarea_id}`
 }
 async function fetchDxfEntities(db: NonNullable<typeof supabase>, importId: string) {
   const rows: DxfEntity[] = []
@@ -156,6 +180,12 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const [publishedMapImport, setPublishedMapImport] = useState<MapImport | null>(null)
   const [lots, setLots] = useState<Lot[]>([])
   const [publishedLots, setPublishedLots] = useState<Lot[]>([])
+  const [zones, setZones] = useState<CensusZone[]>([])
+  const [selectedZoneId, setSelectedZoneId] = useState("")
+  const [isCreatingZone, setIsCreatingZone] = useState(false)
+  const [newZoneName, setNewZoneName] = useState("")
+  const [newZoneColor, setNewZoneColor] = useState("#2563eb")
+  const [pendingZoneAssignment, setPendingZoneAssignment] = useState<PendingZoneAssignment | null>(null)
   const [publishedLayerSummary, setPublishedLayerSummary] = useState<DxfLayerSummary[]>([])
   const [dxfEntities, setDxfEntities] = useState<DxfEntity[]>([])
   const [showOnlyNewLots, setShowOnlyNewLots] = useState(false)
@@ -166,7 +196,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const [noticeTone, setNoticeTone] = useState<CensusNoticeTone>('success')
   const [importProgress, setImportProgress] = useState<ImportProgress>(null)
   const [pendingWrite, setPendingWrite] = useState<'import' | 'publish' | null>(null)
-  const [activeWrite, setActiveWrite] = useState<'import' | 'publish' | 'export' | null>(null)
+  const [activeWrite, setActiveWrite] = useState<'import' | 'publish' | 'export' | 'classification' | null>(null)
   const [mapView, setMapView] = useState({ zoom: 1, pan: { x: 0, y: 0 } })
   const { zoom, pan } = mapView
   const [dragging, setDragging] = useState(false)
@@ -189,10 +219,12 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     if (!supabase) { setLoading(false); return }
     setLoading(true)
     try {
-      const [{ data: territoryImports, error: territoryError }, { data: drafts, error: draftError }] = await Promise.all([
+      const [{ data: territoryImports, error: territoryError }, { data: drafts, error: draftError }, loadedZones] = await Promise.all([
         supabase.from('census_territory_map_imports').select('id,file_name,status,bbox,updated_at,division_saved_at,published_at,is_current').order('published_at', { ascending: false }).limit(1),
         supabase.from('census_map_imports').select('id,file_name,mime_type,file_size,storage_path,source_layer,status,total_features,valid_features,problematic_features,bbox,raw_metadata,updated_at,published_at,division_saved_at,is_current').eq('status', 'DRAFT').order('updated_at', { ascending: false }).limit(1),
+        fetchZoneCatalog(supabase),
       ])
+      setZones(loadedZones)
       if (territoryError) throw new Error(territoryError.message)
       if (draftError) throw new Error(draftError.message)
       const active = (territoryImports?.[0] || null) as MapImport | null
@@ -213,7 +245,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     } catch (error) {
       setNoticeTone('error')
       setNotice(`Não foi possível carregar a preparação do mapa: ${error instanceof Error ? error.message : 'tente novamente.'}`)
-      setMapImport(null); setLots([]); setDxfEntities([]); setPublishedMapImport(null); setPublishedLots([]); setPublishedLayerSummary([])
+      setMapImport(null); setLots([]); setZones([]); setDxfEntities([]); setPublishedMapImport(null); setPublishedLots([]); setPublishedLayerSummary([])
     } finally {
       setLoading(false)
     }
@@ -261,6 +293,14 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   const firstVisibleLotKey = visibleLots.length ? getLotKey(visibleLots[0]) : null
   const rovingLotKey = focusedLotKey && visibleLotKeys.has(focusedLotKey) ? focusedLotKey : firstVisibleLotKey
   const visibleLotsCount = visibleLots.length
+  const zoneById = new Map(zones.map((zone) => [zone.id, zone]))
+  const activeZones = zones.filter((zone) => zone.active)
+  const validLots = lots.filter((lot) => lot.is_valid)
+  const classifiedLotsCount = validLots.filter((lot) => Boolean(lot.zone_id)).length
+  const unclassifiedLotsCount = validLots.length - classifiedLotsCount
+  const selectedKeySet = new Set(selectedLotKeys)
+  const selectedLots = lots.filter((lot) => selectedKeySet.has(getLotKey(lot)))
+  const invalidSelectedLotsCount = selectedLots.filter((lot) => !lot.id || !lot.is_valid).length
   const layerSummary = summarizeDxfLayers(dxfEntities)
   const comparableLayerSummary = [...new Set([...publishedLayerSummary, ...layerSummary].map((layer) => layer.key))].map((key) => ({
     key,
@@ -444,6 +484,86 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [areaSelectMode])
+  function requestZoneAssignment(zoneId: string | null, newZone?: { name: string; color: string }) {
+    if (!mapImport || mapImport.status !== 'DRAFT') {
+      setNoticeTone('error'); setNotice('A classificação só pode ser alterada no rascunho do Território compartilhado.'); return
+    }
+    if (!selectedLotKeys.length) {
+      setNoticeTone('error'); setNotice('Selecione ao menos um lote válido no mapa antes de continuar.'); return
+    }
+    if (newZone) {
+      const normalizedName = newZone.name.trim()
+      if (!normalizedName || normalizedName.length > 80 || !/^#[0-9a-f]{6}$/i.test(newZone.color)) {
+        setNoticeTone('error'); setNotice('Informe um nome de até 80 caracteres e uma cor hexadecimal válida para a zona.'); return
+      }
+      newZone = { name: normalizedName, color: newZone.color.toLowerCase() }
+    } else if (zoneId && !activeZones.some((zone) => zone.id === zoneId)) {
+      setNoticeTone('error'); setNotice('Selecione uma zona ativa existente ou crie uma nova zona explicitamente.'); return
+    }
+    const selection = lots.filter((lot) => selectedKeySet.has(getLotKey(lot)))
+    if (selection.length !== selectedLotKeys.length) {
+      setNoticeTone('error'); setNotice('A seleção mudou. Limpe-a e selecione novamente os lotes do rascunho.'); return
+    }
+    if (selection.some((lot) => !lot.is_valid)) {
+      setNoticeTone('error'); setNotice('A seleção contém geometria inválida. Somente lotes válidos podem ser classificados.'); return
+    }
+    let lotIds: string[]
+    try {
+      lotIds = groupLotSaveAssignments(selection).flatMap((group) => group.lotIds)
+    } catch (error) {
+      setNoticeTone('error'); setNotice(error instanceof Error ? error.message : 'Não foi possível validar os identificadores dos lotes.'); return
+    }
+    const targetZone = zoneId ? zoneById.get(zoneId) : null
+    setPendingWrite(null)
+    setPendingZoneAssignment({
+      draftImportId: mapImport.id,
+      lotIds,
+      selectedKeys: selection.map(getLotKey),
+      zoneId,
+      ...(newZone ? { newZoneName: newZone.name, newZoneColor: newZone.color } : {}),
+      operation: newZone ? 'CREATE_AND_ASSIGN' : zoneId ? 'ASSIGN' : 'CLEAR',
+      zoneLabel: newZone?.name || targetZone?.name || 'Sem zona',
+    })
+    setNotice('')
+  }
+
+  async function saveDraftZoneAssignment(assignment: PendingZoneAssignment) {
+    const db = supabase
+    if (!db || mapImport?.id !== assignment.draftImportId || mapImport.status !== 'DRAFT') {
+      setNoticeTone('error'); setNotice('O rascunho foi alterado ou deixou de estar disponível. Recarregue antes de gravar.'); return
+    }
+    setSaving(true); setActiveWrite('classification'); setNotice('')
+    try {
+      const { data, error } = await db.rpc('census_map_save_draft_lot_zone_assignment', {
+        p_draft_import_id: assignment.draftImportId,
+        p_lot_ids: assignment.lotIds,
+        p_zone_id: assignment.zoneId,
+        p_new_zone_name: assignment.newZoneName ?? null,
+        p_new_zone_color: assignment.newZoneColor ?? null,
+      })
+      if (error) throw new Error(error.message)
+      const result = (Array.isArray(data) ? data[0] : data) as { zone_id?: string | null; zone_name?: string | null; zone_color?: string | null } | null
+      setLots((current) => assignLotsToZone(current, assignment.selectedKeys, assignment.zoneId))
+      if (assignment.operation === 'CREATE_AND_ASSIGN' && result?.zone_id) {
+        const createdZone: CensusZone = { id: result.zone_id, name: result.zone_name || assignment.newZoneName || 'Nova zona', color: result.zone_color || assignment.newZoneColor || '#2563eb', active: true, microarea_id: null }
+        setZones((current) => [...current.filter((zone) => zone.id !== createdZone.id), createdZone].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR', { sensitivity: 'base' })))
+        setSelectedZoneId(createdZone.id)
+      }
+      const savedAt = new Date().toISOString()
+      setMapImport((current) => current?.id === assignment.draftImportId ? { ...current, division_saved_at: savedAt, updated_at: savedAt } : current)
+      setSelectedLotKeys([])
+      setAreaSelectMode(false)
+      setIsCreatingZone(false)
+      setNewZoneName('')
+      setNoticeTone('success')
+      setNotice(assignment.operation === 'CLEAR'
+        ? `${assignment.lotIds.length.toLocaleString('pt-BR')} lote(s) tiveram a classificação de zona removida no rascunho.`
+        : `${assignment.lotIds.length.toLocaleString('pt-BR')} lote(s) classificados na zona “${assignment.zoneLabel}” no rascunho.`)
+    } catch (error) {
+      setNoticeTone('error'); setNotice(`Não foi possível gravar a classificação dos lotes: ${error instanceof Error ? error.message : 'tente novamente.'}`)
+    } finally { setSaving(false); setActiveWrite(null) }
+  }
+
   async function importWorkspaceMap() {
     const db = supabase
     if (!db || !file) return
@@ -532,16 +652,32 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
   }
 
   function confirmPendingWrite() {
+    if (pendingZoneAssignment) {
+      const assignment = pendingZoneAssignment
+      setPendingZoneAssignment(null)
+      void saveDraftZoneAssignment(assignment)
+      return
+    }
     const action = pendingWrite
     setPendingWrite(null)
     if (action === 'import') void importWorkspaceMap()
     if (action === 'publish') void publishWorkspace()
   }
-  const confirmation = pendingWrite === 'import'
-      ? { title: 'Importar este mapa?', description: 'Um novo rascunho cartográfico será criado. A versão publicada anteriormente permanecerá inalterada.', confirmLabel: 'Importar mapa' }
-      : pendingWrite === 'publish'
-        ? { title: 'Publicar esta versão cartográfica?', description: 'Após a publicação, esta será a versão cartográfica operacional e substituirá a versão anterior.', confirmLabel: 'Publicar mapa' }
-      : null
+  const confirmation = pendingZoneAssignment
+      ? {
+          title: pendingZoneAssignment.operation === 'CLEAR' ? 'Remover a zona destes lotes?' : pendingZoneAssignment.operation === 'CREATE_AND_ASSIGN' ? 'Criar a zona e classificar os lotes?' : 'Classificar os lotes na zona selecionada?',
+          description: pendingZoneAssignment.operation === 'CLEAR'
+            ? `A classificação será removida de ${pendingZoneAssignment.lotIds.length.toLocaleString('pt-BR')} lote(s) válido(s) deste rascunho. Nenhuma geometria ou versão publicada será alterada.`
+            : pendingZoneAssignment.operation === 'CREATE_AND_ASSIGN'
+              ? `Será criada a zona “${pendingZoneAssignment.zoneLabel}” (${pendingZoneAssignment.newZoneColor}) sem vínculo automático de microárea e ela será atribuída a ${pendingZoneAssignment.lotIds.length.toLocaleString('pt-BR')} lote(s) válido(s) deste rascunho.`
+              : `A zona “${pendingZoneAssignment.zoneLabel}” será atribuída a ${pendingZoneAssignment.lotIds.length.toLocaleString('pt-BR')} lote(s) válido(s) deste rascunho. Nenhuma geometria ou versão publicada será alterada.`,
+          confirmLabel: pendingZoneAssignment.operation === 'CLEAR' ? 'Remover classificação' : pendingZoneAssignment.operation === 'CREATE_AND_ASSIGN' ? 'Criar e classificar' : 'Confirmar classificação',
+        }
+      : pendingWrite === 'import'
+        ? { title: 'Importar este mapa?', description: 'Um novo rascunho cartográfico será criado. A versão publicada anteriormente permanecerá inalterada.', confirmLabel: 'Importar mapa' }
+        : pendingWrite === 'publish'
+          ? { title: 'Publicar esta versão cartográfica?', description: `Após a publicação, esta será a versão cartográfica operacional e substituirá a versão anterior.${unclassifiedLotsCount ? ` Há ${unclassifiedLotsCount.toLocaleString('pt-BR')} lote(s) válido(s) sem zona; a publicação continuará disponível e a classificação não é obrigatória.` : ''}`, confirmLabel: 'Publicar mapa' }
+          : null
   const workflowStep = importProgress ? 2 : mapImport?.status === 'PUBLISHED' ? 4 : mapImport?.status === 'DRAFT' ? 3 : 1
 
   return (
@@ -577,13 +713,40 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
         <div className={`census-workspace-map${saving ? ' saving' : ''}`}>
           <div className="census-map-toolbar"><span><Move size={14} /> {areaSelectMode ? 'Arraste para selecionar lotes na área. Esc cancela.' : 'Arraste para mover · clique para destacar um lote · role para aproximar no cursor'}</span><div><button type="button" className={`census-area-selection-toggle${areaSelectMode ? ' active' : ''}`} aria-pressed={areaSelectMode} disabled={saving} onClick={toggleAreaSelectMode}><Move size={14} /><span>{areaSelectMode ? 'Sair da seleção por área' : 'Selecionar por área'}</span></button><button type="button" disabled={saving} onClick={() => zoomBy(1.25)} aria-label="Aumentar zoom"><Plus size={15} /></button><b>{Math.round(zoom * 100)}%</b><button type="button" disabled={saving} onClick={() => zoomBy(1 / 1.25)} aria-label="Reduzir zoom"><Minus size={15} /></button><button type="button" disabled={saving} onClick={resetView} aria-label="Restaurar enquadramento"><RotateCcw size={15} /></button></div></div>
           <div ref={mapViewportRef} className={`census-map-viewport${dragging ? ' dragging' : ''}${areaSelectMode ? ' area-select-mode' : ''}${isAreaSelecting ? ' area-selecting' : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishPointerAction} onPointerCancel={cancelPointerAction}>
-            {bbox ? <><svg className="census-workspace-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} role="group" aria-label="Mapa importado para conferência. Use as setas para navegar pelos lotes; Enter ou espaço para destacar."><g aria-label="Camadas cartográficas importadas">{reviewEntities.map((entity, index) => entity.geometry?.length ? <polyline key={`entity-${entity.entity_index}-${index}`} points={entity.geometry.map(toSvg).join(' ')} fill="none" stroke={dxfLayerColor(entity.layer_name)} strokeWidth="0.8" opacity="0.72" vectorEffect="non-scaling-stroke"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></polyline> : (() => { const point = normalizeDxfPoint(entity.insertion_point); if (!point) return null; const [cx, cy] = toSvgPoint(point); return <circle key={`point-${entity.entity_index}-${index}`} cx={cx} cy={cy} r="2" fill={dxfLayerColor(entity.layer_name)} opacity="0.9"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></circle> })())}</g>{lots.map((lot, index) => { const lotKey = getLotKey(lot); if (!visibleLotKeys.has(lotKey)) return null; const selected = selectedLotKeys.includes(lotKey) || focusedLotKey === lotKey; const areaSelected = selectedLotKeys.includes(lotKey); const lotName = `Lote ${String(index + 1).padStart(4, '0')}${lot.label ? ` · ${lot.label}` : ''}`; return <polygon key={lotKey} data-lot-key={lotKey} className={`census-map-lot${selected ? ' census-lot-selected' : ''}`} points={lot.geometry.map(toSvg).join(' ')} fill={selected ? '#2563eb' : 'rgba(37, 99, 235, 0.18)'} stroke="#2563eb" strokeWidth="0.8" vectorEffect="non-scaling-stroke" tabIndex={rovingLotKey === lotKey ? 0 : -1} role="button" aria-label={`Destacar ${lotName}`} aria-pressed={areaSelectMode ? areaSelected : undefined} onFocus={() => setFocusedLotKey(lotKey)} onKeyDown={(event) => { const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0; if (direction) { const polygons = Array.from(mapViewportRef.current?.querySelectorAll<SVGPolygonElement>('polygon[data-lot-key]') || []); const currentIndex = polygons.indexOf(event.currentTarget); if (polygons.length && currentIndex >= 0) { event.preventDefault(); const nextPolygon = polygons[(currentIndex + direction + polygons.length) % polygons.length]; if (nextPolygon) { const nextLotKey = nextPolygon.dataset.lotKey; if (nextLotKey) setFocusedLotKey(nextLotKey); nextPolygon.focus(); } } return; } if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); setFocusedLotKey(lotKey); if (areaSelectMode) setSelectedLotKeys((current) => current.includes(lotKey) ? current.filter((key) => key !== lotKey) : [...current, lotKey]); }}><title>{lotName}</title></polygon> })}<rect ref={areaRectOverlayRef} className="census-area-selection-rect window" display="none" pointerEvents="none" /></svg></> : <div className="census-map-empty" role="status"><MapPinned size={30} aria-hidden="true" /><strong>{file ? 'Arquivo selecionado para conferência' : isPublishedMap ? 'Geometrias indisponíveis para conferência' : 'Área de conferência do DXF'}</strong><span>{file ? 'Clique em “Importar como rascunho” para carregar o arquivo e liberar a revisão individual das camadas.' : isPublishedMap ? 'A revisão individual das camadas fica disponível após importar um DXF para preparação.' : 'Selecione um arquivo DXF e importe-o como rascunho para carregar as geometrias e conferir as camadas.'}</span></div>}
+            {bbox ? <><svg className="census-workspace-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} role="group" aria-label="Mapa importado para conferência. Use as setas para navegar pelos lotes; Enter ou espaço para destacar."><g aria-label="Camadas cartográficas importadas">{reviewEntities.map((entity, index) => entity.geometry?.length ? <polyline key={`entity-${entity.entity_index}-${index}`} points={entity.geometry.map(toSvg).join(' ')} fill="none" stroke={dxfLayerColor(entity.layer_name)} strokeWidth="0.8" opacity="0.72" vectorEffect="non-scaling-stroke"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></polyline> : (() => { const point = normalizeDxfPoint(entity.insertion_point); if (!point) return null; const [cx, cy] = toSvgPoint(point); return <circle key={`point-${entity.entity_index}-${index}`} cx={cx} cy={cy} r="2" fill={dxfLayerColor(entity.layer_name)} opacity="0.9"><title>{`${entity.layer_name || 'Camada sem nome'} · ${entity.entity_type}`}</title></circle> })())}</g>{lots.map((lot, index) => { const lotKey = getLotKey(lot); if (!visibleLotKeys.has(lotKey)) return null; const selected = selectedLotKeys.includes(lotKey) || focusedLotKey === lotKey; const areaSelected = selectedLotKeys.includes(lotKey); const zone = lot.zone_id ? zoneById.get(lot.zone_id) : undefined; const zoneLabel = zone ? `${zone.name} · ${describeZoneMicroarea(zone)}` : 'Sem zona'; const lotName = `Lote ${String(index + 1).padStart(4, '0')}${lot.label ? ` · ${lot.label}` : ''}`; return <polygon key={lotKey} data-lot-key={lotKey} className={`census-map-lot${selected ? ' census-lot-selected' : ''}`} points={lot.geometry.map(toSvg).join(' ')} fill={selected ? '#2563eb' : zone?.color || 'rgba(37, 99, 235, 0.18)'} stroke={zone?.color || '#2563eb'} strokeWidth="0.8" vectorEffect="non-scaling-stroke" tabIndex={rovingLotKey === lotKey ? 0 : -1} role="button" aria-label={`${areaSelectMode ? 'Selecionar' : 'Destacar'} ${lotName}${zone ? ` · zona ${zone.name}` : ' · sem zona'}`} aria-pressed={areaSelectMode ? areaSelected : undefined} onFocus={() => setFocusedLotKey(lotKey)} onKeyDown={(event) => { const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0; if (direction) { const polygons = Array.from(mapViewportRef.current?.querySelectorAll<SVGPolygonElement>('polygon[data-lot-key]') || []); const currentIndex = polygons.indexOf(event.currentTarget); if (polygons.length && currentIndex >= 0) { event.preventDefault(); const nextPolygon = polygons[(currentIndex + direction + polygons.length) % polygons.length]; if (nextPolygon) { const nextLotKey = nextPolygon.dataset.lotKey; if (nextLotKey) setFocusedLotKey(nextLotKey); nextPolygon.focus(); } } return; } if (event.key !== 'Enter' && event.key !== ' ') return; event.preventDefault(); setFocusedLotKey(lotKey); if (areaSelectMode) setSelectedLotKeys((current) => current.includes(lotKey) ? current.filter((key) => key !== lotKey) : [...current, lotKey]); }}><title>{`${lotName} · ${zoneLabel}`}</title></polygon> })}<rect ref={areaRectOverlayRef} className="census-area-selection-rect window" display="none" pointerEvents="none" /></svg></> : <div className="census-map-empty" role="status"><MapPinned size={30} aria-hidden="true" /><strong>{file ? 'Arquivo selecionado para conferência' : isPublishedMap ? 'Geometrias indisponíveis para conferência' : 'Área de conferência do DXF'}</strong><span>{file ? 'Clique em “Importar como rascunho” para carregar o arquivo e liberar a revisão individual das camadas.' : isPublishedMap ? 'A revisão individual das camadas fica disponível após importar um DXF para preparação.' : 'Selecione um arquivo DXF e importe-o como rascunho para carregar as geometrias e conferir as camadas.'}</span></div>}
           </div>
         </div>
         <aside className="census-workspace-zones">
           <section className="census-prep-map-filter" aria-label="Filtro de lotes">
             <div className="census-prep-map-filter-heading"><span><Filter size={15} /><strong>Conferência do arquivo</strong></span><small>{dxfEntities.length.toLocaleString('pt-BR')} entidades</small></div>
             <p>{mapImport?.status === 'DRAFT' ? 'A importação está em conferência cartográfica antes da publicação da nova versão.' : 'Versão cartográfica operacional exibida em modo de consulta.'}</p>
+          </section>
+          <section className="census-zone-classification" aria-label="Classificação manual de lotes por zona">
+            <div className="census-zone-classification-heading"><strong>Classificação manual dos lotes</strong><span>{classifiedLotsCount.toLocaleString('pt-BR')} classificados · {unclassifiedLotsCount.toLocaleString('pt-BR')} sem zona</span></div>
+            {mapImport?.status === 'DRAFT' ? <>
+              <p>Selecione lotes no mapa e classifique-os manualmente. A gravação ocorre somente neste rascunho após revisão; lotes publicados e geometrias não são alterados.</p>
+              <div className="census-zone-classification-actions">
+                <button type="button" className={`fleet-secondary-button${areaSelectMode ? ' active' : ''}`} aria-pressed={areaSelectMode} disabled={saving || !visibleLots.length} onClick={toggleAreaSelectMode}>{areaSelectMode ? 'Sair da seleção de lotes' : 'Selecionar lotes no mapa'}</button>
+                <button type="button" className="fleet-secondary-button" disabled={saving || !selectedLotKeys.length} onClick={() => setSelectedLotKeys([])}>Limpar seleção</button>
+              </div>
+              <div className="census-zone-classification-selection" role="status"><strong>{selectedLots.length.toLocaleString('pt-BR')}</strong><span>lote(s) selecionado(s)</span><small>{invalidSelectedLotsCount ? `${invalidSelectedLotsCount.toLocaleString('pt-BR')} não pode(m) ser classificado(s)` : `${(selectedLots.length - invalidSelectedLotsCount).toLocaleString('pt-BR')} válido(s) para classificação`}</small></div>
+              {invalidSelectedLotsCount > 0 && <small className="census-zone-classification-warning">A seleção inclui lote sem UUID ou com geometria inválida. Remova esses itens da seleção antes de gravar.</small>}
+              <label className="census-zone-classification-field">Zona ativa existente
+                <select value={selectedZoneId} onChange={(event) => setSelectedZoneId(event.target.value)} disabled={saving || !activeZones.length}>
+                  <option value="">Selecione uma zona ativa</option>
+                  {activeZones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {describeZoneMicroarea(zone)}</option>)}
+                </select>
+              </label>
+              <div className="census-zone-classification-zone-list" aria-label="Legenda das zonas cartográficas">{zones.map((zone) => <div key={zone.id} className={!zone.active ? 'inactive' : ''}><i style={{ background: zone.color }} aria-hidden="true" /><span><strong>{zone.name}</strong><small>{describeZoneMicroarea(zone)}{!zone.active ? ' · inativa' : ''}</small></span></div>)}</div>
+              <button type="button" className="fleet-primary-button" disabled={saving || !selectedLotKeys.length || invalidSelectedLotsCount > 0 || !selectedZoneId} onClick={() => requestZoneAssignment(selectedZoneId)}>{saving && activeWrite === 'classification' ? <LoaderCircle className="spin" size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}Atribuir zona aos lotes selecionados</button>
+              <button type="button" className="fleet-secondary-button" disabled={saving || !selectedLotKeys.length || invalidSelectedLotsCount > 0} onClick={() => requestZoneAssignment(null)}>Remover zona dos lotes selecionados</button>
+              {isCreatingZone ? <form className="census-zone-classification-create" onSubmit={(event) => { event.preventDefault(); requestZoneAssignment(null, { name: newZoneName, color: newZoneColor }) }}>
+                <label className="census-zone-classification-field">Nome da nova zona<input value={newZoneName} maxLength={80} onChange={(event) => setNewZoneName(event.target.value)} placeholder="Ex.: Zona Centro" required /></label>
+                <label className="census-zone-classification-field">Cor da zona<span className="census-zone-color-picker"><input type="color" value={newZoneColor} onChange={(event) => setNewZoneColor(event.target.value)} /><code>{newZoneColor.toUpperCase()}</code></span></label>
+                <div className="census-zone-classification-actions"><button type="submit" className="fleet-primary-button" disabled={saving || !selectedLotKeys.length || invalidSelectedLotsCount > 0}><Plus size={15} aria-hidden="true" />Criar zona e classificar seleção</button><button type="button" className="fleet-secondary-button" disabled={saving} onClick={() => setIsCreatingZone(false)}>Cancelar</button></div>
+              </form> : <button type="button" className="fleet-secondary-button" disabled={saving || !selectedLotKeys.length || invalidSelectedLotsCount > 0} onClick={() => setIsCreatingZone(true)}><Plus size={15} aria-hidden="true" />Criar nova zona e classificar</button>}
+              <small className="census-zone-classification-footnote">Uma zona nova não recebe microárea automaticamente. Vínculos existentes são exibidos apenas pela relação oficial zona → microárea.</small>
+            </> : <p>Consulta somente leitura. A classificação lote→zona fica disponível apenas enquanto o mapa estiver em rascunho.</p>}
           </section>
           <div className="census-workspace-zones-heading"><div><span className="fleet-kicker">CAMADAS IMPORTADAS</span><h2>Conferir conteúdo</h2></div><span>{layerSummary.length} encontradas</span></div>
           {layerSummary.length ? <div className="census-workspace-zone-list census-layer-toggle-list" aria-label="Camadas importadas">{layerSummary.map((layer, index) => <label className={`census-layer-review-row${visibleLayerKeys.includes(layer.key) ? ' active' : ''}`} key={layer.key}><input type="checkbox" aria-label={`Exibir camada ${layer.label}`} aria-describedby={`census-layer-detail-${index}`} checked={visibleLayerKeys.includes(layer.key)} onChange={() => toggleLayerVisibility(layer.key)} disabled={saving} /><i style={{ background: layer.color }} aria-hidden="true" /><span><strong>{layer.label}</strong><small id={`census-layer-detail-${index}`}>{layer.count.toLocaleString('pt-BR')} entidades · {layer.geometryCount.toLocaleString('pt-BR')} geometrias · {layer.textCount.toLocaleString('pt-BR')} textos · {layer.pointCount.toLocaleString('pt-BR')} pontos · {layer.typeSummary || 'tipos não classificados'}</small></span><b aria-hidden="true">{layer.count.toLocaleString('pt-BR')}</b></label>)}</div> : <div className="census-layer-empty" role="status"><Filter size={18} aria-hidden="true" /><strong>{file ? 'Camadas aguardando importação' : isPublishedMap ? 'Camadas não carregadas para revisão' : dxfEntities.length ? 'Nenhuma camada identificada' : 'Nenhuma camada em conferência'}</strong><span>{file ? 'Após o carregamento, cada camada identificada poderá ser exibida ou ocultada individualmente.' : 'Selecione e importe um DXF para conferir individualmente as camadas encontradas no arquivo.'}</span></div>}
@@ -592,7 +755,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
         </aside>
       </div>}
       {importProgress && <div className={`census-import-progress-backdrop${importProgress === 'completed' ? ' completed' : ''}`} role="status" aria-live="polite" aria-atomic="true"><div className="census-import-progress-dialog"><span className="census-import-progress-icon">{importProgress === 'completed' ? <CheckCircle2 size={28} aria-hidden="true" /> : <LoaderCircle className="spin" size={28} aria-hidden="true" />}</span><strong>{importProgress === 'uploading' ? 'Carregando arquivo' : importProgress === 'extracting' ? 'Extraindo informações' : 'Arquivo carregado com sucesso'}</strong><p>{importProgress === 'uploading' ? 'O carregamento do arquivo DXF está sendo preparado.' : importProgress === 'extracting' ? 'O sistema está lendo as camadas e preparando as geometrias. A conferência ficará disponível após a conclusão.' : 'Entidades e lotes foram carregados. Agora confira cada camada individualmente antes de publicar o mapa.'}</p><small className="census-import-progress-stage">{importProgress === 'completed' ? 'Próxima etapa: conferir camadas' : 'Etapa 2 de 4 · O processamento continuará até a conclusão'}</small></div></div>}
-      {confirmation && <CensusWriteConfirmation {...confirmation} onCancel={() => setPendingWrite(null)} onConfirm={confirmPendingWrite} />}
+      {confirmation && <CensusWriteConfirmation {...confirmation} onCancel={() => { setPendingWrite(null); setPendingZoneAssignment(null) }} onConfirm={confirmPendingWrite} />}
     </section>
   )
 }

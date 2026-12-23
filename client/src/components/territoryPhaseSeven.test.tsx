@@ -19,6 +19,10 @@ const sqlSecurityTest = readFileSync(
   resolve(process.cwd(), "supabase/tests/territory_security.test.sql"),
   "utf8",
 );
+const draftZoneMigration = readFileSync(
+  resolve(process.cwd(), "supabase/migrations/20261223143327_territory_draft_lot_zone_classification.sql"),
+  "utf8",
+);
 
 function referenceDxf() {
   return [
@@ -135,5 +139,46 @@ describe("fase sete — segurança das gravações", () => {
   it("protege a publicação não autorizada antes de tocar em dados", () => {
     expect(sqlSecurityTest).toContain("a RPC rejeita publicação sem identidade autenticada/autorizada antes de tocar em dados");
     expect(sqlSecurityTest).toContain("Somente um administrador pode publicar uma versão do mapa.");
+  });
+});
+
+
+describe("classificação lote→zona protegida no rascunho do Território compartilhado", () => {
+  it("carrega zone_id, pinta o mapa pela zona e oferece gravação somente no rascunho", () => {
+    expect(preparationSource).toContain("zone_id,zone_number");
+    expect(preparationSource).toContain("census_territory_map_lots");
+    expect(preparationSource).toContain("census_map_save_draft_lot_zone_assignment");
+    expect(preparationSource).toContain("p_draft_import_id: assignment.draftImportId");
+    expect(preparationSource).toContain("p_lot_ids: assignment.lotIds");
+    expect(preparationSource).toContain("A classificação só pode ser alterada no rascunho do Território compartilhado.");
+    expect(preparationSource).toContain("Classificação manual dos lotes");
+    expect(preparationSource).toContain("fill={selected ? '#2563eb' : zone?.color");
+    expect(preparationSource).toContain("pendingZoneAssignment");
+    expect(preparationSource).toContain("onConfirm={confirmPendingWrite}");
+    expect(preparationSource).not.toContain(".from('census_map_lots').update");
+    expect(preparationSource).not.toContain(".from('census_map_lots').delete");
+    expect(preparationSource).not.toContain(".from('census_zones').insert");
+  });
+
+  it("mostra vínculos de microárea somente pela FK oficial, sem completar publicação como requisito", () => {
+    expect(preparationSource).toContain("microarea_id");
+    expect(preparationSource).toContain("Microárea vinculada · ID");
+    expect(preparationSource).toContain("a classificação não é obrigatória");
+    expect(preparationSource).toContain("A publicação continuará disponível");
+  });
+
+  it("protege a RPC, aceita somente lotes válidos do mesmo rascunho e impede escrita REST em publicação", () => {
+    expect(draftZoneMigration).toMatch(/auth\.uid\(\) IS NULL/i);
+    expect(draftZoneMigration).toMatch(/current_user_is_admin\(\)/i);
+    expect(draftZoneMigration).toMatch(/FOR UPDATE/i);
+    expect(draftZoneMigration).toMatch(/status = 'DRAFT'/i);
+    expect(draftZoneMigration).toMatch(/is_current IS NOT TRUE/i);
+    expect(draftZoneMigration).toMatch(/is_valid IS TRUE/i);
+    expect(draftZoneMigration).toMatch(/GRANT EXECUTE[\s\S]*TO authenticated/i);
+    expect(draftZoneMigration).toMatch(/REVOKE ALL[\s\S]*FROM PUBLIC, anon/i);
+    expect(draftZoneMigration).toMatch(/census_map_lots_admin_update_draft/i);
+    expect(draftZoneMigration).toMatch(/zone_id = v_zone_id/i);
+    expect(draftZoneMigration).not.toMatch(/SET[\s\S]{0,200}geometry\s*=/i);
+    expect(draftZoneMigration).toMatch(/microarea_id\)\s*VALUES[\s\S]*NULL/i);
   });
 });

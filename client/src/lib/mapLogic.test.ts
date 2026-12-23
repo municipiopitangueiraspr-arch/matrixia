@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assignLotsToZone,
   decodeDxfBytes,
   fitMapFeatureToViewport,
   fitGeometryToViewport,
@@ -395,3 +396,27 @@ describe("preservação segura de zona cartográfica entre versões", () => {
   });
 });
 
+
+
+describe("classificação manual lote→zona em rascunho", () => {
+  it("atribui somente os lotes selecionados e preserva as demais classificações", () => {
+    const lots = [
+      { id: "draft-a", source_handle: "A", zone_id: "old-zone", zone_number: 2 },
+      { id: "draft-b", source_handle: "B", zone_id: null, zone_number: null },
+    ];
+    expect(assignLotsToZone(lots, ["draft-a"], "new-zone")).toEqual([
+      { id: "draft-a", source_handle: "A", zone_id: "new-zone", zone_number: null },
+      { id: "draft-b", source_handle: "B", zone_id: null, zone_number: null },
+    ]);
+  });
+
+  it("limpa explicitamente zone_id sem tocar na identidade ou geometria do lote", () => {
+    const lots = [
+      { id: "draft-a", source_handle: "A", zone_id: "zone-1", zone_number: 1, geometry: [[0, 0], [1, 0], [1, 1]] },
+      { id: "draft-b", source_handle: "B", zone_id: "zone-2", zone_number: 2, geometry: [[2, 2], [3, 2], [3, 3]] },
+    ];
+    const result = assignLotsToZone(lots, ["draft-a"], null);
+    expect(result[0]).toMatchObject({ id: "draft-a", zone_id: null, zone_number: null, geometry: lots[0].geometry });
+    expect(result[1]).toEqual(lots[1]);
+  });
+});

@@ -1,0 +1,32 @@
+/* Classificação manual lote→zona no rascunho do Território compartilhado. */
+.census-zone-classification{display:grid;gap:10px;padding:13px;border:1px solid #d8e5ec;border-radius:12px;background:linear-gradient(145deg,#fbfdfe,#f3f8fa)}
+.census-zone-classification-heading{display:grid;gap:3px}
+.census-zone-classification-heading strong{color:#21475b;font-size:13px}
+.census-zone-classification-heading>span,.census-zone-classification>p,.census-zone-classification-footnote{color:#607987;font-size:10px;line-height:1.45}
+.census-zone-classification>p{margin:0}
+.census-zone-classification-actions{display:flex;flex-wrap:wrap;gap:7px}
+.census-zone-classification-actions>.fleet-primary-button,.census-zone-classification-actions>.fleet-secondary-button{flex:1 1 auto;justify-content:center;min-width:0}
+.census-zone-classification .fleet-primary-button,.census-zone-classification .fleet-secondary-button{min-height:38px;font-size:10px}
+.census-zone-classification .fleet-secondary-button.active{border-color:#4b91a4;background:#e7f3f5;color:#174e63}
+.census-zone-classification-selection{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;padding:9px 10px;border:1px solid #d7e5e9;border-radius:9px;background:#fff}
+.census-zone-classification-selection>strong{grid-row:span 2;color:#246e7e;font-size:20px;line-height:1}
+.census-zone-classification-selection>span{color:#264e61;font-size:10px;font-weight:700}
+.census-zone-classification-selection>small{color:#738994;font-size:9px}
+.census-zone-classification-warning{color:#a84924;font-size:10px;line-height:1.4}
+.census-zone-classification-field{display:grid;gap:5px;color:#335c6e;font-size:10px;font-weight:700}
+.census-zone-classification-field select,.census-zone-classification-field>input:not([type=color]){width:100%;min-height:38px;padding:8px 10px;border:1px solid #cedde4;border-radius:8px;background:#fff;color:#21475b;font:inherit;font-weight:500}
+.census-zone-classification-field select:focus-visible,.census-zone-classification-field>input:focus-visible{outline:3px solid #79bfd0;outline-offset:2px}
+.census-zone-classification-zone-list{display:grid;gap:6px;max-height:150px;overflow:auto;padding:2px}
+.census-zone-classification-zone-list>div{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 7px;border:1px solid #e2ebef;border-radius:8px;background:#fff}
+.census-zone-classification-zone-list>div.inactive{opacity:.62}
+.census-zone-classification-zone-list i{width:12px;height:12px;flex:none;border:1px solid rgba(15,45,60,.12);border-radius:50%}
+.census-zone-classification-zone-list span{display:grid;min-width:0;gap:2px}
+.census-zone-classification-zone-list strong{overflow-wrap:anywhere;color:#2a4f60;font-size:10px}
+.census-zone-classification-zone-list small{color:#718893;font-size:9px;line-height:1.35}
+.census-zone-classification-create{display:grid;gap:9px;padding:10px;border:1px solid #d8e6e9;border-radius:9px;background:#fff}
+.census-zone-color-picker{display:flex;align-items:center;gap:8px;min-height:38px}
+.census-zone-color-picker input{width:46px;height:34px;padding:2px;border:1px solid #cedde4;border-radius:7px;background:#fff;cursor:pointer}
+.census-zone-color-picker code{color:#506c79;font-size:10px}
+.census-zone-classification-footnote{padding-top:3px;border-top:1px solid #e0eaee}
+.census-zone-classification button:focus-visible{outline:3px solid #79bfd0;outline-offset:2px}
+@media(max-width:680px){.census-zone-classification{padding:11px}.census-zone-classification-actions{display:grid;grid-template-columns:1fr}.census-zone-classification-actions>.fleet-primary-button,.census-zone-classification-actions>.fleet-secondary-button{width:100%}}
