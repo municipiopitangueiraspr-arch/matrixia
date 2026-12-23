@@ -676,7 +676,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
       : pendingWrite === 'import'
         ? { title: 'Importar este mapa?', description: 'Um novo rascunho cartográfico será criado. A versão publicada anteriormente permanecerá inalterada.', confirmLabel: 'Importar mapa' }
         : pendingWrite === 'publish'
-          ? { title: 'Publicar esta versão cartográfica?', description: `Após a publicação, esta será a versão cartográfica operacional e substituirá a versão anterior.${unclassifiedLotsCount ? ` Há ${unclassifiedLotsCount.toLocaleString('pt-BR')} lote(s) válido(s) sem zona; a publicação continuará disponível e a classificação não é obrigatória.` : ''}`, confirmLabel: 'Publicar mapa' }
+          ? { title: 'Publicar esta versão cartográfica?', description: `Após a publicação, esta será a versão cartográfica operacional e substituirá a versão anterior.${unclassifiedLotsCount ? ` Há ${unclassifiedLotsCount.toLocaleString('pt-BR')} lote(s) válido(s) sem zona; A publicação continuará disponível e a classificação não é obrigatória.` : ''}`, confirmLabel: 'Publicar mapa' }
           : null
   const workflowStep = importProgress ? 2 : mapImport?.status === 'PUBLISHED' ? 4 : mapImport?.status === 'DRAFT' ? 3 : 1
 
