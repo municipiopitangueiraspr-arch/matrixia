@@ -290,8 +290,13 @@ export function HealthTerritoryMap({ microareas, teams, units = [], onOpenTeam, 
 
   const assignLots = async (selectedLots: MapLot[]) => {
     if (!selectedMicroarea || !onAssignMapLots) return;
-    const zoneIds = [...new Set(selectedLots.map((lot) => lot.zoneId).filter((id): id is string => Boolean(id)))];
-    if (!zoneIds.length) { setAssignmentError("Os lotes selecionados não possuem zona cartográfica vinculável."); return; }
+    if (!selectedLots.length) { setAssignmentError("A seleção não contém lotes publicados válidos."); return; }
+    const lotsWithoutZone = selectedLots.filter((lot) => !lot.zoneId);
+    if (lotsWithoutZone.length) {
+      setAssignmentError(`${lotsWithoutZone.length} de ${selectedLots.length} lote(s) selecionado(s) estão sem zona cartográfica oficial na versão publicada. A Saúde só vincula microáreas pela cadeia lot.zone_id → census_zones.id → census_zones.microarea_id. Classifique os lotes em zonas no módulo Território compartilhado e publique a versão antes de tentar novamente. Nada foi gravado.`);
+      return;
+    }
+    const zoneIds = [...new Set(selectedLots.map((lot) => lot.zoneId as string))];
     setLotAssignmentState("saving"); setAssignmentError(""); setAssignmentSuccess("");
     try {
       await onAssignMapLots(zoneIds, selectedMicroarea.id);

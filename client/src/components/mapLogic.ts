@@ -142,6 +142,15 @@ export function matchDraftLotsToCurrent<D extends { geometry: [number, number][]
   })
 }
 
+/** Preserve the official zone only for an exact, unique geometry match; changed or ambiguous lots need human review. */
+export function prepareDraftLotsForImport<D extends { geometry: [number, number][]; zone_id?: string | null; zone_number?: number | null }, C extends { id?: string; geometry: readonly MapLotPoint[]; zone_id?: string | null }>(draftLots: D[], currentLots: C[]): Array<D & MapLotMergeMatch> {
+  return matchDraftLotsToCurrent(draftLots, currentLots).map((lot) => ({
+    ...lot,
+    zone_id: lot.matched_lot_id ? lot.zone_id ?? null : null,
+    zone_number: null,
+  }))
+}
+
 export function assignLotToZone<T extends MapLotAssignment>(lots: T[], key: string, zoneId: string): T[] {
   return lots.map((lot) => getLotKey(lot) === key ? { ...lot, zone_id: zoneId, zone_number: null } : lot)
 }

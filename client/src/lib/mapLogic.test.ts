@@ -11,6 +11,7 @@ import {
   mergeSelectedLotKeys,
   normalizeDxfLayerName,
   parseDxfLotBoundaries,
+  prepareDraftLotsForImport,
   summarizeDxfEntities,
   selectLotKeysInRect,
   zoomMapViewAtOffset,
@@ -372,3 +373,25 @@ describe("seleção múltipla da aba Mapa territorial", () => {
     expect(selectLotKeysInRect(polygons, rect, "crossing")).toEqual(["synthetic-inside", "synthetic-crossing"]);
   });
 });
+
+describe("preservação segura de zona cartográfica entre versões", () => {
+  it("herda zone_id apenas em correspondência geométrica exata e única", () => {
+    const exactDraft = [[0, 0], [4, 0], [4, 3], [0, 3]] as [number, number][];
+    const exactCurrent = [[4, 3], [4, 0], [0, 0], [0, 3]] as [number, number][];
+    const ambiguousGeometry = [[20, 0], [24, 0], [24, 3], [20, 3]] as [number, number][];
+    const imported = prepareDraftLotsForImport([
+      { id: "draft-exact", geometry: exactDraft, zone_id: "stale-zone", zone_number: 7 },
+      { id: "draft-changed", geometry: [[10, 0], [14, 0], [14, 3], [10, 3]] as [number, number][], zone_id: "stale-zone", zone_number: 7 },
+      { id: "draft-ambiguous", geometry: ambiguousGeometry, zone_id: "stale-zone", zone_number: 7 },
+    ], [
+      { id: "current-exact", geometry: exactCurrent, zone_id: "official-zone" },
+      { id: "current-ambiguous-a", geometry: ambiguousGeometry, zone_id: "zone-a" },
+      { id: "current-ambiguous-b", geometry: ambiguousGeometry, zone_id: "zone-b" },
+    ]);
+
+    expect(imported[0]).toMatchObject({ matched_lot_id: "current-exact", merge_status: "MATCHED", zone_id: "official-zone", zone_number: null });
+    expect(imported[1]).toMatchObject({ matched_lot_id: null, merge_status: "NEW", zone_id: null, zone_number: null });
+    expect(imported[2]).toMatchObject({ matched_lot_id: null, merge_status: "NEW", zone_id: null, zone_number: null });
+  });
+});
+

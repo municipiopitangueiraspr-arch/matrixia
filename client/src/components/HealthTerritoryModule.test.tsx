@@ -18,11 +18,12 @@ const roleRows = [{ id: "ACS", label: "Agente Comunitário de Saúde", is_active
 const userRows = [{ id: 21, nome: "Renan Ricardo", email: "ti@pitangueiras.pr.gov.br", ativo: true }];
 const updateCalls: Array<{ table: string; payload: unknown; filters: Array<[string, unknown]> }> = [];
 const insertCalls: Array<{ table: string; payload: unknown }> = [];
+const rpcCalls: string[] = [];
 let updateError: { message: string } | null = null;
 let auditError: { message: string } | null = null;
 vi.mock("@/lib/supabase", () => ({
   supabase: {
-    rpc: (name: string) => Promise.resolve({ data: name === "health_current_municipality_id" ? "municipality-test" : name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }),
+    rpc: (name: string) => { rpcCalls.push(name); return Promise.resolve({ data: name === "health_current_municipality_id" ? "municipality-test" : name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }); },
     from: (table: string) => {
       const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipal_audit_events" ? auditRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const builder: Record<string, unknown> = {};
@@ -74,7 +75,7 @@ function inputValue(container: HTMLElement, selector: string, value: string) { c
 function clickText(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); act(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); return button; }
 async function clickAndFlush(container: HTMLElement, selector: string) { const button = container.querySelector<HTMLElement>(selector); if (!button) throw new Error(`Elemento não encontrado: ${selector}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
 async function clickTextAndFlush(container: HTMLElement, text: string) { const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text)); if (!button) throw new Error(`Botão não encontrado: ${text}`); await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); }); }
-afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); insertCalls.splice(0); updateError = null; auditError = null; });
+afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); insertCalls.splice(0); rpcCalls.splice(0); updateError = null; auditError = null; });
 
 describe("Território da Saúde — navegação MatrixIA", () => {
   it("desenha lotes publicados e relaciona microáreas pela chave oficial da zona", async () => {
@@ -99,6 +100,21 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     expect(container.textContent).toContain("Editar equipe");
     expect(container.textContent).toContain("Equipe APS Centro");
   });
+  it("bloqueia o vínculo de lote sem zona oficial sem chamar a RPC", async () => {
+    microareaRows.push({ id: "microarea-center", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true });
+    mapLotRows.push({ id: "lot-unzoned", import_id: "published-map", zone_id: null, is_valid: true, geometry: [[0, 0], [12, 0], [12, 8], [0, 8]] });
+    const container = await renderTerritory();
+    await clickAndFlush(container, '.territory-sidebar > button[aria-label="Áreas de atuação"]');
+    click(container, ".territory-microarea-list button");
+    click(container, 'polygon[data-lot-id="lot-unzoned"]');
+    const alert = container.querySelector<HTMLElement>(".territory-inline-error[role=alert]");
+    expect(alert?.textContent).toContain("zona cartográfica oficial");
+    expect(alert?.textContent).toContain("lot.zone_id → census_zones.id → census_zones.microarea_id");
+    expect(alert?.textContent).toContain("Nada foi gravado");
+    expect(rpcCalls).not.toContain("health_territory_assign_zones_to_microarea");
+    expect(zoneRows).toHaveLength(0);
+  });
+
   it("filtra lotes e microáreas por equipe e situação, incluindo inativas", async () => {
     microareaRows.push(
       { id: "microarea-active", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true },

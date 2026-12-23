@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase"
 import { CensusWriteConfirmation } from "./CensusWriteConfirmation"
 import "./CensusModuleOriginal.css"
 import "./CensusDWG.css"
-import { decodeDxfBytes, getLotKey, matchDraftLotsToCurrent, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, summarizeDxfEntities, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
+import { decodeDxfBytes, getLotKey, prepareDraftLotsForImport, mergeSelectedLotKeys, parseDxfLotBoundaries, selectLotKeysInRect, shouldStartMapPan, summarizeDxfEntities, withLotIds, zoomMapViewAtOffset } from "./mapLogic"
 import type { DxfEntity } from "./mapLogic"
 
 type Point = [number, number]
@@ -460,7 +460,7 @@ export function MapPreparationWorkspace({ onPublished }: { onPublished?: () => v
       const parsed = parseDxfLotBoundaries(decoded.text, decoded)
       if (!parsed.lots.length) throw new Error('A camada Lotes Urbanos não contém polígonos fechados com área válida.')
       const id = crypto.randomUUID(); const path = `imports/${id}/${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-      const matchedRows = matchDraftLotsToCurrent(withLotIds(parsed.lots, () => crypto.randomUUID()), publishedLots).map((lot) => ({ ...lot, zone_id: null, zone_number: null }))
+      const matchedRows = prepareDraftLotsForImport(withLotIds(parsed.lots, () => crypto.randomUUID()), publishedLots)
       const upload = await db.storage.from('census-maps').upload(path, file, { contentType: file.type || 'application/dxf', upsert: false })
       if (upload.error) throw new Error(upload.error.message)
       const layerSummary = summarizeDxfLayers(parsed.entities)
