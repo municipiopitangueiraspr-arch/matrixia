@@ -106,10 +106,12 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector(".integrated-lots-workspace")?.classList.contains("is-hidden")).toBe(false);
     expect(container.textContent).not.toMatch(/Território Integrado|Núcleo compartilhado|Cadastros posteriores|Família|Pessoas|Zonas cadastradas|Exportar lotes/);
   });
-  it("não consulta cadastros municipais, pessoas, domicílios, zonas ou RPCs cadastrais", async () => {
+  it("consulta somente o catálogo oficial de zonas, sem acessar cadastros municipais, pessoas ou domicílios", async () => {
     const container = await renderTerritoryModule(); releaseMap(container);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     const queriedTables = supabaseFromMock.mock.calls.map(([table]) => table);
-    for (const table of ["municipal_lots", "municipal_lot_types", "census_zones", "census_households", "census_families", "census_citizens", "census_family_members", "pessoas", "pessoa_identificadores"]) expect(queriedTables).not.toContain(table);
+    expect(queriedTables.filter(table => table === "census_zones")).toHaveLength(1);
+    for (const table of ["municipal_lots", "municipal_lot_types", "census_households", "census_families", "census_citizens", "census_family_members", "pessoas", "pessoa_identificadores"]) expect(queriedTables).not.toContain(table);
     expect(supabaseRpcMock).not.toHaveBeenCalled();
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Buscar lotes"]')!;
     expect(search.placeholder).not.toMatch(/cpf|cns|rg|pessoa|família/i);
@@ -267,8 +269,10 @@ describe("Território — shell e navegação cartográfica", () => {
     expect(container.querySelector(".integrated-lots-workspace")?.classList.contains("is-hidden")).toBe(true);
     expect(queryCalls).toContainEqual({ tableName: "census_map_imports", operation: "limit", args: [50] });
   });
-  it("mantém Importações e versões sem consultas nem linguagem de atribuição ACS", async () => {
+  it("mantém Importações e versões sem carregar o catálogo de zonas ou linguagem de atribuição ACS", async () => {
     const container = await renderTerritoryModule();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    supabaseFromMock.mockClear();
     await navigateAndFlush(container, "Importações e versões");
     expect(supabaseFromMock.mock.calls.map(([table]) => table)).not.toContain("census_zones");
     expect(container.querySelector(".census-workspace")).not.toBeNull();
