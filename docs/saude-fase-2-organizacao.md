@@ -1,0 +1,33 @@
+# Fase 2 | Organização da Saúde: unidades, equipes e profissionais
+
+Preservar e consolidar os cadastros existentes de Saúde (`health_establishments`, `health_teams`, `health_professionals`, `health_professional_assignments`, `municipalities`), sem tabelas paralelas, e preparar equipe/conta/profissional para microárea e jornadas ACS. Base local `0c4e60893ba3765203a446f79725d9ea934c64ff`. A consulta de metadados e contagens read-only encontrou no projeto: 1 estabelecimento, 0 equipes, 0 profissionais, 0 atribuições, 1 microárea, nenhum município de Saúde ativo sem mapeamento de tenant e nenhum mismatch de equipe/profissional na amostra de contagens. Reconfirmar estado no momento da homologação. Não criar, apagar ou corrigir registros remotos nesta etapa.
+
+## Segurança e integridade
+
+- O tenant canônico é `public.municipios.id`. `public.municipalities.tenant_municipio_id` já oferece associação explícita com identidade de Saúde. `health_current_municipality_id()` deixa de escolher automaticamente o único município ativo para um administrador sem contexto; retorna somente um município ativo associado ao tenant atual autorizado. Um login com contexto ausente ou ambíguo requer resolução de acesso antes de gravar.
+- Policies RLS restritivas adicionais em municípios e tabelas Saúde mantêm as permissões de papel anteriores, mas garantem o tenant nas leituras e escritas (`USING` e `WITH CHECK`). Policies permissivas ALL legadas de gestor não podem ignorar a fronteira. Profissionais/atribuições contêm dados pessoais; somente gestão autorizada do tenant ou o próprio profissional ativo pode lê-los. A auditoria central preserva outras entidades e restringe as entidades de Saúde previstas nesta fase a gestor do município correspondente. Não expor CPF/CNS de profissionais a todo usuário de outro papel.
+- Adicionar chaves compostas de município + identidade e FKs compostas equipe/unidade, microárea/equipe e atribuição/profissional/unidade/equipe/microárea. Os triggers legados de validação permanecem; este reforço protege referências mesmo se alguém alterar linha-pai. O preflight recusa município ativo sem mapeamento ou profissional ativo sem acesso correspondente; constraints rejeitam divergência física sem adivinhar tenant ou apagar dados.
+- Identidade e associação municipal são imutáveis; conta de profissional não pode ser trocada. Vínculo institucional não reescreve escopo, data inicial ou papel; para alteração, encerrar e criar novo período. Data/responsável de criação preservados, `updated_at` atualizado no banco e usada como versão otimista no frontend. Cliente não pode excluir entidade/vínculo; triggers também impedem delete por manutenção comum. Histórico central existente segue auditando alterações.
+- Unidade, equipe e profissional ativos precisam de coerência. Não inativar unidade com equipe ou atribuição vigente/futura; equipe com microárea ou atribuição vigente/futura; profissional com vínculo vigente/futuro. Primeiro encerrar/revisar a dependência. Profissional ativo exige usuário institucional ativo com vínculo municipal ativo explícito. UI não cria contas; administrador geral gerencia cadastro de usuário em domínio próprio.
+- Atribuição ativa exige profissional/conta/vínculo municipal ativos e estabelecimento/equipe/microárea válidos quando informados. A equipe informada exige sua unidade ativa correspondente. Roles operacionais permitidos reutilizam o catálogo atual (ACS, ACE, NURSE, PHYSICIAN, HEALTH_PROFESSIONAL, HEALTH_SUPERVISOR, HEALTH_MANAGER); não concedem privilégios administrativos gerais. Períodos duplicados sobrepostos com mesmo profissional/papel/escopo são recusados com lock do profissional. Vínculo encerrado não é reativado ou reescrito; registrar outro período. A Phase 3 acrescentará política de microárea/atribuição ACS específica, inclusive unicidade temporal de sua área. Não criar CBO/CNES/INE oficiais fictícios.
+
+## Interface existente
+
+`HealthTerritoryModule.tsx` mantém os fluxos de unidade/equipe/profissional/atribuição já implementados, passando a obter contas existentes por `health_assignable_users()` (wrapper público invoker e definer em app_private, gestor autorizado, retorna apenas contas ativas com vínculo no município). Não mais consulta `usuarios` indiscriminadamente. Cadastro de profissional vinculado a conta é irreversível quanto à identidade da conta; edição não a troca. Seleção de papel limita-se aos papéis de atuação Saúde. Contagem de integrantes por equipe usa profissionais distintos nos vínculos ativos/vigentes. Datas de operação usam o dia municipal de São Paulo, independentemente de UTC. Encerramento de vínculo exige confirmação, preserva data e histórico, compara estado ativo. Updates de cadastro usam município e `updated_at` original quando retornado. Auditoria de microáreas filtra município na consulta, além de RLS. Contexto municipal inválido exibe erro e não deve abrir edição.
+
+O diretor/secretário continua gestando catálogos de Saúde; a tela principal do ACS será própria após a Fase 3. Não disponibilizar cadastro de usuários por esta tela.
+
+## Verificação local
+
+```bash
+cd scripts/territorio-fase1
+npm run test:saude-organizacao
+```
+
+**33 verificações sintéticas** passaram em PGlite. Fixture mínima baseada nos metadados reais das tabelas com IDs e tipos corretos (usuário inteiro, papel texto, Saúde município UUID distinto do tenant). Helpers de Auth/RLS e dados são sintéticos, não cópia do projeto. Cobriu tenant distinto, gestor/secretário, ACS/self, escopo ambíguo, cadastro de usuário existente vinculado, bloqueio de papéis gerais, sobreposição, encerramento, inativação com vínculos, imutabilidade e auditoria. `supabase/tests/saude_organizacao_fase2.test.sql`: 20 checks de catálogo fornecidos, não executados no schema real. UI: 58 arquivos / 448 Vitest, incluindo fallback de data municipal e RPC de contas; check/build estático com configuração sintética. Sem DDL/DML no projeto nem deploy.
+
+## Gate
+
+A migration `20261224011636_saude_organizacao_escopo_municipal.sql` deve ser avaliada após Fases 1.1–1.8, backup recuperável e histórico/baseline reconciliados. Verificar constraints/policies/triggers/owners reais, inconsistências e padrões de acesso de outros módulos; testar dois tenants, login ACS, secretário e administrador com contextos válidos, contexto vazio e ambíguo, contas com vínculo revogado, atualizações concorrentes, auditoria e preservação de dados. Se houver registros legados inconsistentes, interromper e reconciliar sem apagar. Não aplicar diretamente em produção nem ignorar testes críticos.
+
+**Próxima Fase 3:** gestão de microáreas e atribuições territoriais vigentes do ACS, separadas dos limites do mapa legado, com escopo por usuário/área e versão cartográfica.

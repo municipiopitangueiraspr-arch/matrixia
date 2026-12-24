@@ -1,0 +1,14 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(8);
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_field_context()','EXECUTE'),'anon sem contexto');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_field_context()','EXECUTE'),'service role sem contexto');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_field_map(uuid,uuid,uuid,integer,integer)','EXECUTE'),'anon sem mapa');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_field_map(uuid,uuid,uuid,integer,integer)','EXECUTE'),'service role sem mapa');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_field_context()'::regprocedure),'contexto wrapper invoker');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_field_map(uuid,uuid,uuid,integer,integer)'::regprocedure),'mapa wrapper invoker');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_acs_field_context()'::regprocedure),'contexto privado');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_acs_field_map(uuid,uuid,uuid,integer,integer)'::regprocedure),'mapa privado');
+SELECT * FROM finish();
+ROLLBACK;

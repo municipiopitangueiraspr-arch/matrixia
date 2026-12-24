@@ -1,0 +1,12 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(6);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_notifications','SELECT'),'notificações privadas');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_notifications','INSERT'),'notificações mediadas');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_manager_identity_candidate(app_private.acs_identity_reviews)','EXECUTE'),'resolver gerencial privado');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_decide_identity(uuid,uuid,boolean,uuid,text)','EXECUTE'),'anon sem decisão');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_manager_identity_reviews()','EXECUTE'),'service role sem gestão');
+SELECT ok(NOT(SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_decide_identity(uuid,uuid,boolean,uuid,text)'::regprocedure),'wrapper invoker');
+SELECT * FROM finish();
+ROLLBACK;

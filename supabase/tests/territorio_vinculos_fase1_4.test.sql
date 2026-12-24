@@ -1,0 +1,27 @@
+-- Somente homologue no ambiente isolado com as fases 1.1–1.4.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(20);
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.municipal_building_lot_links'::regclass),'RLS projeção');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.edificacao_lote_revisoes'::regclass),'RLS revisão');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_lot_links'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (municipio_id, municipal_building_id)'),'no máximo uma referência operacional por edificação');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_lot_links'::regclass AND contype='f' AND confrelid='public.municipal_buildings'::regclass AND cardinality(conkey)=2),'FK composta edificação');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_lot_links'::regclass AND contype='f' AND confrelid='public.municipal_lots'::regclass AND cardinality(conkey)=2),'FK composta lote');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_lot_links'::regclass AND contype='f' AND confrelid='territorio_previa.edificacao_lote_revisoes'::regclass AND cardinality(conkey)=3),'FK revisão exata da projeção');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.edificacao_lote_revisoes'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (municipio_id, operacao_id)'),'chave idempotência tenant');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.edificacao_lote_revisoes'::regclass AND contype='u' AND pg_get_constraintdef(oid)='UNIQUE (municipio_id, municipal_building_id, version)'),'versão única por edificação');
+SELECT ok(has_table_privilege('authenticated','public.municipal_building_lot_links','SELECT') AND NOT has_table_privilege('authenticated','public.municipal_building_lot_links','INSERT,UPDATE,DELETE'),'authenticated leitura RLS somente');
+SELECT ok(NOT has_table_privilege('anon','public.municipal_building_lot_links','SELECT,INSERT,UPDATE,DELETE'),'anon bloqueado');
+SELECT ok(NOT has_table_privilege('service_role','public.municipal_building_lot_links','SELECT,INSERT,UPDATE,DELETE'),'service_role bloqueado');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.revisar_vinculo_lote_edificacao(uuid,uuid,uuid,text,uuid,integer,integer,integer,text)','EXECUTE'),'revisão privada');
+SELECT ok(NOT has_function_privilege('service_role','territorio_previa.revisar_vinculo_lote_edificacao(uuid,uuid,uuid,text,uuid,integer,integer,integer,text)','EXECUTE'),'service_role sem revisão');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.sugerir_lotes_edificacao(uuid,uuid,text,text)','EXECUTE'),'sugestão privada');
+SELECT ok(NOT has_function_privilege('anon','territorio_previa.sugerir_lotes_edificacao(uuid,uuid,text,text)','EXECUTE'),'anon sem sugestão');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.edificacao_lote_revisoes'::regclass AND tgname='edificacao_lote_revisoes_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'revisão imutável');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.edificacao_lote_revisoes'::regclass AND tgname='edificacao_lote_revisoes_projetar' AND NOT tgisinternal AND tgenabled<>'D'),'evento e projeção atômicos');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.municipal_building_lot_links'::regclass AND tgname='municipal_building_lot_links_guard' AND NOT tgisinternal AND tgenabled<>'D'),'projeção protegida');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.municipal_buildings'::regclass AND tgname='municipal_buildings_guard_inativacao' AND NOT tgisinternal AND tgenabled<>'D'),'inativação da edificação exige desvinculação');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.municipal_lots'::regclass AND tgname='municipal_lots_guard_inativacao_edificacoes' AND NOT tgisinternal AND tgenabled<>'D'),'inativação do lote exige desvinculação');
+SELECT * FROM finish();
+ROLLBACK;

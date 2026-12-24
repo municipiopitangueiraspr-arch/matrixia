@@ -23,7 +23,7 @@ let updateError: { message: string } | null = null;
 let auditError: { message: string } | null = null;
 vi.mock("@/lib/supabase", () => ({
   supabase: {
-    rpc: (name: string) => { rpcCalls.push(name); return Promise.resolve({ data: name === "health_current_municipality_id" ? "municipality-test" : name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }); },
+    rpc: (name: string) => { rpcCalls.push(name); return Promise.resolve({ data: name === "health_current_municipality_id" ? "municipality-test" : name === "health_assignable_users" ? userRows : name === "health_territory_workdesk_summary" ? { metrics: { activeUnits: { available: true, count: 2 }, unitsWithoutTeams: { available: true, count: 0 }, activeTeams: { available: true, count: 1 }, teamsWithoutProfessionals: { available: false, count: null }, activeProfessionals: { available: true, count: 0 }, professionalsWithoutTeams: { available: true, count: 0 }, activeMicroareas: { available: true, count: 0 }, microareasWithoutTeams: { available: false, count: null }, expiredAssignments: { available: false, count: null }, criticalIssues: { available: false, count: null }, recentTransfers: { available: true, count: 0 } } } : { types: [], items: [], page: 0, pageSize: 50, total: 0, hasNext: false }, error: null }); },
     from: (table: string) => {
       const rows = table === "health_establishments" ? establishmentRows : table === "health_teams" ? teamRows : table === "health_microareas" ? microareaRows : table === "census_territory_map_lots" ? mapLotRows : table === "census_zones" ? zoneRows : table === "municipal_audit_events" ? auditRows : table === "municipalities" ? [{ id: "municipality-test" }] : table === "health_professionals" || table === "health_professional_assignments" ? [] : table === "municipal_roles" ? roleRows : table === "usuarios" ? userRows : orgRows;
       const builder: Record<string, unknown> = {};
@@ -58,7 +58,8 @@ vi.mock("@/lib/supabase", () => ({
     },
   },
 }));
-import { TerritoryModule } from "@/components/HealthTerritoryModule";
+import { DialogProvider } from "@/contexts/DialogContext";
+import { TerritoryModule, municipalHealthDate } from "@/components/HealthTerritoryModule";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const roots: Array<{ root: Root; container: HTMLDivElement }> = [];
@@ -66,7 +67,7 @@ const user = { id: "territory-user-test", email: "saude@example.invalid", user_m
 
 async function renderTerritory() {
   const container = document.createElement("div"); document.body.appendChild(container); const root = createRoot(container); roots.push({ root, container });
-  await act(async () => { root.render(<TerritoryModule user={user} onBack={() => undefined} onLogout={() => undefined} />); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<DialogProvider><TerritoryModule user={user} onBack={() => undefined} onLogout={() => undefined} /></DialogProvider>); await new Promise((resolve) => setTimeout(resolve, 0)); });
   return container;
 }
 function click(container: HTMLElement, selector: string) { const button = container.querySelector<HTMLElement>(selector); if (!button) throw new Error(`Elemento não encontrado: ${selector}`); act(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))); return button; }
@@ -78,6 +79,11 @@ async function clickTextAndFlush(container: HTMLElement, text: string) { const b
 afterEach(() => { while (roots.length) { const mounted = roots.pop()!; act(() => mounted.root.unmount()); mounted.container.remove(); } microareaRows.splice(0); mapLotRows.splice(0); zoneRows.splice(0); auditRows.splice(0); auditQueries.splice(0); teamRows.splice(1); updateCalls.splice(0); insertCalls.splice(0); rpcCalls.splice(0); updateError = null; auditError = null; });
 
 describe("Território da Saúde — navegação MatrixIA", () => {
+  it("consulta somente contas vinculáveis pelo RPC municipal e respeita a data local", async () => {
+    await renderTerritory();
+    expect(rpcCalls).toContain("health_assignable_users");
+    expect(municipalHealthDate(new Date("2026-12-24T01:30:00Z"))).toBe("2026-12-23");
+  });
   it("desenha lotes publicados e relaciona microáreas pela chave oficial da zona", async () => {
     microareaRows.push({ id: "microarea-center", team_id: "team-center", code: "M-01", name: "Centro", population_reference: 125, active: true });
     zoneRows.push({ id: "zone-center", microarea_id: "microarea-center" });
@@ -234,13 +240,13 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     );
     teamRows.push({ id: "team-north", establishment_id: "est-north", org_unit_id: "org-health", ine: "INE-002", name: "Equipe APS Norte", team_type: "ESF", active: true });
     const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]');
-    expect(auditQueries).toHaveLength(1); expect(auditQueries[0].table).toBe("municipal_audit_events"); expect(auditQueries[0].filters).toContainEqual(["entity_type", "health_microareas"]); expect(auditQueries[0].range).toEqual([0, 19]); expect(auditQueries[0].columns).not.toContain("entity_type");
+    expect(auditQueries).toHaveLength(1); expect(auditQueries[0].table).toBe("municipal_audit_events"); expect(auditQueries[0].filters).toContainEqual(["entity_type", "health_microareas"]); expect(auditQueries[0].filters).toContainEqual(["municipality_id", "municipality-test"]); expect(auditQueries[0].range).toEqual([0, 19]); expect(auditQueries[0].columns).not.toContain("entity_type");
     expect(container.textContent).toContain("M-01 · Centro"); expect(container.textContent).toContain("Transferência"); expect(container.textContent).toContain("Equipe APS Centro"); expect(container.textContent).toContain("Equipe APS Norte"); expect(container.textContent).toContain("Reorganização territorial"); expect(container.textContent).not.toContain("Unidade secreta"); expect(container.textContent).not.toContain("não exibir");
     click(container, ".territory-audit-details summary"); expect(container.textContent).toContain("Equipe responsável"); expect(container.textContent).toContain("Responsável");
     change(container, 'select[aria-label="Filtrar operação da auditoria"]', "DELETE"); await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); expect(auditQueries.at(-1)?.filters).toContainEqual(["action", "DELETE"]);
   });
   it("exibe estado vazio e pagina os eventos da auditoria", async () => {
-    for (let id = 1; id <= 21; id += 1) auditRows.push({ id, actor_user_id: "actor-12345678", entity_type: "health_microareas", entity_id: `microarea-${id}`, action: "INSERT", before_data: null, after_data: { code: `M-${id}`, name: `Área ${id}`, team_id: null, active: true }, reason: null, metadata: {}, created_at: `2026-12-18T12:${String(id % 60).padStart(2, "0")}:00.000Z` });
+    for (let id = 1; id <= 21; id += 1) auditRows.push({ id, municipality_id: "municipality-test", actor_user_id: "actor-12345678", entity_type: "health_microareas", entity_id: `microarea-${id}`, action: "INSERT", before_data: null, after_data: { code: `M-${id}`, name: `Área ${id}`, team_id: null, active: true }, reason: null, metadata: {}, created_at: `2026-12-18T12:${String(id % 60).padStart(2, "0")}:00.000Z` });
     const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]');
     expect(container.textContent).toContain("1–20 de 21 evento(s)"); await clickAndFlush(container, 'button[aria-label="Próxima página da auditoria"]'); expect(auditQueries.at(-1)?.range).toEqual([20, 39]); expect(container.textContent).toContain("21–21 de 21 evento(s)");
     auditRows.splice(0); await clickTextAndFlush(container, "Atualizar"); expect(container.textContent).toContain("Nenhum evento de microárea encontrado.");
@@ -249,8 +255,8 @@ describe("Território da Saúde — navegação MatrixIA", () => {
     auditError = { message: "Falha de leitura" }; const container = await renderTerritory(); await clickAndFlush(container, '.territory-sidebar > button[aria-label="Auditoria"]'); expect(container.textContent).toContain("Falha de leitura");
     auditError = null; await clickTextAndFlush(container, "Tentar novamente"); expect(container.textContent).toContain("Nenhum evento de microárea encontrado.");
   });
-  it("usa o cabeçalho compartilhado e lista as oito seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".central-header-context")?.textContent).toContain("Território, Unidades e Equipes"); expect([...container.querySelectorAll<HTMLButtonElement>(".territory-sidebar > button")].map((item) => item.getAttribute("aria-label"))).toEqual(["Mesa de Trabalho", "Mapa territorial", "Unidades", "Equipes", "Profissionais", "Áreas de atuação", "Catálogos", "Auditoria"]); });
-  it("mantém a navegação no trilho compacto e seleciona as seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".territory-sidebar-toggle")).toBeNull(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-page-heading h1")?.textContent).toBe("Unidades"); expect(container.querySelectorAll(".territory-sidebar > button")).toHaveLength(8); });
+  it("usa o cabeçalho compartilhado e lista as seções autorizadas", async () => { const container = await renderTerritory(); expect(container.querySelector(".central-header-context")?.textContent).toContain("Território, Unidades e Equipes"); expect([...container.querySelectorAll<HTMLButtonElement>(".territory-sidebar > button")].map((item) => item.getAttribute("aria-label"))).toEqual(["Mesa de Trabalho", "Mapa territorial", "Unidades", "Equipes", "Profissionais", "Áreas de atuação", "Vínculos ACS", "Catálogos", "Relatórios ACS", "Auditoria"]); });
+  it("mantém a navegação no trilho compacto e seleciona as seções", async () => { const container = await renderTerritory(); expect(container.querySelector(".territory-sidebar-toggle")).toBeNull(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-page-heading h1")?.textContent).toBe("Unidades"); expect(container.querySelectorAll(".territory-sidebar > button")).toHaveLength(10); });
   it("exibe os 12 cards mapeados, abre pendências determinísticas e encaminha às retaguardas disponíveis", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Mesa de Trabalho"]'); expect(container.querySelectorAll(".territory-work-journey-card")).toHaveLength(12); expect(container.querySelectorAll(".territory-work-journey-icon")).toHaveLength(12); expect(container.querySelectorAll(".territory-work-journey-group")).toHaveLength(3); expect(container.textContent).toContain("fluxos conversacionais assistidos ainda serão implementados"); await clickAndFlush(container, '[aria-label="Abrir: Revisar pendências de vínculos"]'); expect(container.textContent).toContain("Pendências determinísticas"); expect(container.textContent).toContain("Nenhuma pendência para este filtro."); click(container, '[aria-label="Abrir: Cadastrar ou atualizar unidade"]'); expect(container.querySelector(".territory-page-heading h1")?.textContent).toBe("Unidades"); });
   it("carrega unidades do Supabase com mapa e edição", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Unidades"]'); expect(container.querySelector(".territory-shared-map")).not.toBeNull(); expect(container.textContent).toContain("Unidade Básica Central"); expect(container.textContent).toContain("Unidade de Atendimento Norte"); click(container, 'button[aria-label="Editar Unidade de Atendimento Norte"]'); expect(container.textContent).toContain("Editar unidade"); expect(container.textContent).toContain("Confirmação antes de gravar"); });
   it("exige estabelecimento responsável ao iniciar uma equipe", async () => { const container = await renderTerritory(); click(container, '.territory-sidebar > button[aria-label="Equipes"]'); click(container, 'button[aria-label="Nova equipe"]'); expect(container.querySelector(".territory-entity-form")).not.toBeNull(); expect(container.querySelector('select[required]')).not.toBeNull(); expect(container.textContent).toContain("Confirmar equipe"); });

@@ -6,6 +6,7 @@ import { useDialog } from "@/contexts/DialogContext";
 import { supabase } from "@/lib/supabase";
 import { IntegratedLotsWorkspace } from "./IntegratedLotsWorkspace";
 import { MapPreparationWorkspace } from "./MapPreparationWorkspace";
+import { CartographyAdminWorkspace } from "./CartographyAdminWorkspace";
 import { getLotGeometryBounds, normalizeDxfLayerName, type DxfMapEntity, type FocusedLotId, type MapLoadState, type MapLotPoint, type PublishedMapVersion } from "./mapLogic";
 import { createLotSpatialReference, type LotSpatialReference } from "./territorySpatialContract";
 import { summarizeQuadraPointAnnotations, validateTerritoryIssues, type TerritoryIssue } from "./territoryIssues";
@@ -37,12 +38,13 @@ type ImportEntry = {
   current: boolean;
   countSemanticsAudited: boolean;
 };
-type Tab = "map" | "imports" | "pending";
+type Tab = "map" | "imports" | "pending" | "postgis-review";
 const TERRITORY_PAGE_SIZE = 1000;
 const navigation: [Tab, string, LucideIcon][] = [
   ["map", "Mapa", MapIcon],
   ["imports", "Importações e versões", Upload],
   ["pending", "Pendências cartográficas", AlertTriangle],
+  ["postgis-review", "Gestão PostGIS", Layers3],
 ];
 const importStatusLabels: Record<string, string> = {
   DRAFT: "Rascunho", PUBLISHED: "Publicado", ARCHIVED: "Arquivado", ERROR: "Erro",
@@ -330,6 +332,7 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
             <div className="integrated-metric-status"><strong>{currentImportStatus}</strong><span>Versão atual</span><small>{publishedMap?.fileName || "Nenhum mapa publicado"}</small></div>
           </section>
           <section className="integrated-content">
+            {tab === "postgis-review" && <CartographyAdminWorkspace />}
             {tab === "imports" && <div className="integrated-imports-workspace">
               <h2>Importações e versões</h2>
               <MapPreparationWorkspace onPublished={loadData} />

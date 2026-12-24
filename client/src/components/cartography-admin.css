@@ -1,0 +1,36 @@
+.carto-admin{display:grid;gap:14px;color:inherit;max-width:100%;min-width:0}
+.carto-admin h2,.carto-admin h3,.carto-admin h4{margin:0 0 8px;font-weight:650}
+.carto-admin h3{display:flex;align-items:center;gap:8px;font-size:1rem}
+.carto-admin p{margin:.25rem 0 .7rem;line-height:1.5}
+.carto-tabs,.carto-paging{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.carto-admin button{display:inline-flex;align-items:center;gap:6px;justify-content:center;border:1px solid var(--border,#39534a);border-radius:8px;padding:9px 12px;background:transparent;color:inherit;font:inherit;font-size:.82rem;cursor:pointer;margin:3px 4px 3px 0}
+.carto-admin button:hover:not(:disabled),.carto-admin button[aria-current=page]{background:#1a614a;color:#fff}
+.carto-admin button:disabled{opacity:.45;cursor:not-allowed}
+.carto-card,.carto-subcard{min-width:0;border:1px solid var(--border,#42584c);border-radius:12px;padding:16px;display:grid;gap:8px}
+.carto-subcard{margin-top:8px;padding:12px;background:rgba(82,132,107,.06)}
+.carto-caution{border-color:#b68b30}
+.carto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.carto-admin label{display:grid;gap:5px;font-size:.83rem;min-width:0}
+.carto-admin input:not([type=checkbox]),.carto-admin select,.carto-admin textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border,#506b61);border-radius:7px;padding:9px 10px;color:inherit;background:var(--background,#15231e);font:inherit}
+.carto-admin input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#28865c}
+.carto-alert{display:flex;align-items:flex-start;gap:9px;border-radius:8px;padding:12px;border:1px solid}
+.carto-error{border-color:#bf6464;background:rgba(195,50,50,.12)}
+.carto-ok{border-color:#459563;background:rgba(55,150,88,.12)}
+.carto-preview{margin:0;display:grid;gap:4px}
+.carto-preview figcaption{font-size:.83rem;font-weight:600}
+.carto-preview svg{width:100%;max-height:340px;background:#12231b;border:1px solid #385548;border-radius:8px}
+.carto-shape{fill:#316248;stroke:#9dbba8;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+.carto-shape.building{fill:#b0a067;stroke:#d8d0a4}
+.carto-shape.invalid{fill:#884747;stroke:#ffa4a4}
+.carto-shape.selected{fill:#2ab3a8;stroke:#fff;stroke-width:2}
+.carto-preview-empty{display:grid;place-items:center;padding:30px;background:rgba(100,100,100,.1);border-radius:8px}
+.carto-features,.carto-ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:340px;overflow:auto;gap:6px}
+.carto-features>div{display:flex;align-items:center;gap:7px;border-radius:7px;padding:2px 5px}
+.carto-features>div.chosen{background:#1a614a;color:white}
+.carto-features button{display:grid;text-align:left;justify-content:start;min-width:0;overflow-wrap:anywhere}
+.carto-ids button{overflow-wrap:anywhere;text-align:left;justify-content:start}
+.carto-compare{display:flex;gap:8px;flex-wrap:wrap}
+.carto-compare span{border:1px solid #53715c;border-radius:6px;padding:4px 8px;font-size:.78rem}
+.carto-omission{display:flex;gap:8px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.carto-admin small{font-size:.76rem;opacity:.85}
+@media(max-width:720px){.carto-grid,.carto-features,.carto-ids{grid-template-columns:1fr}.carto-card{padding:12px}.carto-admin button{min-height:40px}}

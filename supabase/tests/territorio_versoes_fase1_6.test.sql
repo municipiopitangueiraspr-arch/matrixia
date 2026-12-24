@@ -1,0 +1,27 @@
+-- Executar somente em homologação isolada após Fase 1.6.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(20);
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.versoes_cartograficas'::regclass),'RLS versões');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.versao_cartografica_feicoes'::regclass),'RLS feições');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.versao_cartografica_eventos'::regclass),'RLS auditoria');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.versao_cartografica_omissoes'::regclass),'RLS omissões');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='territorio_previa' AND indexname='versoes_cartograficas_publicada_uidx' AND indexdef ILIKE '%unique%municipio_id%publicada%'),'uma versão publicada por município');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='territorio_previa' AND indexname='versao_feicoes_geom_gist' AND indexdef ILIKE '%gist%geometria_wgs84%'),'índice espacial das cópias');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.versao_cartografica_feicoes'::regclass AND contype='f' AND confrelid='territorio_previa.contornos'::regclass AND cardinality(conkey)=4),'proveniência composta do contorno');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.versao_cartografica_feicoes'::regclass AND contype='f' AND confrelid='public.municipal_lots'::regclass AND cardinality(conkey)=2),'FK lote estável');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.versao_cartografica_feicoes'::regclass AND contype='f' AND confrelid='public.municipal_buildings'::regclass AND cardinality(conkey)=2),'FK edifício estável');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.contornos'::regclass AND tgname='contornos_congelar_versao' AND NOT tgisinternal AND tgenabled<>'D'),'universo de origem protegido');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.importacoes'::regclass AND tgname='importacoes_congelar_versao' AND NOT tgisinternal AND tgenabled<>'D'),'metadata de origem protegida');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.versao_cartografica_feicoes'::regclass AND tgname='versao_feicoes_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'snapshot imutável');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.versao_cartografica_eventos'::regclass AND tgname='versao_cartografica_eventos_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'auditoria imutável');
+SELECT ok(NOT has_table_privilege('anon','territorio_previa.versao_cartografica_feicoes','SELECT,INSERT,UPDATE,DELETE'),'anon sem acesso');
+SELECT ok(NOT has_table_privilege('authenticated','territorio_previa.versao_cartografica_feicoes','SELECT,INSERT,UPDATE,DELETE'),'authenticated sem acesso');
+SELECT ok(NOT has_table_privilege('service_role','territorio_previa.versao_cartografica_feicoes','SELECT,INSERT,UPDATE,DELETE'),'service_role sem acesso');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.publicar_versao_cartografica(uuid,uuid,integer,uuid,boolean,text)','EXECUTE'),'publicação privada');
+SELECT ok(NOT has_function_privilege('service_role','territorio_previa.publicar_versao_cartografica(uuid,uuid,integer,uuid,boolean,text)','EXECUTE'),'service_role sem publicação');
+SELECT ok(NOT has_function_privilege('anon','territorio_previa.comparar_versoes_cartograficas(uuid,uuid,uuid)','EXECUTE'),'comparação privada');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.confirmar_crs_cartografico(uuid,uuid,integer,integer,text)','EXECUTE'),'CRS não pode ser confirmado pelo cliente');
+SELECT * FROM finish();
+ROLLBACK;

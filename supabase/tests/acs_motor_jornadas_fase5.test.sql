@@ -1,0 +1,18 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(12);
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_start_draft(uuid,uuid,uuid,uuid)','EXECUTE'),'anon sem início');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_read_draft(uuid)','EXECUTE'),'service role sem retomada');
+SELECT ok(has_function_privilege('authenticated','public.health_acs_start_draft(uuid,uuid,uuid,uuid)','EXECUTE'),'cliente autenticado tem RPC estreita');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.health_acs_resolve_identity(text,text)','EXECUTE'),'resolução de identidade somente interna');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_drafts','SELECT'),'sem leitura direta de rascunho');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_drafts','UPDATE'),'sem escrita direta de rascunho');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_draft_events','SELECT'),'sem leitura direta de eventos');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='app_private.acs_field_drafts'::regclass),'RLS defesa adicional');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_answer_draft(uuid,integer,uuid,text,jsonb)'::regprocedure),'wrapper invoker');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_acs_answer_draft(uuid,integer,uuid,text,jsonb)'::regprocedure),'validação privada privilegiada');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.pessoas'::regclass AND polname='acs_person_rpc_only' AND NOT polpermissive),'política restritiva pessoas');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.pessoa_identificadores'::regclass AND polname='acs_identifier_rpc_only' AND NOT polpermissive),'política restritiva identificadores');
+SELECT * FROM finish();
+ROLLBACK;

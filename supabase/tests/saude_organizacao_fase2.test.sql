@@ -1,0 +1,27 @@
+-- Executar em ambiente isolado com schema real da Saúde, após Fase 2.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(20);
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='health_establishments' AND policyname='health_establishments_tenant_phase2' AND permissive='RESTRICTIVE'),'unidades: RLS tenant restritiva');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='health_teams' AND policyname='health_teams_tenant_phase2' AND permissive='RESTRICTIVE'),'equipes: RLS tenant restritiva');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='health_professionals' AND policyname='health_professionals_sensitive_read_phase2' AND permissive='RESTRICTIVE'),'profissionais: leitura restrita');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='health_professional_assignments' AND policyname='health_assignments_sensitive_read_phase2' AND permissive='RESTRICTIVE'),'atribuições: leitura restrita');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='health_microareas' AND policyname='health_microareas_tenant_phase2' AND permissive='RESTRICTIVE'),'microáreas: tenant restrito');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE tablename='municipal_audit_events' AND policyname='municipal_audit_health_tenant_phase2' AND permissive='RESTRICTIVE'),'auditoria Saúde restrita');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_teams'::regclass AND conname='health_teams_establishment_scope_fk' AND contype='f'),'FK composta equipe/unidade');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_microareas'::regclass AND conname='health_microareas_team_scope_fk' AND contype='f'),'FK composta microárea/equipe');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_professional_assignments'::regclass AND conname='health_assignments_professional_scope_fk' AND contype='f'),'FK composta atribuição/profissional');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_professional_assignments'::regclass AND conname='health_assignments_establishment_scope_fk' AND contype='f'),'FK composta atribuição/unidade');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_professional_assignments'::regclass AND conname='health_assignments_team_scope_fk' AND contype='f'),'FK composta atribuição/equipe');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.health_professional_assignments'::regclass AND conname='health_assignments_microarea_scope_fk' AND contype='f'),'FK composta atribuição/microárea');
+SELECT ok(NOT has_table_privilege('authenticated','public.health_professional_assignments','DELETE'),'sem exclusão cliente de vínculos');
+SELECT ok(NOT has_table_privilege('authenticated','public.health_professionals','DELETE'),'sem exclusão cliente de profissional');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.health_professionals'::regclass AND tgname='health_professionals_identidade_phase2' AND NOT tgisinternal AND tgenabled<>'D'),'identidade profissional imutável');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.health_professional_assignments'::regclass AND tgname='health_professional_assignments_validar_phase2' AND NOT tgisinternal AND tgenabled<>'D'),'validação de atribuição');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_assignable_users()'::regprocedure),'diretório público invoker');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_assignable_users()'::regprocedure),'diretório privilegiado privado');
+SELECT ok(NOT has_function_privilege('anon','public.health_assignable_users()','EXECUTE'),'anon sem diretório');
+SELECT ok(NOT has_function_privilege('service_role','public.health_assignable_users()','EXECUTE'),'service_role sem diretório de cliente');
+SELECT * FROM finish();
+ROLLBACK;

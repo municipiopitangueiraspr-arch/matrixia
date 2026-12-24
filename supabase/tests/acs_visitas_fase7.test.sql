@@ -1,0 +1,16 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(10);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_contacts','SELECT'),'contatos privados');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_contacts','INSERT'),'contatos mediados');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_contact_revisions','UPDATE'),'revisões não editáveis');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_task_events','UPDATE'),'trilha de tarefas privada');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_field_tasks','UPDATE'),'agenda mediada');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_contact_subject(text,uuid)','EXECUTE'),'contexto privado');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_agenda(integer,text)','EXECUTE'),'anon sem agenda');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_contact_history(text,uuid,integer)','EXECUTE'),'service role sem histórico campo');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_contact_history(text,uuid,integer)'::regprocedure),'wrapper invoker');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='app_private.acs_field_contacts'::regclass),'RLS contatos');
+SELECT * FROM finish();
+ROLLBACK;

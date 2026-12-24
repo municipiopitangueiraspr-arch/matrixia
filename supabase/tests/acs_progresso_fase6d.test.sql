@@ -1,0 +1,12 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(6);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_building_inventories','SELECT'),'inventário privado');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_building_inventories','INSERT'),'confirmação mediada');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_lot_progress(uuid,uuid,uuid)','EXECUTE'),'projeção interna');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_confirm_inventory(uuid,uuid,uuid,uuid,integer)','EXECUTE'),'anon não confirma');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_building_progress(uuid,uuid,uuid)','EXECUTE'),'service role sem contexto campo');
+SELECT ok(NOT(SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_confirm_inventory(uuid,uuid,uuid,uuid,integer)'::regprocedure),'wrapper invoker');
+SELECT * FROM finish();
+ROLLBACK;

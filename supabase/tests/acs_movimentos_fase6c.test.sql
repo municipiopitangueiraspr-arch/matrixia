@@ -1,0 +1,14 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(8);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_member_movements','SELECT'),'movimentos mediados por RPC');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_member_permits','INSERT'),'permissão de mutação não forjável pelo cliente');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_close_member(public.census_family_members)','EXECUTE'),'encerramento somente interno');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_insert_member(uuid,uuid,uuid,text)','EXECUTE'),'inserção mediada somente interna');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_decide_death(uuid,uuid,boolean,text)','EXECUTE'),'anon sem decisão');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_record_movement(uuid,uuid,text,uuid,text,uuid,date,text)','EXECUTE'),'service_role sem operação de campo');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='app_private' AND indexname='acs_one_pending_death'),'relato único pendente');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_decide_death(uuid,uuid,boolean,text)'::regprocedure),'wrapper invoker');
+SELECT * FROM finish();
+ROLLBACK;

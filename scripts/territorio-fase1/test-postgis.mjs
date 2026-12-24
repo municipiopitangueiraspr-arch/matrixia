@@ -5,7 +5,7 @@ import { postgis } from "@electric-sql/pglite-postgis";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
-const migration = await fs.readFile(new URL("../../supabase/migrations/20261223204621_territorio_postgis.sql", import.meta.url), "utf8");
+const migration = await fs.readFile(new URL("../../supabase/migrations/20261224010533_20261223204621_territorio_postgis.sql", import.meta.url), "utf8");
 const A = "00000000-0000-4000-8000-000000000001";
 const B = "00000000-0000-4000-8000-000000000002";
 const HASH = "a".repeat(64);
@@ -210,6 +210,7 @@ try {
       }
     }
   }
+  if (!manifestPath) console.log("SKIP_DXF_OPTIONAL: sem manifesto privado; 24 verificações sintéticas previstas, 3 verificações adicionais dependem do DXF original com hipótese CRS.");
   assert.deepEqual((await db.query("SELECT * FROM public.census_map_lots")).rows,[{id:1,label:"published-sentinel"}]);
   assert.deepEqual((await db.query("SELECT * FROM public.census_map_imports")).rows,[{id:1,status:"PUBLISHED"}]);
   pass("existing map sentinel records unchanged");

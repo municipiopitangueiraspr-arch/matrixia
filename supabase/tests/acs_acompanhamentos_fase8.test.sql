@@ -1,0 +1,13 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(7);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_followups','SELECT'),'acompanhamentos privados');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_followup_events','INSERT'),'eventos mediados');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_followup_events','UPDATE'),'histórico não sobrescrito');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='app_private' AND indexname='acs_followups_active_uq'),'categoria aberta única');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='app_private' AND indexname='acs_followup_open_task'),'retorno aberto único');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_followup_history(uuid,integer)','EXECUTE'),'anon não acessa histórico');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_followups(uuid,integer,text,text,text)','EXECUTE'),'service role não opera campo');
+SELECT * FROM finish();
+ROLLBACK;

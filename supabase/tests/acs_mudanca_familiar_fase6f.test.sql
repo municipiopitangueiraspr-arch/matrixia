@@ -1,0 +1,12 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(6);
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_family_moves','SELECT'),'movimentos privados');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_family_move_permits','INSERT'),'permissão não forjável');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.acs_execute_family_move(app_private.acs_family_moves,uuid)','EXECUTE'),'execução somente interna');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_record_family_move(uuid,uuid,text,uuid,text)','EXECUTE'),'anon sem gravação');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_decide_family_move(uuid,uuid,boolean,uuid,text)','EXECUTE'),'service role sem decisão');
+SELECT ok(NOT(SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_decide_family_move(uuid,uuid,boolean,uuid,text)'::regprocedure),'wrapper invoker');
+SELECT * FROM finish();
+ROLLBACK;

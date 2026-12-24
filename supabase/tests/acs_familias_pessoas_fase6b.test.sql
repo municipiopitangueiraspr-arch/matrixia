@@ -1,0 +1,18 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(12);
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.census_family_members'::regclass AND conname='census_family_members_canonical_shape'),'forma canônica sem cidadão fictício');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='census_family_members_canonical_active_person_uq'),'uma associação canônica ativa');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.census_families'::regclass AND polname='acs_family_rpc_only' AND NOT polpermissive),'família RPC only');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.census_family_members'::regclass AND polname='acs_member_rpc_only' AND NOT polpermissive),'membro RPC only');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_open_family_person(uuid,uuid,uuid,uuid,text,uuid)','EXECUTE'),'anon sem entrevista');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_commit_family_person(uuid,integer,uuid)','EXECUTE'),'service role sem confirmação');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.health_acs_family_context(uuid,boolean)','EXECUTE'),'contexto familiar privado');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_identity_reviews','SELECT'),'revisões privadas');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_identity_reviews','INSERT'),'revisões mediadas');
+SELECT ok(NOT(SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_commit_family_person(uuid,integer,uuid)'::regprocedure),'wrapper invoker');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_acs_commit_family_person(uuid,integer,uuid)'::regprocedure),'comando privado');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.census_family_members'::regclass AND tgname='census_family_members_guard_insert'),'guard legado preservado');
+SELECT * FROM finish();
+ROLLBACK;

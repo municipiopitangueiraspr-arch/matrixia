@@ -1,0 +1,25 @@
+-- Homologar apenas no schema completo isolado após fases 1.1–1.7.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(18);
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.operacoes_admin_cartografia'::regclass),'RLS auditoria administração');
+SELECT ok(NOT has_table_privilege('authenticated','territorio_previa.operacoes_admin_cartografia','SELECT,INSERT,UPDATE,DELETE'),'auditoria sem acesso direto cliente');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.operacoes_admin_cartografia'::regclass AND tgname='operacoes_admin_cartografia_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'auditoria imutável');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.territorio_admin_comando(text,jsonb)'::regprocedure),'comando privilegiado em schema privado');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.territorio_admin_consultar(text,jsonb)'::regprocedure),'consulta privilegiada em schema privado');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.territorio_admin_comando(text,jsonb)'::regprocedure),'wrapper público invoker');
+SELECT ok(NOT (SELECT prosecdef FROM pg_proc WHERE oid='public.territorio_admin_consultar(text,jsonb)'::regprocedure),'consulta pública invoker');
+SELECT ok(has_function_privilege('authenticated','public.territorio_admin_consultar(text,jsonb)','EXECUTE'),'authenticated pode solicitar consulta com guard');
+SELECT ok(has_function_privilege('authenticated','public.territorio_admin_comando(text,jsonb)','EXECUTE'),'authenticated pode solicitar comando com guard');
+SELECT ok(NOT has_function_privilege('anon','public.territorio_admin_comando(text,jsonb)','EXECUTE'),'anon sem comando');
+SELECT ok(NOT has_function_privilege('service_role','public.territorio_admin_comando(text,jsonb)','EXECUTE'),'service_role sem comando');
+SELECT ok(NOT has_function_privilege('anon','public.territorio_admin_consultar(text,jsonb)','EXECUTE'),'anon sem consulta');
+SELECT ok(NOT has_function_privilege('service_role','public.territorio_admin_consultar(text,jsonb)','EXECUTE'),'service_role sem consulta');
+SELECT ok(NOT has_schema_privilege('authenticated','territorio_previa','USAGE'),'staging continua privado');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.publicar_versao_cartografica(uuid,uuid,integer,uuid,boolean,text)','EXECUTE'),'publicação diretamente privada');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.territorio_admin_municipio()','EXECUTE'),'helper de escopo não exposto');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.versoes_cartograficas'::regclass AND tgname='guard_tenant_versoes_cartograficas' AND NOT tgisinternal AND tgenabled<>'D'),'defesa tenant versões');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.edificacao_uso_revisoes'::regclass AND tgname='guard_tenant_edificacao_uso' AND NOT tgisinternal AND tgenabled<>'D'),'defesa tenant uso');
+SELECT * FROM finish();
+ROLLBACK;

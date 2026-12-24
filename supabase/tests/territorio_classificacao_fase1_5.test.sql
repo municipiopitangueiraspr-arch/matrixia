@@ -1,0 +1,25 @@
+-- Execute somente em ambiente de homologação após fases 1.1–1.5.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(18);
+SELECT ok(EXISTS(SELECT 1 FROM public.municipal_lot_types WHERE code='DOMICILIO'),'tipo municipal legado preservado');
+SELECT ok(EXISTS(SELECT 1 FROM public.municipal_lot_types WHERE code='USO_MISTO' AND is_active),'tipo misto disponível');
+SELECT is((SELECT categoria_acs FROM territorio_previa.regras_uso_acs WHERE property_type_code='DOMICILIO'),'RESIDENCIAL_POTENCIAL','residencial apenas potencial');
+SELECT is((SELECT categoria_acs FROM territorio_previa.regras_uso_acs WHERE property_type_code='ABRIGO'),'REVISAR','coletivo requer revisão');
+SELECT ok(NOT (SELECT permite_edificacao FROM territorio_previa.regras_uso_acs WHERE property_type_code='TERRENO_BALDIO'),'edificação não é terreno baldio');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.regras_uso_acs'::regclass),'RLS regras privadas');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.edificacao_uso_revisoes'::regclass),'RLS revisão');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.municipal_building_use_classifications'::regclass),'RLS projeção');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_use_classifications'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (municipio_id, municipal_building_id)'),'uma projeção por edificação');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_building_use_classifications'::regclass AND contype='f' AND confrelid='territorio_previa.edificacao_uso_revisoes'::regclass AND cardinality(conkey)=3),'FK revisionada');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.edificacao_uso_revisoes'::regclass AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (municipio_id, operacao_id)'),'replay tenant');
+SELECT ok(has_table_privilege('authenticated','public.municipal_building_use_classifications','SELECT') AND NOT has_table_privilege('authenticated','public.municipal_building_use_classifications','INSERT,UPDATE,DELETE'),'gestor leitura RLS');
+SELECT ok(NOT has_table_privilege('anon','public.municipal_building_use_classifications','SELECT,INSERT,UPDATE,DELETE'),'anon bloqueado');
+SELECT ok(NOT has_table_privilege('service_role','public.municipal_building_use_classifications','SELECT,INSERT,UPDATE,DELETE'),'service_role bloqueado');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.revisar_uso_edificacao(uuid,uuid,uuid,text,text,integer,integer,text)','EXECUTE'),'revisão privada');
+SELECT ok(NOT has_function_privilege('service_role','territorio_previa.avaliar_uso_acs_lote(uuid,uuid)','EXECUTE'),'classificação de lote privada');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.avaliar_uso_acs_edificacao(uuid,uuid)','EXECUTE'),'classificação de edifício privada');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.edificacao_uso_revisoes'::regclass AND tgname='edificacao_uso_revisoes_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'revisão imutável');
+SELECT * FROM finish();
+ROLLBACK;

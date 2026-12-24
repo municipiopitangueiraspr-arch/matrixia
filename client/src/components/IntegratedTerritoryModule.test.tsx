@@ -96,12 +96,12 @@ afterEach(() => {
 });
 
 describe("Território — shell e navegação cartográfica", () => {
-  it("exibe somente Território e as três áreas aprovadas, com Mapa como área inicial", async () => {
+  it("exibe Território legado e a nova gestão PostGIS, com Mapa como área inicial", async () => {
     const container = await renderTerritoryModule();
     expect(container.querySelector(".integrated-header-context")?.textContent).toBe("Território");
     expect(container.querySelector(".integrated-sidebar")?.getAttribute("aria-label")).toBe("Navegação do Território");
     const buttons = [...container.querySelectorAll<HTMLButtonElement>(".integrated-nav-group button")];
-    expect(buttons.map(button => button.getAttribute("aria-label"))).toEqual(["Mapa", "Importações e versões", "Pendências cartográficas"]);
+    expect(buttons.map(button => button.getAttribute("aria-label"))).toEqual(["Mapa", "Importações e versões", "Pendências cartográficas", "Gestão PostGIS"]);
     expect(buttons[0].getAttribute("aria-current")).toBe("page");
     expect(container.querySelector(".integrated-lots-workspace")?.classList.contains("is-hidden")).toBe(false);
     expect(container.textContent).not.toMatch(/Território Integrado|Núcleo compartilhado|Cadastros posteriores|Família|Pessoas|Zonas cadastradas|Exportar lotes/);

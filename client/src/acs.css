@@ -648,3 +648,19 @@
     padding: 22px 16px;
   }
 }
+
+/* Reconhecimento territorial: SVG acessível, lista alternativa e dossiê. */
+.acs-recognition{padding:16px;min-width:0}
+.acs-recognition h1{margin:.25rem 0}
+.acs-recognition-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:12px 0}
+.acs-recognition-controls label{display:grid;gap:4px;min-width:110px;flex:1}
+.acs-recognition button,.acs-recognition input,.acs-recognition select{min-height:44px;padding:8px 10px;border:1px solid #aebdc8;border-radius:8px;background:white;color:#223748;font:inherit}
+.acs-recognition button[aria-pressed=true]{border-color:#176dc1;background:#e5f1fc;font-weight:bold}
+.acs-recognition-svg{display:block;width:100%;min-height:230px;height:auto;border:1px solid #b4c3cc;border-radius:12px;background:#f6f8f9;touch-action:none;cursor:grab}
+.acs-recognition-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:16px}
+.acs-recognition-detail{border:1px solid #c7d4dd;padding:14px;border-radius:12px;background:#fff}
+.acs-recognition-detail button{display:block;width:100%;margin:6px 0}
+.acs-recognition-lots{list-style:none;padding:0;max-height:300px;overflow-y:auto}
+.acs-recognition-lots button{width:100%;text-align:left;margin:3px 0}
+.acs-recognition-legend{font-size:13px;color:#405665}
+@media(max-width:850px){.acs-recognition-layout{grid-template-columns:1fr}.acs-recognition{padding:10px}}

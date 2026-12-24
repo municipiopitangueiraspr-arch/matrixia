@@ -3,7 +3,7 @@
 # No linked Supabase CLI, remote DB URL, secrets, dumps or real records.
 set -euo pipefail
 ROOT="$(cd "${1:-.}" && pwd)"
-MIG="$ROOT/supabase/migrations/20261223204621_territorio_postgis.sql"
+MIG="$ROOT/supabase/migrations/20261224010533_20261223204621_territorio_postgis.sql"
 TAP="$ROOT/supabase/tests/territorio_postgis_fase1.test.sql"
 [[ -f "$MIG" && -f "$TAP" ]] || { echo "Fase 1.1 ausente no checkout. Use o repositório da MatrixIA como argumento." >&2; exit 2; }
 command -v docker >/dev/null || { echo "Docker não disponível. Execute em ambiente isolado com Docker." >&2; exit 2; }

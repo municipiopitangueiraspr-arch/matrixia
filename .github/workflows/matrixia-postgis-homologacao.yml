@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/matrixia-postgis-homologacao.yml'
       - 'scripts/territorio-fase1/HOMOLOGAR_FASE_1_1_DOCKER.sh'
-      - 'supabase/migrations/20261223204621_territorio_postgis.sql'
+      - 'supabase/migrations/20261224010533_20261223204621_territorio_postgis.sql'
       - 'supabase/tests/territorio_postgis_fase1.test.sql'
 permissions:
   contents: read

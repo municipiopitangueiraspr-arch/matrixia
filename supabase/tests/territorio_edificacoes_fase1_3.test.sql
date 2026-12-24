@@ -1,0 +1,25 @@
+-- Catálogo em homologação apenas; sem gravações operacionais.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(18);
+SELECT ok((SELECT attnotnull FROM pg_attribute WHERE attrelid='public.municipal_buildings'::regclass AND attname='municipio_id'), 'tenant obrigatório');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_buildings'::regclass AND contype='f' AND confrelid='public.municipios'::regclass),'FK município canônico');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_buildings'::regclass AND contype='u' AND pg_get_constraintdef(oid)='UNIQUE (municipio_id, id)'),'chave composta');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.municipal_buildings'::regclass),'RLS identidade');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.edificacao_origens'::regclass),'RLS origem');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='territorio_previa.edificacao_historico'::regclass),'RLS histórico');
+SELECT ok(has_table_privilege('authenticated','public.municipal_buildings','SELECT') AND NOT has_table_privilege('authenticated','public.municipal_buildings','INSERT,UPDATE,DELETE'),'authenticated somente leitura RLS');
+SELECT ok(NOT has_table_privilege('anon','public.municipal_buildings','SELECT,INSERT,UPDATE,DELETE'),'anon sem acesso direto');
+SELECT ok(NOT has_table_privilege('service_role','public.municipal_buildings','SELECT,INSERT,UPDATE,DELETE'),'service_role sem acesso direto');
+SELECT ok(NOT has_function_privilege('anon','territorio_previa.registrar_edificacao_revisada(uuid,text,text,integer,text,text,uuid,integer)','EXECUTE'),'RPC privada anon bloqueado');
+SELECT ok(NOT has_function_privilege('authenticated','territorio_previa.registrar_edificacao_revisada(uuid,text,text,integer,text,text,uuid,integer)','EXECUTE'),'RPC privada authenticated bloqueado');
+SELECT ok(NOT has_function_privilege('service_role','territorio_previa.registrar_edificacao_revisada(uuid,text,text,integer,text,text,uuid,integer)','EXECUTE'),'RPC privada service_role bloqueado');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.edificacao_origens'::regclass AND contype='f' AND confrelid='public.municipal_buildings'::regclass AND cardinality(conkey)=2),'FK composta identidade');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='territorio_previa.edificacao_origens'::regclass AND contype='f' AND confrelid='territorio_previa.contornos'::regclass AND cardinality(conkey)=4),'FK composta origem');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.municipal_buildings'::regclass AND tgname='municipal_buildings_guard' AND NOT tgisinternal AND tgenabled<>'D'),'identidade protegida');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='public.municipal_buildings'::regclass AND tgname='municipal_buildings_history' AND NOT tgisinternal AND tgenabled<>'D'),'auditoria identidade');
+SELECT ok(EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='territorio_previa.edificacao_historico'::regclass AND tgname='edificacao_historico_preservar' AND NOT tgisinternal AND tgenabled<>'D'),'histórico protegido');
+SELECT ok(NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.municipal_buildings'::regclass AND contype='f' AND confrelid='public.municipal_lots'::regclass),'sem associação presumida ao lote');
+SELECT * FROM finish();
+ROLLBACK;

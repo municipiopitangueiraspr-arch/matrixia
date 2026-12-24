@@ -1,0 +1,18 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions,pg_catalog;
+SELECT plan(12);
+SELECT ok(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='census_households' AND column_name='municipal_building_id'),'edificação no cadastro compartilhado');
+SELECT ok(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='census_households' AND column_name='lot_id' AND is_nullable='YES'),'legado opcional para canônico');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.census_households'::regclass AND conname='census_households_canonical_shape'),'restrição de forma canônica e legado');
+SELECT ok(EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='census_households_canonical_unit_uq'),'unicidade unidade ativa');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.census_households'::regclass AND polname='acs_household_rpc_only' AND NOT polpermissive),'política restritiva RPC');
+SELECT ok(NOT has_function_privilege('anon','public.health_acs_commit_household(uuid,integer,uuid)','EXECUTE'),'anon não confirma');
+SELECT ok(NOT has_function_privilege('service_role','public.health_acs_start_household_update(uuid,uuid,uuid)','EXECUTE'),'service role não abre entrevista de campo');
+SELECT ok(NOT has_function_privilege('authenticated','app_private.health_acs_household_context(uuid,boolean)','EXECUTE'),'contexto interno');
+SELECT ok(NOT has_table_privilege('authenticated','app_private.acs_registration_audit','SELECT'),'auditoria privada');
+SELECT ok(NOT(SELECT prosecdef FROM pg_proc WHERE oid='public.health_acs_commit_household(uuid,integer,uuid)'::regprocedure),'confirmação pública invoker');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='app_private.health_acs_commit_household(uuid,integer,uuid)'::regprocedure),'comando privado privilegiado');
+SELECT is((SELECT count(*)::integer FROM pg_trigger WHERE tgrelid='public.census_households'::regclass AND tgname LIKE 'census_households_population_history_%'),3,'trilha de histórico legado preservada');
+SELECT * FROM finish();
+ROLLBACK;

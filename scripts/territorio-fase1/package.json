@@ -2,7 +2,7 @@
   "name": "matrixia-territorio-fase1-tests",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node test-postgis.mjs"},
+  "scripts": {"test": "node test-postgis.mjs", "test:lotes": "node test-lotes.mjs", "test:edificacoes": "node test-edificacoes.mjs", "test:vinculos": "node test-vinculos.mjs", "test:classificacao": "node test-classificacao.mjs", "test:versoes": "node test-versoes.mjs", "test:admin": "node test-admin-cartografia.mjs", "test:integrado": "node test-territorio-integrado.mjs", "test:cadeia": "node test-cadeia.mjs", "test:saude-organizacao": "node test-saude-organizacao.mjs", "test:saude-microareas": "node test-saude-microareas.mjs", "test:acs-reconhecimento": "node test-acs-reconhecimento.mjs", "test:acs-jornadas": "node test-acs-jornadas.mjs", "test:acs-domicilios": "node test-acs-domicilios.mjs", "test:acs-familias": "node test-acs-familias.mjs", "test:acs-movimentos": "node test-acs-movimentos.mjs", "test:acs-progresso": "node test-acs-progresso.mjs", "test:acs-revisao-identidade": "node test-acs-revisao-identidade.mjs", "test:acs-mudanca-familiar": "node test-acs-mudanca-familiar.mjs", "test:acs-visitas": "node test-acs-visitas.mjs", "test:acs-acompanhamentos": "node test-acs-acompanhamentos.mjs", "test:acs-demandas": "node test-acs-demandas.mjs", "test:acs-buscas": "node test-acs-buscas.mjs", "test:acs-relatorios": "node test-acs-relatorios.mjs", "test:acs-esus-base": "node test-acs-esus-base.mjs", "test:acs-seguranca": "node test-acs-seguranca.mjs"},
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@electric-sql/pglite-postgis": "0.3.4"
