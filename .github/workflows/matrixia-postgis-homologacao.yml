@@ -1,0 +1,21 @@
+name: Homologacao isolada PostGIS MatrixIA
+on:
+  push:
+    branches: [review/matrixia-postgis-homologacao]
+    paths:
+      - '.github/workflows/matrixia-postgis-homologacao.yml'
+      - 'scripts/territorio-fase1/HOMOLOGAR_FASE_1_1_DOCKER.sh'
+      - 'supabase/migrations/20261223204621_territorio_postgis.sql'
+      - 'supabase/tests/territorio_postgis_fase1.test.sql'
+permissions:
+  contents: read
+jobs:
+  pg17-postgis337:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Executar teste em container descartavel sem dados reais
+        run: bash scripts/territorio-fase1/HOMOLOGAR_FASE_1_1_DOCKER.sh .
