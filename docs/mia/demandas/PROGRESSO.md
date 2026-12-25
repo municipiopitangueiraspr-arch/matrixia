@@ -92,8 +92,8 @@ Legenda de estado: `PENDENTE` · `EM ANDAMENTO` · `IMPLEMENTADO` (código+teste
 
 ## Publicação da rodada de correções
 
-- Commit: *(preencher após o push — SHA completo)*
-- Workflow `deploy-pages.yml`: *(preencher após conclusão — ID e estado)*
+- Commit: `6be8b80ca03f96a42f141860278abfdfd8162b30` (`fix(fase1): isolamento de rascunho por contexto, acompanhamento e avanço T1`)
+- Workflow `deploy-pages.yml`: `51852845878` — **concluído com sucesso**; aplicação publicada conferida (HTTP 200) em https://municipiopitangueiraspr-arch.github.io/matrixia/
 - Evidência simulada (não autenticada): `pnpm test` 114 arquivos / 661 testes; `pnpm check` OK; `pnpm build:static` OK; capturas em `docs/mia/demandas/capturas/`.
 - Evidência autenticada no Supabase ativo: **não executada nesta rodada** — F1.4 segue bloqueado por sessão de teste (ver matriz). Nenhuma credencial, ID pessoal real ou dado de saúde consta nas evidências públicas.
 - Estado: Fase 1 **publicada com homologação pendente**, aguardando nova auditoria independente. Fase 2 **não iniciada**.
