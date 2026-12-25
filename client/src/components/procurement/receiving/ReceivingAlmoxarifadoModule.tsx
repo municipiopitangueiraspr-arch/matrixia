@@ -32,11 +32,12 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   const [screen, setScreen] = useState<ReceivingScreen>("mesa");
   const [backofficeFilter, setBackofficeFilter] = useState<ReceivingQueueFilter>("TODOS");
 
-  const load = async () => {
+  const load = async (page = serverQueue?.page ?? 1) => {
     setLoading(true);
     setError("");
     try {
-      setServerQueue(await loadReceivingQueuePage({ page: 1, pageSize: 100 }));
+      const nextQueue = await loadReceivingQueuePage({ page, pageSize: 100 });
+      setServerQueue(nextQueue);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível carregar a fila do almoxarifado.");
     } finally {
@@ -107,6 +108,11 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     setBusy(false);
   };
 
+  const changeQueuePage = (page: number) => {
+    if (!serverQueue || busy || loading || page < 1 || page > serverQueue.pageCount || page === serverQueue.page) return;
+    void load(page);
+  };
+
   const navigateFromDesk = (nextScreen: Exclude<ReceivingScreen, "mesa">, filter: ReceivingQueueFilter = "TODOS") => {
     setBackofficeFilter(filter);
     setScreen(nextScreen);
@@ -130,7 +136,7 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
     return <ProcurementJourneyConsole journey={journey} operatorName={operatorName} service={supabaseProcurementService} loadServerOrderDetail onChange={handleJourneyChange} onClose={closeJourney} onRestart={() => startReceipt(journey.ids.pedidoId ?? 0)} onRefresh={refresh} onStartJourney={(type, ids) => type === "entrega" && ids?.pedidoId ? startReceipt(ids.pedidoId) : undefined} />;
   }
 
-  return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage center={operationalCenter} busy={busy} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
+  return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy || loading} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage center={operationalCenter} busy={busy || loading} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} page={serverQueue?.page ?? 1} pageCount={serverQueue?.pageCount ?? 1} total={serverQueue?.total ?? 0} onPageChange={changeQueuePage} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
   </ReceivingWorkspaceLayout>;
 }

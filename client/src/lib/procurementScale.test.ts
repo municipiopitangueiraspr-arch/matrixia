@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { callAtaRpc } from "@/lib/atasOperations";
-import { loadOrderDetail, loadReceivingBackofficePage, loadScalePage } from "./procurementScale";
+import { loadApprovalQueuePage, loadOrderDetail, loadReceivingBackofficePage, loadScalePage } from "./procurementScale";
 
 vi.mock("@/lib/atasOperations", () => ({
   callAtaRpc: vi.fn(),
@@ -55,6 +55,48 @@ describe("contrato das consultas de escala de Compras", () => {
     rpc.mockRejectedValueOnce(new Error("permission denied"));
     await expect(loadScalePage({ resource: "ocorrencias", onlyOpen: true })).rejects.toThrow("permission denied");
     expect(rpc).toHaveBeenCalledWith("compras_onda3_pagina", expect.objectContaining({ p_only_open: true }));
+  });
+
+  it("carrega a fila de aprovação dedicada com filtros e ações autorizadas", async () => {
+    rpc.mockResolvedValueOnce({
+      rows: [{ id: 40, approval_actions: ["aprovar"] }],
+      total: 1,
+      page: 2,
+      page_size: 100,
+      page_count: 1,
+    });
+
+    const result = await loadApprovalQueuePage({
+      page: 2,
+      pageSize: 200,
+      search: "  SSVS  ",
+      state: " EM_ANALISE ",
+      supplierId: 9,
+      onlyLate: true,
+      onlyBalanceInsufficient: true,
+    });
+
+    expect(result).toMatchObject({
+      rows: [{ id: 40, approval_actions: ["aprovar"] }],
+      total: 1,
+      page: 2,
+      pageSize: 100,
+    });
+    expect(rpc).toHaveBeenCalledWith("compras_aprovacao_fila_pagina", {
+      p_page: 2,
+      p_page_size: 100,
+      p_busca: "SSVS",
+      p_estado: "EM_ANALISE",
+      p_fornecedor_id: 9,
+      p_only_late: true,
+      p_only_balance_insufficient: true,
+    });
+  });
+
+  it("propaga erro da fila de aprovação sem retornar dados alternativos", async () => {
+    rpc.mockRejectedValueOnce(new Error("fila não autorizada"));
+    await expect(loadApprovalQueuePage({ page: 1 })).rejects.toThrow("fila não autorizada");
+    expect(rpc).toHaveBeenCalledWith("compras_aprovacao_fila_pagina", expect.any(Object));
   });
 
   it("normaliza o detalhe server-side com reservas e entregas aninhadas", async () => {

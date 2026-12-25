@@ -8,6 +8,10 @@ import type { ReceivingOperationalCenter } from "./receivingOperationalCenter";
 type Props = {
   center: ReceivingOperationalCenter;
   busy: boolean;
+  page: number;
+  pageCount: number;
+  total: number;
+  onPageChange: (page: number) => void;
   notice: string;
   error: string;
   onRefresh: () => void;
@@ -27,7 +31,7 @@ function Metric({ label, value, detail, tone, onClick }: { label: string; value:
   return onClick ? <button type="button" className={`receiving-metric receiving-metric--${tone}`} onClick={onClick}>{content}</button> : <article className={`receiving-metric receiving-metric--${tone}`}>{content}</article>;
 }
 
-export function ReceivingDeskPage({ center, busy, notice, error, onRefresh, onStartReceipt, onNavigate }: Props) {
+export function ReceivingDeskPage({ center, busy, page, pageCount, total, onPageChange, notice, error, onRefresh, onStartReceipt, onNavigate }: Props) {
   const { rows, summary, metrics, priorities } = center;
   const updatedAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(center.lastUpdatedAt));
 
@@ -66,6 +70,10 @@ export function ReceivingDeskPage({ center, busy, notice, error, onRefresh, onSt
         <div className="receiving-row-main"><strong>{orderLabel(row.pedido)}</strong><span>{row.fornecedorNome || "Fornecedor não informado"} · local: {row.pedido.local_entrega || "não informado"}</span><small>{formatNumber(row.deliveredUnits)} de {formatNumber(row.requestedUnits)} unidade(s) recebida(s) · {row.deliveryCount} entrada(s) · {row.pedido.data_prevista_entrega ? `previsão ${formatDate(row.pedido.data_prevista_entrega)}` : "sem previsão"}</small></div>
         <div className="receiving-row-status"><span>{statusLabel(row)}</span><button type="button" className="proc-primary" onClick={() => onStartReceipt(row.pedido.id)}><PackageCheck size={14} /> Conferir</button></div>
       </article>)}</div> : <div className="receiving-empty"><CheckCircle2 size={22} /><strong>Nenhum pedido aguardando recebimento</strong><span>Quando uma aprovação for concluída, o pedido aparecerá automaticamente nesta fila derivada.</span></div>}
+      {pageCount > 1 && <nav className="receiving-pagination" aria-label="Paginação da fila de recebimentos">
+        <span>Mostrando {rows.length} de {total} pedido(s) · Página {page} de {pageCount}</span>
+        <div><button className="proc-button" type="button" onClick={() => onPageChange(page - 1)} disabled={busy || page <= 1}>Anterior</button><button className="proc-button" type="button" onClick={() => onPageChange(page + 1)} disabled={busy || page >= pageCount}>Próxima</button></div>
+      </nav>}
     </section>
   </div>;
 }

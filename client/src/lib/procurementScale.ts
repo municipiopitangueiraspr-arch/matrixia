@@ -100,6 +100,10 @@ export type ReceivingOrderLookupRow = Pedido & {
   pending_units?: number;
 };
 
+export type ApprovalQueueRow = Pedido & {
+  approval_actions?: Array<"aprovar" | "devolver" | "rejeitar">;
+};
+
 type RpcPage<T> = {
   rows?: T[];
   total?: number;
@@ -150,6 +154,32 @@ export async function loadScalePage<K extends ScaleResource>(input: {
     p_only_late: Boolean(input.onlyLate),
     p_only_balance_insufficient: Boolean(input.onlyBalanceInsufficient),
   });
+  return pageFromRpc(result, page, pageSize);
+}
+
+export async function loadApprovalQueuePage(input: {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  state?: string | null;
+  supplierId?: number | null;
+  onlyLate?: boolean;
+  onlyBalanceInsufficient?: boolean;
+}): Promise<PageResult<ApprovalQueueRow>> {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Math.floor(input.pageSize ?? 25)));
+  const result = await callAtaRpc<RpcPage<ApprovalQueueRow>>(
+    "compras_aprovacao_fila_pagina",
+    {
+      p_page: page,
+      p_page_size: pageSize,
+      p_busca: input.search?.trim() || null,
+      p_estado: input.state?.trim() || null,
+      p_fornecedor_id: input.supplierId ?? null,
+      p_only_late: Boolean(input.onlyLate),
+      p_only_balance_insufficient: Boolean(input.onlyBalanceInsufficient),
+    },
+  );
   return pageFromRpc(result, page, pageSize);
 }
 

@@ -15,7 +15,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { AtasWorkspaceData, Pedido } from "@/lib/atas";
 import { formatDate, formatMoney, formatNumber } from "@/lib/atas";
 import { getPageMetadata, getPageRange } from "@/lib/pagination";
-import { loadOrderDetail, loadScalePage, type OrderDetail } from "@/lib/procurementScale";
+import {
+  loadApprovalQueuePage,
+  loadOrderDetail,
+  loadScalePage,
+  type ApprovalQueueRow,
+  type OrderDetail,
+} from "@/lib/procurementScale";
 import { supabase } from "@/lib/supabase";
 import {
   PEDIDO_ESTADOS,
@@ -77,6 +83,10 @@ export function ProcurementOrdersPage({
   const [serverQueried, setServerQueried] = useState(false);
   const [page, setPage] = useState(1);
   const [serverLoading, setServerLoading] = useState(false);
+  const [approvalRows, setApprovalRows] = useState<ApprovalQueueRow[]>([]);
+  const [approvalTotal, setApprovalTotal] = useState(0);
+  const [approvalLoading, setApprovalLoading] = useState(false);
+  const [approvalQueueError, setApprovalQueueError] = useState("");
   const [selectedDetail, setSelectedDetail] = useState<OrderDetail | null>(null);
   const [selectedDetailLoading, setSelectedDetailLoading] = useState(false);
   const [selectedDetailError, setSelectedDetailError] = useState("");
@@ -95,6 +105,38 @@ export function ProcurementOrdersPage({
   }, [scope, status, supplierFilter, showLateOnly, showBalanceInsufficientOnly]);
   useEffect(() => {
     let active = true;
+    if (scope === "approvals") {
+      setApprovalRows([]);
+      setApprovalTotal(0);
+      setApprovalQueueError("");
+      setApprovalLoading(true);
+      void loadApprovalQueuePage({
+        page,
+        pageSize: ORDER_PAGE_SIZE,
+        search: debouncedSearch,
+        state: status === "TODOS" ? null : status,
+        supplierId: supplierFilter === "TODOS" ? null : Number(supplierFilter),
+        onlyLate: showLateOnly,
+        onlyBalanceInsufficient: showBalanceInsufficientOnly,
+      }).then(result => {
+        if (!active) return;
+        setApprovalRows(result.rows);
+        setApprovalTotal(result.total);
+        if (result.page !== page) setPage(result.page);
+      }).catch(() => {
+        if (!active) return;
+        setApprovalRows([]);
+        setApprovalTotal(0);
+        setApprovalQueueError(
+          "Não foi possível carregar a fila de aprovações autorizada. Nenhum pedido pendente foi exibido; tente atualizar ou contate o suporte."
+        );
+      }).finally(() => {
+        if (active) setApprovalLoading(false);
+      });
+      return () => { active = false; };
+    }
+    setApprovalLoading(false);
+    setApprovalQueueError("");
     if (typeof (supabase as unknown as { rpc?: unknown }).rpc !== "function") {
       setServerQueried(false);
       setServerRows([]);
@@ -106,11 +148,9 @@ export function ProcurementOrdersPage({
     setServerLoading(true);
     const queueStates = scope === "requests"
       ? ["RASCUNHO", "DEVOLVIDO"]
-      : scope === "approvals"
-        ? ["ENVIADO_PARA_ANALISE", "EM_ANALISE"]
-        : scope === "receipts"
-          ? ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
-          : undefined;
+      : scope === "receipts"
+        ? ["APROVADO", "EM_RECEBIMENTO", "PARCIALMENTE_RECEBIDO", "COM_DIVERGENCIA", "RECEBIDO"]
+        : undefined;
     void loadScalePage({
       resource: "pedidos",
       page,
@@ -320,8 +360,12 @@ export function ProcurementOrdersPage({
   // Enquanto a RPC ainda está pendente, preserva o snapshot já carregado para
   // não deixar a tela vazia. Assim que o servidor responde (inclusive com zero
   // linhas), a resposta server-side passa a ser a única fonte da fila.
-  const visibleRows = serverLoading ? rows : serverQueried ? serverRows : rows;
-  const serverMetadata = getPageMetadata(page, ORDER_PAGE_SIZE, serverTotal);
+  const visibleRows = scope === "approvals"
+    ? approvalRows
+    : serverLoading ? rows : serverQueried ? serverRows : rows;
+  const visibleTotal = scope === "approvals" ? approvalTotal : serverTotal;
+  const visibleLoading = scope === "approvals" ? approvalLoading : serverLoading;
+  const serverMetadata = getPageMetadata(page, ORDER_PAGE_SIZE, visibleTotal);
   const serverRange = getPageRange(serverMetadata);
   const selectedPedido =
     selectedPedidoId === null
@@ -406,7 +450,7 @@ export function ProcurementOrdersPage({
           <section className="proc-approval-summary">
             <div>
               <span>Pedidos na fila</span>
-                    <strong>{serverTotal}</strong>
+                    <strong>{visibleTotal}</strong>
               <small>
                 {scope === "approvals"
                   ? "aguardando decisão"
@@ -417,7 +461,7 @@ export function ProcurementOrdersPage({
               <span>Valor filtrado</span>
               <strong>
                 {formatMoney(
-                  serverRows.reduce(
+                  visibleRows.reduce(
                     (sum, pedido) => sum + Number(pedido.valor_total || 0),
                     0
                   )
@@ -429,7 +473,7 @@ export function ProcurementOrdersPage({
               <span>Riscos ou atrasos</span>
               <strong>
                 {
-                  serverRows.filter(
+                  visibleRows.filter(
                     pedido =>
                       lateRows.some(row => row.pedido.id === pedido.id) ||
                       data.ocorrencias.some(
@@ -745,6 +789,7 @@ export function ProcurementOrdersPage({
             .filter(event => event.pedido_id === pedido.id)
             .slice(0, 5);
           const state = pedidoEstado(pedido);
+          const approvalActions = (pedido as ApprovalQueueRow).approval_actions ?? [];
           const reversals = data.estornos.filter(
             item => item.pedido_id === pedido.id
           );
@@ -847,36 +892,35 @@ export function ProcurementOrdersPage({
                     <Undo2 size={14} /> Responder devolução
                   </button>
                 )}
-                {["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state) && (
+                {scope === "approvals" && ["ENVIADO_PARA_ANALISE", "EM_ANALISE"].includes(state) && (
                   <>
-                    <button
-                      className="proc-button proc-button--small proc-button--success"
-                      onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
-                      disabled={busy}
-                    >
-                      <CheckCircle2 size={14} /> Aprovar
-                    </button>
-                    <button
-                      className="proc-button proc-button--small"
-onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
-                      disabled={busy}
-                    >
-                      <Undo2 size={14} /> Devolver
-                    </button>
-                    <button
-                      className="proc-button proc-button--small"
-                      onClick={() => onStartJourney?.("ajustar_itens", { pedidoId: pedido.id })}
-                      disabled={busy || !onStartJourney}
-                    >
-                      <PackageCheck size={14} /> Ajustar itens
-                    </button>
-                    <button
-                      className="proc-button proc-button--small proc-button--danger"
-onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
-                      disabled={busy}
-                    >
-                      <XCircle size={14} /> Reprovar
-                    </button>
+                    {approvalActions.includes("aprovar") && (
+                      <button
+                        className="proc-button proc-button--small proc-button--success"
+                        onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
+                        disabled={busy || !onStartJourney}
+                      >
+                        <CheckCircle2 size={14} /> Aprovar
+                      </button>
+                    )}
+                    {approvalActions.includes("devolver") && (
+                      <button
+                        className="proc-button proc-button--small"
+                        onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
+                        disabled={busy || !onStartJourney}
+                      >
+                        <Undo2 size={14} /> Devolver
+                      </button>
+                    )}
+                    {approvalActions.includes("rejeitar") && (
+                      <button
+                        className="proc-button proc-button--small proc-button--danger"
+                        onClick={() => onStartJourney?.("aprovacao", { pedidoId: pedido.id })}
+                        disabled={busy || !onStartJourney}
+                      >
+                        <XCircle size={14} /> Reprovar
+                      </button>
+                    )}
                   </>
                 )}
                 {[
@@ -973,15 +1017,25 @@ onClick={() => onStartJourney?.("cancelamento", { pedidoId: pedido.id })}
         })}
         {!visibleRows.length && (
           <div className="proc-empty">
-            <PackageCheck size={22} /> {serverLoading ? "Consultando pedidos no servidor…" : "Nenhum pedido corresponde aos filtros."}
+            {approvalQueueError && scope === "approvals" ? (
+              <>
+                <AlertTriangle size={22} />
+                <span role="alert">{approvalQueueError}</span>
+              </>
+            ) : (
+              <>
+                <PackageCheck size={22} />
+                {visibleLoading ? "Consultando pedidos no servidor…" : "Nenhum pedido corresponde aos filtros."}
+              </>
+            )}
           </div>
         )}
       </div>
       <div className="proc-pagination" aria-label="Paginação dos pedidos">
         <span>{serverRange.start}–{serverRange.end} de {serverMetadata.total} pedidos</span>
-        <button type="button" className="proc-button proc-button--small" aria-label="Página anterior" disabled={!serverMetadata.hasPrevious || serverLoading} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
+        <button type="button" className="proc-button proc-button--small" aria-label="Página anterior" disabled={!serverMetadata.hasPrevious || visibleLoading} onClick={() => setPage(value => Math.max(1, value - 1))}>Anterior</button>
         <span>Página {serverMetadata.page} de {serverMetadata.pageCount}</span>
-        <button type="button" className="proc-button proc-button--small" aria-label="Próxima página" disabled={!serverMetadata.hasNext || serverLoading} onClick={() => setPage(value => value + 1)}>Próxima</button>
+        <button type="button" className="proc-button proc-button--small" aria-label="Próxima página" disabled={!serverMetadata.hasNext || visibleLoading} onClick={() => setPage(value => value + 1)}>Próxima</button>
       </div>
     </div>
   );
