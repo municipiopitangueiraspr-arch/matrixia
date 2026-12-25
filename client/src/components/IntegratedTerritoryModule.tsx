@@ -1,3 +1,4 @@
+import {verifyAdminDestination} from "@/mia/space/domains/admin";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, History, Layers3, Map as MapIcon, Menu, Upload, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
@@ -158,9 +159,16 @@ function formatDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("pt-BR");
 }
 
-export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: User; onBack: () => void; onLogout: () => void }) {
+export function IntegratedTerritoryModule({ user, onBack, onLogout,initialScreen }: { user: User; onBack: () => void; onLogout: () => void;initialScreen?:string }) {
+  const [entryState,setEntryState]=useState<"checking"|"ready"|"denied">(initialScreen!==undefined?"checking":"ready");
   const { confirm } = useDialog();
   const [tab, setTab] = useState<Tab>("map");
+  useEffect(()=>{
+    if(initialScreen===undefined){setEntryState("ready");return;}
+    let live=true;setEntryState("checking");
+    void verifyAdminDestination(user.id,{kind:"territory",screen:initialScreen}).then(ok=>{if(!live)return;if(ok){setTab(initialScreen as Tab);setEntryState("ready");}else setEntryState("denied")}).catch(()=>{if(live)setEntryState("denied")});
+    return()=>{live=false};
+  },[user.id,initialScreen]);
   const [lots, setLots] = useState<Lot[]>([]);
   const [lotsLoadError, setLotsLoadError] = useState<string | null>(null);
   const [imports, setImports] = useState<ImportEntry[]>([]);
@@ -303,9 +311,10 @@ export function IntegratedTerritoryModule({ user, onBack, onLogout }: { user: Us
     })) });
     setLoading(false);
   }, []);
-  useEffect(() => { void loadData(); return () => { loadSequence.current += 1; }; }, [loadData]);
+  useEffect(() => { if(entryState!=="ready")return;void loadData(); return () => { loadSequence.current += 1; }; }, [loadData,entryState]);
   const currentImportStatus = loading ? "—" : lotsLoadError && !publishedMap ? "Indisponível" : publishedMap ? "Publicado" : "Não publicado";
 
+  if(entryState!=="ready")return <main className="dashboard-shell"><p role={entryState==="checking"?"status":"alert"}>{entryState==="checking"?"Confirmando acesso territorial…":"A atividade territorial não está disponível com as permissões atuais."}</p><button type="button" onClick={onBack}>Voltar ao Espaço MIA</button></main>;
   return (
     <div className="dashboard-shell integrated-shell">
       <header className="app-header" inert={navDrawerOpen ? true : undefined}>

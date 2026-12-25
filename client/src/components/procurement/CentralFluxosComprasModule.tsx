@@ -50,6 +50,9 @@ type Props = {
   onLogout: () => void;
   initialScreen?: ProcurementOperationsScreen;
   initialRequest?: ProcurementJourneyRequest | null;
+  /** Search term from MIA, read-only and never a journey write. */
+  initialSearch?: string;
+  initialSupplier?: string;
 };
 
 export function CentralFluxosComprasModule({
@@ -58,6 +61,8 @@ export function CentralFluxosComprasModule({
   onLogout,
   initialScreen = "balcao",
   initialRequest = null,
+  initialSearch = "",
+  initialSupplier = "",
 }: Props) {
   const [screen, setScreen] = useState<ProcurementOperationsScreen>(
     initialScreen === "inicio" ? "balcao" : initialScreen
@@ -184,6 +189,7 @@ export function CentralFluxosComprasModule({
         onRefresh={refresh}
         onBack={() => navigate("balcao")}
         onLogout={onLogout}
+        initialSearch={initialSearch || initialSupplier}
       />
     ) : screen === "cadastro" ? (
       <AdminWorkspace {...workspaceProps} mode="cadastro" />
@@ -206,7 +212,7 @@ export function CentralFluxosComprasModule({
         onFeedback={feedback}
       />
     ) : screen === "solicitacoes" || screen === "pedidos" ? (
-      <RequestsWorkspace {...workspaceProps} initialQueue={screen === "pedidos" ? "all" : "requests"} />
+      <RequestsWorkspace {...workspaceProps} initialSearch={initialSearch} initialSupplier={initialSupplier} initialQueue={screen === "pedidos" ? "all" : "requests"} />
     ) : screen === "aprovacoes" ? (
       <ApprovalsWorkspace {...workspaceProps} />
     ) : screen === "recebimentos" ? (

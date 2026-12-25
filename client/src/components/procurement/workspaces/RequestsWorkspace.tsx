@@ -2,6 +2,8 @@ import { ProcurementOrdersPage } from "../ProcurementOrdersPage";
 import type { WorkspaceProps } from "./types";
 
 type Props = WorkspaceProps & {
+  initialSearch?: string;
+  initialSupplier?: string;
   initialQueue?: "all" | "requests" | "approvals" | "receipts";
 };
 

@@ -28,6 +28,17 @@ describe("busca de pedidos para recebimento", () => {
     expect(container.textContent).toContain("Central do Almoxarifado"); expect(container.textContent).toContain("Conferir neste local");
   });
 
+  it("aproveita o pedido informado na MIA sem iniciar recebimento automaticamente",async()=>{
+    loadReceivingOrderPage.mockResolvedValue({rows:[pedido],page:1,pageSize:8,total:1,pageCount:1,hasPrevious:false,hasNext:false});
+    const start=vi.fn();
+    container=document.createElement("div");document.body.appendChild(container);root=createRoot(container);
+    await act(async()=>root?.render(<ReceivingOrderLookup initialSearch="11" onStartReceipt={start}/>));
+    expect(loadReceivingOrderPage).toHaveBeenCalledWith(expect.objectContaining({search:"11"}));
+    expect(container.querySelector<HTMLInputElement>("#receiving-order-search")?.value).toBe("11");
+    expect(start).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Conferir neste local");
+  });
+
   it("orienta a busca mínima sem consultar o servidor", async () => {
     container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container);
     act(() => root?.render(<ReceivingOrderLookup onStartReceipt={vi.fn()} />));

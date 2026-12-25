@@ -8,6 +8,8 @@ import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
 import {registerAcsPwaShell} from "./lib/acsPwaShell";
+import {restoreMatrixiaRoute} from "./lib/restoreMatrixiaRoute";
+restoreMatrixiaRoute();
 void registerAcsPwaShell();
 
 const queryClient = new QueryClient();

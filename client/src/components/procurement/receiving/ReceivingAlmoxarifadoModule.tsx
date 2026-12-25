@@ -20,9 +20,10 @@ type Props = {
   user: User;
   onBack: () => void;
   onLogout: () => void;
+  initialSearch?: string;
 };
 
-export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
+export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout, initialSearch = "" }: Props) {
   const [serverQueue, setServerQueue] = useState<Awaited<ReturnType<typeof loadReceivingQueuePage>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -137,6 +138,6 @@ export function ReceivingAlmoxarifadoModule({ user, onBack, onLogout }: Props) {
   }
 
   return <ReceivingWorkspaceLayout user={user} screen={screen} busy={busy || loading} operatorName={operatorName} onNavigate={setScreen} onBack={onBack} onLogout={onLogout} onRefresh={() => void refresh()}>
-    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage center={operationalCenter} busy={busy || loading} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} page={serverQueue?.page ?? 1} pageCount={serverQueue?.pageCount ?? 1} total={serverQueue?.total ?? 0} onPageChange={changeQueuePage} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
+    {screen === "mesa" && operationalCenter ? <ReceivingDeskPage initialSearch={initialSearch} center={operationalCenter} busy={busy || loading} notice={notice} error={error} onRefresh={() => void refresh()} onStartReceipt={startReceipt} onNavigate={navigateFromDesk} page={serverQueue?.page ?? 1} pageCount={serverQueue?.pageCount ?? 1} total={serverQueue?.total ?? 0} onPageChange={changeQueuePage} /> : screen !== "mesa" ? <ReceivingBackofficePage screen={screen} rows={queue.rows} initialFilter={backofficeFilter} onStartReceipt={startReceipt} onResolveOccurrence={resolveOccurrence} /> : null}
   </ReceivingWorkspaceLayout>;
 }

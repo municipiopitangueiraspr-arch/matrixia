@@ -1,3 +1,5 @@
+import type {MiaDestination,MiaParameters} from "@/mia/space/contracts";
+import {resolveAcsMiaRoute,acsAddressSearch} from "@/mia/space/domains/acs";
 import {lockOfflineVault} from "@/lib/acsSecureOffline";
 import {AcsGovernanceProvider} from "./AcsGovernanceContext";
 import type {AcsGovernanceTaskId} from "@/lib/acsGovernanceCatalog";
@@ -31,7 +33,7 @@ const AcsFollowupPanel=lazy(()=>import("./AcsFollowupPanel").then(m=>({default:m
 const AcsAgendaPanel=lazy(()=>import("./AcsAgendaPanel").then(m=>({default:m.AcsAgendaPanel})));
 const AcsFieldDraftRunner=lazy(()=>import("./AcsFieldDraftRunner").then(m=>({default:m.AcsFieldDraftRunner})));
 
-export function AcsModuleShell({user,onBack,onLogout}:{user:User;onBack:()=>void;onLogout:()=>void}){
+export function AcsModuleShell({user,onBack,onLogout,initialDestination,initialParameters,initialIntentId}:{user:User;onBack:()=>void;onLogout:()=>void;initialDestination?:MiaDestination;initialParameters?:MiaParameters;initialIntentId?:string}){
  const [screen,setScreen]=useState<AcsScreen>("work"),[draft,setDraft]=useState<FieldDraft|null>(null),[summaries,setSummaries]=useState<FieldDraftSummary[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [online,setOnline]=useState(navigator.onLine),[contextReady,setContextReady]=useState(false),[contextError,setContextError]=useState(""),[contextKey,setContextKey]=useState("");
  const [fieldContext,setFieldContext]=useState<{microarea_name?:string;microarea_code?:string;team_name?:string;establishment_name?:string;map_version_id?:string|null}|null>(null);
@@ -39,6 +41,7 @@ export function AcsModuleShell({user,onBack,onLogout}:{user:User;onBack:()=>void
  const [deskRevision,setDeskRevision]=useState(0);
  const [tasks,setTasks]=useState<string[]>([]),[journey,setJourney]=useState<AcsGovernanceTaskId|null>(null);
  const tasksRef=useRef<string[]>([]);
+ const requestedRoute=useRef(false),[mapSearch,setMapSearch]=useState("");
  const [familyMoves,setFamilyMoves]=useState<FamilyMoveNotice[]>([]);
  const [notices,setNotices]=useState<AcsFieldNotice[]>([]);
  const [movements,setMovements]=useState<MovementNotice[]>([]);
@@ -51,8 +54,19 @@ export function AcsModuleShell({user,onBack,onLogout}:{user:User;onBack:()=>void
  useEffect(()=>{let live=true;let running=false;setContextReady(false);setContextError("");if(!online)return;
  const check=async()=>{if(running)return;running=true;try{const {data,error}=await supabase.rpc("health_acs_field_context");const effective=await supabase.rpc("municipal_governance_acs_effective_tasks");if(!live)return;const c=Array.isArray(data)?data[0]:data;if(error||effective.error||!Array.isArray(effective.data)||!c?.assignment_id||!c?.microarea_id){setContextReady(false);setFieldContext(null);setTasks([]);tasksRef.current=[];setJourney(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);setContextKey("");contextKeyRef.current="";request.current++;setDraft(null);clearFieldMapCache();setContextError("Aguardando configuração de acesso. Solicite ao gestor da Saúde a conferência das suas jornadas, lotação profissional e microárea.");return;}const nextTasks=(effective.data as string[]).slice().sort(); if(JSON.stringify(tasksRef.current)!==JSON.stringify(nextTasks)){request.current++;setDraft(null);setJourney(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);setScreen("work");clearFieldMapCache();} tasksRef.current=nextTasks;setTasks(nextTasks);const k=c.assignment_id+":"+c.microarea_id+":"+c.map_version_id;if(contextKeyRef.current&&contextKeyRef.current!==k){request.current++;setDraft(null);setJourney(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);setScreen("work");clearFieldMapCache();}contextKeyRef.current=k;setContextKey(k);setContextError("");setFieldContext(c);setContextReady(true);}catch{if(live){setContextReady(false);setFieldContext(null);setTasks([]);tasksRef.current=[];setJourney(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);request.current++;setDraft(null);clearFieldMapCache();setContextError("Não foi possível revalidar a autorização.");}}finally{running=false}};
  void check();const timer=window.setInterval(check,60000);document.addEventListener("visibilitychange",check);return()=>{live=false;window.clearInterval(timer);document.removeEventListener("visibilitychange",check)}},[online,user.id]);
+ // MIA navigation is one-shot and only applied after the same server
+ // authorization check used by the direct ACS entry. No mutation is invoked.
+ useEffect(()=>{
+  if(!initialDestination||requestedRoute.current||!online||!contextReady)return;
+  requestedRoute.current=true;
+  const next=resolveAcsMiaRoute(initialDestination,tasks,initialIntentId);
+  if(!next){setError("Esta atividade não está disponível para suas permissões.");return;}
+  if(next.journey){setJourney(next.journey as AcsGovernanceTaskId);setScreen("work");}
+  else if(next.screen&&canOpenAcsScreen(next.screen as AcsScreen,tasks)){setScreen(next.screen as AcsScreen);}
+  if(next.screen==="territory"||next.journey?.startsWith("acs.cadastro.")||next.journey==="acs.territorio.reconhecer")setMapSearch(acsAddressSearch(initialParameters));
+ },[initialDestination,initialParameters,initialIntentId,online,contextReady,tasks]);
  const active=({work:"Minhas jornadas",territory:"Território e lotes",households:"Domicílios",families:"Famílias",people:"Pessoas",visits:"Visitas",followups:"Acompanhamentos",search:"Buscas ativas",missions:"Missões e agenda",referrals:"Minhas solicitações",occurrences:"Ocorrências territoriais",sync:"Sincronização offline",audit:"Pendências e auditoria",reports:"Relatórios",settings:"Catálogos e configurações"} as Record<AcsScreen,string>)[screen];
- function navigate(next:AcsScreen){if(!canOpenAcsScreen(next,tasksRef.current)){setError("Esta atividade não está disponível para suas permissões.");return;}request.current++;setJourney(null);setScreen(next);setDraft(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);setError("");startPending.current=null;updatePending.current=null;familyPending.current=null;}
+ function navigate(next:AcsScreen){setMapSearch("");if(!canOpenAcsScreen(next,tasksRef.current)){setError("Esta atividade não está disponível para suas permissões.");return;}request.current++;setJourney(null);setScreen(next);setDraft(null);setSummaries([]);setMovements([]);setNotices([]);setFamilyMoves([]);setBusy(false);setError("");startPending.current=null;updatePending.current=null;familyPending.current=null;}
  useEffect(()=>{
   if(screen!=="work"||draft||journey||!online||!contextReady)return;
   let active=true;setNoticeError(false);setNoticeLoading(true);
@@ -88,17 +102,17 @@ export function AcsModuleShell({user,onBack,onLogout}:{user:User;onBack:()=>void
   const p=familyPending.current;if(!p||JSON.stringify(p.target)!==JSON.stringify(target))familyPending.current={target,operation:crypto.randomUUID()};
   void openDraft(()=>startFamilyPerson(familyPending.current!.operation,target));
  }
- const closeJourney=()=>{request.current++;setBusy(false);setJourney(null);setDraft(null);setError("");setScreen("work")};
+ const closeJourney=()=>{setMapSearch("");request.current++;setBusy(false);setJourney(null);setDraft(null);setError("");setScreen("work")};
  const selectedJourney=journey&&tasks.includes(journey)?journey:null;
  const selectedTasks=acsContextualJourneyTasks(tasks,selectedJourney);
- const selectJourney=(id:AcsGovernanceTaskId)=>{if(!tasks.includes(id))return;request.current++;setBusy(false);setError("");setDraft(null);setJourney(id);setScreen("work")};
+ const selectJourney=(id:AcsGovernanceTaskId)=>{setMapSearch("");if(!tasks.includes(id))return;request.current++;setBusy(false);setError("");setDraft(null);setJourney(id);setScreen("work")};
  const mapJourney=selectedJourney?.startsWith("acs.cadastro.")||selectedJourney==="acs.territorio.reconhecer";
- const mapView=<AcsRecognitionMap userId={user.id} onStartDraft={start} onUpdateHousehold={updateHousehold} onFamilyJourney={familyJourney}/>;
+ const mapView=<AcsRecognitionMap initialSearch={mapSearch} userId={user.id} onStartDraft={start} onUpdateHousehold={updateHousehold} onFamilyJourney={familyJourney}/>;
  const visitHistoryTask=tasks.includes("acs.visita.corrigir")?"acs.visita.corrigir":"acs.visita.consultar";
  const history=<AcsJourneySubject task={visitHistoryTask} kinds={["DOMICILIO","FAMILIA","PESSOA"]} onClose={closeJourney}>{subject=><AcsContactHub subject={subject}/>}</AcsJourneySubject>;
  const journeyContent=selectedJourney==="acs.visita.agendar"||selectedJourney==="acs.visita.registrar"?<AcsGuidedVisit mode={selectedJourney==="acs.visita.agendar"?"plan":"record"} onClose={closeJourney} allowDemand={tasks.includes("acs.demanda.criar")}/>:selectedJourney==="acs.visita.reprogramar"?<AcsAgendaPanel allowDemand={tasks.includes("acs.demanda.criar")}/>:mapJourney?mapView:selectedJourney==="acs.busca.registrar"?<AcsSearchPanel/>:selectedJourney==="acs.acompanhamento.registrar"||selectedJourney==="acs.demanda.criar"||selectedJourney==="acs.esus.complementar"?<AcsJourneySubject task={selectedJourney} kinds={selectedJourney==="acs.esus.complementar"?["DOMICILIO","FAMILIA","PESSOA"]:["PESSOA"]} onClose={closeJourney}>{subject=>selectedJourney==="acs.acompanhamento.registrar"?<AcsFollowupPanel person={subject.id} name={subject.label}/>:selectedJourney==="acs.demanda.criar"?<DemandRunner person={subject.id} name={subject.label} onClose={closeJourney}/>:subject.kind!=="LOTE"?<EsusComplement id={subject.id} kind={subject.kind} onClose={closeJourney}/>:null}</AcsJourneySubject>:null;
  return <div className="proc-operations-shell acs-shell">
- <CentralHeader user={user} onLogout={()=>{request.current++;setDraft(null);lockOfflineVault();clearFieldMapCache();onLogout();}} onBack={()=>{request.current++;setDraft(null);lockOfflineVault();clearFieldMapCache();onBack();}} contextArea="Saúde e Vigilância Sanitária" contextTitle="Agente Comunitário de Saúde"/>
+ <CentralHeader user={user} onLogout={()=>{request.current++;setDraft(null);lockOfflineVault();clearFieldMapCache();onLogout();}} onBack={()=>{if(initialIntentId){lockOfflineVault();onBack();return;}request.current++;setDraft(null);lockOfflineVault();clearFieldMapCache();onBack();}} contextArea="Saúde e Vigilância Sanitária" contextTitle="Agente Comunitário de Saúde"/>
  <div className="proc-operations-body acs-operations-body"><AcsSidebar screen={screen} onNavigate={navigate} taskIds={tasks}/><main className="proc-operations-main acs-main">
  <div className="acs-breadcrumb"><span>Saúde e Vigilância Sanitária</span><strong>/</strong><b>{active}</b></div>
  {error&&<p role="alert" className="acs-desk-message">{error}</p>}{busy&&<p role="status" className="acs-desk-status">Consultando servidor...</p>}

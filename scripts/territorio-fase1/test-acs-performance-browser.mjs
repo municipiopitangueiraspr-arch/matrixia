@@ -35,11 +35,14 @@ async function buildSummary(base){
 }
 function mockRpc(name,args){
  if(name==="municipal_governance_first_access_status")return {status:"LIBERADO"};
- if(name==="municipal_governance_get_my_context")return {status:"ready",is_administrator:mode==="admin",assignments:[{role_id:mode==="admin"?"SYSTEM_ADMIN":"ACS",module_ids:["census"]}],module_ids:["census"]};
+ if(name==="municipal_governance_get_my_context")return {status:"ready",is_administrator:mode==="admin",user:{id:1,auth_user_id:user.id,first_access_pending:false},assignments:[{role_id:mode==="admin"?"SYSTEM_ADMIN":"ACS",module_ids:["census"]}],module_ids:["census"],permission_ids:[]};
  if(name==="health_acs_entry_profile")return mode==="field";
+ if(name==="municipal_governance_is_admin")return mode==="admin";
+ if(name==="municipal_governance_list_users_v2")return mode==="admin"?[{uuid:user.id,user_id:1,name:"Usuário sintético",email:user.email,ativo:true}]:[];
+ if(name==="health_current_municipality_id")return "00000000-0000-4000-8000-000000000101";
  if(name==="saude_questionarios_contexto")return [{municipio_id:"m",municipio_nome:"Município de teste",usuario_id:1,pode_acessar:true,pode_gerir:true}];
- if(name==="health_acs_field_context")return [{assignment_id:"a",municipality_id:"m",municipio_id:"t",microarea_id:"area",microarea_name:"Área sintética",team_name:"Equipe",establishment_name:"UBS",map_version_id:null}];
- if(name==="municipal_governance_acs_effective_tasks")return ["acs.visita.agendar","acs.relatorio.consultar"];
+ if(name==="health_acs_field_context")return mode==="field"?[{assignment_id:"a",municipality_id:"m",municipio_id:"t",microarea_id:"area",microarea_name:"Área sintética",team_name:"Equipe",establishment_name:"UBS",map_version_id:null}]:[];
+ if(name==="municipal_governance_acs_effective_tasks")return mode==="field"?["acs.visita.agendar","acs.relatorio.consultar"]:[];
  if(name==="health_acs_visit_subjects")return [{id:"fixture-house",label:"Casa de teste",context:"Lote sintético"}];
  if(name==="health_acs_reports")return {from:"2026-12-01",to:"2026-12-25",as_of:"2026-12-25",scope:"ACS",lots:0,households:0,families:0,people:0,declared_residents:0,contacts:0,visits_realized:0,returns_open:0,visits_planned:0,agenda_overdue:0,followups_open:0,needs_pending:0,needs_verification:0,search_open:0,search_overdue:0,demands_open:0,needs_unassigned:null,agenda_unassigned:null,unlinked_households:null,lot_stages:{etapa1:{},etapa2:{}},contacts_by_mode:{},contacts_by_outcome:{},demands_by_status:{},scope_note:"Teste sintético"};
  return [];
@@ -90,7 +93,8 @@ try{
  const before=process.env.BASELINE_DIST?await guestMeasure(path.resolve(process.env.BASELINE_DIST)):null;
  const after=await guestMeasure(root);
  console.log("PERFORMANCE_MEASUREMENTS",JSON.stringify({before,after}));
- if(before){assert.ok(after.entry.raw<before.entry.raw*.5);assert.ok(after.guestJs.raw<before.guestJs.raw*.5);assert.ok(after.cacheJs.raw<before.cacheJs.raw*.6);pass("entry, guest foreground JS and offline install payload reduced (raw bytes)")}
+ if(before&&process.env.BASELINE_MODE==="preserve"){assert.ok(after.entry.raw<=before.entry.raw*1.10);assert.ok(after.guestJs.raw<=before.guestJs.raw*1.10);assert.ok(after.cacheJs.raw<=before.cacheJs.raw*1.15);pass("entry, guest foreground JS and offline install payload remain bounded relative to optimized baseline")}
+ else if(before){assert.ok(after.entry.raw<before.entry.raw*.5);assert.ok(after.guestJs.raw<before.guestJs.raw*.5);assert.ok(after.cacheJs.raw<before.cacheJs.raw*.6);pass("entry, guest foreground JS and offline install payload reduced (raw bytes)")}
  assert.ok(!after.guestJs.files.some(f=>/GovernanceModule|xlsx-|jspdf|LibraryManagementModule|CentralFluxosComprasModule/.test(f)));
  assert.ok(!after.cacheJs.files.some(f=>/GovernanceModule|xlsx-|jspdf|LibraryManagementModule|CentralFluxosComprasModule/.test(f)));pass("online-only modules and export engines excluded from cold guest and offline install");
  // Cold guest -> actual production PWA install -> first offline direct route.
@@ -124,15 +128,18 @@ try{
  await ctx.close();
  // Global admin remains able to navigate to modules without downloading them all.
  mode="admin";ctx=await openContext(true);page=await ctx.newPage();const adminRequests=new Set();page.on("request",r=>adminRequests.add(r.url()));
- await page.goto(origin+"/matrixia/");await page.getByRole("button",{name:/Governança/}).first().waitFor();
+ await page.goto(origin+"/matrixia/");await page.getByRole("heading",{name:"O que vamos fazer hoje?"}).waitFor();
  assert.ok(![...adminRequests].some(u=>/GovernanceModule-.*\.js/.test(u)));
- await page.getByRole("button",{name:/Governança/}).first().click();
+ await page.getByRole("button",{name:"Administração",exact:true}).click();
+ await page.getByRole("dialog",{name:"Administração"}).getByRole("button",{name:/Abrir a Governança/}).first().click();
  await page.waitForFunction(()=>!!performance.getEntriesByType("resource").find(r=>/GovernanceModule-.*\.js/.test(r.name)));
- await page.locator(".governance-shell").waitFor();pass("admin opens actual lazy governance after dashboard, not before");
+ await page.locator(".governance-shell").waitFor();pass("admin opens actual lazy governance from Espaço MIA, not before");
  if(evidence)await page.screenshot({path:path.join(evidence,"lazy-governanca.png"),fullPage:true});
- await page.getByRole("button",{name:"Voltar aos módulos",exact:true}).first().click();
- await page.getByRole("button",{name:/Saúde e Vigilância Sanitária/}).first().click();
- await page.getByRole("button",{name:/Questionários/}).first().click();
+ await page.getByRole("button",{name:"Voltar ao Espaço MIA",exact:true}).click();
+ await page.getByRole("button",{name:"Minhas atividades",exact:true}).click();
+ await page.getByRole("button",{name:/Consultar questionários da Saúde/i}).first().click();
+ // There is one parked activity; user explicitly accepts opening another.
+ const swap=page.getByRole("button",{name:"Abrir outra",exact:true});await swap.waitFor();await swap.click();
  await page.getByText("Questionário sintético",{exact:true}).first().waitFor();
  assert.ok(![...adminRequests].some(u=>/xlsx-|jspdf[.-]/.test(u)));pass("Questionários abre sem baixar exportadores PDF/XLSX");
  await page.getByRole("button",{name:/Respostas 1/}).click();

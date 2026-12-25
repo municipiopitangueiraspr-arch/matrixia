@@ -1,0 +1,20 @@
+# Espaço MIA — comunicação, pendências e continuidade
+## Comunicação institucional
+- Fonte: `municipal_governance_list_active_internal_notices` (contrato existente, `sql/20261127_informativos_institucionais.sql`), ordenada pelo servidor, com vigência e ativo verificados no banco e limite de cinco. Conteúdo textual não é tratado como HTML. Imagem via bucket já existente `municipal-informativos`, somente chave relativa permitida, carregamento lazy e fallback acessível.
+- O contrato atual publica institucionalmente para a sessão autenticada; não possui segmentação por município/perfil, registros individuais de leitura, prioridade ou obrigatoriedade. Não se fabricam esses campos, contadores, histórico de leitura ou confirmação. A nova central mantém a publicação administrativa existente e não amplia público. O bucket já é público; não introduzimos dados restritos nele.
+- Evolução prevista: contrato de metadados de comunicação, audience/priority/receipt somente após extensão administrativa e RLS próprias, com regras de vigência no servidor e teste multitenant. Nenhum campo novo é inferido para registros antigos.
+- Consulta assíncrona com prazo máximo de 3,5 segundos e estado explícito de erro; abertura da tela não aguarda mídia. Resultado antigo nunca cruza contexto de usuário. Sincronização não usa cache de comunicações pessoais.
+
+## Pendências
+- Fonte real: RPC agregada `health_acs_reports` em contexto ACS atual, exclusivamente com acesso efetivo de consulta de relatório. Nenhuma lista nominal, relatório clínico ou pesquisa de pessoas é carregada no hall. Os números mostram posição operacional da microárea, não atribuição pessoal por item. Não somar categorias sobrepostas.
+- Até quatro referências de agregados positivos: agenda atrasada, retornos abertos, buscas abertas e solicitações em andamento. Link somente a intenção autorizada; caso consulta específica não esteja autorizada, o link leva ao relatório autorizado. Zero em todas as categorias confirmadas retorna lista vazia; erro, fonte ausente e offline são estados distintos. Não inventar números para outros módulos.
+- Para futuras fontes, adicionar leitor agregado explicitamente autorizado e mapear a um intentId estável; não carregar dados de domínio por conveniência do hall. Este pacote não afirma que outros módulos possuem filas ou suporte de pendências integrado.
+
+## Continuidade segura
+- Histórico da aba (sessionStorage) armazena somente identificador de intenção estável e instante da navegação confirmada, até 12 referências. Nunca armazena prompt, conversa, parâmetros de busca, nome de cidadão, endereço, documento, conteúdo de trabalho, UUID de pessoa ou dados clínicos.
+- Rótulo é reconstruído no catálogo autorizado; referência revogada ou indisponível não é exibida. Isolamento por usuário e município confirmado, limpeza de outros contextos na troca, sem histórico quando município não é conhecido. A limpeza de logout está disponível por `clearMiaActivityHistory`.
+- Retomar significa reabrir o destino existente, respeitando o mecanismo de rascunhos/recuperação do módulo. Não cria cópia ou segundo mecanismo de rascunho nem declara retomada de um registro específico sem suporte.
+- Contrato: `useMiaContextualData({userId,municipalityKey,access,intents})` retorna `notices`, `pending`, `history`, `recordActivity(intentId)`, `refresh()`. Coleções têm estados loading, ready, unavailable, offline ou unsupported. `MiaCommunication` recebe `notices` e `onRefresh`.
+
+## Complemento: resumo de Compras
+Quando a mesa de Compras já está comprovadamente disponível, o Espaço usa a RPC existente `compras_mesa_resumo` (contagens agregadas do município). Cada referência é ligada somente a uma intenção efetiva. Rascunhos, devolvidos, ocorrências bloqueantes e entregas em atraso exibem explicitamente que são contagens municipais, não atribuições pessoais. Não consulta linhas de pedidos nem inventa responsáveis. ACS e Compras são consultados independentemente; resposta parcial informa que algumas fontes não responderam, sem apresentar zeros inventados. Fontes demais serão adicionadas quando houver contratos reais.

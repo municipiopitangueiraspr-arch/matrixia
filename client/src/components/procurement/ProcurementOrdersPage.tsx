@@ -37,6 +37,8 @@ type Props = {
   onRefresh: () => void;
   onFeedback: (message: string, error?: boolean) => void;
   initialQueue?: OrderQueue;
+  initialSearch?: string;
+  initialSupplier?: string;
   onStartJourney?: StartJourney;
   onOpenReceipts?: () => void;
 };
@@ -67,14 +69,26 @@ export function ProcurementOrdersPage({
   busy,
   onRefresh,
   initialQueue = "all",
+  initialSearch = "",
+  initialSupplier = "",
   onStartJourney,
   onOpenReceipts,
 }: Props) {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [status, setStatus] = useState("TODOS");
   const [scope, setScope] = useState<OrderQueue>(initialQueue);
-  const [supplierFilter, setSupplierFilter] = useState("TODOS");
+  // Match only suppliers actually loaded under current authorization. A
+  // name with no unique match is not silently converted into "all suppliers".
+  const [supplierFilter, setSupplierFilter] = useState(() => {
+    const normalize = (x:string) => x.normalize("NFD").replace(/\p{M}/gu,"").trim().toLocaleLowerCase("pt-BR");
+    const q=normalize(initialSupplier);
+    if(!q)return "TODOS";
+    const names=(row:AtasWorkspaceData["fornecedores"][number])=>[row.nome_fantasia,row.razao_social].filter((v):v is string=>!!v).map(normalize);
+    const exact=data.fornecedores.filter(row=>names(row).includes(q));
+    const matches=exact.length?exact:data.fornecedores.filter(row=>names(row).some(name=>name.includes(q)));
+    return matches.length===1?String(matches[0].id):"SEM_CORRESPONDENCIA";
+  });
   const [showLateOnly, setShowLateOnly] = useState(false);
   const [showBalanceInsufficientOnly, setShowBalanceInsufficientOnly] = useState(false);
   const [selectedPedidoId, setSelectedPedidoId] = useState<number | null>(null);
@@ -115,7 +129,7 @@ export function ProcurementOrdersPage({
         pageSize: ORDER_PAGE_SIZE,
         search: debouncedSearch,
         state: status === "TODOS" ? null : status,
-        supplierId: supplierFilter === "TODOS" ? null : Number(supplierFilter),
+        supplierId: supplierFilter === "TODOS" ? null : supplierFilter === "SEM_CORRESPONDENCIA" ? -1 : Number(supplierFilter),
         onlyLate: showLateOnly,
         onlyBalanceInsufficient: showBalanceInsufficientOnly,
       }).then(result => {
@@ -157,7 +171,7 @@ export function ProcurementOrdersPage({
       pageSize: ORDER_PAGE_SIZE,
       search: debouncedSearch,
       states: status === "TODOS" ? queueStates : [status],
-      supplierId: supplierFilter === "TODOS" ? null : Number(supplierFilter),
+      supplierId: supplierFilter === "TODOS" ? null : supplierFilter === "SEM_CORRESPONDENCIA" ? -1 : Number(supplierFilter),
       onlyLate: showLateOnly,
       onlyBalanceInsufficient: showBalanceInsufficientOnly,
     }).then(result => {
@@ -220,10 +234,11 @@ export function ProcurementOrdersPage({
               .toLocaleLowerCase("pt-BR")
               .includes(q)) &&
           (status === "TODOS" || state === status) &&
+          (supplierFilter === "TODOS" || String(pedido.fornecedor_id ?? "") === supplierFilter) &&
           matchesQueue
         );
       }),
-    [data, search, status, scope]
+    [data, search, status, scope, supplierFilter]
   );
   const lateRows = useMemo<LateRow[]>(
     () =>
@@ -651,14 +666,11 @@ export function ProcurementOrdersPage({
           <select
             value={supplierFilter}
             onChange={event => setSupplierFilter(event.target.value)}
-            aria-label="Filtrar atrasos por fornecedor"
+            aria-label="Filtrar pedidos por fornecedor"
           >
             <option value="TODOS">Todos os fornecedores</option>
-            {data.fornecedores
-              .filter(supplier =>
-                lateRows.some(row => row.supplierCnpj === supplier.cnpj)
-              )
-              .map(supplier => (
+            {supplierFilter==="SEM_CORRESPONDENCIA"&&<option value="SEM_CORRESPONDENCIA">Selecione o fornecedor informado</option>}
+            {data.fornecedores.map(supplier => (
                 <option key={supplier.id} value={String(supplier.id)}>
                   {supplier.nome_fantasia || supplier.razao_social}
                 </option>
@@ -747,6 +759,7 @@ export function ProcurementOrdersPage({
         )}
       </section>
       <div className="proc-toolbar">
+        {supplierFilter==="SEM_CORRESPONDENCIA"&&<p role="status">Não foi possível identificar um único fornecedor para “{initialSupplier}”. Selecione o fornecedor na lista de filtros.</p>}
         <label className="proc-search">
           <Search size={16} />
           <input

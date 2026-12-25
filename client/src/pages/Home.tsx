@@ -18,6 +18,12 @@ import { parseProcurementJourneyUrl } from "@/lib/procurementJourney";
 import { useDialog } from "@/contexts/DialogContext";
 import { SharedCentralGroup } from "@/components/SharedCentralGroup";
 import {acsEntryPolicy,type AcsEntryPolicy} from "@/lib/acsEntryPolicy";
+import {useMiaAccess} from "@/mia/space/useMiaAccess";
+import type {MiaIntent,MiaParameters} from "@/mia/space/contracts";
+import {ModuleLoading} from "@/components/ModuleLoading";
+const MiaSpace=lazy(()=>import("@/mia/space/MiaSpace").then(m=>({default:m.MiaSpace})));
+const MiaDestinationView=lazy(()=>import("@/mia/space/MiaDestinationView").then(m=>({default:m.MiaDestinationView})));
+const MiaCompact=lazy(()=>import("@/mia/space/MiaSpace").then(m=>({default:m.MiaCompact})));
 
 // Operational bundles are requested only when the user opens an authorized module.
 const GovernanceFirstAccess = lazy(() => import("@/components/GovernanceFirstAccess").then(m => ({ default: m.GovernanceFirstAccess })));
@@ -731,14 +737,14 @@ function InstitutionalCarousel({ avatarFallback, onAvatarUnavailable }: { avatar
 }
 
 
-function Dashboard({ user, onLogout, onOpen }: { user: User; onLogout: () => void; onOpen: (item: Secretariat) => void }) {
+function Dashboard({ user, onLogout, onOpen, onHome, visibleArts }: { user: User; onLogout: () => void; onOpen: (item: Secretariat) => void; onHome?: () => void; visibleArts?: ReadonlySet<SecretariatArt> }) {
   const displayName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Usuário";
   const avatarUrl = user.user_metadata?.avatar_url || user.user_metadata?.picture;
   const [failedAvatar,setFailedAvatar] = useState<string|null>(null);
   const avatarFallback = !avatarUrl || failedAvatar === avatarUrl;
   const onAvatarUnavailable = useCallback(() => setFailedAvatar(avatarUrl ?? null), [avatarUrl]);
-  const renderCards = (category: Secretariat["category"]) => secretariats.filter((item) => item.category === category).map((item) => { const Icon = secretariatIcons[item.art]; return <button key={item.name} className="secretariat-card" type="button" onClick={() => onOpen(item)}><div className="secretariat-card-main"><span className="secretariat-icon" aria-hidden="true"><Icon size={30} strokeWidth={1.8} /></span><div className="secretariat-card-copy"><span className="secretariat-card-type">{category === "shared" ? "Núcleo compartilhado" : "Secretaria municipal"}</span><h2>{item.name}</h2>{item.art === "territorio" && <p className="territory-card-description">{item.description}</p>}<p><strong>Status:</strong> Disponível <span aria-hidden="true">·</span> Acesso institucional</p></div></div><span className="card-link">Acessar a área <ArrowRight size={15} /></span></button>; });
-  return <div className="dashboard-shell"><header className="app-header"><a className="header-brand" href="/matrixia/" aria-label="Voltar ao início"><BrandMark compact /></a><div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{!avatarFallback ? <img className="user-avatar" data-mia-avatar src={avatarUrl} onError={onAvatarUnavailable} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Opções da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="dashboard-main"><InstitutionalCarousel avatarFallback={avatarFallback} onAvatarUnavailable={onAvatarUnavailable} /><section className="dashboard-section" aria-labelledby="secretarias-heading"><div className="dashboard-section-heading"><div><span className="section-kicker">Áreas finalísticas</span><h2 id="secretarias-heading">Secretarias municipais</h2></div><span>Selecione para ver os módulos</span></div><div className="secretariat-grid">{renderCards("secretariat")}</div></section><section className="dashboard-section dashboard-section--shared" aria-labelledby="shared-heading"><div className="dashboard-section-heading"><div><span className="section-kicker">Estrutura transversal</span><h2 id="shared-heading">Núcleos compartilhados</h2></div><span>Dados que apoiam várias áreas</span></div><div className="secretariat-grid">{renderCards("shared")}</div></section><footer className="dashboard-footer"><span><ShieldCheck size={15} /> Ambiente protegido pelo Supabase</span><button type="button" onClick={onLogout}><LogOut size={15} /> Sair da conta</button></footer></main></div>;
+  const renderCards = (category: Secretariat["category"]) => secretariats.filter((item) => item.category === category && (!visibleArts||visibleArts.has(item.art))).map((item) => { const Icon = secretariatIcons[item.art]; return <button key={item.name} className="secretariat-card" type="button" onClick={() => onOpen(item)}><div className="secretariat-card-main"><span className="secretariat-icon" aria-hidden="true"><Icon size={30} strokeWidth={1.8} /></span><div className="secretariat-card-copy"><span className="secretariat-card-type">{category === "shared" ? "Núcleo compartilhado" : "Secretaria municipal"}</span><h2>{item.name}</h2>{item.art === "territorio" && <p className="territory-card-description">{item.description}</p>}<p><strong>Status:</strong> Disponível <span aria-hidden="true">·</span> Acesso institucional</p></div></div><span className="card-link">Acessar a área <ArrowRight size={15} /></span></button>; });
+  return <div className="dashboard-shell"><header className="app-header">{onHome?<button className="header-back-button" type="button" onClick={onHome}>Voltar ao Espaço MIA</button>:<a className="header-brand" href="/matrixia/" aria-label="Voltar ao início"><BrandMark compact /></a>}<div className="user-menu"><div className="user-copy"><strong>{displayName}</strong><span>{user.email}</span></div>{!avatarFallback ? <img className="user-avatar" data-mia-avatar src={avatarUrl} onError={onAvatarUnavailable} alt={`Foto de ${displayName}`} /> : <div className="user-avatar user-avatar--initials" aria-label={`Avatar de ${displayName}`}>{initials(user)}</div>}<button className="user-menu-button" type="button" aria-label="Opções da conta" onClick={onLogout}><ChevronDown size={17} /></button></div></header><main className="dashboard-main"><InstitutionalCarousel avatarFallback={avatarFallback} onAvatarUnavailable={onAvatarUnavailable} /><section className="dashboard-section" aria-labelledby="secretarias-heading"><div className="dashboard-section-heading"><div><span className="section-kicker">Áreas finalísticas</span><h2 id="secretarias-heading">Secretarias municipais</h2></div><span>Selecione para ver os módulos</span></div><div className="secretariat-grid">{renderCards("secretariat")}</div></section><section className="dashboard-section dashboard-section--shared" aria-labelledby="shared-heading"><div className="dashboard-section-heading"><div><span className="section-kicker">Estrutura transversal</span><h2 id="shared-heading">Núcleos compartilhados</h2></div><span>Dados que apoiam várias áreas</span></div><div className="secretariat-grid">{renderCards("shared")}</div></section><footer className="dashboard-footer"><span><ShieldCheck size={15} /> Ambiente protegido pelo Supabase</span><button type="button" onClick={onLogout}><LogOut size={15} /> Sair da conta</button></footer></main></div>;
 }
 
 export default function Home() {
@@ -767,7 +773,25 @@ export default function Home() {
   },[user?.id,identityRetry]);
   const [healthScreen, setHealthScreen] = useState(false);
   const [acsScreen, setAcsScreen] = useState(false);
-  const [entry,setEntry]=useState<{uid:string;policy:AcsEntryPolicy}|null>(null);
+  const [entry,setEntry]=useState<{uid:string;policy:AcsEntryPolicy;context:unknown}|null>(null);
+  const mia=useMiaAccess(user?.id??null,entry?.uid===user?.id&&entry?.policy.contextValid?entry.context:null,connectionOnline);
+  const [legacyHall,setLegacyHall]=useState(false);
+  const [fieldMia,setFieldMia]=useState(false);
+  const [miaLaunch,setMiaLaunch]=useState<{uid:string;scopeKey:string|null;key:string;intent:MiaIntent;parameters:MiaParameters;parked:boolean}|null>(null);
+  const userIdRef=useRef<string|null>(null);
+  const launchPending=useRef(false);
+  const currentLaunch=miaLaunch?.uid===user?.id?miaLaunch:null;
+  const canOpenLegacy=mia.access.online&&mia.access.capabilities.has("mia.legacy");
+  const legacyArts=useMemo(()=>{
+    const c=mia.access.capabilities,arts=new Set<SecretariatArt>();
+    if(c.has("mia.admin.governance"))arts.add("governanca");
+    if(c.has("mia.admin.territory"))arts.add("territorio");
+    if(Array.from(c).some(v=>v.startsWith("acs.")||v.startsWith("mia.admin.health-")||v.startsWith("ops.saude.")))arts.add("saude");
+    if(Array.from(c).some(v=>v.startsWith("ops.compras.")||v==="ops.recebimentos"))arts.add("administracao");
+    if(c.has("ops.biblioteca"))arts.add("cultura");
+    return arts;
+  },[mia.access.capabilities]);
+  const parkActivity=()=>setMiaLaunch(prev=>prev?{...prev,parked:true}:null);
   useEffect(()=>{
     if(!user?.id||identity?.uid!==user.id||identity.state?.status!=="LIBERADO"){setEntry(null);return;}
     let live=true; const uid=user.id; setEntry(null);
@@ -776,9 +800,9 @@ export default function Home() {
         const [context,field]=await Promise.all([supabase.rpc("municipal_governance_get_my_context"),supabase.rpc("health_acs_entry_profile")]);
         if(!live)return;
         const policy=acsEntryPolicy(context.error||field.error?null:context.data,field.data===true);
-        setEntry({uid,policy});
+        setEntry({uid,policy,context:context.error?null:context.data});
         if(policy.fieldOnly&&policy.acsModule)setAcsScreen(true);
-      }catch{if(live)setEntry({uid,policy:acsEntryPolicy(null)});}
+      }catch{if(live)setEntry({uid,policy:acsEntryPolicy(null),context:null});}
     };
     void check(); return()=>{live=false;};
   },[user?.id,identity?.uid,identity?.state?.status,identityRetry]);
@@ -800,6 +824,7 @@ export default function Home() {
   const [directProcurementJourney] = useState(() =>
     parseProcurementJourneyUrl(window.location.pathname, window.location.search)
   );
+  const [directRequestConfirmed,setDirectRequestConfirmed]=useState(false);
   const [minutesScreen, setMinutesScreen] = useState<ProcurementOperationsScreen | false>(
     () => directProcurementJourney ? (directProcurementJourney.type === "entrega" ? "recebimentos" : "balcao") : false
   );
@@ -818,10 +843,19 @@ export default function Home() {
   const [governanceScreen, setGovernanceScreen] = useState(() => window.location.pathname.endsWith("/governanca"));
   const title = useMemo(() => ({ login: "Acesse o MatrixIA", forgot: "Recupere seu acesso", reset: "Crie uma nova senha" }[view]), [view]);
 
+  const resetNavigation=useCallback(()=>{
+    setMiaLaunch(null);setLegacyHall(false);setFieldMia(false);setDirectRequestConfirmed(false);setAcsScreen(false);setHealthScreen(false);setHealthObligationsScreen(false);setHealthQuestionnairesScreen(false);setTerritoryScreen(false);setIntegratedTerritoryScreen(false);setCultureScreen(false);setAgricultureEnvironmentScreen(false);setEconomicDevelopmentScreen(false);setEducationScreen(false);setSportsLeisureScreen(false);setObrasScreen(false);setSecurityTransitScreen(false);setPlanningUrbanismScreen(false);setSocialAssistanceScreen(false);setLibraryScreen(false);setMinutesScreen(false);setReceivingScreen(false);setReturnToCultureAfterMinutes(false);setReturnToSocialAfterMinutes(false);setReturnToAgricultureAfterMinutes(false);setReturnToEconomicAfterMinutes(false);setReturnToEducationAfterMinutes(false);setReturnToSportsAfterMinutes(false);setReturnToObrasAfterMinutes(false);setReturnToSecurityTransitAfterMinutes(false);setReturnToPlanningAfterMinutes(false);setReturnToHealthAfterMinutes(false);setAdministrationScreen(false);setGovernanceScreen(false);
+    void import("@/mia/space/contextualData").then(m=>m.clearMiaActivityHistory()).catch(()=>{});
+  },[]);
   useEffect(() => {
     let live = true;
     let eventReceived = false;
-    const acceptUser=(u:User|null)=>{if(!live)return;const owner=rememberedOfflineOwner();if(u&&owner&&owner!==u.id)forgetOfflineOwner();if(!u)lockOfflineVault();setUser(u);};
+    const acceptUser=(u:User|null)=>{
+      if(!live)return;
+      const previous=userIdRef.current; const next=u?.id??null;userIdRef.current=next;
+      if(previous&&previous!==next){resetNavigation();setEntry(null);setIdentity(null);}
+      const owner=rememberedOfflineOwner();if(u&&owner&&owner!==u.id)forgetOfflineOwner();if(!u)lockOfflineVault();setUser(u);
+    };
     void supabase.auth.getSession().then(({ data }) => {
       if (live && !eventReceived) acceptUser(data.session?.user ?? null);
     }).catch(() => { if (live && !eventReceived) acceptUser(null); });
@@ -835,7 +869,7 @@ export default function Home() {
       acceptUser(session?.user ?? null);
     });
     return () => { live = false; listener.subscription.unsubscribe(); };
-  }, []);
+  }, [resetNavigation]);
 
   const openProcurementFrom = (origin: "culture" | "social" | "agriculture" | "economic" | "education" | "sports" | "obras" | "security-transit" | "planning" | "health") => {
     setReturnToCultureAfterMinutes(origin === "culture");
@@ -922,10 +956,61 @@ export default function Home() {
   };
   const submitForgot = async (event: FormEvent) => { event.preventDefault(); setLoading(true); const redirectTo = `${window.location.origin}${window.location.pathname}`; const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo }); setLoading(false); if (error) await alert("Não foi possível enviar o e-mail agora. Verifique o endereço e tente novamente.", { kind: "error", title: "Falha na recuperação" }); else await alert("Se este e-mail estiver cadastrado, você receberá as instruções de redefinição em instantes.", { kind: "success", title: "E-mail enviado" }); };
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
-  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); await supabase.auth.signOut(); setUser(null); setAcsScreen(false); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setAgricultureEnvironmentScreen(false); setEconomicDevelopmentScreen(false); setEducationScreen(false); setSportsLeisureScreen(false); setObrasScreen(false); setSecurityTransitScreen(false); setPlanningUrbanismScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReceivingScreen(false); setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
+  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); await supabase.auth.signOut(); userIdRef.current=null;setUser(null);resetNavigation(); } };
+
+  const onMiaOpen=async(requested:MiaIntent,requestedParameters:MiaParameters):Promise<boolean>=>{
+    if(!user||!navigator.onLine||launchPending.current)return false;
+    const uid=user.id;launchPending.current=true;
+    try{
+      const service=await import("@/mia/space/access");
+      const fresh=await mia.verify(true);
+      if(!fresh||userIdRef.current!==uid||!navigator.onLine)return false;
+      const intent=service.canonicalMiaIntent(requested.id,fresh.access);
+      if(!intent)return false;
+      const parameters=service.sanitizeMiaParameters(intent,requestedParameters);
+      if(currentLaunch?.parked){
+        const same=currentLaunch.intent.id===intent.id&&Object.keys(parameters).length===0&&currentLaunch.scopeKey===fresh.municipalityKey;
+        if(same){setMiaLaunch({...currentLaunch,parked:false});return true;}
+        if(!await confirm("Você tem uma atividade aberta. Os rascunhos já salvos serão preservados, mas dados não salvos na tela anterior podem ser perdidos. Abrir outra atividade?",{title:"Trocar de atividade",confirmLabel:"Abrir outra",kind:"warning"}))return false;
+      }
+      if(intent.confirmation==="explicit"&&!await confirm("Deseja abrir esta atividade? Nenhum registro será alterado automaticamente.",{title:intent.label,confirmLabel:"Abrir",kind:"warning"}))return false;
+      if(userIdRef.current!==uid||!navigator.onLine)return false;
+      setLegacyHall(false);setMiaLaunch({uid,scopeKey:fresh.municipalityKey,key:crypto.randomUUID(),intent,parameters,parked:false});return true;
+    }catch{return false;}finally{launchPending.current=false}
+  };
+  const resumeMia=async()=>{
+    if(!currentLaunch?.parked)return false;
+    return onMiaOpen(currentLaunch.intent,{});
+  };
+  const enterLegacy=async()=>{
+    if(!user||launchPending.current||!navigator.onLine)return;
+    const uid=user.id;launchPending.current=true;
+    try{
+      const fresh=await mia.verify(true);
+      if(!fresh?.access.capabilities.has("mia.legacy")||userIdRef.current!==uid||!navigator.onLine)return;
+      if(currentLaunch&&!await confirm("Há uma atividade aberta. Os rascunhos já salvos serão preservados, mas dados não salvos na tela anterior podem ser perdidos. Abrir a navegação tradicional?",{title:"Trocar de atividade",confirmLabel:"Abrir navegação",kind:"warning"}))return;
+      if(userIdRef.current!==uid||!navigator.onLine)return;
+      setMiaLaunch(null);setAcsScreen(false);setHealthScreen(false);setHealthObligationsScreen(false);setHealthQuestionnairesScreen(false);setTerritoryScreen(false);setIntegratedTerritoryScreen(false);setCultureScreen(false);setAgricultureEnvironmentScreen(false);setEconomicDevelopmentScreen(false);setEducationScreen(false);setSportsLeisureScreen(false);setObrasScreen(false);setSecurityTransitScreen(false);setPlanningUrbanismScreen(false);setSocialAssistanceScreen(false);setLibraryScreen(false);setMinutesScreen(false);setReceivingScreen(false);setAdministrationScreen(false);setGovernanceScreen(false);setLegacyHall(true);
+    }finally{launchPending.current=false}
+  };
+  // Revalidation of an open, MIA-selected destination. A revoked capability
+  // removes the private work area; the actual server remains the authority.
+  useEffect(()=>{
+    if(!currentLaunch||!connectionOnline||!mia.ready||mia.refreshing)return;
+    const permitted=currentLaunch.scopeKey===mia.snapshot.municipalityKey&&currentLaunch.intent.requiredCapabilities.every(cap=>mia.access.capabilities.has(cap));
+    if(!permitted){setMiaLaunch(null);void alert("A autorização desta atividade não está mais disponível. Rascunhos já salvos permanecem no sistema.",{title:"Acesso atualizado",kind:"warning"});}
+  },[currentLaunch,mia.ready,mia.refreshing,mia.access.capabilities,mia.snapshot.municipalityKey,connectionOnline,alert]);
+  useEffect(()=>{if(legacyHall&&mia.ready&&!mia.refreshing&&connectionOnline&&!canOpenLegacy){resetNavigation();}},[legacyHall,canOpenLegacy,mia.ready,mia.refreshing,connectionOnline,resetNavigation]);
+
+  const renderMiaSpace=()=>user?<MiaSpace key={user.id} user={user} access={mia.access} municipalityKey={mia.snapshot.municipalityKey}
+     onOpen={onMiaOpen} onLogout={logout} onLegacyHall={()=>void enterLegacy()} canOpenLegacy={canOpenLegacy}
+     parkedActivity={currentLaunch?.parked?{label:currentLaunch.intent.label,intentId:currentLaunch.intent.id}:undefined} onResume={resumeMia}
+     accessRefreshing={mia.refreshing} accessIncomplete={mia.snapshot.incomplete} onRefreshAccess={mia.refresh}/>:null;
+
 
   const checkingAccess = user && view==="login" && !(!connectionOnline && offlineLink && !acsScreen) &&
-    (identity?.uid !== user.id || (!identity.error && identity.state?.status==="LIBERADO" && entry?.uid!==user.id));
+    (identity?.uid !== user.id || (!identity.error && identity.state?.status==="LIBERADO" && (entry?.uid!==user.id ||
+      (entry.policy.contextValid && !entry.policy.fieldOnly && !mia.ready))));
   const renderPage = () => {
   if (user && view === "login" && !connectionOnline && offlineLink && !acsScreen) return <main className="app-shell"><section className="acs-entry-card"><h1>Trabalho de campo sem conexão</h1><p>Abra somente as atividades preparadas neste dispositivo.</p>{offlineLink}<button onClick={()=>void logout()}>Sair</button></section></main>;
   if (user && view === "login") {
@@ -939,11 +1024,30 @@ export default function Home() {
 
   if(user&&view==="login"&&entry?.uid!==user.id)return <main className="app-shell"><p role="status">Verificando os módulos disponíveis…</p>{offlineLink}</main>;
   if(user&&view==="login"&&!entry?.policy.contextValid)return <main className="app-shell"><p role="alert">Não foi possível confirmar os módulos liberados. Confira a conexão antes de continuar.</p>{offlineLink}<button onClick={()=>setIdentityRetry(n=>n+1)}>Tentar novamente</button><button onClick={()=>void logout()}>Sair</button></main>;
+  if(user&&view==="login"&&currentLaunch){
+    return <>{<div hidden={currentLaunch.parked} style={currentLaunch.parked?{display:"none"}:undefined} inert={currentLaunch.parked} aria-hidden={currentLaunch.parked||undefined}>
+      <MiaDestinationView key={currentLaunch.key} user={user} intent={currentLaunch.intent} parameters={currentLaunch.parameters} onBack={parkActivity} onLogout={logout}/>
+      {!currentLaunch.parked&&<MiaCompact onHome={parkActivity}/>}
+    </div>}{currentLaunch.parked&&renderMiaSpace()}</>;
+  }
   if(user&&view==="login"&&entry?.policy.fieldOnly){
-    if(acsScreen&&entry.policy.acsModule)return <AcsModuleShell key={user.id} user={user} onBack={()=>setAcsScreen(false)} onLogout={logout}/>;
+    if(acsScreen&&entry.policy.acsModule&&!fieldMia)return <AcsModuleShell key={user.id} user={user} onBack={()=>{setAcsScreen(false);setFieldMia(true);}} onLogout={logout}/>;
+    if(fieldMia&&entry.policy.acsModule)return mia.ready?renderMiaSpace():<ModuleLoading label="Preparando seu ambiente…"/>;
     return <main className="app-shell"><section className="acs-entry-card"><h1>Área de trabalho do ACS</h1>
       {entry.policy.acsModule?<><p>Abra suas atividades na microárea autorizada.</p><button type="button" onClick={()=>setAcsScreen(true)}>Abrir mesa de trabalho</button></>:<p role="status">Seu módulo ACS ainda não foi liberado. Procure a Governança da Secretaria de Saúde para conferir sua configuração.</p>}
       <button type="button" onClick={()=>void logout()}>Sair</button></section></main>;
+  }
+  if(user&&view==="login"&&!mia.ready&&!legacyHall)return <ModuleLoading label="Preparando seu ambiente…"/>;
+  if(user&&view==="login"&&!legacyHall){
+    if(governanceScreen&&mia.access.capabilities.has("mia.admin.governance"))return <GovernanceModule user={user} onBack={()=>{setGovernanceScreen(false);window.history.replaceState({}, "", "/matrixia/");}} onLogout={logout}/>;
+    if(minutesScreen&&directProcurementJourney){
+      const allowed=directProcurementJourney.type==="entrega"?mia.access.capabilities.has("ops.recebimentos"):mia.access.capabilities.has("ops.compras.mesa");
+      const back=()=>{setDirectRequestConfirmed(false);setMinutesScreen(false);window.history.replaceState({}, "", "/matrixia/");};
+      if(!allowed)return <main className="app-shell"><p role="alert">Esta atividade do link não está disponível para o seu acesso atual.</p><button onClick={back}>Voltar ao Espaço MIA</button></main>;
+      if(!directRequestConfirmed)return <main className="app-shell"><section className="acs-entry-card"><h1>Continuar a atividade de compras</h1><p>Você abriu um link para uma atividade do módulo. Confirme para continuar com o contexto solicitado.</p><button type="button" onClick={async()=>{const uid=user.id;const latest=await mia.verify(true);if(uid===userIdRef.current&&latest&&(directProcurementJourney.type==="entrega"?latest.access.capabilities.has("ops.recebimentos"):latest.access.capabilities.has("ops.compras.mesa")))setDirectRequestConfirmed(true)}}>Abrir atividade</button><button type="button" onClick={back}>Voltar ao Espaço MIA</button></section></main>;
+      return <CentralFluxosComprasModule user={user} initialScreen={minutesScreen} initialRequest={directProcurementJourney.type==="entrega"?null:directProcurementJourney} onBack={back} onLogout={logout}/>;
+    }
+    return renderMiaSpace();
   }
   if (user && view === "login" && economicDevelopmentScreen) return <EconomicDevelopmentModules user={user} onBack={() => setEconomicDevelopmentScreen(false)} onMinutesShortcut={() => openProcurementFrom("economic")} onLogout={logout} />;
 
@@ -959,7 +1063,7 @@ export default function Home() {
   if (user && view === "login" && planningUrbanismScreen) return <PlanningUrbanismModules user={user} onBack={() => setPlanningUrbanismScreen(false)} onMinutesShortcut={() => openProcurementFrom("planning")} onLogout={logout} />;
 
 
-  if (user && view === "login") return acsScreen && entry?.policy.acsModule ? <AcsModuleShell key={user.id} user={user} onBack={() => setAcsScreen(false)} onLogout={logout} /> : socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onMinutesShortcut={() => openProcurementFrom("social")} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : receivingScreen ? <ReceivingAlmoxarifadoModule user={user} onBack={() => { setReceivingScreen(false); setAdministrationScreen(true); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "balcao"} initialRequest={directProcurementJourney?.type === "entrega" ? null : directProcurementJourney} onBack={returnFromMinutes} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "balcao"); }} onReceiving={() => { setAdministrationScreen(false); setReceivingScreen(true); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => openProcurementFrom("culture")} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules acsAllowed={entry?.policy.acsModule===true} user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onMinutesShortcut={() => openProcurementFrom("health")} onAcs={() => { if(entry?.policy.acsModule){setHealthScreen(false); setAcsScreen(true);} }} onLogout={logout} /> : <Dashboard key={user.id} user={user} onLogout={logout} onOpen={(item) => item.name === "Planejamento e Urbanismo" ? setPlanningUrbanismScreen(true) : item.name === "Segurança Pública e Trânsito" ? setSecurityTransitScreen(true) : item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Agricultura e Meio Ambiente" ? setAgricultureEnvironmentScreen(true) : item.name === "Desenvolvimento Econômico" ? setEconomicDevelopmentScreen(true) : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.art === "territorio" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Educação" ? setEducationScreen(true) : item.name === "Esporte e Lazer" ? setSportsLeisureScreen(true) : item.name === "Obras e Serviços Públicos" ? setObrasScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : undefined} />;
+  if (user && view === "login") return acsScreen && entry?.policy.acsModule ? <AcsModuleShell key={user.id} user={user} onBack={() => setAcsScreen(false)} onLogout={logout} /> : socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onMinutesShortcut={() => openProcurementFrom("social")} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : receivingScreen ? <ReceivingAlmoxarifadoModule user={user} onBack={() => { setReceivingScreen(false); setAdministrationScreen(true); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "balcao"} initialRequest={directProcurementJourney?.type === "entrega" ? null : directProcurementJourney} onBack={returnFromMinutes} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "balcao"); }} onReceiving={() => { setAdministrationScreen(false); setReceivingScreen(true); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => openProcurementFrom("culture")} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules acsAllowed={entry?.policy.acsModule===true} user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onMinutesShortcut={() => openProcurementFrom("health")} onAcs={() => { if(entry?.policy.acsModule){setHealthScreen(false); setAcsScreen(true);} }} onLogout={logout} /> : <Dashboard key={user.id} user={user} onLogout={logout} onHome={()=>setLegacyHall(false)} visibleArts={legacyArts} onOpen={(item) => item.name === "Planejamento e Urbanismo" ? setPlanningUrbanismScreen(true) : item.name === "Segurança Pública e Trânsito" ? setSecurityTransitScreen(true) : item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Agricultura e Meio Ambiente" ? setAgricultureEnvironmentScreen(true) : item.name === "Desenvolvimento Econômico" ? setEconomicDevelopmentScreen(true) : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.art === "territorio" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Educação" ? setEducationScreen(true) : item.name === "Esporte e Lazer" ? setSportsLeisureScreen(true) : item.name === "Obras e Serviços Públicos" ? setObrasScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : undefined} />;
 
   return <main className="mia-access" data-error={!!loginError && view==="login"} data-busy={loading}>
     {loginStarted === null && <Mia />}
@@ -970,7 +1074,7 @@ export default function Home() {
   </main>;
   };
   const page=renderPage();
-  return <LoginTransition destination={checkingAccess ? "pending" : page.type===Dashboard ? "hall" : "screen"} started={loginStarted} authenticated={!!user} done={finishTransition}>
+  return <LoginTransition destination={checkingAccess ? "pending" : (page?.type===Dashboard || page?.type===MiaSpace) ? "hall" : "screen"} started={loginStarted} authenticated={!!user} done={finishTransition}>
     {page}
   </LoginTransition>;
 }

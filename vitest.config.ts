@@ -16,6 +16,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/src/lib/**/*.test.ts", "client/src/components/**/*.test.tsx"],
+    include: ["server/**/*.test.ts", "server/**/*.spec.ts", "client/src/lib/**/*.test.ts", "client/src/components/**/*.test.tsx", "client/src/mia/**/*.test.ts", "client/src/mia/**/*.test.tsx"],
   },
 });

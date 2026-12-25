@@ -6,15 +6,17 @@ type Props = {
   onLogout: () => void;
   data: AtasWorkspaceData;
   onRefresh: () => Promise<void>;
+  initialSearch?: string;
 };
 
-export function MinutesWorkspace({ onBack, onLogout, data, onRefresh }: Props) {
+export function MinutesWorkspace({ onBack, onLogout, data, onRefresh, initialSearch }: Props) {
   return (
     <ProcurementMinutesModule
       onBack={onBack}
       onLogout={onLogout}
       data={data}
       onRefresh={onRefresh}
+      initialSearch={initialSearch}
     />
   );
 }

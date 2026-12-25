@@ -20,7 +20,7 @@ const indicatorStage=(s:MapStage):s is IndicatorGroup=>s in indicatorGroups;
 const color=(lot:FieldLot,stage:MapStage,indicators:Record<string,LotIndicators>)=>{if(indicatorStage(stage)){const value=indicatorStatus(indicators[lot.id],stage);return value==="ATRASADO"?"#c74c42":value==="PENDENTE"?"#e99d33":value==="CONCLUIDO"?"#299b68":value==="REGISTRADO"?"#6ca4db":"#c4cbd2";}
 return stage==="reconhecimento"?lot.reconhecido?"#299b68":"#c4cbd2":lot.elegibilidade==="NAO_RESIDENCIAL"?"#a4a5af":lot[stage]==="CONCLUIDO"?"#299b68":lot[stage]==="PARCIAL"?"#e99d33":"#c4cbd2";
 };
-export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamilyJourney}:{userId:string;onStartDraft?:(lot:string,building:string,map:string)=>void;onUpdateHousehold?:(household:string,map:string)=>void;onFamilyJourney?:(t:FamilyJourneyTarget)=>void}){
+export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamilyJourney,initialSearch=""}:{userId:string;initialSearch?:string;onStartDraft?:(lot:string,building:string,map:string)=>void;onUpdateHousehold?:(household:string,map:string)=>void;onFamilyJourney?:(t:FamilyJourneyTarget)=>void}){
  const can=useAcsGovernance();
  const mapGrant=can("acs.territorio.reconhecer","acs.territorio.consultar");
  const groups:IndicatorGroup[]=mapGrant?[...(can("acs.cadastro.consultar","acs.cadastro.atualizar_domicilio","acs.cadastro.familia_pessoa")?["cadastro" as const]:[]),...(can("acs.visita.consultar","acs.visita.corrigir","acs.visita.registrar","acs.visita.reprogramar")?["visitas" as const]:[]),...(can("acs.visita.consultar","acs.visita.registrar","acs.visita.reprogramar")?["retornos" as const]:[]),...(can("acs.acompanhamento.registrar","acs.acompanhamento.consultar")?["acompanhamentos" as const]:[]),...(can("acs.busca.registrar","acs.busca.consultar")?["buscas" as const]:[])]:[];
@@ -30,7 +30,7 @@ export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamil
  const fieldGrant=can("acs.territorio.reconhecer","acs.territorio.consultar","acs.cadastro.domicilio","acs.cadastro.atualizar_domicilio","acs.cadastro.familia_pessoa","acs.cadastro.movimentar","acs.cadastro.obito","acs.cadastro.consultar","acs.esus.complementar");
  const [mapState,setMapState]=useState<{user:string;snapshot:FieldSnapshot}|null>(null),[stale,setStale]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const snapshot=fieldGrant&&mapState?.user===userId?mapState.snapshot:null;
- const [refresh,setRefresh]=useState(0),[search,setSearch]=useState(""),[stage,setStage]=useState<MapStage>("etapa1"),[filter,setFilter]=useState("ALL");
+ const [refresh,setRefresh]=useState(0),[search,setSearch]=useState(initialSearch.slice(0,100)),[stage,setStage]=useState<MapStage>("etapa1"),[filter,setFilter]=useState("ALL");
  const [showBuildings,setShowBuildings]=useState(true),[location,setLocation]=useState<{x:number;y:number}|null>(null),[locationError,setLocationError]=useState(""),[observationNotice,setObservationNotice]=useState("");
 
  const [selected,setSelected]=useState<string|null>(null),[building,setBuilding]=useState<string|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
@@ -63,9 +63,9 @@ export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamil
  const operationalReady=Boolean(!stale&&indicatorResult?.snapshot===snapshot&&indicatorResult.key===accessKey&&!indicatorLoading&&!indicatorError&&Object.keys(indicators).length===lots.length);
  const shownGroups=useMemo(()=>groups.filter(g=>!stale&&operationalReady&&Object.values(indicators).some(r=>Boolean(r[g]))),[groupKey,stale,operationalReady,indicators]);
 
- const normalizedSearch=search.trim().toLowerCase();
- const searchIndex=useMemo(()=>new Map(lots.map(l=>[l.id,((l.registry_code||"")+" "+l.tipo+" "+(l.endereco||"")).toLowerCase()])),[lots]);
- const filtered=useMemo(()=>lots.filter(l=>(filter==="ALL"||filter==="NAO_RESIDENCIAL"&&l.elegibilidade===filter||(stageIsOperational||stage==="reconhecimento"||l.elegibilidade!=="NAO_RESIDENCIAL")&&stageValue(l)===filter)&&(!normalizedSearch||searchIndex.get(l.id)?.includes(normalizedSearch))),[lots,filter,stage,stageIsOperational,indicators,normalizedSearch,searchIndex]);
+ const normalizedSearch=search.trim().normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const searchIndex=useMemo(()=>new Map(lots.map(l=>[l.id,((l.registry_code||"")+" "+l.tipo+" "+(l.endereco||"")).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ")])),[lots]);
+ const filtered=useMemo(()=>lots.filter(l=>(filter==="ALL"||filter==="NAO_RESIDENCIAL"&&l.elegibilidade===filter||(stageIsOperational||stage==="reconhecimento"||l.elegibilidade!=="NAO_RESIDENCIAL")&&stageValue(l)===filter)&&(!normalizedSearch||normalizedSearch.split(" ").every(token=>searchIndex.get(l.id)?.split(" ").some(word=>word.startsWith(token))))),[lots,filter,stage,stageIsOperational,indicators,normalizedSearch,searchIndex]);
  const chosen=filtered.find(l=>l.id===selected),chosenBuilding=chosen?.edificacoes.find(b=>b.id===building);
  const projection=useMemo(()=>prepareAcsMapProjection(lots.flatMap(l=>[{key:"lot:"+l.id,geometry:l.geometria},...l.edificacoes.map(b=>({key:"building:"+b.id,geometry:b.geometria}))])),[lots]);
  const bounds=projection.bounds;

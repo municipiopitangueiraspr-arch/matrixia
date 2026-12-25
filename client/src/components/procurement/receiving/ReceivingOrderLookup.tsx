@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, MapPin, PackageCheck, Search, Truck } from "lucide-react";
 import { formatDate, formatMoney } from "@/lib/atas";
 import { loadReceivingOrderPage, type ReceivingOrderLookupRow } from "@/lib/procurementScale";
 import { pedidoEstadoLabel } from "@/lib/procurementStates";
 
-type Props = { onStartReceipt: (pedidoId: number) => void };
+type Props = { initialSearch?: string; onStartReceipt: (pedidoId: number) => void };
 
-export function ReceivingOrderLookup({ onStartReceipt }: Props) {
-  const [term, setTerm] = useState("");
+export function ReceivingOrderLookup({ onStartReceipt, initialSearch = "" }: Props) {
+  const [term, setTerm] = useState(initialSearch);
   const [results, setResults] = useState<ReceivingOrderLookupRow[]>([]);
   const [searchedTerm, setSearchedTerm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,6 +24,8 @@ export function ReceivingOrderLookup({ onStartReceipt }: Props) {
       setResults([]); setError(reason instanceof Error ? reason.message : "Não foi possível consultar os pedidos autorizados.");
     } finally { setBusy(false); }
   };
+
+  useEffect(()=>{if(initialSearch.trim().length>=2)void search();},[]);
 
   return <section className="receiving-lookup receiving-panel" aria-labelledby="receiving-lookup-title">
     <header className="receiving-panel-header receiving-lookup-header"><div><span className="section-kicker">Iniciar conferência</span><h2 id="receiving-lookup-title">Localizar o pedido informado pelo fornecedor</h2><p>Busque pelo número do pedido, fornecedor ou local de entrega. O destino vem do pedido e não precisa ser escolhido novamente.</p></div><Search size={20} aria-hidden="true" /></header>

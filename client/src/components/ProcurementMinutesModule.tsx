@@ -47,6 +47,7 @@ import { ProcurementMinuteDetailPage } from "./ProcurementMinuteDetailPage";
 import "./ProcurementMinutesModule.css";
 
 type Props = {
+  initialSearch?: string;
   onBack: () => void;
   onLogout: () => void;
   data: AtasWorkspaceData;
@@ -130,6 +131,7 @@ export function ProcurementMinutesModule({
   onLogout,
   data,
   onRefresh,
+  initialSearch = "",
 }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailMode, setDetailMode] = useState(false);
@@ -141,13 +143,13 @@ export function ProcurementMinutesModule({
     | "documentos"
     | "historico"
   >("itens");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState<StatusFilter>("TODAS");
   const [fornecedorFilter, setFornecedorFilter] = useState("TODOS");
   const [orgaoFilter, setOrgaoFilter] = useState("TODOS");
   const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
   const [favoriteView, setFavoriteView] = useState<"FAVORITAS" | "TODAS">(
-    "FAVORITAS"
+    initialSearch.trim() ? "TODAS" : "FAVORITAS"
   );
   const [viewMode, setViewMode] = useState<"CARDS" | "LISTA">("CARDS");
   const [favoriteUserId, setFavoriteUserId] = useState<number | null>(null);

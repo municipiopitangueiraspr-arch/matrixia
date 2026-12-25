@@ -1,0 +1,223 @@
+/* Espaço MIA — a quiet surface for a full municipal workday. */
+.mia-space {
+  --mia-ink:#101c40; --mia-muted:#586580; --mia-violet:#4b2bc9;
+  --mia-line:#d8ddeb; --mia-wash:#f7f8fc; --mia-teal:#087c83;
+  position:relative;isolation:isolate;display:flex;flex-direction:column;
+  min-height:100vh;min-height:100dvh;min-width:0;
+  padding:0 max(0px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));
+  color:var(--mia-ink);font-family:"DM Sans",Arial,sans-serif;font-size:16px;line-height:1.5;
+  background:#fff;
+}
+.mia-space:before {
+  content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;
+  background:radial-gradient(ellipse min(500px,48vw) 330px at 50% 24%,#dff8fb 0%,#f1efff 49%,#fff0 90%);
+}
+.mia-space:after {
+  content:"";position:absolute;inset:auto auto 0 0;z-index:-1;
+  width:min(720px,66vw);aspect-ratio:3;
+  background:url("../vila.webp") left bottom/contain no-repeat;
+  mix-blend-mode:multiply;opacity:.28;pointer-events:none;
+  mask-image:linear-gradient(0deg,#000 20%,#000b 48%,transparent 100%);
+}
+.mia-space *{box-sizing:border-box}
+.mia-space button,.mia-space input,.mia-space textarea{font:inherit}
+.mia-space button{cursor:pointer;touch-action:manipulation}
+.mia-space button:disabled{cursor:not-allowed}
+.mia-space button:focus-visible,.mia-space input:focus-visible,.mia-space textarea:focus-visible,.mia-space a:focus-visible,.mia-space summary:focus-visible,.mia-compact:focus-visible{
+ outline:3px solid #6752dc;outline-offset:3px
+}
+.mia-space-header{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;
+ width:100%;min-height:76px;padding:10px clamp(18px,4vw,64px);padding-top:max(10px,env(safe-area-inset-top));
+}
+.mia-brand-button{display:inline-flex;align-items:center;border:0;background:transparent;padding:0;color:inherit;min-height:44px;text-align:left}
+.mia-brand-button .mia-logo{position:static;display:flex;align-items:center;font:800 clamp(25px,2.3vw,34px)/1 Manrope,Arial,sans-serif;letter-spacing:-.055em;color:var(--mia-ink)}
+.mia-brand-button .mia-logo svg{width:1.3em;margin-right:.25em}
+.mia-space-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.mia-icon-button{display:inline-grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#354364;flex:none}
+.mia-icon-button:hover{background:#f0effb;color:var(--mia-violet)}
+.mia-account-button{display:flex;align-items:center;gap:6px;background:transparent;border:0;border-radius:999px;color:#56637c;padding:4px;min-height:44px}
+.mia-account-button>span,.mia-profile-avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-size:13px;font-weight:800;color:#3b259f;background:linear-gradient(135deg,#ddf5f6,#e9e4ff);border:1px solid #d0d7eb}
+.mia-account-button:hover{background:#f4f4fb}
+.mia-connectivity{display:flex;align-items:center;gap:5px;color:#8b5813;font-size:13px;font-weight:650}
+.mia-space-main{
+ display:flex;flex-direction:column;align-items:center;width:min(100%,920px);min-width:0;
+ padding:clamp(8px,3vh,26px) clamp(16px,4vw,42px) 48px;margin:0 auto;flex:1;
+}
+.mia-welcome{width:100%;text-align:center}
+.mia-portrait{position:relative;display:grid;place-items:center;isolation:isolate;margin:0 auto 4px}
+.mia-portrait:before{content:"";position:absolute;z-index:-1;left:50%;top:46%;width:min(285px,64vw);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,#b4eff2 3%,#dcd4ff 39%,#fff0 74%);opacity:.66;filter:blur(8px)}
+.mia-portrait .mia-art{transform:none;width:100%}
+.mia-portrait .mia-float{width:clamp(118px,22vh,224px);max-width:60vw;transition:rotate .4s,scale .4s;overflow:visible}
+.mia-portrait .mia-art:after{width:clamp(58px,12vw,126px);height:11px;margin:5px 0 10px;background:#6785bf46;filter:blur(7px)}
+.mia-space[data-mia-state=typing] .mia-float{rotate:4deg;scale:1.015}
+.mia-space[data-mia-state=options] .mia-float{rotate:7deg}
+.mia-space[data-mia-state=attention] .mia-float{rotate:-6deg}
+.mia-space[data-mia-state=error] .mia-float{rotate:-8deg}
+.mia-space[data-mia-state=executing] .mia-float,.mia-space[data-mia-state=interpreting] .mia-float{rotate:4deg;animation-duration:2.8s}
+.mia-space[data-mia-state=concluded] .mia-right{transform:translate(18px,-55px)}
+.mia-space[data-mia-state=offline] .mia-float{animation-duration:7s;opacity:.85}
+.mia-greeting{font-size:clamp(15px,1.8vw,20px);font-weight:650;color:#5d6b91;margin:4px 0}
+.mia-welcome h1{font:800 clamp(28px,4.1vw,48px)/1.16 Manrope,Arial,sans-serif;letter-spacing:-.045em;margin:4px 0 0;color:var(--mia-ink);text-wrap:balance}
+.mia-context-note{margin:10px auto 0;max-width:540px;color:#586580;font-size:14px;line-height:1.45}
+.mia-interaction{width:min(100%,710px);position:relative;margin-top:clamp(18px,3.2vh,34px)}
+.mia-composer{position:relative;min-width:0;padding:14px 15px 11px;border:1px solid #cdd4e6;border-radius:21px;background:#fff;box-shadow:0 10px 32px #27356b10,0 3px 8px #233d7824;transition:border-color .2s,box-shadow .2s}
+.mia-composer:focus-within{border-color:#7966cf;box-shadow:0 8px 32px #4631c915,0 0 0 3px #6752dc18}
+.mia-composer-body{display:flex;align-items:flex-end;gap:12px;min-width:0}
+.mia-composer textarea{display:block;resize:none;width:100%;flex:1;min-width:0;min-height:64px;max-height:160px;padding:6px 3px;border:0;background:transparent;outline:none!important;line-height:1.45;font-size:17px;color:var(--mia-ink);overflow:auto;overflow-wrap:anywhere}
+.mia-composer textarea::placeholder{color:#6e7893;opacity:1}
+.mia-composer textarea:disabled{color:#72809e}
+.mia-send{display:grid;place-items:center;flex:none;width:48px;height:48px;margin:0 1px 0 0;border:0;border-radius:15px;color:#fff;background:linear-gradient(145deg,#6b4de3,#4221be);box-shadow:0 3px 9px #4526bd35;transition:background .2s,transform .2s}
+.mia-send:hover:not(:disabled){transform:translateY(-1px);background:#4528b9}
+.mia-send:disabled{background:#e8e4f6;color:#70649e;box-shadow:none;opacity:1}
+.mia-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 3px 0;color:#66718d;font-size:12px;line-height:1.3}
+.mia-key-tip{font-size:11px;color:#66718d}
+.mia-examples{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.mia-examples button{min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 13px;border:1px solid #e0e4f0;border-radius:999px;background:#fff;color:#465477;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.mia-examples button:hover{border-color:#9687d2;background:#f4f1ff;color:#39249d}
+.mia-examples svg{flex:none;color:#7868b1}
+.mia-suggestion-box{margin-top:6px;border:1px solid #d8ddec;border-radius:13px;background:white;box-shadow:0 8px 20px #233d7810;padding:4px 9px 8px}
+.mia-suggestion-heading{display:flex;justify-content:space-between;align-items:center;padding-left:7px;font-size:12px;font-weight:700;color:#65708c}
+.mia-suggestion-heading .mia-icon-button{width:36px;height:36px}
+.mia-suggest-item{display:flex;align-items:center;gap:11px;min-height:46px;width:100%;border:0;border-radius:7px;background:#fff;color:#29385a;padding:10px 11px;text-align:left;font-weight:650}
+.mia-suggest-item span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mia-suggest-item svg{color:#6e5db8;flex:none}
+.mia-suggest-item:hover,.mia-suggest-item:focus-visible{background:#f4f1ff}
+.mia-response{margin-top:12px;border:1px solid #dce4f0;border-radius:13px;background:#f9f9ff;padding:13px 14px}
+.mia-response>p{display:flex;align-items:flex-start;gap:9px;margin:0;color:#354569;font-size:14px;font-weight:550;overflow-wrap:anywhere}
+.mia-response-mark{flex:none;color:#583ec9;display:grid;place-items:center;width:24px;height:24px}
+.mia-response[data-response-state=error]{border-color:#e8c6c9;background:#fff5f5}
+.mia-response[data-response-state=error]>p,.mia-response[data-response-state=error] .mia-response-mark{color:#8d2938}
+.mia-response[data-response-state=concluded]>p,.mia-response[data-response-state=concluded] .mia-response-mark{color:#08766e}
+.mia-response-options{display:grid;gap:7px;margin-top:12px}
+.mia-response .mia-text-action{margin-top:8px}
+.mia-quick{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(6px,2vw,22px);margin:clamp(18px,4vh,36px) auto 0;width:min(100%,710px)}
+.mia-quick>button{display:flex;align-items:center;justify-content:center;gap:8px;color:#3d4a6f;background:transparent;border:1px solid transparent;border-radius:9px;padding:9px 11px;min-height:44px;font-size:14px;font-weight:650}
+.mia-quick>button svg{color:#63729b;flex:none}
+.mia-quick>button:hover,.mia-quick>button[aria-expanded=true]{color:var(--mia-violet);border-color:#e3dff8;background:#f6f3ff}
+.mia-quick>button[aria-expanded=true] svg{color:var(--mia-violet)}
+.mia-count{display:inline-grid;place-items:center;font-size:11px;line-height:1;min-width:19px;height:19px;padding:0 5px;border-radius:20px;background:#e6eefb;color:#284e84}
+.mia-resume{display:flex;align-items:center;justify-content:space-between;width:min(100%,710px);gap:8px;margin:15px auto 0;padding:11px 14px;border:1px solid #d3dfed;background:#f5fafc;color:#284e66;border-radius:11px;text-align:left}
+.mia-resume>span{display:grid;gap:2px;min-width:0}.mia-resume small{font-size:11px;color:#526c7c}.mia-resume strong{font-size:14px;font-weight:700;overflow-wrap:anywhere}.mia-resume:hover{border-color:#81b6c3}
+.mia-context-panel{width:min(100%,710px);margin:14px auto 0;background:#fff;border:1px solid var(--mia-line);border-radius:15px;box-shadow:0 8px 28px #233d7811;padding:16px 18px;min-width:0}
+.mia-context-panel>header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid #ebedf4}
+.mia-context-panel h2,.mia-drawer h2{font:750 20px/1.3 Manrope,Arial,sans-serif;color:#172444;margin:0;letter-spacing:-.02em}
+.mia-context-panel p,.mia-drawer p{color:#576580;font-size:14px;line-height:1.5;margin:4px 0}
+.mia-context-panel h3,.mia-drawer h3{font-size:12px;line-height:1.4;font-weight:760;color:#667392;letter-spacing:.04em;text-transform:uppercase;margin:18px 0 7px}
+.mia-panel-search{display:flex;align-items:center;gap:8px;color:#747e9a;border:1px solid #d9deec;border-radius:8px;padding:0 12px;margin:14px 0 2px;min-height:44px}
+.mia-panel-search input{min-width:0;width:100%;border:0;padding:9px 4px;background:transparent;outline:none!important;color:var(--mia-ink)}
+.mia-panel-search:focus-within{outline:3px solid #6752dc;outline-offset:2px}
+.mia-activity-group{display:grid;gap:6px}
+.mia-activity-item{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;text-align:left;border:1px solid #e0e5ef;border-radius:9px;background:#fff;color:#263654}
+.mia-activity-item:hover{border-color:#b1a4db;background:#f8f6ff}
+.mia-activity-item>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.mia-activity-item strong{font-size:14px;font-weight:750;color:#293858}
+.mia-activity-item small{font-size:12px;color:#5a6784;line-height:1.45}
+.mia-activity-item em{font-size:11px;line-height:1.4;font-style:normal;font-weight:700;color:#6250ad}
+.mia-activity-item svg{color:#6752bd;flex:none}
+.mia-empty{padding:16px 8px;display:flex;align-items:center;gap:8px;color:#586580!important}
+.mia-empty svg{color:var(--mia-teal);flex:none}
+.mia-text-action{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:3px 7px;border:0;border-radius:7px;color:#4732aa;background:transparent;font-size:13px;font-weight:750;text-align:left;white-space:normal}
+.mia-text-action:hover{background:#f4f0ff}
+.mia-reference-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}
+.mia-reference-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 3px;border-bottom:1px solid #ebedf4}
+.mia-reference-list li>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.mia-reference-list strong{font-size:14px;color:#263654}
+.mia-reference-list small,.mia-history-hint{font-size:12px!important;color:#667392!important}
+.mia-drawer{position:fixed;inset:76px clamp(12px,3vw,38px) auto auto;margin:0;width:min(440px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 100px);padding:0;border:1px solid #d8ddec;border-radius:17px;background:#fff;color:#142343;box-shadow:0 25px 90px #1c294f2d;overflow:auto;overscroll-behavior:contain}
+.mia-drawer::backdrop{background:#1d2e5539}
+.mia-drawer-inner{padding:16px 20px 22px;min-width:0}
+.mia-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #e4e8f1;padding:0 0 9px;margin-bottom:16px;color:#667392;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.045em}
+.mia-drawer p{margin:8px 0 14px}
+.mia-drawer .mia-activity-group{margin-top:16px}
+.mia-legacy-link,.mia-logout{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:10px 12px;color:#4b32bd;border:1px solid #ddd9f4;border-radius:9px;background:#f8f6ff;margin:18px 0 0;font-size:14px;font-weight:700}
+.mia-legacy-link svg:last-child{margin-left:auto}
+.mia-logout{color:#8f3142;background:#fff8f8;border-color:#eed9dc}
+.mia-account-profile{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.mia-profile-avatar{width:52px;height:52px;flex:none;font-size:17px}
+.mia-account-profile>div:last-child{min-width:0;overflow-wrap:anywhere}
+.mia-account-profile p{margin:4px 0}
+.mia-preference{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #eceef4;padding:12px 0}
+.mia-preference>span{display:grid;gap:4px}
+.mia-preference strong{font-size:14px;color:#273859}
+.mia-preference small{font-size:12px;color:#64708b}
+.mia-preference input{width:22px;height:22px;accent-color:var(--mia-violet);flex:none}
+.mia-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.mia-space[data-large-text=true]{font-size:18px}
+.mia-space[data-large-text=true] :is(.mia-composer textarea,.mia-quick>button,.mia-context-panel p,.mia-drawer p,.mia-activity-item strong,.mia-examples button,.mia-reference-list strong){font-size:1.15rem}
+.mia-space[data-large-text=true] :is(.mia-activity-item small,.mia-reference-list small,.mia-context-note,.mia-composer-footer){font-size:1rem}
+.mia-space[data-reduce-motion=true] *, .mia-space[data-reduce-motion=true] *:before,.mia-space[data-reduce-motion=true] *:after{animation:none!important;transition:none!important;rotate:none!important;scale:1!important}
+.mia-compact{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:3px 10px 3px 4px;border:1px solid #dadff1;border-radius:999px;color:#342a82;background:#fff;box-shadow:0 2px 7px #263c6811;font:700 12px/1.2 "DM Sans",Arial,sans-serif;white-space:nowrap}
+.mia-compact .mia-art{display:grid;place-items:center;transform:none}
+.mia-compact .mia-float{width:30px;height:32px;animation:none}
+.mia-compact .mia-art:after{display:none}
+.mia-compact:hover{background:#f5f3ff;border-color:#a799dc}
+@media(max-width:800px){
+ .mia-space-main{padding-top:clamp(8px,4vh,28px)}
+ .mia-space-header{min-height:66px;padding-inline:clamp(12px,3vw,22px)}
+ .mia-portrait .mia-float{width:clamp(112px,20vh,190px)}
+ .mia-space:after{width:85vw;opacity:.23}
+ .mia-space-tools{gap:4px}
+}
+@media(max-width:600px){
+ .mia-space-header{min-height:61px;padding:7px 12px;padding-top:max(7px,env(safe-area-inset-top));gap:4px}
+ .mia-brand-button .mia-logo{font-size:24px}
+ .mia-account-button{gap:2px}
+ .mia-account-button>span{width:35px;height:35px}
+ .mia-space-tools{gap:0}
+ .mia-connectivity span,.mia-account-button>svg{display:none}
+ .mia-connectivity{padding:0 3px}
+ .mia-space-main{padding:16px 14px 30px}
+ .mia-portrait .mia-float{width:clamp(105px,20vh,168px)}
+ .mia-portrait:before{width:210px}
+ .mia-welcome h1{font-size:clamp(27px,7.3vw,35px)}
+ .mia-interaction{margin-top:22px}
+ .mia-composer{padding:12px;border-radius:17px}
+ .mia-composer textarea{font-size:16px}
+ .mia-composer-footer{padding-top:8px}.mia-key-tip{display:none}
+ .mia-send{width:44px;height:44px;border-radius:13px}
+ .mia-examples{justify-content:center}
+ .mia-examples button{min-height:44px}
+ .mia-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:20px;align-items:stretch}
+ .mia-quick>button{min-width:0;flex-direction:column;gap:5px;font-size:12px;padding:7px 2px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+ .mia-quick .mia-count{position:absolute;transform:translate(19px,-13px)}
+ .mia-context-panel{padding:12px}
+ .mia-context-panel>header h2{font-size:18px}
+ .mia-drawer{inset:auto 0 0;margin:auto 0 0;width:100%;max-width:100%;max-height:85dvh;border-radius:17px 17px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .mia-drawer-inner{padding:12px 16px 20px}
+ .mia-space:after{display:none}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .mia-space-header{min-height:52px;padding-top:6px;padding-bottom:6px}
+ .mia-space-main{padding-top:0;padding-bottom:16px}
+ .mia-portrait .mia-float{width:clamp(64px,18vh,108px)}
+ .mia-portrait:before{width:135px}.mia-portrait .mia-art:after{height:5px;margin:2px 0 3px}
+ .mia-greeting{font-size:14px}.mia-welcome h1{font-size:clamp(25px,4vw,32px)}
+ .mia-interaction{margin-top:13px}.mia-quick{margin-top:13px}.mia-space:after{display:none}
+ .mia-drawer{inset:10px 12px auto auto;max-height:calc(100dvh - 20px)}
+}
+@media(pointer:coarse) and (max-width:800px){
+ .mia-space:has(.mia-composer textarea:focus) .mia-portrait .mia-float{width:86px}
+ .mia-space:has(.mia-composer textarea:focus) .mia-portrait:before{width:120px}
+ .mia-space:has(.mia-composer textarea:focus) .mia-space-main{padding-top:5px}
+ .mia-space:has(.mia-composer textarea:focus) .mia-welcome h1{font-size:25px}
+}
+@media(prefers-reduced-motion:reduce){
+ .mia-space *,.mia-space *:before,.mia-space *:after,.mia-compact *{animation:none!important;transition:none!important;rotate:none!important;scale:1!important}
+}
+.mia-communication-list{display:grid;gap:12px;margin:14px 0}
+.mia-communication-item{min-width:0;overflow-wrap:anywhere;padding:12px;border:1px solid #dce1ed;border-radius:11px;background:#f9fafc}
+.mia-communication-item h3{margin:0 0 6px;font:750 16px/1.3 Manrope,Arial,sans-serif;text-transform:none;letter-spacing:0;color:#243653}
+.mia-communication-item img{display:block;width:auto;max-width:100%;border-radius:8px}
+.mia-communication>button{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;min-height:44px;background:#fff;color:#4933ac;border:1px solid #d9d3f0;border-radius:8px;font-size:13px;font-weight:700}
+.mia-context-image-fallback{padding:10px;border-radius:8px;background:#eff2f8;color:#596980!important}
+.mia-communication [role=alert]{padding:10px;border-radius:8px;color:#8d2938;background:#fff2f2;border:1px solid #e8c6c9}
+@media(pointer:coarse){.mia-suggestion-heading .mia-icon-button{width:44px;height:44px}.mia-examples button{min-height:44px}}
+/* Single compact return control while an authorized destination is active. */
+.mia-compact{position:fixed;z-index:35;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+@media(max-width:600px){.mia-compact{right:max(9px,env(safe-area-inset-right));bottom:max(9px,env(safe-area-inset-bottom));padding:3px 8px 3px 4px}}
+.mia-space[data-mia-state=idle] .mia-float{animation-duration:7s}
+
+/* Presence of vigente notices, not an invented unread indicator/count. */
+.mia-communication-trigger{position:relative}
+.mia-notice-dot{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:#168a87;border:1px solid white;pointer-events:none}

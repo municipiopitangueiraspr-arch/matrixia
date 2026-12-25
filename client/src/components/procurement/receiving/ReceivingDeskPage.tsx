@@ -6,6 +6,7 @@ import { ReceivingOrderLookup } from "./ReceivingOrderLookup";
 import type { ReceivingOperationalCenter } from "./receivingOperationalCenter";
 
 type Props = {
+  initialSearch?: string;
   center: ReceivingOperationalCenter;
   busy: boolean;
   page: number;
@@ -31,7 +32,7 @@ function Metric({ label, value, detail, tone, onClick }: { label: string; value:
   return onClick ? <button type="button" className={`receiving-metric receiving-metric--${tone}`} onClick={onClick}>{content}</button> : <article className={`receiving-metric receiving-metric--${tone}`}>{content}</article>;
 }
 
-export function ReceivingDeskPage({ center, busy, page, pageCount, total, onPageChange, notice, error, onRefresh, onStartReceipt, onNavigate }: Props) {
+export function ReceivingDeskPage({ initialSearch, center, busy, page, pageCount, total, onPageChange, notice, error, onRefresh, onStartReceipt, onNavigate }: Props) {
   const { rows, summary, metrics, priorities } = center;
   const updatedAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(center.lastUpdatedAt));
 
@@ -56,7 +57,7 @@ export function ReceivingDeskPage({ center, busy, page, pageCount, total, onPage
         <ArrowRight size={16} aria-hidden="true" />
       </button>)}</div> : <div className="receiving-priority-empty"><CheckCircle2 size={19} /><span>Nenhuma entrega pendente exige ação imediata.</span><button type="button" onClick={() => onNavigate("historico")}>Consultar histórico <ArrowRight size={14} /></button></div>}
     </section>
-    <ReceivingOrderLookup onStartReceipt={onStartReceipt} />
+    <ReceivingOrderLookup initialSearch={initialSearch} onStartReceipt={onStartReceipt} />
     <section className="receiving-action-grid" aria-label="Jornadas do almoxarifado">
       <button type="button" className="receiving-action-card receiving-action-card--primary" onClick={() => rows[0] && onStartReceipt(rows[0].pedido.id)} disabled={!rows.length}><PackageCheck size={20} /><span><strong>Registrar recebimento</strong><small>Conferir quantidades, documento e divergência antes de gravar.</small></span><b>{rows.length ? "Iniciar" : "Fila vazia"}</b></button>
       <button type="button" className="receiving-action-card" onClick={() => onNavigate("conferencias", "PARCIAL")}><PackageCheck size={20} /><span><strong>Acompanhar parciais</strong><small>Retomar pedidos com saldo pendente após uma entrega parcial.</small></span><b>{summary.partial}</b></button>
