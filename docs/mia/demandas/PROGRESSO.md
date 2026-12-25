@@ -108,3 +108,9 @@ Relatório: `MatrixIA-Auditoria-Fase-1-R2.md` (commit auditado `870b0b34037772de
 Testes depois da correção: `DemandFlow.audit-r2.test.tsx` 8/8, `DemandFlow.audit-repro.test.tsx` 11/11, `DemandFlow.test.tsx` 10/10; suíte completa **115 arquivos / 669 testes**; `pnpm check` OK; `pnpm build:static` OK. Evidência **simulada** (dependências injetadas), separada da homologação autenticada.
 
 **F1.4 permanece PENDENTE** por falta de sessão de teste autorizada (sem criação de usuários por SQL direto e sem senhas no chat), conforme a R2 §3: nenhuma alegação de homologação autenticada nesta rodada e nenhuma escrita nova no banco ativo. Fase 1 segue **em homologação até nova auditoria independente**. Fase 2 **não iniciada**; laboratório da MIA **não alterado**.
+
+## Publicação da rodada R2
+
+- Commit: `23f7b90` (`fix(fase1-r2): contexto municipal aguardado e retomada manual só após seleção autorizada`)
+- Workflow `deploy-pages.yml`: `51854055676` — **concluído com sucesso**; aplicação publicada conferida (HTTP 200) em https://municipiopitangueiraspr-arch.github.io/matrixia/
+- Estado por requisito: correções R2 §1 e §2 **implementadas e testadas (simulação)**; F1.4 **PENDENTE** (sem sessão de teste autorizada — sem homologação autenticada nesta rodada); Fase 1 **em homologação até nova auditoria independente**; Fase 2 **não iniciada**; laboratório da MIA **não alterado**.
