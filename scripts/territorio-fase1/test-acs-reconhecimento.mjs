@@ -14,6 +14,8 @@ try {
  await db.exec(`CREATE SCHEMA extensions;CREATE EXTENSION postgis SCHEMA extensions;
  CREATE TABLE public.municipal_lots(id uuid PRIMARY KEY,municipio_id uuid NOT NULL REFERENCES public.municipios,registry_code text,registration_status text,property_type_code text,UNIQUE(municipio_id,id));
  INSERT INTO public.municipal_lots VALUES ('${la}','${TA}','A-01','CONFIRMADO','RESIDENCIAL'),('${la2}','${TA}','A-02','CONFIRMADO','COMERCIAL'),('${lb}','${TB}','B-01','CONFIRMADO','RESIDENCIAL');
+ ALTER TABLE public.municipal_lots ADD COLUMN street_name text, ADD COLUMN address_number text, ADD COLUMN neighborhood_name text;
+ UPDATE public.municipal_lots SET street_name='Rua das Flores',address_number='12' WHERE id='${la}';
  CREATE FUNCTION territorio_previa.bloquear_reescrita_origem() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'imutável' USING ERRCODE='23514'; END$$;
  CREATE TABLE public.municipal_buildings(id uuid,municipio_id uuid,registration_status text,PRIMARY KEY(municipio_id,id));
  INSERT INTO public.municipal_buildings VALUES ('${ba}','${TA}','CONFIRMADA'),('${ba2}','${TA}','PENDENTE'),('${bb}','${TB}','CONFIRMADA');
@@ -49,6 +51,31 @@ try {
  await fail(()=>map(c,0,101),"23514","page is bounded");
  await actor(db,CB);const c2=await ctx();assert.equal((await map(c2)).x.items[0].id,lb);pass("other ACS gets exclusively own area");
  await actor(db,OUT);await fail(ctx,"42501","unassigned user denied context");
+ // Phase operational: exercise the actual incremental SQL atop scoped fixture.
+ await actor(db,null,"owner");
+ await db.exec(`CREATE FUNCTION app_private.governance_acs_require(VARIADIC p_tasks text[]) RETURNS void LANGUAGE plpgsql AS $$BEGIN
+ IF coalesce(current_setting('fixture.permission',true),'')='read' AND NOT 'acs.territorio.consultar'=ANY(p_tasks) THEN RAISE EXCEPTION 'denied' USING ERRCODE='42501'; END IF;
+ END$$;
+ CREATE FUNCTION app_private.acs_lot_progress(uuid,uuid,uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"etapa1":"NAO_AVALIADO","etapa2":"NAO_AVALIADO"}'::jsonb$$;`);
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124018_acs_operacional_reconhecimento.sql", import.meta.url),"utf8"));
+ await actor(db,CA);
+ const save = (lot=la,rev=0,operation=id(701),note='Entrada do lote') => one("SELECT public.health_acs_save_observation($1,$2,$3,$4,'RESIDENCIA','NENHUMA',$5) AS x",[operation,lot,va,rev,note]);
+ const hist = (lot=la)=>one("SELECT public.health_acs_observations($1,$2) AS x",[lot,va]);
+ assert.equal((await map(c)).x.items[0].endereco,"Rua das Flores · 12");pass("address and field status projection");
+ assert.equal((await save()).x.revision,1);assert.equal((await save()).x.replay,true);assert.equal((await hist()).x.length,1);assert.equal((await map(c)).x.items[0].reconhecido,true);pass("observation append and idempotent replay");
+ await fail(()=>save(la,0,id(702)),"40001","stale observation rejected");
+ await fail(()=>save(la,0,id(701),'changed'),"23505","same operation cannot change content");
+ await fail(()=>save(lb),"42501","cannot observe other tenant lot");
+ await db.exec("SET fixture.permission='read'");await fail(()=>save(la,1,id(703)),"42501","read-only cannot record");assert.equal((await hist()).x.length,1);pass("read-only can consult");await db.exec("RESET fixture.permission");
+ await fail(()=>one("SELECT public.health_acs_admin_map_page(0,50,null,'',false)"),"42501","ACS excluded from admin map");
+ await actor(db,AA);
+ const managerHistory=(await one("SELECT public.health_acs_admin_observations(null,0,50) AS x")).x;assert.equal(managerHistory.items.length,1);assert.equal(managerHistory.items[0].registry_code,"A-01");pass("manager reviews field observation within municipality");
+ const adminPage=(await one("SELECT public.health_acs_admin_map_page(0,50,null,'Flores',false) AS x")).x;assert.equal(adminPage.items.length,1);assert.equal(adminPage.items[0].id,la);pass("admin search limited to municipality");
+ const batch=(v1,v2)=>one("SELECT public.health_acs_review_lots_batch($1,null,'Revisão') AS x",[JSON.stringify([{lot_id:la,operation_id:id(711),version:v1},{lot_id:la2,operation_id:id(712),version:v2}])]);
+ await fail(()=>batch(1,999),"40001","batch rejects stale revision transactionally");
+ assert.equal((await one("SELECT public.health_acs_admin_map_page(0,50,null,'',true) AS x")).x.total,0);pass("failed batch preserved links");
+ await actor(db,AB);assert.equal((await one("SELECT public.health_acs_admin_observations(null,0,50) AS x")).x.total,0);pass("other municipality cannot read observations");
+ await actor(db,CA); assert.equal((await hist()).x.length,1);pass("observations preserved after rejected admin batch");
  await actor(db,AA);await db.query("UPDATE public.health_professional_assignments SET active=false,valid_until=CURRENT_DATE WHERE id=$1",[ass]);
  await actor(db,CA);await fail(()=>map(c),"42501","revoked assignment cannot reload previously authorized map");
  await actor(db,null,"anon");await fail(ctx,"42501","anonymous client denied");

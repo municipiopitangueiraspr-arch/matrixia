@@ -1,3 +1,4 @@
+import {CartographyAuxiliaryWorkspace,type AuxiliaryReference} from "./CartographyAuxiliaryWorkspace";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, FolderOpen, Layers3, RefreshCw, Upload } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -16,7 +17,7 @@ type Candidato = {municipal_lot_id:string;relacao_geometrica:string;fracao_area_
 type Detalhe = {vinculo:{municipal_lot_id:string|null;version:number}|null;uso:{property_type_code:string|null;ocupacao:string;version:number}|null;elegibilidade:string;candidatos:Candidato[]};
 type Identidade = {id:string;version:number;registry_code?:string|null;registration_status:string};
 type Comparacao = {comparacao:{tipo:string;mudanca:string;total:number}[]};
-type Manifesto = {arquivo_sha256:string;arquivo_nome:string;arquivo_tamanho:number;parser_versao:string;srid_original:number;srid_candidato:number|null;contornos:unknown[]};
+type Manifesto = {arquivo_sha256:string;arquivo_nome:string;arquivo_tamanho:number;parser_versao:string;srid_original:number;srid_candidato:number|null;contornos:unknown[];auxiliares_versao?:string;referencias_auxiliares?:AuxiliaryReference[]};
 const importKey=(r:Importacao|Versao)=>r.arquivo_sha256+":"+r.parser_versao;
 const estadoLabel:Record<string,string>={RASCUNHO:"Rascunho",APROVADA:"Aprovada",PUBLICADA:"Publicada (novo contrato)",ARQUIVADA:"Arquivada",CANCELADA:"Cancelada"};
 const erro=(e:unknown)=>e instanceof Error?e.message:typeof e==="object"&&e!==null&&"message" in e?String(e.message):String(e);
@@ -39,6 +40,9 @@ export async function conferirManifestoCartografico(dxf:File,manifestoFile:File)
  const m=manifest as Partial<Manifesto>;
  if(m.parser_versao!=="1.1.0"||m.srid_original!==0||!Array.isArray(m.contornos)||m.contornos.length===0||m.contornos.length>12000
    ||typeof m.arquivo_sha256!=="string"||!(/^[0-9a-f]{64}$/).test(m.arquivo_sha256)||m.arquivo_tamanho!==dxf.size) throw new Error("Manifesto não corresponde ao contrato do extrator ou ao tamanho do DXF.");
+ if(m.referencias_auxiliares!==undefined){
+   if(m.auxiliares_versao!=="1.0.0"||!Array.isArray(m.referencias_auxiliares)||m.referencias_auxiliares.length>2000||m.referencias_auxiliares.some(r=>!r||!Number.isInteger(r.entidade_indice)||r.entidade_indice<0||!["Sistema_Viario","Perimetro_Urbano_2025","Meio_Fio"].includes(r.camada)||!["LWPOLYLINE","MTEXT"].includes(r.tipo)||!["extraido","revisao"].includes(r.status_extracao)||typeof r.fechado!=="boolean"||(r.rotulo!==null&&(typeof r.rotulo!=="string"||r.rotulo.length>500))||(r.handle!==null&&typeof r.handle!=="string")||!Array.isArray(r.pontos_brutos)||(r.motivo_revisao!==null&&typeof r.motivo_revisao!=="string")||(r.geometria!==null&&(!["Point","LineString"].includes(r.geometria.type)||!Array.isArray(r.geometria.coordinates)))))throw new Error("Referências auxiliares inválidas. Use o manifesto atualizado do extrator.");
+ }
  if(!globalThis.crypto?.subtle) throw new Error("O navegador não disponibiliza verificação criptográfica; não foi importado.");
  const digest=await globalThis.crypto.subtle.digest("SHA-256",await dxf.arrayBuffer());
  const sha=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
@@ -67,7 +71,7 @@ export function CartographyAdminWorkspace(){
  const [summary,setSummary]=useState<Resumo|null>(null);
  const [importacao,setImportacao]=useState("");
  const [version,setVersion]=useState("");
- const [mode,setMode]=useState<"import"|"review"|"published">("review");
+ const [mode,setMode]=useState<"import"|"review"|"published"|"aux">("review");
  const [page,setPage]=useState<Pagina<Feicao>>({items:[],total:0,offset:0});
  const [offset,setOffset]=useState(0);
  const [selected,setSelected]=useState<number|null>(null);
@@ -101,7 +105,7 @@ export function CartographyAdminWorkspace(){
  const reload=useCallback(()=>setRefresh(n=>n+1),[]);
  useEffect(()=>{let live=true;consultar<Resumo>("RESUMO").then(r=>{if(!live)return;setSummary(r);setImportacao(prev=>r.importacoes.some(i=>importKey(i)===prev)?prev:r.importacoes[0]?importKey(r.importacoes[0]):"");setVersion(prev=>r.versoes.some(v=>v.id===prev)?prev:"");}).catch(e=>{if(live)setError(erro(e));});return()=>{live=false;};},[refresh]);
  useEffect(()=>{let live=true;setPage({items:[],total:0,offset:0});setChecked([]);
-  if(mode==="import"||(!chosenImport&&mode==="review"))return()=>{live=false;};
+  if(mode==="import"||mode==="aux"||(!chosenImport&&mode==="review"))return()=>{live=false;};
   const type=mode==="published"?"PUBLICADA":"FEICOES";
   const params=mode==="published"?{offset}:{offset,arquivo_sha256:chosenImport?.arquivo_sha256,parser_versao:chosenImport?.parser_versao,versao_id:version||null};
   consultar<Pagina<Feicao>>(type,params).then(r=>{if(live)setPage(r);}).catch(e=>{if(live)setError(erro(e));});return()=>{live=false;};
@@ -132,7 +136,7 @@ export function CartographyAdminWorkspace(){
  function selectedRows(){return page.items.filter(r=>checked.includes(r.entidade_indice)&&!r.decisao);}
  return <section className="carto-admin">
    <header><h2>Gestão da base cartográfica PostGIS</h2><p>Importação e revisão por município. O mapa legado continua intacto.</p></header>
-   <nav aria-label="Jornada cartográfica" className="carto-tabs">{([["import","1. Importar origem"],["review","2. Revisar e aprovar"],["published","3. Mapa vigente"]] as const).map(([k,label])=><button key={k} type="button" aria-current={mode===k?"page":undefined} disabled={busy} onClick={()=>{setMode(k);resetPage();}}>{label}</button>)}
+   <nav aria-label="Jornada cartográfica" className="carto-tabs">{([["import","1. Importar origem"],["review","2. Revisar e aprovar"],["published","3. Mapa vigente"],["aux","Referências auxiliares"]] as const).map(([k,label])=><button key={k} type="button" aria-current={mode===k?"page":undefined} disabled={busy} onClick={()=>{setMode(k);resetPage();}}>{label}</button>)}
    <button type="button" disabled={busy} aria-label="Atualizar gestão cartográfica" onClick={()=>{setError(null);reload();}}><RefreshCw size={16}/> Atualizar</button></nav>
    {error&&<div className="carto-alert carto-error" role="alert"><AlertTriangle size={18}/><div><strong>Operação não concluída</strong><p>{error}</p></div></div>}
    {message&&<div className="carto-alert carto-ok" role="status"><CheckCircle2 size={18}/>{message}</div>}
@@ -144,8 +148,10 @@ export function CartographyAdminWorkspace(){
       <label>Manifesto JSON<input type="file" accept=".json,application/json" aria-label="Manifesto JSON" disabled={busy} onChange={e=>{setManifestFile(e.target.files?.[0]||null);setManifest(null);}}/></label></div>
       <button type="button" disabled={busy||!dxf||!manifestFile} onClick={()=>void perform(async()=>{if(dxf&&manifestFile)setManifest(await conferirManifestoCartografico(dxf,manifestFile));},"Origem conferida localmente. Falta confirmar a importação.",false)}>Conferir arquivo e hash</button>
       {manifest&&<div className="carto-confirm"><p><strong>{manifest.arquivo_nome}</strong> · {manifest.contornos.length} contornos · SHA-256 verificado</p><p>CRS candidato: {manifest.srid_candidato??"não informado"} (não confirmado).</p>
-      <button type="button" disabled={busy} onClick={async()=>{if(await confirm("Importar o manifesto como origem bruta privada? Nenhuma geometria ou mapa será publicado.",{title:"Importar origem",kind:"info",confirmLabel:"Importar"}))await perform(async()=>{await comando("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"});setImportacao(manifest.arquivo_sha256+":"+manifest.parser_versao);setVersion("");setMode("review");resetPage();setManifest(null);},"Origem importada para revisão.");}}><Upload size={16}/> Confirmar importação</button></div>}
+      <button type="button" disabled={busy||summary.importacoes.some(i=>importKey(i)===manifest.arquivo_sha256+":"+manifest.parser_versao)} onClick={async()=>{if(await confirm("Importar o manifesto como origem bruta privada? Nenhuma geometria ou mapa será publicado.",{title:"Importar origem",kind:"info",confirmLabel:"Importar"}))await perform(async()=>{await comando("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"});setImportacao(manifest.arquivo_sha256+":"+manifest.parser_versao);setVersion("");setMode(manifest.referencias_auxiliares?.length?"import":"review");resetPage();if(!manifest.referencias_auxiliares?.length)setManifest(null);},"Origem importada para revisão.");}}><Upload size={16}/> Confirmar importação</button>{summary.importacoes.some(i=>importKey(i)===manifest.arquivo_sha256+":"+manifest.parser_versao)&&<p>Origem principal já registrada. Não será duplicada.</p>}</div>}
+      {manifest?.referencias_auxiliares?.length?<CartographyAuxiliaryWorkspace sha={manifest.arquivo_sha256} parser={manifest.parser_versao} manifest={manifest} originExists={summary.importacoes.some(i=>importKey(i)===manifest.arquivo_sha256+":"+manifest.parser_versao)}/>:null}
    </div>}
+   {summary&&mode==="aux"&&<div className="carto-card carto-aux"><label>Origem das referências<select value={importacao} onChange={e=>setImport(e.target.value)}><option value="">Selecione</option>{summary.importacoes.map(i=><option value={importKey(i)} key={importKey(i)}>{i.arquivo_nome}</option>)}</select></label>{chosenImport&&<CartographyAuxiliaryWorkspace key={importacao} sha={chosenImport.arquivo_sha256} parser={chosenImport.parser_versao} originExists/>}</div>}
    {summary&&mode==="review"&&<>
      <div className="carto-card"><h3>Qual origem você deseja revisar?</h3>
        <div className="carto-grid"><label>Importação<select value={importacao} disabled={busy} onChange={e=>setImport(e.target.value)}><option value="">Selecione</option>{summary.importacoes.map(i=><option value={importKey(i)} key={importKey(i)}>{i.arquivo_nome} · {i.total} contornos</option>)}</select></label>
@@ -163,6 +169,9 @@ export function CartographyAdminWorkspace(){
        <div className="carto-features" aria-label="Feições da importação">{page.items.map(r=><div key={r.entidade_indice} className={selected===r.entidade_indice?"chosen":""}>
          <input aria-label={`Selecionar feição ${r.entidade_indice}`} type="checkbox" checked={checked.includes(r.entidade_indice)} disabled={busy||!!r.decisao||!readyToReview} onChange={e=>setChecked(prev=>e.target.checked?[...prev,r.entidade_indice]:prev.filter(i=>i!==r.entidade_indice))}/>
          <button type="button" onClick={()=>setSelected(r.entidade_indice)}><strong>#{r.entidade_indice} · {r.camada}</strong><small>{r.valida?"Geometria válida":r.motivo_revisao||"Requer revisão"} · {r.decisao||"Sem decisão"}</small></button></div>)}</div>
+       {readyToReview&&<div className="carto-subcard"><h4>Identidades novas em conjunto</h4><p>Use somente para contornos válidos cuja identidade nova já foi conferida. Não cria vínculos de edificações, não classifica ocupação nem publica a versão.</p>
+       <button type="button" disabled={busy} onClick={()=>setChecked(page.items.filter(r=>r.valida&&!r.decisao&&!r.lote_id&&!r.edificacao_id).map(r=>r.entidade_indice))}>Selecionar contornos válidos sem identidade nesta página</button>
+       <button type="button" disabled={busy||!validReason||!selectedRows().length||selectedRows().some(r=>!r.valida||r.lote_id||r.edificacao_id)} onClick={async()=>{if(!chosenImport)return;if(!await confirm("Você conferiu que cada contorno selecionado representa uma identidade nova, sem duplicar lotes ou edificações existentes?",{title:"Registrar novas identidades revisadas",confirmLabel:"Confirmar identidades"}))return;await perform(async()=>{const result=await supabase.rpc("territorio_admin_registrar_identidades_selecionadas",{p_sha:chosenImport.arquivo_sha256,p_parser:chosenImport.parser_versao,p_itens:selectedRows().map(r=>({entidade_indice:r.entidade_indice,tipo:r.camada==="Lotes_Urbanos"?"LOTE":"EDIFICACAO"})),p_motivo:reason,p_confirmacao:"NOVAS_IDENTIDADES_REVISADAS"});if(result.error)throw new Error(result.error.message);setChecked([])},"Identidades novas registradas. Revise a publicação e vínculos separadamente.");}}>Registrar novas identidades selecionadas</button></div>}
        {readyToReview&&<div className="carto-grid"><button type="button" disabled={busy||!validReason||!selectedRows().length||selectedRows().some(r=>!r.valida||(!r.lote_id&&!r.edificacao_id))} onClick={()=>void send("REVISAR_FEICOES_EM_LOTE",{versao_id:version,confirmacao:"REVISAR_SELECAO",decisoes:selectedRows().map(r=>revPayload(r,"INCLUIR"))},"Seleção revisada e incluída.",`Confirma revisão individual das ${selectedRows().length} feições selecionadas e respectivas identidades? Nenhuma será incluída automaticamente.`)}>Incluir seleção revisada ({selectedRows().length})</button>
        <button type="button" disabled={busy||!validReason||!selectedRows().length} onClick={()=>void send("REVISAR_FEICOES_EM_LOTE",{versao_id:version,confirmacao:"REVISAR_SELECAO",decisoes:selectedRows().map(r=>revPayload(r,"EXCLUIR"))},"Exclusões justificadas e preservadas.","Excluir da versão a seleção conferida? As origens serão preservadas.")}>Excluir seleção revisada</button></div>}
      </div>}

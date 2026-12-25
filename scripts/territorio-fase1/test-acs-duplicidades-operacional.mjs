@@ -1,0 +1,54 @@
+import {PGlite} from "@electric-sql/pglite";
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+const db=new PGlite();let tests=0;
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),m=id(1),other=id(2),manager=id(3),field=id(4),keep=id(10),duplicate=id(11),conflict=id(12),withHistory=id(13),foreign=id(14);
+const check=(label)=>{console.log("PASS",label);tests++};
+const one=async(sql,params=[])=>Object.values((await db.query(sql,params)).rows[0])[0];
+async function deny(label,fn,code){await assert.rejects(fn,e=>e.code===code);check(label)}
+const actor=async who=>db.exec("RESET ROLE; SELECT set_config('request.jwt.claim.sub','"+who+"',false); SET ROLE authenticated");
+try{
+ await db.exec(`
+ CREATE SCHEMA auth;CREATE SCHEMA app_private;CREATE ROLE authenticated;CREATE ROLE anon;CREATE ROLE service_role;
+ GRANT USAGE ON SCHEMA auth,app_private TO authenticated;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ CREATE TABLE auth.users(id uuid PRIMARY KEY);INSERT INTO auth.users VALUES('${manager}'),('${field}');
+ CREATE TABLE municipalities(id uuid PRIMARY KEY);INSERT INTO municipalities VALUES('${m}'),('${other}');
+ CREATE TABLE pessoas(id uuid PRIMARY KEY,municipio_id uuid REFERENCES municipalities,nome_completo text,data_nascimento date,sexo_codigo text,situacao_cadastral text DEFAULT 'ativa',version int DEFAULT 1,updated_at timestamptz DEFAULT now());
+ INSERT INTO pessoas(id,municipio_id,nome_completo,data_nascimento,sexo_codigo) SELECT i,'${m}','Pessoa sintética','2000-01-01','F' FROM unnest(ARRAY['${keep}','${duplicate}','${conflict}','${withHistory}']::uuid[]) i;
+ INSERT INTO pessoas(id,municipio_id,nome_completo,data_nascimento,sexo_codigo) VALUES('${foreign}','${other}','Pessoa sintética','2000-01-01','F');
+ CREATE TABLE pessoa_identificadores(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),pessoa_id uuid REFERENCES pessoas,tipo text,valor_hash text,situacao text,version int DEFAULT 1,updated_at timestamptz DEFAULT now());
+ INSERT INTO pessoa_identificadores(pessoa_id,tipo,valor_hash,situacao) VALUES('${keep}','CPF','abc','ativo'),('${duplicate}','CNS','def','ativo'),('${conflict}','CPF','ghi','ativo');
+ CREATE TABLE pessoa_duplicidade_candidatos(pessoa_id uuid REFERENCES pessoas,candidata_id uuid REFERENCES pessoas,status text,analisada_por uuid,analisada_em timestamptz);
+ CREATE TABLE historico_deduplicacao_pessoa(pessoa_mantida_id uuid REFERENCES pessoas,pessoa_fundida_id uuid,motivo text,evidencias jsonb,valores_anteriores jsonb,executada_por uuid);
+ CREATE TABLE census_families(id uuid PRIMARY KEY);
+ CREATE TABLE census_family_members(pessoa_id uuid REFERENCES pessoas);
+ INSERT INTO census_family_members VALUES('${keep}'),('${withHistory}');
+ CREATE TABLE app_private.acs_field_contacts(pessoa_id uuid,subject_type text,subject_id uuid);
+ CREATE TABLE app_private.acs_field_tasks(subject_type text,subject_id uuid);
+ CREATE TABLE app_private.acs_esus_complements(subject_type text,subject_id uuid);
+ CREATE TABLE app_private.acs_contact_presence(present_person_ids uuid[]);
+ CREATE TABLE app_private.acs_registration_audit(municipality_id uuid,actor_uid uuid,entity_type text,entity_id uuid,action text,new_data jsonb);
+ CREATE FUNCTION public.health_current_municipality_id() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${m}'::uuid$$;
+ CREATE FUNCTION app_private.health_catalog_scope(uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT $1='${m}'::uuid$$;
+ CREATE FUNCTION app_private.governance_health_clinical_manager() RETURNS boolean LANGUAGE sql STABLE AS $$SELECT auth.uid()='${manager}'::uuid$$;
+ `);
+ await db.exec(await readFile(new URL("../../supabase/migrations/20261225124357_acs_operacional_cadastros.sql",import.meta.url),"utf8"));
+ await actor(manager);
+ const list=()=>one("SELECT public.health_acs_duplicate_candidates('Pessoa')");
+ const merge=(op=id(100),source=duplicate,version=1)=>one("SELECT health_acs_merge_unlinked_identity($1,$2,$3,1,$4,'Identidade conferida e confirmada')",[op,keep,source,version]);
+ const candidates=await list();assert.equal(candidates.length,6);assert.ok(candidates.every(p=>p.id!==foreign&&p.other_id!==foreign));check("matches exact name/birth scoped, compares document types without hashes");
+ await deny("tenant outside cannot merge",()=>merge(id(101),foreign),"42501");
+ await deny("existing historical link blocks unsafe merge",()=>merge(id(102),withHistory),"23514");
+ await deny("active document conflict blocks merge",()=>merge(id(103),conflict),"23514");
+ await deny("stale version blocks merge",()=>merge(id(104),duplicate,2),"40001");
+ assert.equal((await merge()).status,"FUNDIDA");assert.equal((await merge()).id,keep);check("merge atomic and repeated operation idempotent");
+ await deny("same operation different request rejected",()=>merge(id(100),conflict),"40001");
+ await actor(field);await deny("field user cannot compare",list,"42501");await deny("field user cannot merge",merge,"42501");
+ await db.exec("RESET ROLE");
+ assert.equal(await one("SELECT situacao_cadastral FROM pessoas WHERE id=$1",[duplicate]),"duplicada");
+ assert.equal(await one("SELECT count(*)::int FROM pessoa_identificadores WHERE pessoa_id=$1 AND situacao='ativo'",[keep]),2);
+ assert.equal(await one("SELECT count(*)::int FROM historico_deduplicacao_pessoa"),1);
+ assert.equal(await one("SELECT count(*)::int FROM census_family_members"),2);check("original identity archived without deleting links, identifier transferred, single audit");
+ console.log("PASS_TOTAL",tests);
+}finally{await db.close();}

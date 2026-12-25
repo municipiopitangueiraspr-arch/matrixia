@@ -14,6 +14,8 @@ import ezdxf
 
 PARSER_VERSION = "1.1.0"
 LAYERS = frozenset(("Lotes_Urbanos", "Edificacoes"))
+AUX_LAYERS = frozenset(("Sistema_Viario", "Perimetro_Urbano_2025", "Meio_Fio"))
+AUX_VERSION = "1.0.0"
 
 
 def sha256_file(source: Path) -> str:
@@ -82,6 +84,52 @@ def extract_entity(index: int, entity, duplicate_handle: bool) -> dict:
     }
 
 
+def extract_reference(index: int, entity, duplicate_handle: bool) -> dict:
+    """Raw-coordinate preview only; do not infer street/address or boundary."""
+    kind = entity.dxftype()
+    handle = entity.dxf.get("handle")
+    extrusion = tuple(float(v) for v in entity.dxf.extrusion)
+    reason = "HANDLE_AUSENTE" if not handle else ("HANDLE_DUPLICADO" if duplicate_handle else None)
+    text = None
+    closed = False
+    if kind == "LWPOLYLINE":
+        points = [tuple(float(v) for v in p) for p in entity.get_points("xyseb")]
+        elevation = float(entity.dxf.elevation)
+        closed = bool(entity.closed)
+        if not all(math.isfinite(v) for pt in points for v in pt) or not all(math.isfinite(v) for v in (*extrusion, elevation)):
+            reason = reason or "COORDENADA_NAO_FINITA"
+        elif extrusion != (0.0, 0.0, 1.0) or elevation != 0:
+            reason = reason or "REFERENCIA_3D_NAO_SUPORTADA"
+        elif any(pt[4] != 0 for pt in points):
+            reason = reason or "CURVA_NAO_LINEARIZADA"
+        elif len({(pt[0], pt[1]) for pt in points}) < 2:
+            reason = reason or "VERTICES_INSUFICIENTES"
+        coords = [[pt[0], pt[1]] for pt in points]
+        if closed and coords and coords[0] != coords[-1]:
+            coords.append(coords[0])
+    else:
+        insert = tuple(float(v) for v in entity.dxf.insert)
+        coords = [[insert[0], insert[1]]]
+        points = [insert]
+        text = entity.plain_text().strip()
+        if not all(math.isfinite(v) for v in (*insert, *extrusion)):
+            reason = reason or "COORDENADA_NAO_FINITA"
+        elif extrusion != (0.0, 0.0, 1.0) or insert[2] != 0:
+            reason = reason or "REFERENCIA_3D_NAO_SUPORTADA"
+        elif not text or len(text) > 500:
+            reason = reason or "ROTULO_NAO_SUPORTADO"
+    return {
+        "entidade_indice": index, "camada": entity.dxf.layer, "tipo": kind,
+        "handle": str(handle) if handle else None, "fechado": closed,
+        "rotulo": text if text is not None and len(text) <= 500 else None,
+        "pontos_brutos": [[finite_value(v) for v in pt] for pt in points],
+        "geometria": None if reason else {"type": "Point" if kind == "MTEXT" else "LineString",
+                                           "coordinates": coords[0] if kind == "MTEXT" else coords},
+        "status_extracao": "revisao" if reason else "extraido",
+        "motivo_revisao": reason
+    }
+
+
 def extract(source: Path, srid_candidate: int | None = None) -> dict:
     if srid_candidate is not None and srid_candidate <= 0:
         raise ValueError("SRID candidato deve ser positivo ou omitido.")
@@ -99,6 +147,11 @@ def extract(source: Path, srid_candidate: int | None = None) -> dict:
         extract_entity(index, e, handles[str(e.dxf.get("handle")).upper()] > 1)
         for index, e in selected
     ]
+    auxiliary = [(index, e) for index, e in enumerate(modelspace)
+                 if e.dxf.layer in AUX_LAYERS and (e.dxftype() == "LWPOLYLINE" or
+                    (e.dxf.layer == "Sistema_Viario" and e.dxftype() == "MTEXT"))]
+    all_handles = collections.Counter(str(e.dxf.handle).upper() for _, e in selected + auxiliary if e.dxf.get("handle"))
+    references = [extract_reference(index, e, all_handles[str(e.dxf.get("handle")).upper()] > 1) for index, e in auxiliary]
     if initial_hash != sha256_file(source) or size != source.stat().st_size:
         raise RuntimeError("DXF mudou durante leitura; saída descartada.")
     return {
@@ -113,6 +166,8 @@ def extract(source: Path, srid_candidate: int | None = None) -> dict:
             for (layer, kind), count in sorted(layers.items())
         ],
         "contornos": records,
+        "auxiliares_versao": AUX_VERSION,
+        "referencias_auxiliares": references,
     }
 
 

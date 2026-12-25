@@ -5,7 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const manifest=process.argv[2]?path.resolve(process.argv[2]):null;
-const suites=[["test-postgis.mjs",true],["test-lotes.mjs",true],["test-edificacoes.mjs",true],["test-vinculos.mjs",true],["test-classificacao.mjs",false],["test-versoes.mjs",false],["test-admin-cartografia.mjs",false],["test-territorio-integrado.mjs",true]];
+const suites=[["test-postgis.mjs",true],["test-lotes.mjs",true],["test-edificacoes.mjs",true],["test-vinculos.mjs",true],["test-classificacao.mjs",false],["test-versoes.mjs",false],["test-admin-cartografia.mjs",true],["test-territorio-integrado.mjs",true]];
 const summary=[];
 for(const [script,accepts] of suites){
  const args=[path.join(dir,script),...(manifest&&accepts?[manifest]:[])];

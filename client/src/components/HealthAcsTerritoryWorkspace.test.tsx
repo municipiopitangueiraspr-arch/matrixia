@@ -12,18 +12,18 @@ const props={areas:[{id:"area-a",code:"01",name:"Centro",active:true,teamId:"tea
 const flush=()=>act(async()=>{await Promise.resolve();await Promise.resolve()});
 async function click(el:HTMLElement){await act(async()=>el.click());await flush();}
 const button=(t:string)=>Array.from(box.querySelectorAll<HTMLButtonElement>("button")).find(x=>x.textContent?.includes(t))!;
-beforeEach(()=>{rpc.mockReset();confirm.mockReset();confirm.mockResolvedValue(true);rpc.mockImplementation(async(name:string)=>name==="health_acs_admin_lots"?{data:{items:[{id:"lot-a",registry_code:"LOTE-01",registration_status:"PENDENTE",microarea_id:null,version:0}],total:1,offset:0,limit:100},error:null}:{data:{ok:true},error:null});box=document.createElement("div");document.body.appendChild(box);root=createRoot(box);});
+beforeEach(()=>{rpc.mockReset();confirm.mockReset();confirm.mockResolvedValue(true);rpc.mockImplementation(async(name:string)=>name==="health_acs_admin_lots"?{data:{items:[{id:"lot-a",registry_code:"LOTE-01",registration_status:"PENDENTE",microarea_id:null,version:0}],total:1,offset:0,limit:100},error:null}:name==="health_acs_admin_map_page"||name==="health_acs_admin_observations"?{data:{items:[],total:0,map_version_id:null},error:null}:{data:{ok:true},error:null});box=document.createElement("div");document.body.appendChild(box);root=createRoot(box);});
 afterEach(async()=>{await act(async()=>root.unmount());box.remove()});
 describe("Vínculos ACS",()=>{
  it("lista lotes e não grava antes de decisão explícita",async()=>{
  await act(async()=>root.render(<HealthAcsTerritoryWorkspace {...props}/>));await flush();
  expect(box.textContent).toContain("LOTE-01");
- expect(rpc.mock.calls.map(c=>c[0])).toEqual(["health_acs_admin_lots"]);
+ expect(rpc.mock.calls.map(c=>c[0]).sort()).toEqual(["health_acs_admin_lots","health_acs_admin_map_page","health_acs_admin_observations"]);
  await click(button("LOTE-01"));
  expect(button("Registrar decisão").disabled).toBe(true);
- const select=box.querySelector<HTMLSelectElement>("select")!;
+ const review=button("Registrar decisão").closest("form")!;const select=review.querySelector<HTMLSelectElement>("select")!;
  act(()=>{select.value="area-a";select.dispatchEvent(new Event("change",{bubbles:true}))});
- const text=box.querySelector("textarea")!;
+ const text=review.querySelector("textarea")!;
  act(()=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")!.set!.call(text,"Conferido em campo");text.dispatchEvent(new Event("input",{bubbles:true}))});
  expect(button("Registrar decisão").disabled).toBe(false);
  confirm.mockResolvedValueOnce(false);
@@ -33,7 +33,7 @@ describe("Vínculos ACS",()=>{
  });
  it("atribui profissional à microárea com vigência",async()=>{
  await act(async()=>root.render(<HealthAcsTerritoryWorkspace {...props}/>));await flush();
- const [prof,area]=Array.from(box.querySelectorAll("select"));
+ const [prof,area]=Array.from(button("Vincular ACS").closest("form")!.querySelectorAll("select"));
  act(()=>{prof.value="prof-a";prof.dispatchEvent(new Event("change",{bubbles:true}));area.value="area-a";area.dispatchEvent(new Event("change",{bubbles:true}))});
  await click(button("Vincular ACS"));
  expect(rpc.mock.calls.find(c=>c[0]==="health_acs_assign_area")?.[1]).toEqual({p_profissional:"prof-a",p_microarea:"area-a",p_valid_from:"2026-12-23",p_valid_until:null});

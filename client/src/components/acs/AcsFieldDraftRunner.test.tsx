@@ -53,4 +53,16 @@ describe("Entrevista ACS",()=>{
   expect(rpc.mock.calls[0][0]).toBe("health_acs_commit_family_person");
  });
 
+
+ it("updates one existing response and returns directly to review without repeating valid fields",async()=>{
+  const initial={...draft,revision:2,version:3,ready:true,answers:{moradia:"PROPRIA",complemento:"Casa da frente"}};
+  await act(async()=>root.render(<AcsFieldDraftRunner initial={initial} onClose={vi.fn()}/>));
+  await act(async()=>button("A casa é própria? · Própria").click());
+  const select=container.querySelector("select")!;await act(async()=>{select.value="ALUGADA";select.dispatchEvent(new Event("change",{bubbles:true}))});
+  rpc.mockResolvedValueOnce({data:{...initial,version:4,answers:{...initial.answers,moradia:"ALUGADA"}},error:null});
+  await act(async()=>button("Salvar alteração").click());
+  expect(container.textContent).toContain("Revise as respostas antes de confirmar");
+  expect(container.textContent).toContain("Casa da frente");expect(rpc.mock.calls).toHaveLength(1);
+  expect(rpc.mock.calls[0][1]).toMatchObject({p_key:"moradia",p_answer:"ALUGADA"});
+ });
 });

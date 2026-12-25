@@ -51,6 +51,32 @@ class ExtractDxfTests(unittest.TestCase):
                 write_new_manifest(dest, {"not": "overwrite"})
             self.assertEqual(json.loads(dest.read_text())["arquivo_sha256"], before)
 
+    def test_auxiliary_map_lines_and_labels_keep_original_reference(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "aux.dxf"
+            doc = ezdxf.new()
+            m = doc.modelspace()
+            m.add_lwpolyline([(1, 1), (2, 2)], dxfattribs={"layer":"Sistema_Viario"})
+            m.add_mtext("Rua sintética", dxfattribs={"layer":"Sistema_Viario", "insert":(1, 2, 0)})
+            m.add_lwpolyline([(0, 0), (3, 0), (3, 3)], close=True,dxfattribs={"layer":"Perimetro_Urbano_2025"})
+            m.add_lwpolyline([(0, 0, 0, 0, 1), (2, 0, 0, 0, 0)], format="xyseb",dxfattribs={"layer":"Meio_Fio"})
+            doc.saveas(source)
+            initial=hashlib.sha256(source.read_bytes()).hexdigest()
+            a=extract(source,31982)
+            self.assertEqual(a["contornos"],[])
+            self.assertEqual(a["auxiliares_versao"],"1.0.0")
+            roads, label, perimeter, curved=a["referencias_auxiliares"]
+            self.assertEqual(roads["geometria"],{"type":"LineString","coordinates":[[1.0,1.0],[2.0,2.0]]})
+            self.assertIsNone(roads["rotulo"])
+            self.assertEqual(label["rotulo"],"Rua sintética")
+            self.assertEqual(label["geometria"]["type"],"Point")
+            self.assertEqual(perimeter["geometria"]["type"],"LineString")
+            self.assertEqual(perimeter["geometria"]["coordinates"][0],perimeter["geometria"]["coordinates"][-1])
+            self.assertIsNone(curved["geometria"])
+            self.assertEqual(curved["motivo_revisao"],"CURVA_NAO_LINEARIZADA")
+            self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),initial)
+            self.assertEqual(a["srid_original"],0)
+
     def test_duplicate_handle_quarantined(self):
         doc = ezdxf.new()
         e = doc.modelspace().add_lwpolyline([(0, 0), (1, 0), (1, 1)], close=True,

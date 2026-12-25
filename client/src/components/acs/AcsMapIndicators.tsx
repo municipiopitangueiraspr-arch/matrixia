@@ -1,0 +1,20 @@
+import {useEffect,useState} from "react";
+import {supabase} from "@/lib/supabase";
+import {indicatorGroups,type IndicatorGroup,type LotIndicators} from "@/lib/acsMapIndicators";
+const date=(v?:string)=>v?(v.length===10?v.split("-").reverse().join("/"):new Date(v).toLocaleDateString("pt-BR")):"Não registrado";
+export function AcsMapIndicatorSummary({row,groups}:{row:LotIndicators;groups:IndicatorGroup[]}){
+ const {cadastro,visitas,retornos,acompanhamentos,buscas}=row;return <section aria-label="Situação operacional deste lote"><h3>Situação do lote</h3><p>Indicadores da área atual. Registro realizado não significa que todas as pessoas foram atendidas.</p>
+ {groups.includes("cadastro")&&cadastro&&<p><strong>{indicatorGroups.cadastro}:</strong> {cadastro.updates} atualização(ões) registrada(s). Última: {date(cadastro.last_update)}. Sem prazo de validade inferido.</p>}
+ {groups.includes("visitas")&&visitas&&<p><strong>{indicatorGroups.visitas}:</strong> {visitas.realized!==undefined&&<>realizados: {visitas.realized}; tentativas sem realização: {visitas.attempted}; última visita/contato realizado: {date(visitas.last_realized)}. </>}{visitas.planned!==undefined&&<>Agendados: {visitas.planned}; atrasados: {visitas.overdue}.</>}</p>}
+ {groups.includes("retornos")&&retornos&&<p><strong>{indicatorGroups.retornos}:</strong> {retornos.open} abertos, {retornos.overdue} atrasados, {retornos.done} cumpridos. Próximo: {date(retornos.next_return)}.</p>}
+ {groups.includes("acompanhamentos")&&acompanhamentos&&<p><strong>{indicatorGroups.acompanhamentos}:</strong> {acompanhamentos.open} abertos, {acompanhamentos.done} encerrados.</p>}
+ {groups.includes("buscas")&&buscas&&<p><strong>{indicatorGroups.buscas}:</strong> {buscas.open} tarefas abertas, {buscas.overdue} atrasadas, {buscas.done} tarefas encerradas (não significa necessidade resolvida).</p>}
+ </section>;
+}
+type Hit={id:string;lot_id:string;building_id:string;label:string;context:string};
+export function AcsMapNominalSearch({map,allowedLots,onPick}:{map:string;allowedLots:readonly string[];onPick:(lot:string,building:string)=>void}){
+ const [show,setShow]=useState(false),[kind,setKind]=useState("PESSOA"),[query,setQuery]=useState(""),[results,setResults]=useState<Hit[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [request,setRequest]=useState<{kind:string;query:string}|null>(null);
+ useEffect(()=>{let active=true;setResults([]);setError("");if(!request){setBusy(false);return;}setBusy(true);Promise.resolve(supabase.rpc("health_acs_directory",{p_kind:request.kind,p_query:request.query,p_offset:0,p_limit:25})).then(r=>{if(!active)return;if(r.error||r.data?.map_version_id!==map||!Array.isArray(r.data?.items)){setError("Não foi possível consultar o diretório autorizado. Atualize o mapa.");return;}setResults((r.data.items as Hit[]).filter(h=>allowedLots.includes(h.lot_id)));}).catch(()=>{if(active)setError("Consulta indisponível. Tente novamente.");}).finally(()=>{if(active)setBusy(false)});return()=>{active=false};},[map,request,allowedLots]);
+ return <details open={show} onToggle={e=>{setShow(e.currentTarget.open);if(!e.currentTarget.open){setRequest(null);setResults([]);setQuery("");}}}><summary>Localizar pessoa ou família cadastrada</summary><form onSubmit={e=>{e.preventDefault();setRequest({kind,query:query.trim()})}}><label>Buscar por <select value={kind} onChange={e=>{setKind(e.target.value);setRequest(null)}}><option value="PESSOA">Pessoa</option><option value="FAMILIA">Família</option></select></label><label>Nome ou referência <input value={query} maxLength={100} onChange={e=>{setQuery(e.target.value);setRequest(null)}}/></label><button disabled={busy||query.trim().length<2}>Localizar no mapa</button></form>{error&&<p role="alert">{error}</p>}{busy&&<p role="status">Consultando somente a microárea…</p>}{request&&!busy&&!error&&!results.length&&<p>Nenhum cadastro autorizado encontrado.</p>}{results.map(r=><button type="button" key={r.id} onClick={()=>{onPick(r.lot_id,r.building_id);setRequest(null);setResults([]);setQuery("");setShow(false)}}>{r.label} · {r.context}</button>)}</details>;
+}

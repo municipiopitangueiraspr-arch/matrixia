@@ -1,3 +1,5 @@
+import {AcsTerritoryObservationsAdmin} from "./AcsTerritoryObservationsAdmin";
+import {AcsCanonicalAreaMap} from "./AcsCanonicalAreaMap";
 import {AcsFamilyMoveReviewPanel} from "./acs/AcsFamilyMoveReviewPanel";
 import {AcsIdentityReviewPanel} from "./acs/AcsIdentityReviewPanel";
 import {AcsDeathReviewPanel} from "./acs/AcsDeathReviewPanel";
@@ -52,7 +54,7 @@ export function HealthAcsTerritoryWorkspace({areas,professionals,municipalityId,
    }catch(e){setError(String((e as {message?:string})?.message||e));}finally{setBusy(false);}
  }
  return <section className="territory-list-panel" aria-label="Vínculos territoriais ACS">
-  <h2>Vincular lotes às microáreas</h2><p>Escolha o lote cadastrado e sua microárea. Os vínculos são independentes das versões de mapa; nenhuma zona legada será convertida automaticamente.</p>
+  <AcsCanonicalAreaMap areas={areas} onReload={reload}/><AcsTerritoryObservationsAdmin areas={areas}/><h2>Vincular lotes individualmente</h2><p>Escolha o lote cadastrado e sua microárea. Os vínculos são independentes das versões de mapa; nenhuma zona legada será convertida automaticamente.</p>
   {error&&<p role="alert" className="territory-error">{error}</p>}{message&&<p role="status">{message}</p>}
   <form onSubmit={e=>{e.preventDefault();setOffset(0);setQuery(search.trim());}}>
    <label>Buscar lote por código ou UUID <input value={search} onChange={e=>setSearch(e.target.value)}/></label>

@@ -24,6 +24,22 @@ describe("ACS contact journey",()=>{
   rpc.mockResolvedValueOnce({data:{id:"event",version:1,export_status:"SOMENTE_LOCAL"},error:null});
   await act(async()=>button("Confirmar registro").click());expect(rpc.mock.calls[1][1]).toMatchObject({p_kind:"FAMILIA",p_subject:"family",p_mode:"TELEFONE",p_outcome:"REALIZADA",p_reasons:["ROTINA"]});expect(container.textContent).toContain("não registrado como visita presencial");
  });
+ it("records structured presence only after user confirms in a presencial contact",async()=>{
+  rpc.mockResolvedValueOnce({data:[{code:"ROTINA",label:"Rotina"}],error:null});
+  await act(async()=>root.render(<AcsContactRunner subject={subject} onClose={vi.fn()}/>));
+  await act(async()=>button("Continuar").click());await act(async()=>button("Continuar").click());
+  await act(async()=>container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  rpc.mockResolvedValueOnce({data:[{id:"person",label:"Morador sintético"}],error:null});
+  await act(async()=>button("Continuar").click());
+  expect(rpc.mock.calls[1]).toEqual(["health_acs_visit_participants",{p_kind:"FAMILIA",p_subject:"family"}]);
+  await act(async()=>container.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+  await act(async()=>container.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1].click());
+  for(let i=0;i<5;i++)await act(async()=>button("Continuar").click());
+  expect(container.textContent).toContain("Moradores presentes: 1");expect(rpc.mock.calls.length).toBe(2);
+  rpc.mockResolvedValueOnce({data:{id:"event",version:1,export_status:"NAO_HOMOLOGADO"},error:null});
+  await act(async()=>button("Confirmar registro").click());
+  expect(rpc.mock.calls[2][0]).toBe("health_acs_record_contact_v2");expect(rpc.mock.calls[2][1]).toMatchObject({p_present:["person"]});
+ });
  it("plan by number of days through actual RPC",async()=>{
   await act(async()=>root.render(<AcsPlanContact subject={subject} onClose={vi.fn()}/>));
   await act(async()=>input(container.querySelector("textarea")!,"Motivo sintético"));rpc.mockResolvedValueOnce({data:{id:"task",version:1,status:"ABERTA",due_date:"2027-01-01"},error:null});

@@ -4,10 +4,10 @@ export const acsGovernanceCatalog = [
   {
     "id": "acs.territorio.reconhecer",
     "label": "Reconhecer minha microárea",
-    "description": "Identificar lotes e edificações da área atribuída.",
+    "description": "Identificar lotes e edificações da área atribuída e registrar observações territoriais para revisão, sem alterar a cartografia oficial.",
     "group": "territorio",
     "surface": "JORNADA",
-    "operation": "read"
+    "operation": "write"
   },
   {
     "id": "acs.territorio.consultar",
@@ -185,4 +185,17 @@ export function getAcsGovernanceSurface(effectiveTaskIds: readonly string[], sur
 }
 export function hasAcsGovernanceTask(effectiveTaskIds: readonly string[], id: AcsGovernanceTaskId) {
   return effectiveTaskIds.includes(id);
+}
+
+/**
+ * A guided activity exposes only the primary task and its independently
+ * authorized contextual actions; it never grants another capability.
+ */
+export function acsContextualJourneyTasks(effectiveTaskIds:readonly string[], journey:AcsGovernanceTaskId|null):readonly string[]{
+  if(!journey)return effectiveTaskIds;
+  if(!effectiveTaskIds.includes(journey))return [];
+  const contextual:AcsGovernanceTaskId[]=journey==="acs.acompanhamento.registrar"
+    ?["acs.demanda.criar","acs.visita.consultar","acs.visita.corrigir"]
+    :journey==="acs.busca.registrar"?["acs.demanda.criar"]:[];
+  return [journey,...contextual.filter(id=>effectiveTaskIds.includes(id))];
 }

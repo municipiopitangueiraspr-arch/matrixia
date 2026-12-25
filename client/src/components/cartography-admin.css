@@ -34,3 +34,27 @@
 .carto-omission{display:flex;gap:8px;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
 .carto-admin small{font-size:.76rem;opacity:.85}
 @media(max-width:720px){.carto-grid,.carto-features,.carto-ids{grid-template-columns:1fr}.carto-card{padding:12px}.carto-admin button{min-height:40px}}
+
+/* MatrixIA light operational surfaces; no dark defaults on the municipal panel. */
+.carto-admin{color:#173a53;font:15px/1.5 "DM Sans",Arial,sans-serif;--border:#b8ceda;--background:#fff;min-width:0;overflow-wrap:anywhere}
+.carto-admin h2,.carto-admin h3,.carto-admin h4{font-family:Manrope,Arial,sans-serif;font-weight:750;color:#173a53}
+.carto-admin h2{font-size:clamp(23px,2.6vw,30px)}.carto-admin h3{font-size:19px}
+.carto-admin :is(.carto-card,.carto-subcard,.carto-confirm){background:#fff;border-color:#d3e2eb}
+.carto-admin p{color:#405d70}
+.carto-admin button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:#285d78;background:#fff;border-color:#b8ceda;font-weight:650}
+.carto-admin button:hover:not(:disabled),.carto-admin button[aria-current=page]{background:#eaf5f9;border-color:#78aec5;color:#126e96}
+.carto-admin :is(input,select,textarea){min-height:44px;max-width:100%;font-size:16px;color:#173a53}
+.carto-admin input[type=checkbox]{min-height:22px;width:22px;height:22px}
+.carto-admin :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #57a0c0;outline-offset:2px}
+.carto-admin .carto-caution{background:#fff8ea;border-color:#e8d4a7}
+.carto-admin .carto-preview{border-color:#d3e2eb;background:#f6fafc}
+.carto-admin :is(.carto-grid,.carto-features,.carto-ids)>*{min-width:0;max-width:100%}
+.carto-admin .carto-preview svg{background:#f0f5f8;border-color:#b8ceda}
+.carto-admin .carto-shape{fill:#a6d5c4;stroke:#31566a}
+.carto-admin .carto-shape.building{fill:#edca8e;stroke:#9e6d2a}
+.carto-admin .carto-shape.invalid{fill:#f2b3ab;stroke:#963f36}
+.carto-admin .carto-shape.selected{fill:#65b3dd;stroke:#126e96}
+
+/* Auxiliary raw-coordinate preview may be used from the light or dark shell. */
+.carto-admin .carto-aux input:not([type=checkbox]),.carto-admin .carto-aux select,.carto-admin .carto-aux textarea{background:#f7fafc;color:#223748;border-color:#9fafbd}
+.carto-admin .carto-aux select option{background:#f7fafc;color:#223748}

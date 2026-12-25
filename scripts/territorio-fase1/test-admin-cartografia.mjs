@@ -20,6 +20,11 @@ const manifest={arquivo_sha256:hash,arquivo_nome:"synthetic-fixture.dxf",arquivo
 try{
  await init(db);await db.exec(phase12);for(const p of phases)await db.exec(p);
  pass("admin migration applies after previous phases");
+ await db.exec(await load("20261225131806_acs_operacional_referencias_auxiliares_dxf.sql"));
+ const opSQL=await load("20261225124018_acs_operacional_reconhecimento.sql");
+ await db.exec("BEGIN;"+opSQL.split("-- Registro em lote continua exigindo seleção e decisão humana para cada contorno.")[1]);
+ const batch=async(items,conf="NOVAS_IDENTIDADES_REVISADAS")=>(await one("SELECT public.territorio_admin_registrar_identidades_selecionadas($1,$2,$3::jsonb,$4,$5) AS r",[hash,parser,JSON.stringify(items),"Conferência fixture",conf])).r;
+
  await actor(db,UA);
  assert.deepEqual((await read("RESUMO")).importacoes,[]);
  pass("manager reads own empty context");
@@ -30,12 +35,27 @@ try{
  pass("failed import left no manifest or contour rows");
  const result=await cmd("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"});assert.equal(result.contornos,2);
  assert.equal((await read("RESUMO")).importacoes[0].total,2);pass("valid manifest imported solely into manager tenant");
+ const aux=[{entidade_indice:3,camada:"Sistema_Viario",tipo:"LWPOLYLINE",handle:"road",fechado:false,rotulo:null,pontos_brutos:[[1,1,0,0,0],[2,2,0,0,0]],geometria:{type:"LineString",coordinates:[[1,1],[2,2]]},status_extracao:"extraido",motivo_revisao:null},{entidade_indice:4,camada:"Sistema_Viario",tipo:"MTEXT",handle:"label",fechado:false,rotulo:"Rua sintética",pontos_brutos:[[2,2,0]],geometria:{type:"Point",coordinates:[2,2]},status_extracao:"extraido",motivo_revisao:null},{entidade_indice:5,camada:"Perimetro_Urbano_2025",tipo:"LWPOLYLINE",handle:"bound",fechado:true,rotulo:null,pontos_brutos:[[0,0,0,0,0],[2,0,0,0,0],[2,2,0,0,0]],geometria:{type:"LineString",coordinates:[[0,0],[2,0],[2,2],[0,0]]},status_extracao:"extraido",motivo_revisao:null}];
+ const auxImport=(items=aux,confirm="REFERENCIAS_NAO_AUTORITATIVAS")=>one("SELECT public.territorio_aux_importar($1,$2,'1.0.0',100,0,$3,$4) x",[hash,parser,JSON.stringify(items),confirm]);
+ const auxList=async()=> (await one("SELECT public.territorio_aux_listar($1,$2) x",[hash,parser])).x;
+ await rejects(()=>auxImport(aux,"NAO"),"23514","auxiliary import needs separate explicit confirmation");
+ await rejects(()=>auxImport([aux[0],{...aux[1],geometria:{type:"Point",coordinates:[9,9]}}]),"23514","tampered preview rolls back entire auxiliary import");
+ assert.deepEqual(await auxList(),[]);pass("auxiliary failed import leaves no references");
+ assert.equal((await auxImport()).x,3);const refs=await auxList();assert.equal(refs.length,3);assert.equal(refs[1].rotulo,"Rua sintética");assert.equal(refs[2].geometria.type,"LineString");pass("road, independent label and raw perimeter preview imported");
+ await rejects(()=>auxImport(),"23505","auxiliary origin cannot be overwritten");
+ const reviewAux=(revision=0,operation=id(910),reason="Conferida visualmente")=>one("SELECT public.territorio_aux_revisar($1,$2,4,$3,$4,'CONFERIDA',$5) x",[hash,parser,revision,operation,reason]);
+ assert.equal((await reviewAux()).x.revision,1);assert.equal((await reviewAux()).x.replay,true);await rejects(()=>reviewAux(0,id(911)),"40001","auxiliary revision conflict");assert.equal((await auxList())[1].revisao,1);pass("auxiliary review immutable and idempotent");
+
  await rejects(()=>cmd("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"}),"23505","duplicate import cannot overwrite raw");
  const raw=await read("FEICOES",{arquivo_sha256:hash,parser_versao:parser});
  assert.equal(raw.total,2);assert.equal(raw.items[0].valida,true);assert.equal(raw.items[0].geometria_bruta.type,"Polygon");
  pass("scoped raw review page exposes geometric preview");
- const l=(await cmd("REGISTRAR_IDENTIDADE",{tipo:"LOTE",arquivo_sha256:hash,parser_versao:parser,entidade_indice:1,decisao:"NOVO_LOTE",justificativa:"fixture"})).id;
- const b=(await cmd("REGISTRAR_IDENTIDADE",{tipo:"EDIFICACAO",arquivo_sha256:hash,parser_versao:parser,entidade_indice:2,decisao:"NOVA_EDIFICACAO",justificativa:"fixture"})).id;
+ const items=[{entidade_indice:1,tipo:"LOTE"},{entidade_indice:2,tipo:"EDIFICACAO"}];
+ await rejects(()=>batch(items,"NAO"),"23514","new identities batch needs explicit review");
+ await rejects(()=>batch([items[0],{entidade_indice:2,tipo:"WRONG"}]),"23514","new identities batch rollback if invalid item");
+ assert.equal((await read("FEICOES",{arquivo_sha256:hash,parser_versao:parser})).items[0].lote_id,null);pass("rollback leaves contour identity unchanged");
+ const ids=await batch(items);const l=ids[0].id,b=ids[1].id;
+
  assert.ok(l&&b);pass("manager can explicitly register stable lot and building identities");
  await cmd("CLASSIFICAR_LOTE",{lote_id:l,versao_lote:1,property_type_code:"DOMICILIO",justificativa:"fixture"});
  const cand=await read("EDIFICACAO",{edificacao_id:b,arquivo_sha256:hash,parser_versao:parser});
@@ -62,22 +82,39 @@ try{
  const p=await read("PUBLICADA");assert.equal(p.total,2);assert.equal(p.versao_id,v);assert.ok(p.items.every(x=>x.geometria_wgs84.type==="Polygon"));
  pass("manager sees governed published map, not raw staging");
  await actor(db,UB);
+ await rejects(auxList,"42501","other municipality cannot inspect auxiliary references");
  assert.deepEqual((await read("RESUMO")).importacoes,[]);
  assert.equal((await read("PUBLICADA")).total,0);
  await rejects(()=>read("EDIFICACAO",{edificacao_id:b,arquivo_sha256:hash,parser_versao:parser}),"42501","other municipality cannot inspect building");
  await rejects(()=>cmd("APROVAR_VERSAO",{versao_id:v,versao_estado:4,justificativa:"fixture",confirmacao:"APROVAR_VERSAO"}),"40001","other municipality cannot change version");
  pass("other tenant cannot list or view first manager map");
  await actor(db,UC);
+ await rejects(auxList,"42501","nonmanager cannot inspect auxiliary references");
  await rejects(()=>read("RESUMO"),"42501","nonmanager denied query");
  await rejects(()=>cmd("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"}),"42501","nonmanager denied write");
  for(const role of ["anon","service_role"]) {
    await actor(db,null,role);
+   await rejects(auxList,"42501",role+" denied auxiliary references");
    await rejects(()=>read("RESUMO"),"42501",role+" denied admin query");
    await rejects(()=>cmd("IMPORTAR_MANIFESTO",{manifesto:manifest,confirmacao:"IMPORTAR_ORIGEM"}),"42501",role+" denied admin command");
  }
  await actor(db,UA);
  await rejects(()=>db.query("SELECT * FROM territorio_previa.contornos"),"42501","staging not directly accessible");
  await rejects(()=>db.query("SELECT territorio_previa.abrir_versao_cartografica($1,$2,$3,$4,'fixture')",[A,id(999),hash,parser]),"42501","private function still inaccessible");
+ if(process.argv[2]){
+   const realManifest=JSON.parse(await fs.readFile(process.argv[2],"utf8"));
+   if(!Array.isArray(realManifest.referencias_auxiliares)){console.log("SKIP manifesto sem referências auxiliares; gere novamente com extrator atualizado.");}else{
+   assert.equal(realManifest.srid_original,0);assert.equal(realManifest.auxiliares_versao,"1.0.0");
+   await cmd("IMPORTAR_MANIFESTO",{manifesto:realManifest,confirmacao:"IMPORTAR_ORIGEM"});
+   const result=(await one("SELECT public.territorio_aux_importar($1,$2,$3,$4,0,$5,'REFERENCIAS_NAO_AUTORITATIVAS') x",[realManifest.arquivo_sha256,realManifest.parser_versao,realManifest.auxiliares_versao,realManifest.arquivo_tamanho,JSON.stringify(realManifest.referencias_auxiliares)])).x;
+   assert.equal(result,227);
+   const stored=(await one("SELECT public.territorio_aux_listar($1,$2) x",[realManifest.arquivo_sha256,realManifest.parser_versao])).x;
+   assert.equal(stored.filter(x=>x.camada==="Sistema_Viario"&&x.tipo==="LWPOLYLINE").length,71);
+   assert.equal(stored.filter(x=>x.camada==="Sistema_Viario"&&x.tipo==="MTEXT").length,55);
+   assert.equal(stored.filter(x=>x.camada==="Perimetro_Urbano_2025").length,4);
+   assert.equal(stored.filter(x=>x.camada==="Meio_Fio").length,97);
+   assert.ok(stored.every(x=>x.revisao===0));pass("private DXF 227 auxiliary references validated unreviewed in isolated fixture");
+ } }
  await actor(db,null,"owner");
  const audit=await one("SELECT count(*)::int AS n FROM territorio_previa.operacoes_admin_cartografia WHERE municipio_id=$1 AND usuario_auth_id=$2",[A,UA]);
  assert.ok(audit.n>=10);

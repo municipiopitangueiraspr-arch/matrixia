@@ -1,0 +1,70 @@
+// Interface real no Chromium; RPCs sintéticas, navegador sem rede externa.
+import {createRequire} from "node:module";
+import {createServer} from "vite";
+import {writeFile,unlink,mkdir} from "node:fs/promises";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import assert from "node:assert/strict";
+const require=createRequire(import.meta.url);
+const {chromium}=require("playwright");
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../..");
+const name="acs-a02-a03-"+process.pid;
+const html=path.join(root,"client",name+".html"),source=path.join(root,"client",name+".tsx");
+process.chdir(root);
+process.env.VITE_SUPABASE_URL="https://homologacao.invalid";
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY="local-synthetic-non-secret";
+let server,browser,checks=0;
+const pass=m=>{checks++;console.log("PASS",m)};
+try{
+ await writeFile(html,'<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module" src="/'+name+'.tsx"></script></html>',{flag:"wx"});
+ await writeFile(source,`
+import React from "react";import {createRoot} from "react-dom/client";import {HealthServiceManager,HealthDemandList} from "./src/components/acs/HealthDemandPanel";import {SearchRuleManager} from "./src/components/acs/AcsSearchPanel";import {supabase} from "./src/lib/supabase";import "./src/index.css";
+const service={id:"s1",code:"ODONTO",revision:1,label:"Odontologia sintética",description:"Avaliação de atendimento",team_id:"t1",recipient_role:"NURSE",active:true,priority:2,has_destination:true,acceptance_mode:"AVALIACAO"};
+const demand={id:"d1",status:"ENVIADA",version:1,appointment:null,updated_at:"2026-12-24T12:00:00Z",service:"Odontologia sintética",person_name:"Pessoa sintética",reason:"Orientação",unread:false,awaiting_route:false,acceptance_mode:"AUTOMATICO"};
+const rule={id:"r1",code:"FALTA_ODONTO",revision:1,service_id:"s1",category:"FALTA",source_contract:"matrixia.demanda.falta.v1",return_days:2,active:true,service_current:false};
+const categories=[{code:"FALTA",label:"Não comparecimento",question:"Compareceu?"},{code:"DIABETES",label:"Diabetes",question:"Acompanhamento relatado?"}];
+(window as any).__fixture={calls:[]};
+(supabase as any).rpc=async(n:string,a:any={})=>{
+ (window as any).__fixture.calls.push([n,a]);
+ if(n==="health_services")return {data:[service],error:null};
+ if(n==="health_demand_triage_list"||n==="health_demand_history")return {data:[],error:null};
+ if(n==="health_demands_list")return {data:[demand],error:null};
+ if(n==="health_search_catalog")return {data:{categories,rules:[rule],automation:{GERADA:1,SEM_REGRA:2,REGRA_DESATUALIZADA:1}},error:null};
+ if(n==="health_service_save_v3")return {data:{id:"s1",revision:2},error:null};
+ if(n==="health_search_rule_save")return {data:{id:"r1",revision:2},error:null};
+ if(n==="health_demand_transition"){demand.status="ACEITA_AGUARDANDO";demand.version=2;return {data:{id:"d1",status:demand.status,version:2},error:null}};
+ return {data:[],error:null};
+};
+createRoot(document.getElementById("root")!).render(<main className="acs-journey-card"><HealthServiceManager teams={[{id:"t1",label:"Equipe sintética"}]} roles={[{id:"NURSE",label:"Enfermagem"}]}/><HealthDemandList inbox/><SearchRuleManager/></main>);
+`,{flag:"wx"});
+ const port=4186;
+ server=await createServer({server:{host:"127.0.0.1",port,strictPort:true},logLevel:"error"});
+ await server.listen();
+ browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ const ctx=await browser.newContext({viewport:{width:768,height:1024},hasTouch:true});
+ await ctx.route("**/*",route=>route.request().url().startsWith("http://127.0.0.1:"+port+"/")?route.continue():route.abort());
+ const page=await ctx.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("http://127.0.0.1:"+port+"/"+name+".html");
+ await page.getByRole("button",{name:"Editar serviço",exact:true}).click();
+ await page.getByLabel("Como o setor recebe a solicitação?").selectOption("AUTOMATICO");
+ if(process.env.SCREENSHOT_DIR){await mkdir(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,"a03-catalogo-tablet.png"),fullPage:true});}
+ await page.getByRole("button",{name:"Salvar nova versão",exact:true}).first().click();
+ const payload=await page.evaluate(()=>window.__fixture.calls.find(x=>x[0]==="health_service_save_v3")[1]);assert.equal(payload.p_acceptance,"AUTOMATICO");pass("A03 catalogue config sends versioned auto acceptance");
+ await page.getByRole("button",{name:"Ver histórico",exact:true}).click();
+ await page.getByLabel("O que o setor vai registrar?").selectOption("RECEBER");
+ assert.match(await page.getByLabel("O que o setor vai registrar?").textContent(),/Receber e aceitar automaticamente/);
+ await page.getByRole("button",{name:"Confirmar devolutiva",exact:true}).click();
+ await page.locator("article").getByText("Aceita, aguardando agendamento",{exact:false}).first().waitFor();
+ assert.equal((await page.evaluate(()=>window.__fixture.calls.find(x=>x[0]==="health_demand_transition")[1])).p_action,"RECEBER");pass("A03 actual sector receipt path reflects accepted status");
+ await page.getByRole("button",{name:"Editar",exact:true}).click();
+ await page.getByLabel("Origem do evento").selectOption("matrixia.diabetes.pendencia.v1");
+ assert.equal(await page.locator("select").filter({has:page.locator("option[value=DIABETES]")}).inputValue(),"DIABETES");
+ assert.equal(await page.locator("select").filter({has:page.locator("option[value=DIABETES]")}).isDisabled(),true);
+ assert.match(await page.locator("body").textContent(),/Revisar após alteração do serviço/);
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,"a02-regras-tablet.png"),fullPage:true});
+ await page.getByRole("button",{name:"Salvar versão",exact:true}).click();
+ const r=await page.evaluate(()=>window.__fixture.calls.find(x=>x[0]==="health_search_rule_save")[1]);
+ assert.equal(r.p_category,"DIABETES");assert.equal(r.p_contract,"matrixia.diabetes.pendencia.v1");pass("A02 rule manager shows source results and sends matched future contract");
+ assert.deepEqual(errors,[]);pass("no JavaScript errors in browser");
+ console.log("PASS_TOTAL",checks);
+}finally{await browser?.close();await server?.close();await unlink(source).catch(()=>{});await unlink(html).catch(()=>{});}

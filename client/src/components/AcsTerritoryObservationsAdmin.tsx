@@ -1,0 +1,13 @@
+import { useEffect,useState } from "react";
+import { supabase } from "@/lib/supabase";
+type Area={id:string;code:string;name:string};
+type Row={id:string;microarea_id:string;registry_code:string|null;revision:number;observed_use:string;discrepancy:string;note:string;recorded_at:string};
+const labels:Record<string,string>={RESIDENCIA:"Residência",COMERCIO:"Comércio",TERRENO_VAZIO:"Terreno vazio",IMOVEL_PUBLICO:"Imóvel público",DESOCUPADO:"Desocupado",USO_MISTO:"Uso misto",OUTRO:"Outro",NAO_CONFIRMADO:"Não confirmado",NENHUMA:"Nenhuma",ENDERECO:"Endereço divergente",GEOMETRIA:"Contorno divergente",EDIFICACAO_NAO_VINCULADA:"Edificação não vinculada",OUTRA:"Outra"};
+export function AcsTerritoryObservationsAdmin({areas}:{areas:Area[]}){
+ const [area,setArea]=useState(""),[offset,setOffset]=useState(0),[page,setPage]=useState<{items:Row[];total:number}|null>(null),[error,setError]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{let active=true;setPage(null);setError(false);Promise.resolve(supabase.rpc("health_acs_admin_observations",{p_area:area||null,p_offset:offset,p_limit:50})).then(r=>{if(active){if(r.error||!Array.isArray(r.data?.items))setError(true);else setPage(r.data)}}).catch(()=>{if(active)setError(true)});return()=>{active=false}},[area,offset,refresh]);
+ return <section className="territory-list-panel" aria-label="Observações territoriais"><h2>Observações dos ACS</h2><p>Verifique divergências relatadas em campo. Para alterar o uso oficial, endereço ou geometrias, faça a revisão específica na gestão cartográfica. A observação original fica no histórico.</p>
+ <label>Microárea <select value={area} onChange={e=>{setArea(e.target.value);setOffset(0)}}><option value="">Todas</option>{areas.map(a=><option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}</select></label><button type="button" onClick={()=>setRefresh(x=>x+1)}>Atualizar observações</button>
+ {error?<p role="alert">Não foi possível consultar as observações. Atualize para tentar novamente.</p>:!page?<p role="status">Consultando observações…</p>:!page.items.length?<p>Nenhuma observação neste filtro.</p>:<><p>{page.total} observações registradas.</p>{page.items.map(r=><article key={r.id}><h3>{r.registry_code||"Lote sem código"} · {areas.find(a=>a.id===r.microarea_id)?.name||"Microárea anterior"}</h3><p>{labels[r.observed_use]} · {labels[r.discrepancy]} · {new Date(r.recorded_at).toLocaleString("pt-BR")} · registro {r.revision}</p>{r.note&&<p>{r.note}</p>}</article>)}<button disabled={!offset} onClick={()=>setOffset(o=>o-50)}>Anterior</button><button disabled={offset+50>=page.total} onClick={()=>setOffset(o=>o+50)}>Próxima</button></>}
+ </section>;
+}

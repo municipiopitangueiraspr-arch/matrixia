@@ -1,0 +1,19 @@
+{
+  "id": "/matrixia/",
+  "name": "MatrixIA — Inteligência Municipal",
+  "short_name": "MatrixIA",
+  "description": "Plataforma municipal integrada. Atividades ACS com preparação segura para trabalho offline.",
+  "lang": "pt-BR",
+  "start_url": "/matrixia/",
+  "scope": "/matrixia/",
+  "display": "standalone",
+  "background_color": "#edf5f9",
+  "theme_color": "#075598",
+  "icons": [
+    {"src": "pwa/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "pwa/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ],
+  "shortcuts": [
+    {"name": "Trabalho offline ACS", "short_name": "ACS offline", "url": "/matrixia/acs-offline", "icons": [{"src": "pwa/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

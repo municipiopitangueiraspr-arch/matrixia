@@ -7,6 +7,8 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
+import {registerAcsPwaShell} from "./lib/acsPwaShell";
+void registerAcsPwaShell();
 
 const queryClient = new QueryClient();
 

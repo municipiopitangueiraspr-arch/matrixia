@@ -1,3 +1,4 @@
+import {verifyAcsOffline} from "./verify-acs-offline.mjs";
 import {PGlite} from "@electric-sql/pglite";
 import {pgcrypto} from "@electric-sql/pglite/contrib/pgcrypto";
 import {postgis} from "@electric-sql/pglite-postgis";
@@ -404,7 +405,7 @@ try {
  INSERT INTO public.municipal_modules VALUES ('census');
  CREATE TABLE public.municipal_user_assignments(id uuid PRIMARY KEY,user_id int,org_unit_id text,role_id text,active bool,valid_from date,valid_until date);
  CREATE TABLE public.municipal_assignment_modules(assignment_id uuid,module_id text);
- CREATE TABLE public.municipal_module_tasks(id text PRIMARY KEY,module_id text,label text,description text,operation text,risk text,is_active bool,sort_order int,version int DEFAULT 1);
+ CREATE TABLE public.municipal_module_tasks(id text PRIMARY KEY,module_id text,label text,description text,operation text,risk text,is_active bool,sort_order int,version int DEFAULT 1,updated_at timestamptz DEFAULT now());
  CREATE TABLE public.municipal_assignment_tasks(assignment_id uuid,task_id text,active bool,valid_from date,valid_until date,PRIMARY KEY(assignment_id,task_id));
  CREATE FUNCTION public.municipal_governance_list_task_catalog(p_module_id text) RETURNS TABLE(id text,module_id text,label text,description text,operation text,risk text,is_active bool,sort_order int,version int) LANGUAGE sql AS $$SELECT t.id,t.module_id,t.label,t.description,t.operation,t.risk,t.is_active,t.sort_order,t.version FROM public.municipal_module_tasks t WHERE p_module_id IS NULL OR t.module_id=p_module_id$$;
  CREATE FUNCTION app_private.governance_identity_ready() RETURNS bool STABLE SECURITY DEFINER LANGUAGE sql AS $$SELECT app_private.current_user_id() IS NOT NULL$$;
@@ -457,6 +458,7 @@ try {
  await fail(()=>diagnose(id(9003)),"42501","secretary cannot diagnose another tenant");
  await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='outside' WHERE id='${id(9010)}';`);
  await actor(db,operator);await fail(()=>diagnose(),"42501","secretary outside health cannot diagnose ACS");
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225125957_acs_operacional_visitas_mapa.sql",import.meta.url),"utf8"));
  await actor(db,CA);
 
  await fail(()=>one("SELECT public.health_acs_directory('PESSOA','',0,100)"),"42501","guided scheduling grant does not unlock directory");
@@ -465,6 +467,10 @@ try {
  await fail(()=>one("SELECT public.health_acs_visit_subjects('PESSOA','a')"),"22023","context lookup requires search text");
  const found=(await one("SELECT public.health_acs_visit_subjects('DOMICILIO','Casa') x")).x;
  assert.ok(found.every(x=>Object.keys(x).sort().join(',')==='context,id,label'));assert.ok(found.length>0&&found.length<=10);assert.ok(found.every(x=>x.id!==destHome.id));pass("contextual selection bounded and minimal");
+ const mapSubjects=(lot=la,building=ba,version=va)=>one("SELECT public.health_acs_map_visit_subjects($1,$2,$3,'DOMICILIO','',0) x",[lot,building,version]);
+ const mapFound=(await mapSubjects()).x;assert.ok(mapFound.length>0&&mapFound.every(x=>Object.keys(x).sort().join(",")==="context,id,label"));pass("scheduling-only map target is minimal and scoped without cadastro grant");
+ await fail(()=>mapSubjects(lb,bb,va),"42501","map contextual lookup rejects another municipality");
+ await fail(()=>mapSubjects(la,ba,vb),"40001","map contextual lookup rejects stale map");
  const scopedPlan=()=>one("SELECT public.health_acs_plan_visit($1,'DOMICILIO',$2,null,3,'Teste de governança') x",[id(9088),found[0].id]);
  assert.equal((await scopedPlan()).x.status,'ABERTA');pass("real planning RPC accepts exact granted task");
  await fail(()=>report(),"42501","report inaccessible to scheduling-only role");
@@ -472,6 +478,7 @@ try {
  await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}';`);
  await actor(db,CA);await fail(()=>scopedPlan(),"42501","revocation blocks even retry of previous operation");
  await fail(()=>one("SELECT public.health_acs_visit_subjects('PESSOA','Pessoa')"),"42501","revocation blocks contextual search");
+ await fail(()=>mapSubjects(),"42501","revocation blocks contextual map search");
  await fail(()=>one("SELECT public.health_acs_journey_subjects('acs.demanda.criar','PESSOA','Pessoa')"),"42501","journey lookup requires its exact grant");
  await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_module_tasks SET is_active=true WHERE id IN ('acs.esus.complementar','acs.acompanhamento.consultar','acs.relatorio.consultar','acs.relatorio.exportar'); INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.esus.complementar','acs.acompanhamento.consultar','acs.relatorio.consultar');`);
  await actor(db,CA);const complementTargets=(await one("SELECT public.health_acs_journey_subjects('acs.esus.complementar','DOMICILIO','Casa') x")).x;
@@ -506,8 +513,481 @@ try {
  assert.equal((await one("SELECT count(*)::int n FROM public.municipal_module_tasks WHERE module_id='census' AND id LIKE 'acs.%' AND is_active")).n,22);
  assert.deepEqual((await one("SELECT jsonb_agg(to_jsonb(t) ORDER BY assignment_id,task_id) x FROM public.municipal_assignment_tasks t")).x,beforeActivation);
  pass("final catalog activates all 22 capabilities without granting a single task");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225132400_acs_operacional_catalogo_reconhecimento.sql",import.meta.url),"utf8"));
+ const recognitionTask=await one("SELECT operation,risk,version FROM public.municipal_module_tasks WHERE id='acs.territorio.reconhecer'");
+ assert.deepEqual(recognitionTask,{operation:"write",risk:"gravacao",version:2});assert.deepEqual((await one("SELECT jsonb_agg(to_jsonb(t) ORDER BY assignment_id,task_id) x FROM public.municipal_assignment_tasks t")).x,beforeActivation);pass("catalog describes recognition as recorded observation without changing any grants");
  await actor(db,CA);await fail(()=>one("SELECT public.health_acs_journey_subjects('acs.demanda.criar','PESSOA','Pessoa')"),"42501","publishing the catalog does not grant missing journeys");
+ await actor(db,null,"owner");await verifyAcsOffline({db,one,actor,CA,AA,a,id,found,fail,pass});
  await actor(db,null,"anon");await fail(()=>one("SELECT public.municipal_governance_acs_effective_tasks()"),"42501","anonymous cannot read task permissions");
+
+
+ // BEGIN: ACS operational demands and search tests
+
+ await actor(db,null,"owner");
+ const availability=await fs.readFile(new URL("../../supabase/migrations/20261225122254_governanca_disponibilidade_modulos.sql",import.meta.url),"utf8");
+ await db.exec("ALTER TABLE auth.users ADD COLUMN email text, ADD COLUMN created_at timestamptz, ADD COLUMN invited_at timestamptz, ADD COLUMN raw_app_meta_data jsonb; CREATE TABLE app_private.governance_provision_requests(id uuid,auth_user_id uuid,email text,created_at timestamptz,mode text);");
+ const frontier=await fs.readFile(new URL("../../supabase/migrations/20261225113810_governanca_fronteira_legado.sql",import.meta.url),"utf8");
+ await db.exec(frontier.match(/CREATE FUNCTION app_private.governance_is_managed_identity\([\s\S]*?\$\$;/)[0]);
+ await db.exec(availability.match(/CREATE OR REPLACE FUNCTION app_private.governance_explicit_module\([\s\S]*?\$\$;/)[0]);
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124050_acs_operacional_demandas_busca.sql",import.meta.url),"utf8"));
+ pass("incremental operational demand migration compiles on integrated fixture");
+ await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ssvs' WHERE id='${id(9005)}'; INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.demanda.criar','acs.demanda.consultar','acs.busca.registrar','acs.busca.consultar') ON CONFLICT DO NOTHING;`);
+ await actor(db,AA);
+ await fail(()=>one("SELECT public.health_service_save_v2(null,null,'TRIAGEM','Triagem administrativa','Serviço sem destino',null,null,true,3)"),"22023","fallback needs explicit administrative designation");
+ await one("SELECT public.health_demand_triage_set($1,true)",[id(9005)]);
+ const fallback=(await one("SELECT public.health_service_save_v2(null,null,'TRIAGEM','Triagem administrativa','Serviço sem destino',null,null,true,3) x")).x;
+ assert.equal((await services(true)).find(x=>x.id===fallback.id).priority,3);pass("fallback and priority stored by clinical manager");
+ await fail(()=>one("SELECT public.health_service_save_v2(null,null,'INVALIDO','Serviço inválido','Orientação administrativa',null,'HEALTH_MANAGER',true,3)"),"22023","partial routing configuration refused");
+ await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_followup_catalog WHERE code IN ('PUERPERIO','DEFICIENCIA','ACAMADO','DOMICILIADO','CRONICO')")).n,5);pass("followup categories expanded without rewriting existing records");
+ await actor(db,CA);
+ await fail(()=>one("SELECT public.health_service_save_v2(null,null,'ABCD','Serviço inválido','Orientação administrativa',null,null,true,3)"),"42501","ACS cannot configure fallback");
+
+ await actor(db,null,"owner");
+ await db.exec(`UPDATE public.health_teams SET org_unit_id='ubs' WHERE id IN ('${opteam}', '${ta}'); INSERT INTO public.municipal_user_assignments VALUES ('${id(9910)}',5,'ubs','ACS',true,current_date,NULL); INSERT INTO public.municipal_assignment_modules VALUES ('${id(9910)}','census'); INSERT INTO public.municipal_assignment_tasks SELECT '${id(9910)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.demanda.criar','acs.demanda.consultar','acs.busca.registrar','acs.busca.consultar');`);
+ await actor(db,AA);await one('SELECT public.health_acs_assign_area($1,$2,current_date,null)',[prof2,area2]);
+ await actor(db,OUT); const fallbackDemand=(await one("SELECT public.health_acs_create_demand($1,$2,$3,1,'Relato operacional',null,null) x",[id(n++),followPerson,fallback.id])).x;
+ assert.equal((await listDem()).find(x=>x.id===fallbackDemand.id).status,'ENVIADA');pass("fallback demand visible to creator");
+ const tr=(v,act,reason=null,op=id(n++))=>one("SELECT public.health_demand_transition($1,$2,$3,$4,null,$5) x",[fallbackDemand.id,v,op,act,reason]).then(r=>r.x);
+ await fail(()=>tr(1,'RECEBER'),"42501","ACS cannot operate fallback queue");
+ await actor(db,CB);await fail(()=>tr(1,'RECEBER'),"42501","other municipality blocked from fallback");
+ await actor(db,operator);await fail(()=>tr(1,'RECEBER'),"42501","unassigned sector cannot operate fallback");
+ await actor(db,AA);assert.equal((await listDem(true)).find(x=>x.id===fallbackDemand.id).priority,3);
+ await fail(()=>tr(1,'ACEITAR'),"22023","fallback cannot mark clinical acceptance without routing");
+ assert.equal((await tr(1,'RECEBER')).status,'RECEBIDA');
+ await fail(()=>tr(2,'DEVOLVER'),"22023","return requires reason");
+ assert.equal((await tr(2,'DEVOLVER','Complementar informação operacional')).status,'DEVOLVIDA');pass("management receives and returns in administrative fallback");
+ await actor(db,OUT);assert.equal((await listDem()).find(x=>x.id===fallbackDemand.id).unread,true);const resend=id(n++);
+ const sendAgain=(why="Complemento solicitado")=>one("SELECT public.health_acs_resend_demand($1,3,$2,$3) x",[fallbackDemand.id,resend,why]).then(r=>r.x);
+ assert.equal((await sendAgain()).version,4);assert.equal((await sendAgain()).version,4);await fail(()=>sendAgain("Outro"),"40001","resend replay is idempotent");pass("creator resends corrected demand");
+ await actor(db,CA);await fail(()=>sendAgain(),"42501","other ACS cannot resend creator demand");
+ await actor(db,null,"owner");
+ const notifications=(await one("SELECT count(*)::int n FROM app_private.health_demand_notifications n JOIN app_private.health_demand_events e ON e.id=n.event_id WHERE e.demand_id=$1",[fallbackDemand.id])).n;assert.equal(notifications,2);pass("two unique administrative notifications for received/returned");
+
+
+ await actor(db,AA);
+ await fail(()=>one("SELECT public.health_demand_route($1,4,$2) x",[fallbackDemand.id,id(n++)]),"22023","route requires published responsible sector");
+ await one("SELECT public.health_service_save_v2($1,1,'TRIAGEM','Triagem administrativa','Serviço com destino',$2,'HEALTH_PROFESSIONAL',true,3) x",[fallback.id,opteam]);
+ const routeOp=id(n++),route=()=>one("SELECT public.health_demand_route($1,4,$2) x",[fallbackDemand.id,routeOp]).then(r=>r.x);
+ assert.equal((await route()).version,5);assert.equal((await route()).version,5);pass("fallback routing requires clinical manager and published destination, retry safe");
+ await actor(db,operator);
+ assert.equal((await listDem(true)).find(x=>x.id===fallbackDemand.id).awaiting_route,false);assert.equal((await tr(5,'ACEITAR')).status,'ACEITA_AGUARDANDO');pass("responsible sector can take over the routed request");
+
+ await actor(db,OUT);const needOp=(await one("SELECT public.health_acs_open_need($1,$2,$3,2,'RETORNO','Pendência relatada',0) x",[id(n++),followPerson,fallback.id])).x;assert.ok(needOp.id);
+ assert.ok((await needs()).some(x=>x.need_id===needOp.id&&x.priority===3));pass("new active search receives versioned priority");
+
+ // Explicit administrative delegation works without a clinical role, and revocation is immediate.
+ await actor(db,null,"owner");
+ const receptionUid=id(9912),receptionGrant=id(9913);
+ await db.query("INSERT INTO auth.users(id) VALUES($1)",[receptionUid]);
+ await db.query("INSERT INTO public.usuarios(id,uuid,nome,email,ativo) VALUES(8,$1,'Recepção sintética','recepcao@example.invalid',true)",[receptionUid]);
+ await db.query("INSERT INTO public.vinculos_acesso_municipais(municipio_id,user_id,role,ativo) VALUES($1,8,'OPERATOR',true)",[TA]);
+ await db.query("INSERT INTO public.municipal_user_assignments VALUES($1,8,'ubs','OPERATOR',true,current_date,null)",[receptionGrant]);
+ await db.query("INSERT INTO public.municipal_assignment_modules VALUES($1,'census')",[receptionGrant]);
+ await actor(db,AA);
+ await one("SELECT public.health_demand_triage_set($1,true)",[receptionGrant]);
+ await one("SELECT public.health_demand_triage_set($1,false)",[id(9005)]);
+ const triageOnly=(await one("SELECT public.health_service_save_v2(null,null,'RECEPCAO','Recepção','Orientação para recepção',null,null,true,1) x")).x;
+ await actor(db,OUT);
+ const recepRequest=(await one("SELECT public.health_acs_create_demand($1,$2,$3,1,'Relato restrito operacional',null,null) x",[id(n++),followPerson,triageOnly.id])).x;
+ await actor(db,AA);assert.ok(!(await listDem(true)).some(x=>x.id===recepRequest.id));pass("clinical manager without explicit designation cannot read fallback queue");
+ await actor(db,receptionUid);assert.equal((await one("SELECT public.health_demand_inbox_allowed() x")).x,true);
+ assert.equal((await one("SELECT public.health_sector_needs_allowed() x")).x,false);pass("fallback reception cannot open clinical source needs panel");
+ const recepItem=(await listDem(true)).find(x=>x.id===recepRequest.id); assert.ok(recepItem);assert.equal(recepItem.reason,null);
+ await fail(()=>one("SELECT public.health_professional_open_need($1,$2,'RETORNO','Relato administrativo',1) x",[id(n++),recepRequest.id]),"42501","reception cannot create clinical source need");
+ await one("SELECT public.health_demand_transition($1,1,$2,'RECEBER',null,null)",[recepRequest.id,id(n++)]);pass("designated reception can receive but not see restricted free text");
+ await actor(db,AA);await one("SELECT public.health_demand_triage_set($1,false)",[receptionGrant]);
+ await actor(db,receptionUid);assert.equal((await one("SELECT public.health_demand_inbox_allowed() x")).x,false);assert.ok(!(await listDem(true)).some(x=>x.id===recepRequest.id));pass("administrative queue revocation is immediate without deleting request");
+
+ await actor(db,OUT);const initialTask=(await needs()).find(x=>x.need_id===needOp.id);
+ assert.equal((await attempt(initialTask.task_id,1,"AUSENTE",3)).status,"ABERTA");
+ assert.equal((await attempt(initialTask.task_id,2,"ENDERECO_NAO_LOCALIZADO",5)).status,"ABERTA");
+ assert.equal((await attempt(initialTask.task_id,3,"ADIAMENTO",7)).status,"ABERTA");
+ const laterTask=(await needs()).find(x=>x.need_id===needOp.id);
+ assert.equal(laterTask.attempt_count,3);assert.equal(laterTask.need_status,"PENDENTE");pass("absence, missing address and family postponement retain need with separate traceable attempts");
+
+ await actor(db,OUT);assert.equal((await one("SELECT public.health_demand_inbox_allowed() x")).x,false);assert.equal((await one("SELECT public.health_sector_needs_allowed() x")).x,false);pass("field ACS cannot open clinical source needs panel");
+ await actor(db,operator);assert.equal((await one("SELECT public.health_sector_needs_allowed() x")).x,true);pass("responsible clinical operator can open needs panel");assert.equal((await one("SELECT public.health_demand_inbox_allowed() x")).x,true);pass("inbox navigation gate returns only effective boolean authority");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.health_demand_inbox_allowed()"),"42501","anonymous cannot use inbox gate");await fail(()=>one("SELECT public.health_sector_needs_allowed()"),"42501","anonymous cannot use clinical needs gate");
+ await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.health_demand_triage_events WHERE assignment_id=$1",[receptionGrant])).n,2);pass("designation and revocation retain append-only audit events");
+
+ await actor(db,AA);await one("SELECT public.health_demand_triage_set($1,true)",[receptionGrant]);
+ await actor(db,null,"owner");await db.query("UPDATE public.municipal_user_assignments SET active=false WHERE id=$1",[receptionGrant]);
+ await actor(db,AA);assert.equal((await one("SELECT public.health_demand_triage_list() x")).x.find(x=>x.assignment_id===receptionGrant).eligible,false);
+ await one("SELECT public.health_demand_triage_set($1,false)",[receptionGrant]);pass("manager can explicitly revoke a stale delegation without exposing former employee identity");
+ // END: ACS operational demands and search tests
+ // BEGIN: ACS operational reports and audit revision tests
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124124_acs_operacional_relatorios_auditoria.sql",import.meta.url),"utf8"));
+ await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ssvs' WHERE id='${id(9005)}';`);
+ await actor(db,CA);
+ const v2="SELECT public.health_acs_reports_v2(false,null,CURRENT_DATE-7,CURRENT_DATE,null,null,null,'PRESENCIAL',null) x";
+ const r2=(await one(v2)).x;
+ assert.equal(r2.scope,'ACS');assert.equal(typeof r2.buildings,'number');assert.equal(typeof r2.classified_lots,'number');pass("enhanced reports preserve ACS scope and expose aggregate indicators");
+ await fail(()=>one("SELECT public.health_acs_reports_v2(false,null,CURRENT_DATE-7,CURRENT_DATE,null,null,gen_random_uuid(),null,null)"),"42501","ACS cannot filter another professional");
+ await fail(()=>one("SELECT public.health_acs_report_options()"),"42501","ACS cannot enumerate clinical management options");
+ await actor(db,AA);
+ const opts=(await one("SELECT public.health_acs_report_options() x")).x;
+ assert.ok(opts.units.length);pass("manager receives municipality report filter options");
+ const managerV2=(await one("SELECT public.health_acs_reports_v2(true,null,CURRENT_DATE-7,CURRENT_DATE,$1,null,null,null,null) x",[opts.units[0].id])).x;
+ assert.equal(managerV2.scope,'GESTAO');pass("manager filtered report succeeds");
+ await fail(()=>one("SELECT public.health_acs_reports_v2(true,null,CURRENT_DATE-7,CURRENT_DATE,gen_random_uuid(),null,null,null,null)"),"42501","unknown management unit denied");
+ await one("SELECT public.health_acs_reports_export_v2(true,null,CURRENT_DATE-7,CURRENT_DATE,null,null,null,null,null,'CSV')");
+ const latest=(await one("SELECT public.health_acs_audit_v2(CURRENT_DATE-7,CURRENT_DATE,null,'RELATORIO',0,100,null,'EXPORTAR_CSV') x")).x;
+ assert.equal(latest.total,2);assert.ok(latest.items.every(e=>!('new_data' in e)&&!('old_data' in e)&&e.has_after));pass("manager export audited with metadata-only before/after indicators");
+ const precise=(await one("SELECT public.health_acs_audit_v2(CURRENT_DATE-7,CURRENT_DATE,null,'RELATORIO',0,100,$1,'EXPORTAR_CSV') x",[latest.items[0].entity_id])).x;
+ assert.equal(precise.total,1);pass("audit exact entity reference and action filter");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.health_acs_report_options()"),"42501","anonymous manager options denied");
+ // END: ACS operational reports and audit revision tests
+
+ // BEGIN: geographic reports and contextual audit target tests
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225125228_acs_operacional_relatorio_mapa_auditoria_contextual.sql",import.meta.url),"utf8"));
+ const reportMapSql="SELECT public.health_acs_report_map(false,null,null,null,null,null,0,100) x";
+ await actor(db,CA);
+ await fail(()=>one(reportMapSql),"42501","report grant alone cannot reveal geographic coverage");
+ await fail(()=>one("SELECT public.health_acs_audit_targets('PESSOA','Pessoa')"),"42501","ACS cannot search manager audit targets");
+ await actor(db,null,"owner");
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.territorio.consultar',true,current_date,NULL) ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,CA);const geo=(await one(reportMapSql)).x;
+ assert.ok(geo.map_version_id&&geo.items.length);assert.ok(geo.items.every(l=>l.registry_code!=='B-01'&&!('name' in l)&&!('person_id' in l)&&!('progress' in l)));pass("geographic coverage is non-nominal and scoped to ACS area");
+ await fail(()=>one("SELECT public.health_acs_report_map(false,$1,null,null,null,null,0,100)",[b]),"42501","map refuses another municipality microarea");
+ await fail(()=>one("SELECT public.health_acs_report_map(false,null,null,null,null,$1,0,100)",[vb]),"40001","map rejects stale or foreign cartographic version");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}' AND task_id='acs.relatorio.consultar';`);
+ await actor(db,CA);await fail(()=>one(reportMapSql),"42501","map grant plus export grant cannot replace report consultation");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=true WHERE assignment_id='${id(9001)}' AND task_id='acs.relatorio.consultar';`);
+ await actor(db,AA);const managerGeo=(await one("SELECT public.health_acs_report_map(true,null,null,null,null,null,0,100) x")).x;
+ assert.ok(managerGeo.items.length>=geo.items.length&&managerGeo.items.every(l=>l.registry_code!=='B-01'));pass("manager coverage excludes another municipality");
+ const namedAuditTargets=(await one("SELECT public.health_acs_audit_targets('PESSOA','Pessoa') x")).x;
+ assert.ok(namedAuditTargets.length&&namedAuditTargets.every(l=>l.id!==id(702)&&!('cpf' in l)&&!('cns' in l)));pass("manager searches current audit targets by label without documents");
+ await fail(()=>one("SELECT public.health_acs_audit_targets('PESSOA','a')"),"22023","short audit search does not enumerate records");
+ await actor(db,null,"anon");await fail(()=>one(reportMapSql),"42501","anonymous geographic report denied");
+ // END: geographic reports and contextual audit target tests
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225125443_acs_operacional_porta_entrada.sql",import.meta.url),"utf8"));
+ await actor(db,CA);assert.equal((await one("SELECT public.health_acs_entry_profile() x")).x,true);pass("field user navigation marker only reflects existing authorized identity");
+ await actor(db,AA);assert.equal((await one("SELECT public.health_acs_entry_profile() x")).x,false);pass("no field navigation inherited by technical admin");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.health_acs_entry_profile()"),"42501","anonymous cannot use entry projection");
+
+ // BEGIN: atomic replay and synchronization metadata tests
+ await actor(db,null,"owner");
+ if(!(await one("SELECT to_regclass('app_private.acs_territory_observations')::text x")).x)await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124018_acs_operacional_reconhecimento.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225130310_acs_operacional_trilha_sincronizacao.sql",import.meta.url),"utf8"));
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.visita.agendar',true,current_date,NULL) ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,CA);
+ const replaySql="SELECT public.health_acs_offline_replay($1,$2,$3::jsonb) x";
+ const replayArgs={p_operation:id(9901),p_kind:"DOMICILIO",p_subject:found[0].id,p_date:null,p_days:3,p_reason:"Retorno sintético offline"};
+ const replay=(args=replayArgs,task="acs.visita.agendar",rpc="health_acs_plan_visit")=>one(replaySql,[task,rpc,JSON.stringify(args)]).then(r=>r.x);
+ await fail(()=>replay(replayArgs,"acs.relatorio.consultar"),"42501","static replay task mismatch denied");
+ await fail(()=>replay(replayArgs,"acs.visita.agendar","municipal_governance_acs_effective_tasks"),"42501","replay cannot dispatch arbitrary RPC");
+ await fail(()=>replay({...replayArgs,arbitrary:"SQL"}),"22023","replay rejects unknown arguments");
+ const {p_reason,...missingReplayArgs}=replayArgs;await fail(()=>replay(missingReplayArgs),"22023","replay rejects incomplete argument contracts");
+ await fail(()=>one("SELECT * FROM app_private.acs_replay_receipts"),"42501","authenticated users cannot read private receipts");
+ await fail(()=>one("INSERT INTO app_private.acs_replay_context VALUES(txid_current(),auth.uid(),gen_random_uuid(),clock_timestamp())"),"42501","authenticated users cannot forge replay origin");
+ await fail(()=>replay({...replayArgs,p_subject:id(9999)}),"42501","replay retains actual domain scope checks");
+ const ack=await replay();assert.ok(ack.id&&ack.version&&ack.synced_at);assert.deepEqual(await replay(),ack);pass("atomic replay yields stable original metadata receipt");
+ await fail(()=>replay({...replayArgs,p_reason:"Outra razão"}),"40001","replay rejects reused operation with changed payload");
+ await actor(db,null,"owner");
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_replay_receipts WHERE operation_id=$1",[replayArgs.p_operation])).n,1);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_replay_context")).n,0);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_task_events WHERE operation_id=$1",[replayArgs.p_operation])).n,1);pass("original action and receipt committed exactly once; no marker remains");
+ await actor(db,CA);
+ const onlineAck=(await one("SELECT public.health_acs_plan_visit($1,'DOMICILIO',$2,null,3,'Operação direta sintética') x",[id(9902),found[0].id])).x;
+ assert.ok(onlineAck.id);await fail(()=>one("SELECT public.health_acs_audit_v3(CURRENT_DATE-7,CURRENT_DATE,null,null,0,100,null,null,'FILA_OFFLINE')"),"42501","ACS cannot inspect managerial sync audit");
+ await actor(db,AA);const syncAudit=(await one("SELECT public.health_acs_audit_v3(CURRENT_DATE-7,CURRENT_DATE,null,'SINCRONIZACAO',0,100,$1,null,'FILA_OFFLINE') x",[replayArgs.p_operation])).x;
+ assert.equal(syncAudit.total,1);assert.equal(syncAudit.items[0].audit_sync_at,ack.synced_at);assert.equal(syncAudit.items[0].audit_origin,"FILA_OFFLINE");assert.ok(!('new_data' in syncAudit.items[0])&&!('request_hash' in syncAudit.items[0]));pass("manager sees sync server time, origin, and no sensitive receipt payload");
+ const onlineAudit=(await one("SELECT public.health_acs_audit_v3(CURRENT_DATE-7,CURRENT_DATE,null,'AGENDA',0,100,$1,null,'ONLINE') x",[onlineAck.id])).x;
+ assert.equal(onlineAudit.total,1);assert.equal(onlineAudit.items[0].audit_sync_at,null);pass("direct online event marked separately from replay");
+ const offlineAudit=(await one("SELECT public.health_acs_audit_v3(CURRENT_DATE-7,CURRENT_DATE,null,'AGENDA',0,100,$1,null,'FILA_OFFLINE') x",[ack.id])).x;
+ assert.equal(offlineAudit.total,1);assert.equal(offlineAudit.items[0].audit_sync_at,syncAudit.items[0].audit_sync_at);pass("domain audit and receipt share synchronization metadata");
+ await actor(db,CA);
+ const targetEsus=complementTargets[0].id;
+ const esusLocal=(await one("SELECT public.health_acs_esus_read('DOMICILIO',$1) x",[targetEsus])).x;
+ const esusAnswers=Object.fromEntries(esusLocal.questions.filter(q=>q.block==='MORADIA'&&!q.parent_key).map(q=>[q.key,null]));
+ const esusAck=await replay({p_operation:id(9903),p_subject_type:'DOMICILIO',p_subject:targetEsus,p_block:'MORADIA',p_revision:1,p_expected:esusLocal.blocks.find(q=>q.block==='MORADIA')?.version??null,p_answers:esusAnswers,p_reason:'Complemento sintético'},'acs.esus.complementar','health_acs_esus_save');
+ assert.ok(esusAck.id&&esusAck.version&&esusAck.synced_at&&!('answers' in esusAck));pass("offline e-SUS complement dispatches actual scoped RPC and omits answers from receipt");
+ await actor(db,null,"owner");
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.territorio.reconhecer',true,current_date,NULL) ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ const replayLot=geo.items[0].id;
+ const observedRevision=(await one("SELECT coalesce(max(revision),0)::int n FROM app_private.acs_territory_observations WHERE municipio_id=$1 AND microarea_id=$2 AND lot_id=$3",[TA,(await one("SELECT microarea_id FROM public.health_microarea_lot_links WHERE municipio_id=$1 AND municipal_lot_id=$2",[TA,replayLot])).microarea_id,replayLot])).n;
+ await actor(db,CA);const territoryAck=await replay({p_operation:id(9904),p_lot:replayLot,p_map:geo.map_version_id,p_revision:observedRevision,p_use:'NAO_CONFIRMADO',p_discrepancy:'NENHUMA',p_note:''},'acs.territorio.reconhecer','health_acs_save_observation');
+ assert.equal(territoryAck.revision,observedRevision+1);pass("territorial recognition replay returns real revision");
+ await actor(db,AA);const terrAudit=(await one("SELECT public.health_acs_audit_v3(CURRENT_DATE-7,CURRENT_DATE,null,'TERRITORIO',0,100,$1,null,'FILA_OFFLINE') x",[replayLot])).x;
+ assert.equal(terrAudit.total,1);assert.equal(terrAudit.items[0].audit_sync_at,territoryAck.synced_at);pass("territorial observation is audited without observation contents");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}' AND task_id='acs.visita.agendar';`);
+ await actor(db,CA);await fail(()=>replay(),"42501","revoked task cannot retrieve receipt");
+ await actor(db,null,"anon");await fail(()=>replay(),"42501","anonymous replay denied");
+ // END: atomic replay and synchronization metadata tests
+
+ // Operational map indicators: actual domain views and production Governance grant functions.
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225130339_acs_operacional_mapa_indicadores.sql",import.meta.url),"utf8"));
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks(assignment_id,task_id,active,valid_from,valid_until) SELECT '${id(9001)}',id,true,current_date,null FROM public.municipal_module_tasks WHERE id IN ('acs.territorio.consultar','acs.cadastro.consultar','acs.visita.consultar','acs.acompanhamento.consultar','acs.busca.consultar') ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true,valid_from=current_date,valid_until=null`);
+ await actor(db,CA);const indicatorContext=await ctx();const getIndicators=async(lots=[la,la2])=>(await one("SELECT public.health_acs_map_indicators($1,$2,$3,$4) x",[indicatorContext.microarea_id,indicatorContext.assignment_id,indicatorContext.map_version_id,lots])).x;
+ const operationalRows=(await getIndicators()).items;assert.equal(operationalRows.length,2);assert.ok(operationalRows.every(r=>r.cadastro&&r.visitas&&r.retornos&&r.acompanhamentos&&r.buscas));pass("operational map projection uses actual scoped domain views and Governance grants");
+ await fail(()=>getIndicators([lb]),"42501","integrated map indicator cannot read another municipality");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}' AND task_id LIKE 'acs.visita.%'`);
+ await actor(db,CA);assert.ok((await getIndicators()).items.every(r=>!r.visitas&&!r.retornos));pass("integrated map indicator respects revoked visits grants");
+
+
+ // BEGIN: safe audit drill-down and replay write-proof tests
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225131520_acs_operacional_auditoria_detalhe.sql",import.meta.url),"utf8"));
+ await db.exec(`UPDATE public.municipal_assignment_tasks SET active=true WHERE assignment_id='${id(9001)}' AND task_id='acs.visita.agendar';`);
+ await actor(db,CA);
+ const collision={...replayArgs,p_operation:id(9902),p_reason:"Operação direta sintética"};
+ await fail(()=>replay(collision),"40001","prior direct operation without receipt cannot be relabeled as successful replay");
+ const freshReplayArgs={...replayArgs,p_operation:id(10905)};
+ const freshAck=await replay(freshReplayArgs);assert.ok(freshAck.id&&freshAck.synced_at);assert.deepEqual(await replay(freshReplayArgs),freshAck);pass("actual new domain write produces proof and stable replay receipt");
+ await actor(db,null,"owner");await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.cadastro.atualizar_domicilio',true,current_date,NULL) ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,CA);
+ const startAck=await replay({p_operation:id(10906),p_household:found[0].id,p_map:geo.map_version_id},'acs.cadastro.atualizar_domicilio','health_acs_start_household_update');
+ assert.ok(startAck.id&&startAck.version===1&&!('answers' in startAck));pass("draft start produces real write proof without duplicating nominal answers");
+ const firstAnswer=(await one("SELECT public.health_acs_answer_draft($1,$2,$3,'complemento','null'::jsonb) x",[startAck.id,startAck.version,id(10907)])).x;
+ assert.ok(firstAnswer.id&&firstAnswer.version===2);
+ await fail(()=>replay({p_operation:id(10907),p_id:startAck.id,p_expected:1,p_key:'complemento',p_answer:'Alteração sintética incompatível'},'acs.cadastro.atualizar_domicilio','health_acs_answer_draft'),"40001","existing direct draft answer cannot become fake offline receipt");
+ const newAnswerAck=await replay({p_operation:id(10908),p_id:startAck.id,p_expected:2,p_key:'complemento',p_answer:'Complemento sintético'},'acs.cadastro.atualizar_domicilio','health_acs_answer_draft');
+ assert.ok(newAnswerAck.version===3&&!('answers' in newAnswerAck));pass("new answer receives proof and nonnominal stable receipt");
+
+ await actor(db,null,"owner");
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_replay_receipts WHERE operation_id=$1",[collision.p_operation])).n,0);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_replay_context")).n,0);pass("failed legacy collision leaves neither receipt nor context");
+ const auditDemo=id(10911),auditDemoOther=id(10912),safeRef=id(10913),crossRef=id(10914);
+ await db.query("INSERT INTO app_private.acs_registration_audit(id,municipality_id,actor_uid,entity_type,entity_id,action,old_data,new_data) VALUES($1,$2,$3,'PESSOA',$4,'UPDATE',$5::jsonb,$6::jsonb)",[auditDemo,HA,CA,safeRef,JSON.stringify({version:1,declared_residents:2,nome:"SENTINEL_PRIVATE",cpf:"SENTINEL_DOCUMENT",status:"SENTINEL_PRIVATE"}),JSON.stringify({version:2,declared_residents:3,nome:"SENTINEL_OTHER",cpf:"SENTINEL_OTHER_DOC",status:"ATIVA",clinical:"SENTINEL_HEALTH"})]);
+ await db.query("INSERT INTO app_private.acs_registration_audit(id,municipality_id,actor_uid,entity_type,entity_id,action,new_data) VALUES($1,$2,$3,'PESSOA',$4,'UPDATE',$5::jsonb)",[auditDemoOther,HB,CB,crossRef,JSON.stringify({version:1})]);
+ const detail=(entity,event,record,action)=>one("SELECT public.health_acs_audit_detail($1,$2,$3,$4) x",[entity,event,record,action]).then(r=>r.x);
+ await actor(db,CA);await fail(()=>detail('PESSOA',auditDemo,safeRef,'UPDATE'),"42501","ACS cannot drill down into management audit");
+ await actor(db,AA);const safeDetail=await detail('PESSOA',auditDemo,safeRef,'UPDATE');
+ assert.deepEqual(safeDetail.before,{version:1,declared_residents:2});assert.deepEqual(safeDetail.after,{version:2,declared_residents:3,status:"ATIVA"});
+ assert.ok(safeDetail.protected_content&&safeDetail.changed_keys.includes("version")&&!JSON.stringify(safeDetail).includes("SENTINEL")&&!JSON.stringify(safeDetail).includes("cpf"));pass("detail exposes only allowlisted safe before/after values and indicates masked content");
+ const agendaDetail=await detail('AGENDA',freshReplayArgs.p_operation,freshAck.id,'CRIADA');
+ assert.equal(agendaDetail.before.version,undefined);assert.equal(agendaDetail.after.version,1);assert.equal(agendaDetail.origin,"FILA_OFFLINE");assert.equal(agendaDetail.synchronized_at,freshAck.synced_at);pass("domain drill-down uses recorded version and real replay server time");
+ await fail(()=>detail('PESSOA',auditDemoOther,crossRef,'UPDATE'),"42501","cross-municipality event details denied");
+ await fail(()=>detail('PESSOA',auditDemo,crossRef,'UPDATE'),"42501","mismatched exact event and record denied");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ubs' WHERE id='${id(9005)}';`);
+ await actor(db,AA);await fail(()=>detail('PESSOA',auditDemo,safeRef,'UPDATE'),"42501","system administrator without municipal clinical scope cannot drill down");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ssvs' WHERE id='${id(9005)}';`);
+ await actor(db,null,"anon");await fail(()=>detail('PESSOA',auditDemo,safeRef,'UPDATE'),"42501","anonymous audit detail denied");
+ // END: safe audit drill-down and replay write-proof tests
+
+ // BEGIN: integrated household-family-person replay proof chain
+ {
+ await actor(db,null,"owner");
+ for(const [proc,name] of [
+  ['public.health_acs_offline_lease()','20261225124056_acs_operacional_offline_lease.sql'],
+  ['public.health_acs_offline_questions()','20261225124555_acs_operacional_offline_questions.sql'],
+  ['public.health_acs_offline_commit_household(uuid,integer,uuid)','20261225125420_acs_offline_receipts.sql'],
+  ['public.health_acs_offline_esus_catalog()','20261225131505_acs_offline_esus_catalog.sql']
+ ])if(!(await one("SELECT to_regprocedure($1)::text x",[proc])).x)await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+name,import.meta.url),"utf8"));
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.cadastro.domicilio','acs.cadastro.familia_pessoa','acs.esus.complementar') ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ const chainBuilding=await one("SELECT municipal_lot_id lot,municipal_building_id building FROM public.census_households WHERE id=$1",[found[0].id]);
+ await actor(db,CA);
+ const qset=(await one("SELECT public.health_acs_offline_questions() x")).x;
+ const leaseProof=(await one("SELECT public.health_acs_offline_lease() x")).x;
+ let ck=11000;
+ const send=(task,rpc,args)=>replay({p_operation:id(ck++),...args},task,rpc);
+ async function fillReplay(flow,task,d,values){assert.equal(d.revision,2);for(const q of qset.filter(q=>q.flow===flow)){d=await send(task,'health_acs_answer_draft',{p_id:d.id,p_expected:d.version,p_key:q.key,p_answer:values[q.key]??null});assert.ok(d.synced_at&&!('answers' in d));}return d;}
+ const offHomeTask='acs.cadastro.domicilio',offFamilyTask='acs.cadastro.familia_pessoa';
+ const homeStart=await send(offHomeTask,'health_acs_start_draft',{p_lot:chainBuilding.lot,p_building:chainBuilding.building,p_map:leaseProof.context.map_version_id});
+ const homeDraft=await fillReplay('DOMICILIO',offHomeTask,homeStart,{unidade:"Casa prova replay fixture",logradouro:"Rua sintética",numero:"399",bairro:"Bairro A",tipo:"URBANA",moradia:"PROPRIO",construcao:"ALVENARIA",agua:"REDE_PUBLICA",tratamento:"FILTRADA",esgoto:"FOSSA_SEPTICA",sanitario:"SIM",energia:"REDE_PUBLICA",residuos:"COLETA_PUBLICA",moradores:2});
+ const homeArgs={p_operation:id(ck++),p_id:homeDraft.id,p_expected:homeDraft.version};
+ const homeAck=await replay(homeArgs,offHomeTask,'health_acs_offline_commit_household');assert.equal(homeAck.status,'EFETIVADO');assert.deepEqual(await replay(homeArgs,offHomeTask,'health_acs_offline_commit_household'),homeAck);pass("real offline start/answers/home commit each produce proof and retry-safe original ACK");
+ const fStart=await send(offFamilyTask,'health_acs_offline_open_family',{p_household:homeAck.id,p_family:null,p_flow:'FAMILIA',p_map:leaseProof.context.map_version_id,p_household_version:homeAck.version,p_family_version:null});
+ const fDraft=await fillReplay('FAMILIA',offFamilyTask,fStart,{referencia:"Família prova replay fixture",integrantes:2,desde:"2020-01-01"});
+ const fArgs={p_operation:id(ck++),p_id:fDraft.id,p_expected:fDraft.version};
+ const familyAck=await replay(fArgs,offFamilyTask,'health_acs_offline_commit_family_person');assert.equal(familyAck.status,'EFETIVADO');assert.deepEqual(await replay(fArgs,offFamilyTask,'health_acs_offline_commit_family_person'),familyAck);pass("real offline family child references home ACK and commit proof");
+ const personStart=()=>send(offFamilyTask,'health_acs_offline_open_family',{p_household:homeAck.id,p_family:familyAck.id,p_flow:'PESSOA',p_map:leaseProof.context.map_version_id,p_household_version:homeAck.version,p_family_version:familyAck.version});
+ const pendingDraft=await fillReplay('PESSOA',offFamilyTask,await personStart(),{nome:"Pessoa pendente prova replay",nascimento:"2000-01-01",sexo:"M",parentesco:"RESPONSIBLE"});
+ const pendingArgs={p_operation:id(ck++),p_id:pendingDraft.id,p_expected:pendingDraft.version};
+ const pendingAck=await replay(pendingArgs,offFamilyTask,'health_acs_offline_commit_family_person');assert.equal(pendingAck.status,'REVISAO_PENDENTE');assert.equal(pendingAck.person_id,undefined);assert.deepEqual(await replay(pendingArgs,offFamilyTask,'health_acs_offline_commit_family_person'),pendingAck);pass("real offline identity review ACK proven but does not invent person id");
+ const cpfBase="987654321";const digit=s=>{const n=11-[...s].reduce((sum,x,i)=>sum+Number(x)*(s.length+1-i),0)%11;return n>=10?0:n;};
+ const syntheticCpf=cpfBase+digit(cpfBase)+digit(cpfBase+digit(cpfBase));
+ const confirmedDraft=await fillReplay('PESSOA',offFamilyTask,await personStart(),{nome:"Pessoa confirmada prova replay",nascimento:"2000-01-01",sexo:"M",cpf:syntheticCpf,parentesco:"RESPONSIBLE"});
+ const confirmedArgs={p_operation:id(ck++),p_id:confirmedDraft.id,p_expected:confirmedDraft.version};
+ const confirmedAck=await replay(confirmedArgs,offFamilyTask,'health_acs_offline_commit_family_person');assert.equal(confirmedAck.status,'EFETIVADO');assert.ok(confirmedAck.person_id&&confirmedAck.id!==confirmedAck.person_id);assert.deepEqual(await replay(confirmedArgs,offFamilyTask,'health_acs_offline_commit_family_person'),confirmedAck);pass("real confirmed person ACK carries canonical person, distinct from member");
+ const offlineEsus=(await one("SELECT public.health_acs_offline_esus_catalog() x")).x;
+ const readyAnswers=Object.fromEntries(offlineEsus.filter(q=>q.subject_type==='PESSOA'&&q.block==='IDENTIFICACAO'&&!q.parent_key).map(q=>[q.key,null]));
+ const compAck=await send('acs.esus.complementar','health_acs_esus_save',{p_subject_type:'PESSOA',p_subject:confirmedAck.person_id,p_block:'IDENTIFICACAO',p_revision:1,p_expected:null,p_answers:readyAnswers,p_reason:'Complemento nominal sintético'});
+ assert.ok(compAck.id&&compAck.version===1&&!('answers' in compAck));pass("canonical person ACK feeds real e-SUS complement proof");
+ await actor(db,null,"owner");
+ const inventoryCount=(await one("SELECT count(*)::int n FROM public.census_households WHERE municipal_lot_id=$1 AND municipal_building_id=$2 AND active",[chainBuilding.lot,chainBuilding.building])).n;
+ await actor(db,CA);
+ const inventoryArgs={p_operation:id(ck++),p_lot:chainBuilding.lot,p_building:chainBuilding.building,p_map:leaseProof.context.map_version_id,p_units:inventoryCount};
+ const inventoryAck=await replay(inventoryArgs,offHomeTask,'health_acs_confirm_inventory');assert.ok(inventoryAck.synced_at);assert.deepEqual(await replay(inventoryArgs,offHomeTask,'health_acs_confirm_inventory'),inventoryAck);
+ await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_building_inventories WHERE operation_id=$1",[inventoryArgs.p_operation])).n,1);pass("inventory without registration event proves its actual row and retries once");
+ }
+ // END: integrated household-family-person replay proof chain
+
+
+
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225140510_acs_busca_conducao_obrigatoria.sql",import.meta.url),"utf8"));
+ // BEGIN: audit A02/A03 integration — real demand transition entry point.
+ {
+ await actor(db,null,"owner");
+ for(const migration of ["20261225140520_acs_automacao_busca_ativa.sql","20261225140530_acs_aceite_servico.sql"]) await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+migration,import.meta.url),"utf8"));
+ await actor(db,AA);
+ const saveMode=(code,mode,sid=null,rev=null)=>one("SELECT public.health_service_save_v3($1,$2,$3,'Serviço de teste','Orientação de teste',$4,'HEALTH_PROFESSIONAL',true,2,$5) x",[sid,rev,code,opteam,mode]).then(r=>r.x);
+ const autoSvc=await saveMode("AUDIT_AUTO","AUTOMATICO"), evalSvc=await saveMode("AUDIT_EVAL","AVALIACAO");
+ assert.equal((await services(true)).find(x=>x.id===autoSvc.id).acceptance_mode,"AUTOMATICO");pass("A03 saves acceptance policy in service revision");
+ const ruleSql="SELECT public.health_search_rule_save(null,null,$1,$2,$3,$4,2,true) x";
+ const ruleAuto=(await one(ruleSql,["AUDIT_FALTA",autoSvc.id,"FALTA","matrixia.demanda.falta.v1"])).x;
+ await fail(()=>one(ruleSql,["DUP_FALTA",autoSvc.id,"FALTA","matrixia.demanda.falta.v1"]),"23505","A02 prevents double active no-show rule on same service");
+ await fail(()=>one(ruleSql,["BAD_FALTA",evalSvc.id,"VACINA","matrixia.demanda.falta.v1"]),"22023","A02 contract/category mismatch refused");
+ const futureRule=(await one(ruleSql,["PRE_NATAL_TEST",evalSvc.id,"PRE_NATAL","matrixia.prenatal.pendencia.v1"])).x;
+ const futureOther=[];
+ for(const [code,category,contract] of [["VACINA_TEST","VACINA","matrixia.vacinacao.pendencia.v1"],["EXAME_TEST","EXAME","matrixia.exames.pendencia.v1"],["HAS_TEST","HIPERTENSAO","matrixia.hipertensao.pendencia.v1"],["DM_TEST","DIABETES","matrixia.diabetes.pendencia.v1"]]){
+ futureOther.push({contract,rule:(await one(ruleSql,[code,evalSvc.id,category,contract])).x});
+ }
+ const newDemand=async service=>{await actor(db,OUT);return (await one("SELECT public.health_acs_create_demand($1,$2,$3,1,'Motivo operacional de teste',null,null) x",[id(n++),followPerson,service.id])).x};
+ const dAuto=await newDemand(autoSvc), dEval=await newDemand(evalSvc);
+ const trans=(d,v,act,op=id(n++),dt=null)=>one("SELECT public.health_demand_transition($1,$2,$3,$4,$5,null) x",[d.id,v,op,act,dt]).then(r=>r.x);
+ await actor(db,operator);
+ assert.equal((await listDem(true)).find(x=>x.id===dAuto.id).acceptance_mode,"AUTOMATICO");
+ await fail(()=>trans(dEval,1,"ACEITAR"),"22023","A03 evaluation requires explicit receipt");
+ const ar=id(n++);assert.equal((await trans(dAuto,1,"RECEBER",ar)).status,"ACEITA_AGUARDANDO");
+ assert.equal((await trans(dAuto,1,"RECEBER",ar)).version,2);
+ assert.equal((await trans(dEval,1,"RECEBER")).status,"RECEBIDA");
+ assert.equal((await trans(dEval,2,"ACEITAR")).status,"ACEITA_AGUARDANDO");pass("A03 automatic and evaluated receipt modes, retry retains version");
+ await actor(db,OUT);assert.equal((await listDem()).find(x=>x.id===dAuto.id).unread,true);
+ await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.health_demand_notifications n JOIN app_private.health_demand_events e ON e.id=n.event_id WHERE e.demand_id=$1 AND e.action='RECEBER' AND e.status='ACEITA_AGUARDANDO'",[dAuto.id])).n,1);pass("A03 one audit event and notification for automatic receipt");
+ async function noShow(d,v,scheduleAction,faltaOp=id(n++)){
+ await actor(db,operator);await trans(d,v,scheduleAction,id(n++),new Date(Date.now()+86400000).toISOString());
+ await actor(db,null,"owner");await db.query("UPDATE app_private.health_demands SET appointment=now()-interval '1 hour' WHERE id=$1",[d.id]);
+ await actor(db,operator);await trans(d,v+1,"FALTA",faltaOp);return faltaOp;
+ }
+ const noShowOp=await noShow(dAuto,2,"AGENDAR");
+ await trans(dAuto,3,"FALTA",noShowOp);
+ await actor(db,null,"owner");
+ const receipt=(await one("SELECT * FROM app_private.health_search_source_receipts WHERE demand_id=$1",[dAuto.id]));
+ assert.equal(receipt.result,"GERADA");assert.ok(receipt.need_id);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_search_tasks WHERE need_id=$1",[receipt.need_id])).n,1);
+ await actor(db,OUT);assert.ok((await needs()).some(x=>x.need_id===receipt.need_id&&x.origin==="SISTEMA"));pass("A02 real demand FALTA generates one scoped active search, repeated operation idempotent");
+ await noShow(dAuto,4,"REAGENDAR");
+ await actor(db,null,"owner");
+ const recs=(await db.query("SELECT result,need_id FROM app_private.health_search_source_receipts WHERE demand_id=$1 ORDER BY created_at",[dAuto.id])).rows;
+ assert.equal(recs.length,2);assert.ok(recs.some(x=>x.result==="VINCULADA"&&x.need_id===receipt.need_id));pass("A02 second absence while source need pending does not duplicate search");
+ await noShow(dEval,3,"AGENDAR");
+ await actor(db,null,"owner");assert.equal((await one("SELECT result FROM app_private.health_search_source_receipts WHERE demand_id=$1",[dEval.id])).result,"SEM_REGRA");pass("A02 no configured rule records absence without inventing search");
+ await actor(db,null,"service_role");await fail(()=>one("SELECT public.health_ingest_need($1,$2,1,'matrixia.demanda.falta.v1','spoof-falta',$3,'Tentativa de evento externo')",[HA,ruleAuto.id,followPerson]),"42501","A02 trusted external ingress cannot impersonate internal no-show");
+ const futureEvent=(await one("SELECT public.health_ingest_need($1,$2,1,'matrixia.prenatal.pendencia.v1','sintetico-pre-natal',$3,'Pendência de origem confirmada sinteticamente') x",[HA,futureRule.id,followPerson])).x;
+ assert.ok(futureEvent.id);pass("A02 future service-role prenatal contract supports synthetic event without fake producer");
+ for(const {contract,rule} of futureOther){
+ const fArgs=[HA,rule.id,contract,"syntetico-"+contract,followPerson,"Pendência confirmada pelo produtor sintético"];
+ const fSql="SELECT public.health_ingest_need($1,$2,1,$3,$4,$5,$6) x";
+ const accepted=(await one(fSql,fArgs)).x;assert.ok(accepted.id);
+ assert.equal((await one(fSql,fArgs)).x.id,accepted.id);
+ await fail(()=>one(fSql,[...fArgs.slice(0,5),"Conteúdo alterado"]),"40001","A02 rejects mutated replay for "+contract);
+ }
+ pass("A02 vaccine, exam, hypertension and diabetes contracts accept idempotent trusted synthetic events");
+ await actor(db,AA);const automation=(await one("SELECT public.health_search_catalog(true) x")).x.automation;
+ assert.equal(automation.GERADA,1);assert.equal(automation.VINCULADA,1);assert.equal(automation.SEM_REGRA,1);pass("A02 manager receives aggregate real source receipts only");
+ await actor(db,OUT);assert.deepEqual((await one("SELECT public.health_search_catalog(false) x")).x.automation,{});pass("A02 ACS cannot read management source receipts");
+ await actor(db,AA);const revised=await saveMode("AUDIT_AUTO","AVALIACAO",autoSvc.id,1);assert.equal(revised.revision,2);
+ await actor(db,operator);assert.equal((await listDem(true)).find(x=>x.id===dAuto.id).acceptance_mode,"AUTOMATICO");pass("A03 policy change leaves existing demand on historical revision");
+ assert.equal((await trans(dAuto,1,"RECEBER",ar)).version,2);assert.equal((await trans(dAuto,1,"RECEBER",ar)).status,"ACEITA_AGUARDANDO");pass("A03 replay returns original event even after later absence");
+ await noShow(dAuto,6,"REAGENDAR");
+ await actor(db,AA);const stale=(await one("SELECT public.health_search_catalog(true) x")).x;
+ assert.equal(stale.automation.REGRA_DESATUALIZADA,1);assert.equal(stale.rules.find(x=>x.id===ruleAuto.id).service_current,false);pass("A02 stale service revision reports actionable configuration state without blocking absence");
+ await one("SELECT public.health_search_rule_save($1,1,'AUDIT_FALTA',$2,'FALTA','matrixia.demanda.falta.v1',2,false)",[ruleAuto.id,autoSvc.id]);
+ const replacement=(await one(ruleSql,["FALTA_NOVA",autoSvc.id,"FALTA","matrixia.demanda.falta.v1"])).x;
+ await noShow(dAuto,8,"REAGENDAR");
+ await actor(db,null,"owner");assert.ok((await db.query("SELECT need_id,result FROM app_private.health_search_source_receipts WHERE demand_id=$1 AND rule_id=$2",[dAuto.id,replacement.id])).rows.some(x=>x.need_id===receipt.need_id&&x.result==="VINCULADA"));pass("A02 replacement rule cannot duplicate previous pending need for same demand");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.health_service_save_v3(null,null,'ANONIMO','Serviço teste','Orientação testada',null,null,true,0,'AVALIACAO')"),"42501","A03 anonymous cannot configure acceptance policy");
+ }
+ // END: audit A02/A03 integration
+ // BEGIN: A04 e-SUS reference revision tests
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225140540_acs_esus_revisao_a04.sql",import.meta.url),"utf8"));
+ await actor(db,CA);const a04Target=complementTargets[0].id;
+ const a04Read=(await one("SELECT public.health_acs_esus_read('DOMICILIO',$1) x",[a04Target])).x;
+ const a04Catalog=(await one("SELECT public.health_acs_offline_esus_catalog() x")).x;
+ assert.ok(a04Read.questions.every(q=>q.revision===2)&&a04Catalog.every(q=>q.revision===2));
+ assert.ok(a04Read.questions.some(q=>q.key==='situacao_posse'&&q.required_for_reference));pass("A04 online and offline catalogs share reference revision and mandatory markers");
+ const a04Payload=Object.fromEntries(a04Read.questions.filter(q=>q.block==='MORADIA'&&!q.parent_key).map(q=>[q.key,null]));
+ const a04Previous=a04Read.blocks.find(b=>b.block==='MORADIA');
+ const a04Save=(op,revision,answers,expected)=>one("SELECT public.health_acs_esus_save($1,'DOMICILIO',$2,'MORADIA',$3,$4,$5::jsonb,'Revisão sintética A04') x",[op,a04Target,revision,expected,JSON.stringify(answers)]).then(r=>r.x);
+ await fail(()=>a04Save(id(14000),1,a04Payload,a04Previous?.version??null),"40001","obsolete catalog cannot create a new complement");
+ await fail(()=>a04Save(id(14001),2,{...a04Payload,tipo_domicilio:'IMPROVISADO'},a04Previous?.version??null),"22023","invalid former residence domain rejected");
+ await fail(()=>a04Save(id(14002),2,{...a04Payload,telefone_contato:'INVÁLIDO'},a04Previous?.version??null),"22023","invalid telephone rejected");
+ const {situacao_posse,...a04Missing}=a04Payload;
+ await fail(()=>a04Save(id(14003),2,a04Missing,a04Previous?.version??null),"22023","mandatory reference question must be explicitly answered or marked unknown");
+ const a04Saved=await a04Save(id(14004),2,a04Payload,a04Previous?.version??null);
+ assert.ok(a04Saved.id);assert.deepEqual(await a04Save(id(14004),2,a04Payload,a04Previous?.version??null),a04Saved);pass("current revision saves explicit nonresponse and retries exactly");
+ await actor(db,null,"owner");const oldA04Event=(await one("SELECT e.operation_id,e.answers,e.reason,e.version,c.id FROM app_private.acs_esus_complement_events e JOIN app_private.acs_esus_complements c ON c.id=e.complement_id WHERE c.subject_id=$1 AND c.block='MORADIA' AND e.catalog_revision=1 ORDER BY e.version DESC LIMIT 1",[a04Target]));
+ await actor(db,CA);if(oldA04Event){const historical=(await one("SELECT public.health_acs_esus_save($1,'DOMICILIO',$2,'MORADIA',1,null,$3::jsonb,$4) x",[oldA04Event.operation_id,a04Target,JSON.stringify(oldA04Event.answers),oldA04Event.reason])).x;assert.equal(historical.version,oldA04Event.version);pass("confirmed R1 replay returns original version after R2 upgrade");}
+ const a04ReplayArgs={p_operation:id(14006),p_subject_type:'DOMICILIO',p_subject:a04Target,p_block:'MORADIA',p_revision:2,p_expected:a04Saved.version,p_answers:a04Payload,p_reason:'Complemento R2 offline sintético'};
+ const a04Replay=(await one("SELECT public.health_acs_offline_replay('acs.esus.complementar','health_acs_esus_save',$1::jsonb) x",[JSON.stringify(a04ReplayArgs)])).x;
+ assert.equal(a04Replay.version,a04Saved.version+1);assert.ok(a04Replay.synced_at&&!('answers' in a04Replay));pass("R2 complement uses real offline replay and metadata-only ACK");
+ await actor(db,null,"owner");const a04event=await one("SELECT missing_required,catalog_revision FROM app_private.acs_esus_complement_events WHERE complement_id=$1 AND version=$2",[a04Saved.id,a04Saved.version]);
+ assert.ok(a04event.missing_required.includes('situacao_posse')&&a04event.catalog_revision===2);pass("unavailable reference fields tracked without invented values");
+ await actor(db,null,"owner");await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.visita.registrar',true,current_date,NULL) ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,CA);const a04Contact=(await one("SELECT public.health_acs_record_contact($1,'DOMICILIO',$2,null,null,CURRENT_DATE,'09:00'::time,'PRESENCIAL','REALIZADA',ARRAY['CONVITE_ACOES'],null,null,null,'Visita sintética A04',null,null,null) x",[id(14005),a04Target])).x;
+ await actor(db,null,"owner");const a04contactEvidence=(await one("SELECT local_reference,local_contract_revision FROM app_private.acs_esus_preparation WHERE source_type='CONTATO' AND source_id=$1 AND source_version=1",[a04Contact.id]));
+ assert.equal(a04contactEvidence.local_contract_revision,2);assert.equal(a04contactEvidence.local_reference.reason_revision,2);assert.equal(a04contactEvidence.local_reference.turn_mapping_status,'NAO_HOMOLOGADO');assert.equal(a04contactEvidence.local_reference.contact_time,'09:00:00');pass("visit captures new reason and actual time in private reference snapshot without official code inference");
+ await actor(db,AA);const a04Summary=(await one("SELECT public.health_acs_esus_preparation_summary() x")).x;assert.equal(a04Summary.transmission_enabled,false);assert.equal(a04Summary.contract_revision,2);assert.ok(a04Summary.missing_reference.current_complements_with_missing_fields>0);pass("aggregate reference gaps remain explicit and transmission disabled");
+ await actor(db,CA);await fail(()=>one("SELECT public.health_acs_esus_preparation_summary()"),"42501","ACS cannot read managerial aggregate for A04");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.health_acs_offline_esus_catalog()"),"42501","anonymous catalog access denied");
+ // END: A04 e-SUS reference revision tests
+
+ // BEGIN: post-audit stable online receipts for G3/G4/G5
+ await actor(db,null,"owner");
+ for(const migration of ["20261225140610_acs_operacional_recibos_jornadas.sql"])
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+migration,import.meta.url),"utf8"));
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.visita.agendar','acs.visita.reprogramar','acs.acompanhamento.registrar') ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,CA);
+ const originalPlan=await plan('DOMICILIO',found[0].id,4,id(20001));
+ const originalChange=await replan(originalPlan,5,id(20002));
+ const canceledPlan=(await one("SELECT public.health_acs_change_task($1,$2,$3,'CANCELADA',null,null,'Justificativa sintética') x",[originalPlan.id,originalChange.version,id(20003)])).x;
+ assert.equal(canceledPlan.status,"CANCELADA");
+ assert.deepEqual(await plan('DOMICILIO',found[0].id,4,id(20001)),originalPlan);
+ assert.deepEqual(await replan(originalPlan,5,id(20002)),originalChange);pass("post-audit G3 online original plan and reschedule ACK survive later cancellation");
+ await fail(()=>replan(originalPlan,6,id(20002)),"40001","post-audit changed replay rejected");
+ await fail(()=>one("SELECT public.health_acs_change_task($1,null,$2,'REPROGRAMADA',null,5,'Reprogramação sintética')",[originalPlan.id,id(20002)]),"22023","post-audit missing expected version denied even on replay");
+ await actor(db,null,"owner");
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks SELECT '${id(9910)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id='acs.acompanhamento.registrar' ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true;`);
+ await actor(db,OUT);
+ const openedReceipt=await event("ABRIR",null,{op:id(20004)});
+ const observedReceipt=await event("OBSERVAR",openedReceipt,{op:id(20005)});
+ const closedReceipt=await event("ENCERRAR",observedReceipt,{op:id(20006),close:"Encerramento sintético"});
+ assert.equal(closedReceipt.status,"ENCERRADO");
+ assert.deepEqual(await event("ABRIR",null,{op:id(20004)}),openedReceipt);
+ assert.deepEqual(await event("OBSERVAR",openedReceipt,{op:id(20005)}),observedReceipt);pass("post-audit G4 opening and observation return immutable receipts after close");
+ await actor(db,CA);await fail(()=>event("ABRIR",null,{op:id(20004)}),"42501","post-audit replay cannot bypass changed person scope");
+ await actor(db,null,"owner");
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_task_events WHERE task_id=$1",[originalPlan.id])).n,3);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_followup_events WHERE followup_id=$1",[openedReceipt.id])).n,3);pass("post-audit replay does not duplicate G3/G4 records");
+ await db.exec(`UPDATE app_private.acs_search_tasks t SET due_date=current_date FROM app_private.health_needs n WHERE n.id=t.need_id AND n.pessoa_id='${followPerson}' AND n.status='PENDENTE' AND t.status='ABERTA';`);
+ await actor(db,OUT);
+ const nextReceipt=(await one("SELECT public.health_acs_search_next() x")).x;assert.ok(nextReceipt);
+ const searchReceipt=await attempt(nextReceipt.task_id,nextReceipt.version,"RETORNAR",3,id(20007));
+ await actor(db,null,"owner");
+ await db.exec(`UPDATE app_private.acs_search_tasks SET due_date=current_date+10 WHERE status='ABERTA'; UPDATE app_private.acs_search_tasks SET due_date=current_date WHERE id='${nextReceipt.task_id}';`);
+ await actor(db,OUT);const searchFinal=await attempt(nextReceipt.task_id,searchReceipt.version,"ORIENTADO",null,id(20008));
+ assert.equal(searchFinal.status,"ENCERRADA");
+ assert.deepEqual(await attempt(nextReceipt.task_id,nextReceipt.version,"RETORNAR",3,id(20007)),searchReceipt);pass("post-audit G5 retries return exact original attempt even after later completion");
+ // END: post-audit stable online receipts
+
+ // BEGIN: post-audit territorial performance / exact projection parity
+ await actor(db,null,"owner");
+ await db.exec("ALTER TABLE public.municipal_lots ADD COLUMN IF NOT EXISTS street_name text,ADD COLUMN IF NOT EXISTS address_number text,ADD COLUMN IF NOT EXISTS neighborhood_name text");
+ await db.exec(`INSERT INTO public.municipal_assignment_tasks(assignment_id,task_id,active,valid_from,valid_until) SELECT '${id(9001)}',id,true,current_date,null FROM public.municipal_module_tasks WHERE id IN ('acs.territorio.consultar','acs.relatorio.consultar') ON CONFLICT(assignment_id,task_id) DO UPDATE SET active=true,valid_from=current_date,valid_until=null`);
+ await actor(db,CA);const perfContext=await ctx();
+ const beforeMap=(await map(perfContext,0,100)).x,beforeReport=(await one(reportMapSql)).x;
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225140834_acs_operacional_mapas_desempenho.sql",import.meta.url),"utf8"));
+ await actor(db,CA);const afterMap=(await map(perfContext,0,100)).x,afterReport=(await one(reportMapSql)).x;
+ const noRevision=({scope_revision,...payload})=>payload;
+ assert.deepEqual(noRevision(afterMap),beforeMap);assert.deepEqual(noRevision(afterReport),beforeReport);
+ assert.match(afterMap.scope_revision,/^[0-9a-f]{32}$/);assert.match(afterReport.scope_revision,/^[0-9a-f]{32}$/);
+ pass("optimized field and report map preserve exact geometry, cadastral stages and scope payloads");
+ const firstPage=(await map(perfContext,0,1)).x;assert.equal(firstPage.scope_revision,afterMap.scope_revision);assert.deepEqual(firstPage.items,afterMap.items.slice(0,1));
+ assert.equal((await map(perfContext,100,1)).x.scope_revision,afterMap.scope_revision);pass("scope token stable across pages including empty page");
+ const sampleLot=afterMap.items[0];await actor(db,AA);
+ await db.query("SELECT public.health_review_lot_area($1,$2,null,$3,'Fixture scope revision')",[id(19991),sampleLot.id,sampleLot.vinculo_version]);
+ await actor(db,CA);const movedMap=(await map(perfContext,0,100)).x;assert.notEqual(movedMap.scope_revision,afterMap.scope_revision);assert.ok(!movedMap.items.some(l=>l.id===sampleLot.id));
+ await actor(db,AA);await db.query("SELECT public.health_review_lot_area($1,$2,$3,$4,'Fixture restore scope')",[id(19992),sampleLot.id,perfContext.microarea_id,sampleLot.vinculo_version+1]);
+ await actor(db,CA);const restoredMap=(await map(perfContext,0,100)).x;assert.equal(restoredMap.total,afterMap.total);assert.notEqual(restoredMap.scope_revision,afterMap.scope_revision);pass("same membership after reassignment still invalidates previous pagination scope token");
+ await fail(()=>map({...perfContext,microarea_id:b}),"40001","optimized map denies foreign area");
+ await fail(()=>one("SELECT public.health_acs_report_map(false,$1,null,null,null,null,0,100)",[b]),"42501","optimized report denies foreign area");
+ await actor(db,null,"anon");await fail(()=>map(perfContext),"42501","optimized map denies anonymous");await fail(()=>one(reportMapSql),"42501","optimized report denies anonymous");
+ // END: post-audit territorial performance
 
 }finally{await db.close()}
 console.log("PASS_TOTAL",passed)

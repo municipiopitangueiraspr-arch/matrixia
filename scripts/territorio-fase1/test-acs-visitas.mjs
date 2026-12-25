@@ -213,5 +213,103 @@ try {
  await actor(db,CA);assert.equal((await agenda()).length,0);await fail(()=>hist('PESSOA',id(701)),"42501","former ACS no longer authorized after movement");
  await actor(db,OUT);assert.equal((await agenda())[0].id,planned.id);assert.equal((await hist('PESSOA',id(701)))[0].can_correct,false);pass("pending task follows current person, history not editable by other ACS");
  await fail(()=>db.query("SELECT * FROM app_private.acs_field_contacts"),"42501","contact table private");
+ // Incremental operational visit: real domain scope with a synthetic grant helper.
+ // The integrated ACS security suite separately verifies real Governance.
+ await actor(db,null,"owner");
+ const projections=await fs.readFile(new URL("../../supabase/migrations/20261224150958_acs_relatorios_operacionais.sql",import.meta.url),"utf8");
+ await db.exec(projections.slice(projections.indexOf("CREATE VIEW app_private.acs_current_households"),projections.indexOf("CREATE FUNCTION app_private.acs_report_subject_area")));
+ await db.exec(`CREATE FUNCTION app_private.governance_acs_require(VARIADIC p text[]) RETURNS void LANGUAGE plpgsql AS $$BEGIN IF auth.uid() NOT IN ('${CA}','${CB}','${OUT}') OR auth.uid() IS NULL THEN RAISE EXCEPTION 'synthetic grant denied' USING ERRCODE='42501'; END IF;END$$;`);
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124014_acs_operacional_visitas.sql",import.meta.url),"utf8"));
+ const participants=(kind,subject)=>one("SELECT public.health_acs_visit_participants($1,$2) AS x",[kind,subject]).then(r=>r.x);
+ await actor(db,OUT);assert.ok((await participants("PESSOA",id(701))).some(p=>p.id===id(701)));pass("minimal scoped participant selection");
+ await actor(db,CA);await fail(()=>participants("PESSOA",id(701)),"42501","former ACS denied participant selection");
+ await actor(db,OUT);
+ const op3=id(n++);
+ const presenceRecord=(op,people,mode="PRESENCIAL",outcome="REALIZADA")=>one("SELECT public.health_acs_record_contact_v2($1,'PESSOA',$2,null,null,CURRENT_DATE,null,$3,$4,ARRAY['ROTINA'],null,null,null,null,null,null,null,$5::uuid[]) AS x",[op,id(701),mode,outcome,people]).then(r=>r.x);
+ await fail(()=>presenceRecord(id(n++),[id(987654)]),"42501","cannot record unrelated resident");
+ await fail(()=>presenceRecord(id(n++),[id(701),id(701)]),"22023","duplicate presence rejected");
+ await fail(()=>presenceRecord(id(n++),[id(701)],"TELEFONE"),"22023","telephone cannot claim physical presence");
+ const pres=await presenceRecord(op3,[id(701)]);assert.equal((await presenceRecord(op3,[id(701)])).id,pres.id);pass("presence persisted atomically and retry idempotent");
+ await fail(()=>presenceRecord(op3,[]),"40001","same operation with changed presence rejected");
+ assert.equal((await hist("PESSOA",id(701)))[0].present_count,1);pass("history returns structured presence count");
+ await plan("PESSOA",id(701),5);const longReturn=await plan("PESSOA",id(701),45);assert.equal(longReturn.due_date,(await one("SELECT (CURRENT_DATE+45)::text AS due")).due);pass("45-day agenda uses calendar date");
+ const week=(await one("SELECT public.health_acs_agenda(0,'SEMANA') AS x")).x;
+ assert.equal(week.length,1);pass("seven-day agenda filters upcoming and excludes overdue and far-future return");
+ await fail(()=>db.query("SELECT * FROM app_private.acs_contact_presence"),"42501","presence table private");
+ await actor(db,AA);await fail(()=>participants("PESSOA",id(701)),"42501","admin cannot read participant list without field grant");
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225124357_acs_operacional_cadastros.sql",import.meta.url),"utf8"));
+ await actor(db,CA);
+ const hResp=await commit(await fill(await start(id(n++)),{unidade:"Casa responsável",moradores:2}),id(n++));
+ const fResp=await finish(await fillFields(await open(hResp.id,null,null,"FAMILIA"),{referencia:"Família responsável",integrantes:2,desde:"2020-01-01"}));
+ // Synthetic documents: generated only for fixture, never sent to external APIs.
+ function fixtureCPF(base){let v=base;for(let len of [9,10]){let sum=Array.from(v).reduce((t,x,i)=>t+Number(x)*(len+1-i),0);v+=String(11-(sum%11)>9?0:11-(sum%11))}return v;}
+ await finish(await fillFields(await open(hResp.id,fResp.id,null,"PESSOA"),{nome:"Responsável sintético",nascimento:"1990-01-01",sexo:"F",cpf:fixtureCPF("123789456"),parentesco:"RESPONSIBLE"}));
+ await finish(await fillFields(await open(hResp.id,fResp.id,null,"PESSOA"),{nome:"Outro sintético",nascimento:"1990-01-02",sexo:"M",cpf:fixtureCPF("987654320"),parentesco:"SPOUSE"}));
+ const orig=(await families(hResp.id))[0];const oldResp=orig.members.find(m=>m.responsible),newResp=orig.members.find(m=>!m.responsible);
+ const opR=id(n++),responsibility=(op,rels,expected=orig.version)=>one("SELECT public.health_acs_change_family_responsibility($1,$2,$3,$4::jsonb,'Mudança informada pela família') AS x",[op,fResp.id,expected,JSON.stringify(rels)]).then(r=>r.x);
+ await fail(()=>responsibility(id(n++),{[newResp.id]:"RESPONSIBLE"}),"40001","responsibility update must include every current member");
+ await fail(()=>responsibility(id(n++),{[newResp.id]:"RESPONSIBLE",[oldResp.id]:"RESPONSIBLE"}),"23514","only one responsible allowed");
+ const rels={[oldResp.id]:"SPOUSE",[newResp.id]:"RESPONSIBLE"};assert.equal((await responsibility(opR,rels)).status,"EFETIVADO");assert.equal((await responsibility(opR,rels)).status,"EFETIVADO");
+ const revised=(await families(hResp.id))[0];assert.equal(revised.members.find(m=>m.responsible).person_id,newResp.person_id);assert.equal(revised.members.length,2);assert.equal(revised.version,orig.version+1);pass("responsibility change preserves both identities and retry is safe");
+ await fail(()=>responsibility(id(n++),rels),"40001","stale family version blocks a second change");
+ await actor(db,OUT);await fail(()=>responsibility(id(n++),rels),"42501","other microarea cannot change family responsibility");
+ await actor(db,null,"owner");assert.equal(await one("SELECT count(*)::int n FROM public.census_family_members WHERE family_id=$1 AND valid_until IS NOT NULL",[fResp.id]).then(x=>x.n),2);
+ assert.equal(await one("SELECT count(*)::int n FROM app_private.acs_family_responsibility_events WHERE family_id=$1",[fResp.id]).then(x=>x.n),1);pass("closed links and single operation event preserved");
+
+ // Synthetic compatible historic identity using real ACS domain relations.
+ await db.exec(`ALTER TABLE public.pessoa_identificadores ADD COLUMN IF NOT EXISTS version int DEFAULT 1, ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+ CREATE TABLE public.pessoa_duplicidade_candidatos(pessoa_id uuid REFERENCES pessoas,candidata_id uuid REFERENCES pessoas,status text,analisada_por uuid,analisada_em timestamptz);
+ CREATE TABLE public.historico_deduplicacao_pessoa(pessoa_mantida_id uuid REFERENCES pessoas,pessoa_fundida_id uuid REFERENCES pessoas,motivo text,evidencias jsonb,valores_anteriores jsonb,executada_por uuid);
+ CREATE TABLE app_private.acs_esus_complements(subject_type text,subject_id uuid);
+ CREATE TABLE public.external_person_reference(pessoa_id uuid REFERENCES pessoas);
+ CREATE FUNCTION app_private.governance_health_clinical_manager() RETURNS boolean LANGUAGE sql STABLE AS $$SELECT auth.uid()='${AA}'::uuid$$;`);
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225125703_acs_operacional_fusao_historica.sql",import.meta.url),"utf8"));
+ const aliasSource=oldResp.person_id;
+ await actor(db,CA);
+ const sourceContact=await record("PESSOA",aliasSource,"PRESENCIAL","REALIZADA",["ROTINA"],{guidance:"Orientação original sintética"});
+ const sourceTask=await plan("PESSOA",aliasSource,45);
+ const hKeep=await commit(await fill(await start(id(n++)),{unidade:"Casa canônica histórica",moradores:1}),id(n++));
+ const fKeep=await finish(await fillFields(await open(hKeep.id,null,null,"FAMILIA"),{referencia:"Família canônica histórica",integrantes:1,desde:"2020-01-01"}));
+ let cns="";for(let i=0;i<100;i++){const candidate="7000000000010"+String(i).padStart(2,"0");if(Array.from(candidate).reduce((sum,x,j)=>sum+Number(x)*(15-j),0)%11===0){cns=candidate;break}}
+ assert.equal(cns.length,15);
+ await finish(await fillFields(await open(hKeep.id,fKeep.id,null,"PESSOA"),{nome:"Responsável sintético",nascimento:"1990-01-01",sexo:"F",cns,parentesco:"RESPONSIBLE"}));
+ const aliasKeep=(await families(hKeep.id))[0].members[0].person_id;
+ const diagnose=()=>one("SELECT public.health_acs_merge_diagnosis($1,$2) AS x",[aliasKeep,aliasSource]).then(r=>r.x);
+ await fail(diagnose,"42501","field user cannot diagnose historical identity");
+ await actor(db,AA);const blockedHistory=await diagnose();assert.equal(blockedHistory.eligible,false);assert.ok(blockedHistory.blockers.includes("VINCULO_FAMILIAR_ATIVO"));assert.ok(blockedHistory.blockers.includes("TAREFA_ABERTA"));pass("two active identities and open tasks block consolidation");
+ await actor(db,CA);
+ const sourceMember=revised.members.find(m=>m.person_id===aliasSource);
+ await one("SELECT public.health_acs_change_task($1,$2,$3,'CANCELADA',null,null,'Atividade já encerrada') AS x",[sourceTask.id,sourceTask.version,id(n++)]);
+ await one("SELECT public.health_acs_record_movement($1,$2,'SAIDA',null,null,null,CURRENT_DATE,'Saída histórica informada') AS x",[id(n++),sourceMember.id]);
+ await actor(db,AA);assert.deepEqual((await diagnose()).blockers,[]);assert.equal((await diagnose()).historical,true);pass("compatible closed history explicitly eligible");
+ await actor(db,null,"owner");await db.query("INSERT INTO public.external_person_reference VALUES($1)",[aliasSource]);await actor(db,AA);assert.ok((await diagnose()).blockers.includes("REFERENCIA_SEM_POLITICA"));pass("unknown module reference prevents historical alias");
+ await actor(db,null,"owner");await db.query("DELETE FROM public.external_person_reference WHERE pessoa_id=$1",[aliasSource]);
+ const versions=(await db.query("SELECT id,version FROM public.pessoas WHERE id IN($1,$2)",[aliasKeep,aliasSource])).rows;
+ const mergeHistoryOp=id(n++),mergeHistorical=(op=mergeHistoryOp)=>one("SELECT public.health_acs_merge_unlinked_identity($1,$2,$3,$4,$5,'Documentos conferidos institucionalmente') AS x",[op,aliasKeep,aliasSource,versions.find(x=>x.id===aliasKeep).version,versions.find(x=>x.id===aliasSource).version]).then(r=>r.x);
+ await actor(db,AA);assert.equal((await mergeHistorical()).status,"FUNDIDA");assert.equal((await mergeHistorical()).id,aliasKeep);pass("historical identity consolidation atomic and idempotent");
+ await actor(db,CA);const combined=await hist("PESSOA",aliasKeep);assert.ok(combined.some(x=>x.id===sourceContact.id&&x.historical_alias===true&&!x.can_correct&&x.guidance==="Orientação original sintética"));pass("canonical person shows original historical contact without edit");
+ await fail(()=>hist("PESSOA",aliasSource),"42501","archived identity cannot be queried directly");
+ await fail(()=>one("SELECT public.health_acs_correct_contact($1,1,$2,'Tentativa indevida',ARRAY['ROTINA'],null,null,null,null) AS x",[sourceContact.id,id(n++)]),"42501","aliased original contact cannot be corrected");
+ await actor(db,OUT);await fail(()=>hist("PESSOA",aliasKeep),"42501","alias history remains scoped to current microarea");
+ await fail(()=>db.query("SELECT * FROM app_private.acs_identity_history_aliases"),"42501","alias table private");
+ await actor(db,null,"owner");assert.equal((await one("SELECT subject_id FROM app_private.acs_field_contacts WHERE id=$1",[sourceContact.id])).subject_id,aliasSource);assert.equal((await one("SELECT pessoa_id FROM public.census_family_members WHERE id=$1",[sourceMember.id])).pessoa_id,aliasSource);
+ assert.equal((await one("SELECT count(*)::int n FROM app_private.acs_identity_history_aliases WHERE source_id=$1 AND canonical_id=$2",[aliasSource,aliasKeep])).n,1);pass("original historical references immutable and exactly one alias");
+
+ // Minimal map selection without registration grant. Actual domain scope;
+ // exact synthetic grant policy independently mirrors authorization behavior.
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225125957_acs_operacional_visitas_mapa.sql",import.meta.url),"utf8"));
+ await db.exec(`CREATE OR REPLACE FUNCTION app_private.governance_acs_require(VARIADIC p text[]) RETURNS void LANGUAGE plpgsql AS $$BEGIN IF auth.uid() NOT IN ('${CA}','${CB}','${OUT}') OR auth.uid() IS NULL OR NOT(current_setting('fixture.grant',true)=ANY(p)) THEN RAISE EXCEPTION 'synthetic exact grant denied' USING ERRCODE='42501';END IF;END$$;`);
+ const mapPick=(kind="PESSOA",l=la,b=ba,m=va,q="",page=0)=>one("SELECT public.health_acs_map_visit_subjects($1,$2,$3,$4,$5,$6) AS x",[l,b,m,kind,q,page]).then(r=>r.x);
+ const grant=task=>db.query("SELECT set_config('fixture.grant',$1,false)",[task]);
+ await actor(db,CA);await grant("acs.visita.agendar");const mapPeople=await mapPick();assert.ok(mapPeople.some(x=>x.id===aliasKeep));assert.ok(mapPeople.every(x=>Object.keys(x).sort().join(",")==="context,id,label"));assert.ok(mapPeople.every(x=>x.id!==aliasSource));pass("schedule-only role sees minimal canonical visit targets on selected building");
+ assert.ok((await mapPick("DOMICILIO")).some(x=>x.id===hKeep.id));assert.ok((await mapPick("FAMILIA")).some(x=>x.id===fKeep.id));assert.equal((await mapPick("LOTE",la,null))[0].id,la);pass("map visits cover lot, domicile, family and person");
+ await fail(()=>mapPick("PESSOA",lot2,build2),"42501","map lookup cannot reach another microarea");
+ await fail(()=>mapPick("PESSOA",la,build2),"42501","map cannot combine a lot and unrelated building");
+ await fail(()=>mapPick("PESSOA",la,ba,vb),"40001","map version mismatch fails closed");
+ await grant("acs.visita.registrar");assert.ok((await mapPick()).some(x=>x.id===aliasKeep));await grant("acs.visita.consultar");assert.ok((await mapPick()).some(x=>x.id===aliasKeep));await grant("acs.visita.corrigir");assert.ok((await mapPick()).some(x=>x.id===aliasKeep));pass("each individual visit grant independently enables contextual lookup");
+ await grant("acs.cadastro.consultar");await fail(()=>mapPick(),"42501","registration-only grant cannot use visit contextual picker");
+ await grant("acs.visita.agendar");await actor(db,AA);await fail(()=>mapPick(),"42501","admin without field operational grant denied");
+ await actor(db,null,"anon");await fail(()=>mapPick(),"42501","anonymous map visit lookup denied");
 }finally{await db.close()}
 console.log("PASS_TOTAL",passed)
