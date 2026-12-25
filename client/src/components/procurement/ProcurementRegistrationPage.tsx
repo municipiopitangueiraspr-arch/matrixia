@@ -1048,7 +1048,7 @@ export function ProcurementRegistrationPage({
           <div className="minutes-operation-note">
             <ShieldCheck size={15} />
             <span>
-              Informe o saldo como fotografia na data de abertura e a execução legada como agregado histórico. A quantidade contratada deve corresponder à soma desses dois valores. A execução histórica fica preservada para consulta; ela não cria pedidos nem lançamentos fictícios de consumo.
+              Informe o saldo como fotografia na data de abertura. O consumo anterior a essa data é histórico e, quando disponível, fica preservado apenas para consulta: não precisa ser reconstruído nem somado ao saldo para validar a quantidade contratada. Não são criados pedidos ou lançamentos retroativos; as novas operações permanecem rastreáveis.
             </span>
           </div>
         )}
@@ -1130,7 +1130,7 @@ export function ProcurementRegistrationPage({
                     <input type="number" min="0" step="any" value={item.saldo_abertura_quantidade ?? ""} onChange={event => updateItem(index, { saldo_abertura_quantidade: event.target.value === "" ? null : Number(event.target.value) })} />
                   </label>
                   <label>
-                    Execução legada agregada *
+                    Consumo histórico (opcional)
                     <input type="number" min="0" step="any" value={item.quantidade_executada_legada ?? ""} onChange={event => updateItem(index, { quantidade_executada_legada: event.target.value === "" ? null : Number(event.target.value) })} />
                   </label>
                   <label>

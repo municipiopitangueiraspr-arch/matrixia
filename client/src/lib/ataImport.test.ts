@@ -30,11 +30,11 @@ const sample = {
       descricao: "Material de teste",
       unidade_medida: "UN",
       valor_unitario: 2.5,
-      quantidade_contratada: 20,
+      quantidade_contratada: 100,
       quantidade_aditivo: 5,
-      quantidade_executada: 12,
-      quantidade_saldo: 8,
-      valor_total: 50,
+      quantidade_executada: 40,
+      quantidade_saldo: 60,
+      valor_total: 250,
       campo_item_novo: { manter: true },
     },
   ],
@@ -50,11 +50,11 @@ describe("importação JSON de Ata v1.0", () => {
     expect(candidate.dados.numero_contratacao).toBe("1406");
     expect(candidate.dados.data_homologacao).toBe("2026-02-19");
     expect(candidate.dados.processo_administrativo).toBe("8/2026");
-    expect(candidate.itens[0].quantidade_contratada).toBe(20);
-    expect(candidate.itens[0].saldo_abertura_quantidade).toBe(8);
-    expect(candidate.itens[0].quantidade_executada_legada).toBe(12);
+    expect(candidate.itens[0].quantidade_contratada).toBe(100);
+    expect(candidate.itens[0].saldo_abertura_quantidade).toBe(60);
+    expect(candidate.itens[0].quantidade_executada_legada).toBe(40);
     expect(candidate.itens[0].data_saldo_abertura).toBe("2026-09-22");
-    expect(candidate.itens[0].quantidade_contratada).not.toBe(25);
+    expect(candidate.itens[0].quantidade_contratada).not.toBe(105);
   });
 
   it("preserva o JSON inteiro, inclusive metadados e campos ainda não mapeados", () => {
@@ -71,7 +71,7 @@ describe("importação JSON de Ata v1.0", () => {
     expect(() => parseAtaImportJson({ ...sample, itens: [{ ...sample.itens[0], quantidade_saldo: "x" }] })).toThrow(/quantidade_saldo/i);
   });
 
-  it("exige resolução explícita de fornecedor e órgão e confere contratada = executada + saldo", () => {
+  it("exige resolução explícita de fornecedor e órgão, sem exigir equação entre consumo histórico e abertura", () => {
     const candidate = parseAtaImportJson(sample);
     expect(validateAtaImportCandidate(candidate.dados, candidate.itens)).toContain(
       "Resolva explicitamente o fornecedor antes de validar."
@@ -83,10 +83,21 @@ describe("importação JSON de Ata v1.0", () => {
       orgao_responsavel_id: 2,
     };
     expect(validateAtaImportCandidate(resolved, candidate.itens)).toEqual([]);
-    expect(
-      validateAtaImportCandidate(resolved, [
-        { ...candidate.itens[0], saldo_abertura_quantidade: 7.5 },
-      ]).some(issue => issue.includes("execução legada mais o saldo de abertura"))
-    ).toBe(true);
+    expect(validateAtaImportCandidate(resolved, [
+      { ...candidate.itens[0], saldo_abertura_quantidade: 59 },
+    ])).toEqual([]);
+  });
+
+  it("aceita importação sem consumo histórico e ainda rejeita valor histórico negativo", () => {
+    const { quantidade_executada: _historico, ...itemWithoutHistory } = sample.itens[0];
+    const candidate = parseAtaImportJson({ ...sample, itens: [itemWithoutHistory] });
+    const resolved = { ...candidate.dados, fornecedor_id: 7, orgao_responsavel_id: 2 };
+
+    expect(candidate.itens[0].quantidade_executada_legada).toBeNull();
+    expect(validateAtaImportCandidate(resolved, candidate.itens)).toEqual([]);
+
+    expect(validateAtaImportCandidate(resolved, [
+      { ...candidate.itens[0], quantidade_executada_legada: -1 },
+    ]).some(issue => issue.includes("não pode ser negativo"))).toBe(true);
   });
 });

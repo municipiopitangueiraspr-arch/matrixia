@@ -74,9 +74,11 @@ export function parseAtaImportJson(input: unknown): AtaImportCandidate {
     const opening = raw.quantidade_saldo === null || raw.quantidade_saldo === undefined
       ? null
       : number(raw.quantidade_saldo, `itens[${index}].quantidade_saldo`);
-    const executed = raw.quantidade_executada === null || raw.quantidade_executada === undefined
+    const executedRaw = raw.quantidade_executada;
+    const executed = executedRaw === null || executedRaw === undefined ||
+      (typeof executedRaw === "string" && !executedRaw.trim())
       ? null
-      : number(raw.quantidade_executada, `itens[${index}].quantidade_executada`);
+      : number(executedRaw, `itens[${index}].quantidade_executada`);
 
     return {
       item_numero: text(raw.numero),
@@ -181,19 +183,9 @@ export function validateAtaImportCandidate(
     } else if (item.saldo_abertura_quantidade < 0 || item.saldo_abertura_quantidade > item.quantidade_contratada + tolerance) {
       issues.push(`${label}: o saldo de abertura deve ficar entre zero e a quantidade contratada.`);
     }
-    if (item.quantidade_executada_legada === null || !Number.isFinite(item.quantidade_executada_legada)) {
-      issues.push(`${label}: informe a execução legada agregada (use zero quando não houver).`);
-    } else if (item.quantidade_executada_legada < 0) {
-      issues.push(`${label}: a execução legada não pode ser negativa.`);
-    }
-    if (item.saldo_abertura_quantidade !== null && item.quantidade_executada_legada !== null) {
-      const difference = Math.abs(
-        item.quantidade_contratada - item.quantidade_executada_legada - item.saldo_abertura_quantidade
-      );
-      const allowed = Math.max(tolerance, Math.abs(item.quantidade_contratada) * 0.000001);
-      if (difference > allowed) {
-        issues.push(`${label}: contratada deve corresponder à execução legada mais o saldo de abertura (tolerância ${allowed}).`);
-      }
+    if (item.quantidade_executada_legada !== null && item.quantidade_executada_legada !== undefined &&
+      (!Number.isFinite(item.quantidade_executada_legada) || item.quantidade_executada_legada < 0)) {
+      issues.push(`${label}: o consumo histórico, quando informado, não pode ser negativo e precisa ser numérico.`);
     }
     if (!item.data_saldo_abertura) {
       issues.push(`${label}: informe a data do saldo de abertura.`);
