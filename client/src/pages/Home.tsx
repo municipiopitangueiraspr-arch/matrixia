@@ -1,4 +1,5 @@
-import {useCallback, useContext} from "react";
+import {prepareHall} from "../mia/prepareHall";
+import {useRef,useCallback, useContext} from "react";
 import {LoginTransition, NoticeReady} from "../mia/LoginTransition";
 import {Mia} from "../mia/Mia";
 import {rememberLogin} from "../mia/session";
@@ -641,42 +642,54 @@ type ActiveNotice = { id: string; title: string; body: string; image_path: strin
 
 function InstitutionalCarousel() {
   const notifyReady = useContext(NoticeReady);
+  const carousel = useRef<HTMLElement>(null);
+  const [failed,setFailed]=useState<Set<string>>(()=>new Set());
   const [items, setItems] = useState<ActiveNotice[]>([]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const loadNotices = () => {
-    setLoading(true); setLoadError("");
-    void supabase.rpc("municipal_governance_list_active_internal_notices").then(({ data, error }) => {
-      if (error) { setLoadError("Não foi possível carregar os informativos institucionais."); setItems([]); }
-      else setItems(Array.isArray(data) ? data as ActiveNotice[] : data ? [data as ActiveNotice] : []);
-      setLoading(false);
+  const [attempt, retry] = useState(0);
+  const loadNotices = () => retry(n=>n+1);
+  useEffect(() => {
+    let live=true;
+    setLoading(true); setLoadError(""); setFailed(new Set()); setIndex(0);
+    void Promise.resolve(supabase.rpc("municipal_governance_list_active_internal_notices")).then(({data,error})=>{
+      if (error) throw error;
+      if (live) setItems(Array.isArray(data) ? data as ActiveNotice[] : data ? [data as ActiveNotice] : []);
+    }).catch(()=>{
+      if (live) { setItems([]); setLoadError("Não foi possível carregar os informativos institucionais."); }
+    }).finally(()=>{if(live) setLoading(false)});
+    return ()=>{live=false};
+  },[attempt]);
+  useEffect(() => {
+    if (items.length < 2 || paused || notifyReady) return;
+    const timer = window.setInterval(() => setIndex(current => (current + 1) % items.length), 5000);
+    return () => window.clearInterval(timer);
+  }, [items.length, paused, notifyReady]);
+  useEffect(() => {
+    if (loading || !notifyReady) return;
+    const controller = new AbortController();
+    const images = Array.from(carousel.current?.closest(".dashboard-shell")?.querySelectorAll("img") ?? []);
+    let frame = 0;
+    void prepareHall(images,controller.signal).then(() => {
+      if (controller.signal.aborted) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(notifyReady);
+      });
     });
-  };
-  useEffect(() => { let mounted = true; supabase.rpc("municipal_governance_list_active_internal_notices").then(({ data, error }) => { if (!mounted) return; if (error) setLoadError("Não foi possível carregar os informativos institucionais."); else setItems(Array.isArray(data) ? data as ActiveNotice[] : data ? [data as ActiveNotice] : []); setLoading(false); }); return () => { mounted = false; }; }, []);
-  useEffect(() => { if (items.length < 2 || paused) return; const timer = window.setInterval(() => setIndex((current) => (current + 1) % items.length), 5000); return () => window.clearInterval(timer); }, [items.length, paused]);
-  useEffect(() => { if (index >= items.length) setIndex(0); }, [index, items.length]);
-  useEffect(() => {
-    if (!loading && (loadError || !items.length)) notifyReady?.();
-  }, [loading, loadError, items.length, notifyReady]);
-  useEffect(() => {
-    if (items.length < 2 || navigator.onLine === false) return;
-    const images = [];
-    for (let step = 1; step <= Math.min(2, items.length - 1); step++) {
-      const item = items[(index + step) % items.length];
-      const image = new Image();
-      image.fetchPriority = "low";
-      image.src = supabase.storage.from("municipal-informativos").getPublicUrl(item.image_path).data.publicUrl;
-      images.push(image);
-    }
-    return () => { images.length = 0; };
-  }, [items, index]);
-  if (loading) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><span>Carregando informativos institucionais…</span></section>;
-  if (loadError) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><AlertTriangle size={22} /><div><strong>Informativos indisponíveis</strong><span>{loadError}</span><button type="button" className="institutional-carousel-retry" onClick={loadNotices}>Tentar novamente</button></div></section>;
-  if (!items.length) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><ShieldCheck size={22} /><div><strong>Apresentação institucional</strong><span>Nenhum informativo está vigente neste momento.</span></div></section>;
-  const current = items[index]; const imageUrl = supabase.storage.from("municipal-informativos").getPublicUrl(current.image_path).data.publicUrl;
-  return <section className="institutional-carousel institutional-carousel--public" aria-live="polite" aria-label="Informativos institucionais" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPaused(false); }}><img src={imageUrl} fetchPriority="high" loading="eager" onLoad={notifyReady} onError={notifyReady} alt={current.image_alt} /><div className="institutional-carousel-content"><span className="section-kicker">Informativo institucional</span><h1>{current.title}</h1></div>{items.length > 1 && <><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--prev" onClick={() => setIndex((index - 1 + items.length) % items.length)} aria-label="Informativo anterior"><ArrowLeft size={17} /></button><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--next" onClick={() => setIndex((index + 1) % items.length)} aria-label="Próximo informativo"><ArrowRight size={17} /></button></>}<div className="institutional-carousel-dots" role="tablist" aria-label="Selecionar informativo">{items.map((item, itemIndex) => <button key={item.id} type="button" role="tab" aria-selected={itemIndex === index} className={itemIndex === index ? "is-active" : ""} onClick={() => setIndex(itemIndex)} aria-label={`Exibir informativo ${itemIndex + 1}`} />)}</div></section>;
+    return () => { controller.abort(); cancelAnimationFrame(frame); };
+  }, [loading, items, notifyReady, failed]);
+  if (loading) return <section ref={carousel} className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><span>Carregando informativos institucionais…</span></section>;
+  if (loadError) return <section ref={carousel} className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><AlertTriangle size={22} /><div><strong>Informativos indisponíveis</strong><span>{loadError}</span><button type="button" className="institutional-carousel-retry" onClick={loadNotices}>Tentar novamente</button></div></section>;
+  if (!items.length) return <section ref={carousel} className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><ShieldCheck size={22} /><div><strong>Apresentação institucional</strong><span>Nenhum informativo está vigente neste momento.</span></div></section>;
+  const current = items[index] ?? items[0];
+  return <section ref={carousel} className="institutional-carousel institutional-carousel--public" aria-live="polite" aria-label="Informativos institucionais" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPaused(false); }}>{items.map(item => failed.has(item.id) ? null : <img key={item.id}
+      style={item===current ? undefined : {display:"none"}}
+      src={supabase.storage.from("municipal-informativos").getPublicUrl(item.image_path).data.publicUrl}
+      fetchPriority={item===current?"high":"low"} loading="eager"
+      onError={()=>setFailed(previous=>new Set(previous).add(item.id))} alt={item.image_alt} />)}
+    {failed.has(current.id) && <p role="status">Imagem indisponível. {current.image_alt}</p>}<div className="institutional-carousel-content"><span className="section-kicker">Informativo institucional</span><h1>{current.title}</h1></div>{items.length > 1 && <><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--prev" onClick={() => setIndex((index - 1 + items.length) % items.length)} aria-label="Informativo anterior"><ArrowLeft size={17} /></button><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--next" onClick={() => setIndex((index + 1) % items.length)} aria-label="Próximo informativo"><ArrowRight size={17} /></button></>}<div className="institutional-carousel-dots" role="tablist" aria-label="Selecionar informativo">{items.map((item, itemIndex) => <button key={item.id} type="button" role="tab" aria-selected={itemIndex === index} className={itemIndex === index ? "is-active" : ""} onClick={() => setIndex(itemIndex)} aria-label={`Exibir informativo ${itemIndex + 1}`} />)}</div></section>;
 }
 
 
@@ -857,6 +870,8 @@ export default function Home() {
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
   const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); await supabase.auth.signOut(); setUser(null); setAcsScreen(false); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setAgricultureEnvironmentScreen(false); setEconomicDevelopmentScreen(false); setEducationScreen(false); setSportsLeisureScreen(false); setObrasScreen(false); setSecurityTransitScreen(false); setPlanningUrbanismScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReceivingScreen(false); setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
 
+  const checkingAccess = user && view==="login" && !(!connectionOnline && offlineLink && !acsScreen) &&
+    (identity?.uid !== user.id || (!identity.error && identity.state?.status==="LIBERADO" && entry?.uid!==user.id));
   const renderPage = () => {
   if (user && view === "login" && !connectionOnline && offlineLink && !acsScreen) return <main className="app-shell"><section className="acs-entry-card"><h1>Trabalho de campo sem conexão</h1><p>Abra somente as atividades preparadas neste dispositivo.</p>{offlineLink}<button onClick={()=>void logout()}>Sair</button></section></main>;
   if (user && view === "login") {
@@ -900,7 +915,8 @@ export default function Home() {
     </section>
   </main>;
   };
-  return <LoginTransition started={loginStarted} authenticated={!!user} done={finishTransition}>
-    {renderPage()}
+  const page=renderPage();
+  return <LoginTransition destination={checkingAccess ? "pending" : page.type===Dashboard ? "hall" : "screen"} started={loginStarted} authenticated={!!user} done={finishTransition}>
+    {page}
   </LoginTransition>;
 }

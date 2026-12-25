@@ -1,5 +1,7 @@
 import {
   createContext,
+  useCallback,
+  useLayoutEffect,
   Suspense,
   useEffect,
   useState,
@@ -11,7 +13,14 @@ import "./transition.css";
 
 export const NoticeReady = createContext<(() => void) | undefined>(undefined);
 
+function ScreenMounted({ notify }: { notify: () => void }) {
+  useLayoutEffect(() => {
+    notify();
+  }, [notify]);
+  return null;
+}
 type Props = {
+  destination?: "pending" | "hall" | "screen";
   started: number | null;
   authenticated: boolean;
   done: () => void;
@@ -20,6 +29,7 @@ type Props = {
 
 // Measure from the click, not from the end of the network request.
 export function LoginTransition({
+  destination = "hall",
   started,
   authenticated,
   done,
@@ -28,19 +38,28 @@ export function LoginTransition({
   const [readyFor, setReadyFor] = useState<number | null>(null);
   const [slowFor, setSlowFor] = useState<number | null>(null);
   const active = started !== null;
-  const ready = active && readyFor === started;
+  const ready =
+    active &&
+    authenticated &&
+    destination !== "pending" &&
+    readyFor === started;
+  const markReady = useCallback(() => setReadyFor(started), [started]);
   useEffect(() => {
-    if (started === null) return;
-    const elapsed = performance.now() - started;
-    const timeout = window.setTimeout(
-      () => {
-        if (authenticated) done();
-        else setSlowFor(started);
-      },
-      Math.max(0, (authenticated && ready ? 2400 : 3000) - elapsed)
+    if (started === null || ready) return;
+    const slow = window.setTimeout(
+      () => setSlowFor(started),
+      Math.max(0, 12000 - (performance.now() - started))
     );
-    return () => window.clearTimeout(timeout);
-  }, [started, authenticated, ready, done]);
+    return () => window.clearTimeout(slow);
+  }, [started, ready]);
+  useEffect(() => {
+    if (!ready || started === null) return;
+    const timer = window.setTimeout(
+      done,
+      Math.max(0, 2400 - (performance.now() - started))
+    );
+    return () => window.clearTimeout(timer);
+  }, [started, ready, done]);
 
   return (
     <>
@@ -50,9 +69,18 @@ export function LoginTransition({
         aria-hidden={active || undefined}
       >
         <NoticeReady.Provider
-          value={active && !ready ? () => setReadyFor(started) : undefined}
+          value={
+            active && authenticated && destination === "hall"
+              ? markReady
+              : undefined
+          }
         >
-          <Suspense fallback={<ModuleLoading />}>{children}</Suspense>
+          <Suspense fallback={<ModuleLoading />}>
+            {children}
+            {active && authenticated && destination === "screen" && (
+              <ScreenMounted notify={markReady} />
+            )}
+          </Suspense>
         </NoticeReady.Provider>
       </div>
       {active && (
@@ -70,8 +98,17 @@ export function LoginTransition({
                 : "Verificando seu acesso…"}
             </h1>
             <div className="mia-trail" aria-hidden="true" />
-            {slowFor === started && !authenticated && (
-              <p>A conexão está demorando um pouco.</p>
+            {slowFor === started && !ready && (
+              <div>
+                <p>A conexão está demorando um pouco.</p>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => window.location.reload()}
+                >
+                  Recarregar página
+                </button>
+              </div>
             )}
           </div>
         </section>

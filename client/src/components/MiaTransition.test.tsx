@@ -13,11 +13,16 @@ function Poster() {
   const ready = useContext(NoticeReady);
   return <button onClick={ready}>Cartaz</button>;
 }
-function show(authenticated: boolean, started: number | null = start) {
+function show(
+  authenticated: boolean,
+  started: number | null = start,
+  destination: "pending" | "hall" | "screen" = "hall"
+) {
   act(() =>
     root.render(
       <LoginTransition
         started={started}
+        destination={destination}
         authenticated={authenticated}
         done={done}
       >
@@ -55,18 +60,24 @@ it("monta o hall sem liberar interação e conta 2400 ms desde o envio", () => {
   tick(1);
   expect(done).toHaveBeenCalledTimes(1);
 });
-it("limita a espera dos cartazes a três segundos totais", () => {
-  show(true);
-  tick(2999);
+it("espera permissões e cartazes lentos mesmo depois de três segundos", () => {
+  show(false);
+  tick(4000);
+  show(true, start, "pending");
+  tick(4500);
   expect(done).not.toHaveBeenCalled();
+  show(true);
+  tick(7500);
+  expect(done).not.toHaveBeenCalled();
+  expect(container.querySelector(".mia-wait")).toBeTruthy();
+  act(() => container.querySelector("button")!.click());
   tick(1);
   expect(done).toHaveBeenCalledTimes(1);
 });
-it("não libera acesso pelo relógio e evita outra espera ao autenticar tarde", () => {
+it("permite destinos sem hall assim que montam, sem outra espera", () => {
   show(false);
   tick(5000);
-  expect(done).not.toHaveBeenCalled();
-  show(true);
+  show(true, start, "screen");
   tick(1);
   expect(done).toHaveBeenCalledTimes(1);
 });
@@ -79,4 +90,42 @@ it("interrompe a animação em caso de erro e não interfere em sessões restaur
   tick(4500);
   expect(container.querySelector("[inert]")).toBeNull();
   expect(done).not.toHaveBeenCalled();
+});
+
+import { prepareHall } from "../mia/prepareHall";
+it("aguarda a decodificação de todas as imagens e tolera cartaz indisponível", async () => {
+  const a = new Image(),
+    b = new Image(),
+    broken = new Image();
+  for (const img of [a, b, broken])
+    Object.defineProperty(img, "complete", { value: false });
+  for (const img of [a, b])
+    Object.defineProperty(img, "naturalWidth", { value: 800 });
+  let release!: () => void;
+  b.decode = () =>
+    new Promise<void>(resolve => {
+      release = resolve;
+    });
+  const finished = vi.fn();
+  const pending = prepareHall(
+    [a, b, broken],
+    new AbortController().signal
+  ).then(finished);
+  a.dispatchEvent(new Event("load"));
+  b.dispatchEvent(new Event("load"));
+  broken.dispatchEvent(new Event("error"));
+  await Promise.resolve();
+  expect(finished).not.toHaveBeenCalled();
+  release();
+  await pending;
+  expect(finished).toHaveBeenCalledOnce();
+});
+it("conclui se não houver imagens e cancela espera ao desmontar", async () => {
+  const ctrl = new AbortController();
+  await prepareHall([], ctrl.signal);
+  const img = new Image();
+  Object.defineProperty(img, "complete", { value: false });
+  const pending = prepareHall([img], ctrl.signal);
+  ctrl.abort();
+  await pending;
 });
