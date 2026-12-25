@@ -2,21 +2,30 @@ import {useAcsGovernance} from "./AcsGovernanceContext";
 import {QueuePager,ACS_PAGE_SIZE} from "./QueuePager";
 import {ProfessionalNeedEntry} from "./AcsSearchPanel";
 import {useEffect,useRef,useState} from "react";
+import {supabase} from "@/lib/supabase";
+import {DemandFlow} from "./DemandFlow";
 import {services,saveService,createDemand,demands,demandHistory,demandTransition,resendDemand,routeDemand,triageAssignments,setTriageAssignment,priorityLabel,demandActions,demandLabel,type Service,type Demand,type DemandEvent,type TriageAssignment,type AcceptanceMode} from "@/lib/healthDemands";
 const message=(e:unknown)=>e instanceof Error?e.message:"Operação indisponível.";
 const dateLabel=(d:string)=>new Date(d).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"});
 function useOperation(){const r=useRef<{key:string;id:string}|null>(null);return (data:unknown)=>{const key=JSON.stringify(data);if(r.current?.key!==key)r.current={key,id:crypto.randomUUID()};return r.current.id;};}
 function useConnected(){const [online,set]=useState(navigator.onLine);useEffect(()=>{const check=()=>set(navigator.onLine);window.addEventListener("online",check);window.addEventListener("offline",check);return()=>{window.removeEventListener("online",check);window.removeEventListener("offline",check)}},[]);return online;}
-export function DemandRunner({person,name,contact=null,followup=null,onClose}:{person:string;name:string;contact?:string|null;followup?:string|null;onClose:()=>void}){
- const online=useConnected(),[items,setItems]=useState<Service[]>([]),[service,setService]=useState(""),[reason,setReason]=useState(""),[step,setStep]=useState(0),[error,setError]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false);const operation=useOperation();
- useEffect(()=>{let active=true;setItems([]);if(online)services().then(x=>{if(active)setItems(x)}).catch(e=>{if(active)setError(message(e))});return()=>{active=false}},[online]);
- const chosen=items.find(x=>x.id===service);
- async function confirm(){if(!chosen||!online||busy)return;setBusy(true);setError("");try{await createDemand(operation([person,chosen.id,chosen.revision,reason,contact,followup]),person,chosen,reason,contact,followup);setDone(true)}catch(e){setError(message(e))}finally{setBusy(false)}}
- if(!online)return <p>Reconecte para enviar a solicitação.</p>;
- return <section className="acs-journey-card"><h4>Solicitar atendimento para {name}</h4>{done?<><p role="status">Solicitação enviada ao setor. Acompanhe em Minhas solicitações.</p><button onClick={onClose}>Voltar</button></>:<><p>Passo {step+1} de 3</p>{step===0?<label>Qual serviço pode ajudar?<select value={service} onChange={e=>setService(e.target.value)}><option value="">Escolha</option>{items.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>{chosen&&<span>{chosen.description}</span>}{!items.length&&<p>Nenhum serviço publicado para encaminhamento.</p>}</label>:step===1?<label>Por que a pessoa precisa desse atendimento? Informe só o necessário.<textarea value={reason} maxLength={1000} onChange={e=>setReason(e.target.value)}/></label>:<><p>Serviço: {chosen?.label}</p><p>Necessidade: {reason}</p><p>O setor vai avaliar a solicitação. Nenhum atendimento está agendado ainda.</p><button disabled={busy||!chosen} onClick={confirm}>Confirmar envio</button></>}{error&&<p role="alert">{error}</p>}<button disabled={busy||step===0} onClick={()=>setStep(x=>x-1)}>Voltar pergunta</button>{step<2&&<button disabled={busy||!chosen||step===1&&reason.trim().length<3} onClick={()=>setStep(x=>x+1)}>Continuar</button>}<button disabled={busy} onClick={onClose}>Cancelar</button></>}</section>;
+export function DemandRunner({person,name,contact=null,followup=null,onClose,onTrack}:{person:string;name:string;contact?:string|null;followup?:string|null;onClose:()=>void;onTrack?:(id:string)=>void}){
+ const [userId,setUserId]=useState("");const [municipalityId,setMunicipalityId]=useState<string|null>(null);
+ useEffect(()=>{let alive=true;supabase.auth.getUser().then(async({data})=>{if(!alive||!data.user)return;setUserId(data.user.id);try{const {data:ctx}=await supabase.rpc("health_acs_field_context");const row=Array.isArray(ctx)?ctx[0]:ctx;if(alive&&row?.municipality_id)setMunicipalityId(row.municipality_id as string);}catch{/* rascunho segue isolado pelo cofre */}});return()=>{alive=false}},[]);
+ if(!userId)return <p role="status">Confirmando seu acesso…</p>;
+ return <DemandFlow userId={userId} municipalityId={municipalityId} initialPerson={{id:person,label:name}} contactId={contact} followupId={followup} origin={contact?"visita":followup?"acompanhamento":"manual"} onClose={onClose} onTrack={onTrack}/>;
 }
-export function DemandEntry({person,name,contact,followup}:{person:string;name:string;contact?:string|null;followup?:string|null}){
- const can=useAcsGovernance();const [open,setOpen]=useState(false);if(!can("acs.demanda.criar"))return null;return open?<DemandRunner person={person} name={name} contact={contact} followup={followup} onClose={()=>setOpen(false)}/>:<button onClick={()=>setOpen(true)}>Solicitar atendimento</button>;
+function DemandEntryFlow({person,name,contact,followup,familyCandidates,onClose}:{person:string;name:string;contact?:string|null;followup?:string|null;familyCandidates?:readonly {id:string;label:string}[];onClose:()=>void}){
+ const [userId,setUserId]=useState("");const [municipalityId,setMunicipalityId]=useState<string|null>(null);
+ useEffect(()=>{let alive=true;supabase.auth.getUser().then(async({data})=>{if(!alive||!data.user)return;setUserId(data.user.id);try{const {data:ctx}=await supabase.rpc("health_acs_field_context");const row=Array.isArray(ctx)?ctx[0]:ctx;if(alive&&row?.municipality_id)setMunicipalityId(row.municipality_id as string);}catch{/* isolamento pelo cofre */}});return()=>{alive=false}},[]);
+ if(!userId)return <p role="status">Confirmando seu acesso…</p>;
+ const candidates=familyCandidates&&familyCandidates.length>1?familyCandidates:undefined;
+ return <DemandFlow userId={userId} municipalityId={municipalityId} initialPerson={candidates?null:{id:person,label:name}} familyCandidates={candidates} contactId={contact} followupId={followup} origin={contact?"visita":followup?"acompanhamento":candidates?"familia":"manual"} onClose={onClose}/>;
+}
+export function DemandEntry({person,name,contact,followup,familyCandidates
+}:{person:string;name:string;contact?:string|null;followup?:string|null;familyCandidates?:readonly {id:string;label:string}[]
+}){
+ const can=useAcsGovernance();const [open,setOpen]=useState(false);if(!can("acs.demanda.criar"))return null;return open?<DemandEntryFlow person={person} name={name} contact={contact} followup={followup} familyCandidates={familyCandidates} onClose={()=>setOpen(false)}/>:<button onClick={()=>setOpen(true)}>Solicitar atendimento</button>;
 }
 export function HealthDemandList({inbox=false}:{inbox?:boolean}){
  const can=useAcsGovernance();

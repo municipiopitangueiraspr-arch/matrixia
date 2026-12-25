@@ -764,3 +764,58 @@
 @media(max-width:600px){.acs-main .acs-recognition-controls>label{flex-basis:100%}}
 .acs-shell .acs-main{align-self:flex-start;margin:0 auto;width:100%}
 @media(min-width:1101px){.acs-shell .acs-main.proc-operations-main{width:auto}.acs-main .acs-priorities{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Central de Demandas MIA Flow — Fase 1 (T1/T2) */
+.demand-flow{max-width:1080px;margin:0 auto}
+.demand-flow-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.demand-flow-head h3{font:700 20px Manrope;margin:0;color:#243b53}
+.demand-flow-head p{margin:2px 0 0;color:#627189;font-size:13px}
+.demand-flow-layout{display:grid;grid-template-columns:170px minmax(0,1fr) 300px;gap:18px;align-items:start}
+.demand-flow-progress ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.demand-flow-progress li{padding:10px 12px;border-radius:10px;background:#f4f8fb;color:#627189;font-size:13px;font-weight:700;border:1px solid #e1e8f1}
+.demand-flow-progress li.is-active{background:#e8f2fb;color:#1d4e79;border-color:#bcd6ee}
+.demand-flow-progress li.is-done{color:#31704c;background:#edf8f1;border-color:#cfe9d9}
+.demand-flow-main{min-width:0}
+.demand-flow-main h4{font:700 18px Manrope;color:#243b53;margin:4px 0 10px}
+.demand-flow-main label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#405d70;margin:10px 0}
+.demand-flow-main input,.demand-flow-main textarea{width:100%;min-height:44px;border:1px solid #d7e2ed;border-radius:8px;padding:10px 12px;font:14px 'DM Sans',sans-serif;background:#fff;color:#243b53}
+.demand-flow-main textarea{resize:vertical}
+.demand-flow-options{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.demand-flow-options button{width:100%;min-height:48px;text-align:left;display:grid;gap:2px;padding:12px 14px;border:1px solid #d7e2ed;border-radius:10px;background:#fff;color:#243b53;font:600 14px 'DM Sans',sans-serif;cursor:pointer}
+.demand-flow-options button:hover{border-color:#9dc3e6;background:#f5f9fd}
+.demand-flow-options button[aria-pressed="true"]{border-color:#2f6fb2;background:#e8f2fb}
+.demand-flow-options button span{font-weight:400;color:#627189;font-size:13px}
+.demand-flow-options button small{color:#7e8da0;font-size:12px}
+.demand-flow-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.demand-flow-actions button{min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid #d7e2ed;background:#fff;color:#2d5278;font:700 13px 'DM Sans',sans-serif;cursor:pointer}
+.demand-flow-actions button:disabled{opacity:.45;cursor:not-allowed}
+.demand-flow-actions button.acs-primary{background:#2f6fb2;border-color:#2f6fb2;color:#fff}
+.demand-flow-summary{background:#f7fafc;border:1px solid #e1e8f1;border-radius:12px;padding:16px}
+.demand-flow-summary h4{font:700 15px Manrope;color:#243b53;margin:0 0 10px}
+.demand-flow-summary dl{margin:0;display:grid;gap:12px}
+.demand-flow-summary dt{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7e8da0}
+.demand-flow-summary dd{margin:2px 0 4px;font-size:14px;color:#243b53;overflow-wrap:anywhere}
+.demand-flow-summary button{min-height:40px;padding:6px 10px;border-radius:7px;border:1px solid #d7e2ed;background:#fff;color:#2d5278;font:700 12px 'DM Sans',sans-serif;cursor:pointer}
+.demand-flow-summary-toggle{display:none}
+.demand-flow-done{text-align:left}
+.demand-flow-done h3{font:700 20px Manrope;color:#243b53}
+.demand-flow :focus-visible,.demand-flow button:focus-visible,.demand-flow input:focus-visible,.demand-flow textarea:focus-visible{outline:3px solid #2f6fb2;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.demand-flow *{transition:none!important;animation:none!important}}
+@media(max-width:1100px){
+ .demand-flow-layout{grid-template-columns:150px minmax(0,1fr)}
+ .demand-flow-side{grid-column:1/-1}
+ .demand-flow-side:not(.is-open) .demand-flow-summary{display:none}
+ .demand-flow-summary-toggle{display:inline-flex}
+}
+@media(max-width:700px){
+ .demand-flow-layout{grid-template-columns:1fr}
+ .demand-flow-progress ol{display:flex;overflow-x:auto;padding-bottom:4px}
+ .demand-flow-progress li{flex:0 0 auto}
+ .demand-flow-actions button{flex:1 1 auto}
+}
+.demand-flow-head .mia-art{flex:0 0 auto;width:72px;height:72px;display:block}
+.demand-flow-head .mia-art svg{width:72px;height:72px}
+.demand-flow-done .mia-art{width:72px;height:72px;display:block}
+.demand-flow-done .mia-art svg{width:72px;height:72px}
+.demand-flow-head .mia-art,.demand-flow-done .mia-art{transform:none;padding-top:8px}
+.demand-flow-head .mia-art:after,.demand-flow-done .mia-art:after{display:none}
