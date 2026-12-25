@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import {phase12,A,B,UA,UB,UC,hash,square,id,init,actor} from "./fixtures-territorio.mjs";
 const load=async(n)=>fs.readFile(new URL("../../supabase/migrations/"+n,import.meta.url),"utf8");
-const p13=await load("20261224010700_territorio_edificacoes_permanentes.sql");
-const p14=await load("20261224010800_territorio_vinculos_lote_edificacao.sql");
-const p15=await load("20261224010900_territorio_classificacao_uso_acs.sql");
+const p13=await load("20261224135029_20261224000933_territorio_edificacoes_permanentes.sql");
+const p14=await load("20261224135126_20261224004226_territorio_vinculos_lote_edificacao.sql");
+const p15=await load("20261224135224_20261224005408_territorio_classificacao_uso_acs.sql");
 const one=async(db,q,p=[]) => (await db.query(q,p)).rows[0];
 let passed=0;const pass=n=>{passed++;console.log("PASS",n);};
 async function rejects(fn,code,name){await assert.rejects(fn,e=>{assert.equal(e.code,code,e.message);return true;});pass(name);}

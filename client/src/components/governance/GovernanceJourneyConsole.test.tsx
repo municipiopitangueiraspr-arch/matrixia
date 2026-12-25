@@ -138,6 +138,24 @@ describe("integração do módulo Compras aos fluxos gerais assistidos", () => {
     }));
   });
 
+  it("seleciona senha provisória sem coletar ou persistir a senha na jornada",async()=>{
+    const view=mountConsole();root=view.root;
+    setValue(view.container,"Nome completo","Ana Souza");
+    setValue(view.container,"E-mail institucional","ana@example.test");
+    setValue(view.container,"Como a pessoa receberá o acesso?","TEMPORARIA");
+    clickButton(view.container,"Continuar");
+    setValue(view.container,"Papel","operador");
+    setValue(view.container,"Unidade","administracao");
+    toggleCheckbox(view.container,"Gestão de Saldos, Pedidos e Entregas");
+    clickButton(view.container,"Revisar");
+    clickButton(view.container,"Continuar");
+    expect(view.container.textContent).toContain("exibir senha provisória uma única vez");
+    clickButton(view.container,"Criar usuário");
+    await settle();
+    expect(view.onInvite).toHaveBeenCalledWith(expect.objectContaining({creation_mode:"TEMPORARIA",email:"ana@example.test"}));
+    expect(view.onInvite).toHaveBeenCalledWith(expect.not.objectContaining({password:expect.anything()}));
+  });
+
   it("bloqueia o avanço quando o catálogo de módulos/tarefas falha ao carregar", () => {
     const view = mountConsole({ catalogReady: false, catalogError: "Falha ao consultar o catálogo." });
     root = view.root;

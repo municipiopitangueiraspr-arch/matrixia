@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 const migration = async (name) => fs.readFile(new URL("../../supabase/migrations/" + name, import.meta.url), "utf8");
 const legacy = await migration("20261203103000_municipal_lot_registry.sql");
 const phase11 = await migration("20261224010533_20261223204621_territorio_postgis.sql");
-export const phase12 = await migration("20261224010600_territorio_lotes_permanentes.sql");
+export const phase12 = await migration("20261224134815_20261223235943_territorio_lotes_permanentes.sql");
 export const id = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
 export const A=id(1), B=id(2), C=id(3), UA=id(11), UB=id(12), UC=id(13);
 export const IA=id(21), IB=id(22), IC=id(23), MA=id(31), MB=id(32), MC=id(33);

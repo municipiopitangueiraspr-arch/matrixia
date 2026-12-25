@@ -1,3 +1,4 @@
+import {useAcsGovernance} from "./AcsGovernanceContext";
 import {AcsContactHub} from "./AcsContactPanel";
 import type {FamilyJourneyTarget} from "@/lib/acsFieldDrafts";
 import {AcsHouseholdPanel} from "./AcsHouseholdPanel";
@@ -8,6 +9,7 @@ const label=(s:string)=>statuses[s]||s.replaceAll("_"," ").toLowerCase();
 const points=(g:Geometry|null):number[][]=>g?.type==="Polygon"?g.coordinates.flat().filter(p=>p.length>=2&&p.every(Number.isFinite)):[];
 const color=(lot:FieldLot,stage:"etapa1"|"etapa2")=>lot.elegibilidade==="NAO_RESIDENCIAL"?"#a4a5af":lot[stage]==="CONCLUIDO"?"#299b68":lot[stage]==="PARCIAL"?"#e99d33":"#c4cbd2";
 export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamilyJourney}:{userId:string;onStartDraft?:(lot:string,building:string,map:string)=>void;onUpdateHousehold?:(household:string,map:string)=>void;onFamilyJourney?:(t:FamilyJourneyTarget)=>void}){
+ const can=useAcsGovernance();
  const [snapshot,setSnapshot]=useState<FieldSnapshot|null>(null),[stale,setStale]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");
  const [refresh,setRefresh]=useState(0),[search,setSearch]=useState(""),[stage,setStage]=useState<"etapa1"|"etapa2">("etapa1"),[filter,setFilter]=useState("ALL");
  const [selected,setSelected]=useState<string|null>(null),[building,setBuilding]=useState<string|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
@@ -63,9 +65,9 @@ export function AcsRecognitionMap({userId,onStartDraft,onUpdateHousehold,onFamil
      <p>{filtered.length} de {lots.length} lote(s) · {filtered.filter(l=>!l.geometria).length} sem geometria publicada.</p>
      <ul className="acs-recognition-lots">{filtered.map((l,i)=><li key={l.id}><button type="button" aria-pressed={selected===l.id} onClick={()=>select(l)}>Lote {l.registry_code||`sem código ${i+1}`} · {label(l.elegibilidade)} · {l.edificacoes.length} edificação(ões){!l.geometria?" · sem geometria":""}</button></li>)}</ul>
    </div><aside className="acs-recognition-detail">{chosen?<><h2>Lote {chosen.registry_code||"sem código"}</h2><p>Uso: {label(chosen.tipo)} · {label(chosen.elegibilidade)}</p><p>Etapa 1: {label(chosen.etapa1)} · Etapa 2: {label(chosen.etapa2)}</p>
-   {!stale&&onStartDraft&&<AcsContactHub subject={{kind:"LOTE",id:chosen.id,label:chosen.registry_code??"Lote"}}/>}<h3>{chosen.edificacoes.length} edificação(ões) vinculada(s)</h3>
+   {!stale&&can("acs.visita.agendar","acs.visita.registrar","acs.visita.consultar","acs.visita.corrigir")&&<AcsContactHub subject={{kind:"LOTE",id:chosen.id,label:chosen.registry_code??"Lote"}}/>}<h3>{chosen.edificacoes.length} edificação(ões) vinculada(s)</h3>
    {chosen.edificacoes.map((b,i)=><button key={b.id} aria-pressed={building===b.id} onClick={()=>setBuilding(b.id)}>Edificação {i+1} · {label(b.uso)}{!b.geometria?" · sem geometria":""}</button>)}
-   {chosenBuilding&&<section><h4>Edificação selecionada</h4><p>{label(chosenBuilding.uso)}</p>{onStartDraft&&onUpdateHousehold&&chosenBuilding.uso==="RESIDENCIAL_POTENCIAL"&&snapshot?.context.map_version_id&&!stale?<AcsHouseholdPanel key={chosenBuilding.id} lot={chosen.id} building={chosenBuilding.id} map={snapshot.context.map_version_id} onNew={onStartDraft} onUpdate={onUpdateHousehold} onFamilyJourney={onFamilyJourney} onInventoryConfirmed={()=>setRefresh(r=>r+1)}/>:<p>Domicílios e famílias: {stale?"consultar quando conectado.":"ainda não aferidos no cadastro canônico."}</p>}</section>}
+   {chosenBuilding&&<section><h4>Edificação selecionada</h4><p>{label(chosenBuilding.uso)}</p>{can("acs.cadastro.domicilio","acs.cadastro.atualizar_domicilio","acs.cadastro.familia_pessoa","acs.cadastro.movimentar","acs.cadastro.obito","acs.cadastro.consultar","acs.esus.complementar")&& (onStartDraft||onUpdateHousehold||onFamilyJourney)&&chosenBuilding.uso==="RESIDENCIAL_POTENCIAL"&&snapshot?.context.map_version_id&&!stale?<AcsHouseholdPanel key={chosenBuilding.id} lot={chosen.id} building={chosenBuilding.id} map={snapshot.context.map_version_id} onNew={onStartDraft} onUpdate={onUpdateHousehold} onFamilyJourney={onFamilyJourney} onInventoryConfirmed={()=>setRefresh(r=>r+1)}/>:<p>Domicílios e famílias: {stale?"consultar quando conectado.":"ainda não aferidos no cadastro canônico."}</p>}</section>}
    {!chosen.edificacoes.length&&<p>Nenhuma edificação vinculada ao lote. Não significa que o imóvel esteja vazio.</p>}
    <p>Reconhecer o território não grava dados. Para cadastrar ou atualizar, abra uma jornada própria.</p></>:<p>Toque em um lote no mapa ou escolha um item da lista.</p>}</aside></div>
   </>}

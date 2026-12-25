@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.matrixia-assistant]
 verify_jwt = true
+
+[functions.governance-first-access]
+verify_jwt = true

@@ -1,3 +1,4 @@
+import { GovernanceFirstAccess, type FirstAccessState } from "@/components/GovernanceFirstAccess";
 import {SectorNeedsPanel} from "@/components/acs/AcsSearchPanel";
 import {HealthDemandList} from "@/components/acs/HealthDemandPanel";
 import { FormEvent, useEffect, useMemo, useState } from "react";
@@ -660,6 +661,17 @@ export default function Home() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [identity, setIdentity] = useState<{uid:string; state:FirstAccessState|null; error:boolean}|null>(null);
+  const [identityRetry,setIdentityRetry]=useState(0);
+  useEffect(()=>{
+    if(!user?.id){setIdentity(null);return;}
+    let cancelled=false; const uid=user.id;
+    setIdentity(null);
+    Promise.resolve(supabase.rpc("municipal_governance_first_access_status")).then(({data,error})=>{
+      if(!cancelled)setIdentity({uid,state:error?null:(data as FirstAccessState),error:!!error});
+    }).catch(()=>{if(!cancelled)setIdentity({uid,state:null,error:true});});
+    return ()=>{cancelled=true;};
+  },[user?.id,identityRetry]);
   const [healthScreen, setHealthScreen] = useState(false);
   const [acsScreen, setAcsScreen] = useState(false);
   const [healthObligationsScreen, setHealthObligationsScreen] = useState(false);
@@ -768,6 +780,15 @@ export default function Home() {
   const submitForgot = async (event: FormEvent) => { event.preventDefault(); setLoading(true); const redirectTo = `${window.location.origin}${window.location.pathname}`; const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo }); setLoading(false); if (error) await alert("Não foi possível enviar o e-mail agora. Verifique o endereço e tente novamente.", { kind: "error", title: "Falha na recuperação" }); else await alert("Se este e-mail estiver cadastrado, você receberá as instruções de redefinição em instantes.", { kind: "success", title: "E-mail enviado" }); };
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
   const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { await supabase.auth.signOut(); setUser(null); setAcsScreen(false); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setAgricultureEnvironmentScreen(false); setEconomicDevelopmentScreen(false); setEducationScreen(false); setSportsLeisureScreen(false); setObrasScreen(false); setSecurityTransitScreen(false); setPlanningUrbanismScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReceivingScreen(false); setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
+
+  if (user && view === "login") {
+    if(identity?.uid!==user.id) return <main className="app-shell"><p role="status">Verificando seu acesso…</p></main>;
+    if(identity.error || !identity.state) return <main className="app-shell"><p role="alert">Não foi possível verificar suas permissões.</p><button onClick={()=>setIdentityRetry(n=>n+1)}>Tentar novamente</button><button onClick={()=>void logout()}>Sair</button></main>;
+    if(identity.state.status==="PENDENTE") return <GovernanceFirstAccess key={user.id} state={identity.state} onLogout={logout} onDone={async()=>{await supabase.auth.signOut();setUser(null);setPassword("");setView("login");await alert("Primeiro acesso concluído. Entre com sua nova senha.",{kind:"success",title:"Cadastro concluído"});}}/>;
+    if(identity.state.status==="CREDENCIAL_EXPIRADA") return <main className="app-shell"><p role="alert">Sua senha provisória expirou. Peça ao administrador uma nova credencial.</p><button onClick={()=>void logout()}>Sair</button></main>;
+    if(identity.state.status==="NOVA_SESSAO") return <main className="app-shell"><p role="alert">Sua sessão anterior não é mais válida. Entre novamente com a senha atual.</p><button onClick={()=>void logout()}>Entrar novamente</button></main>;
+    if(identity.state.status!=="LIBERADO") return <main className="app-shell"><p role="alert">Seu acesso institucional ainda não está liberado. Procure o administrador.</p><button onClick={()=>void logout()}>Sair</button></main>;
+  }
 
   if (user && view === "login" && economicDevelopmentScreen) return <EconomicDevelopmentModules user={user} onBack={() => setEconomicDevelopmentScreen(false)} onMinutesShortcut={() => openProcurementFrom("economic")} onLogout={logout} />;
 

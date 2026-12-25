@@ -20,7 +20,7 @@ try{
  await db.exec(`CREATE TABLE public.municipal_lots(id uuid PRIMARY KEY,municipio_id uuid NOT NULL REFERENCES public.municipios,registry_code text,registration_status text,UNIQUE(municipio_id,id));
  INSERT INTO public.municipal_lots VALUES ('${LA1}','${TA}','A1','ATIVO'),('${LA2}','${TA}','A2','ATIVO'),('${LB}','${TB}','B1','ATIVO');
  CREATE FUNCTION territorio_previa.bloquear_reescrita_origem() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'imutável' USING ERRCODE='23514'; END$$;`);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224020046_saude_microareas_lotes_acs.sql",import.meta.url),"utf8"));pass("migration compatible with scoped institutional schema");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224135916_20261224020046_saude_microareas_lotes_acs.sql",import.meta.url),"utf8"));pass("migration compatible with scoped institutional schema");
  await actor(db,AA); await unit(HA,ua);await team(HA,ta,ua);await prof(HA,pa,3);await area(HA,a1,ta,"01");await area(HA,a2,ta,"02");
  await rejects(()=>area(HA,id(204),ta," 01 "),"23505","microarea code unique normalized per tenant");
  await actor(db,AB);await unit(HB,ub);await team(HB,tb,ub);await prof(HB,pb,4);await area(HB,b1,tb,"01");pass("other municipality may reuse code");

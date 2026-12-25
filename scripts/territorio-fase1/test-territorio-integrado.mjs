@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import {performance} from "node:perf_hooks";
 import {phase12,A,B,UA,UB,UC,init,actor} from "./fixtures-territorio.mjs";
 const load=n=>fs.readFile(new URL("../../supabase/migrations/"+n,import.meta.url),"utf8");
-const migrations=["20261224010700_territorio_edificacoes_permanentes.sql","20261224010800_territorio_vinculos_lote_edificacao.sql","20261224010900_territorio_classificacao_uso_acs.sql","20261224011000_territorio_versionamento_cartografico.sql","20261224011100_territorio_admin_cartografia.sql"];
+const migrations=["20261224135029_20261224000933_territorio_edificacoes_permanentes.sql","20261224135126_20261224004226_territorio_vinculos_lote_edificacao.sql","20261224135224_20261224005408_territorio_classificacao_uso_acs.sql","20261224135342_20261224005827_territorio_versionamento_cartografico.sql","20261224135516_20261224010349_territorio_admin_cartografia.sql"];
 let passed=0;const pass=n=>{passed++;console.log("PASS",n);};
 const db=new PGlite({extensions:{postgis}});
 const read=async(t,p={})=>(await db.query("SELECT public.territorio_admin_consultar($1,$2::jsonb) AS r",[t,JSON.stringify(p)])).rows[0].r;

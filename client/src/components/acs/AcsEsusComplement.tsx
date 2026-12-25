@@ -1,11 +1,12 @@
+import {useAcsGovernance} from "./AcsGovernanceContext";
 import {useEffect,useRef,useState} from "react";
 import {readComplement,saveComplement,preparationSummary,visibleQuestions,visibleAnswers,type SubjectType,type Question,type Block,type Answers,type Preparation} from "@/lib/acsEsusBase";
 const errorText=(e:unknown)=>e instanceof Error?e.message:"Operação indisponível.";
 const blockLabels:Record<string,string>={MORADIA:"Condições da moradia",FAMILIA:"Informações da família",IDENTIFICACAO:"Informações de identificação",SOCIAL:"Condições sociais",SAUDE_RELATADA:"Saúde autorreferida",VULNERABILIDADE:"Situações de vulnerabilidade"};
 const friendly=(x:string)=>x.replaceAll("_"," ").toLowerCase();
 function useOnline(){const [online,setOnline]=useState(navigator.onLine);useEffect(()=>{const f=()=>setOnline(navigator.onLine);window.addEventListener("online",f);window.addEventListener("offline",f);return()=>{window.removeEventListener("online",f);window.removeEventListener("offline",f)}},[]);return online;}
-export function EsusComplementEntry({kind,id}:{kind:SubjectType;id:string}){const [open,setOpen]=useState(false);const online=useOnline();return open&&online?<EsusComplement key={kind+id} kind={kind} id={id} onClose={()=>setOpen(false)}/>:<button disabled={!online} onClick={()=>setOpen(true)}>Complementar cadastro para futura integração e-SUS</button>}
-function EsusComplement({kind,id,onClose}:{kind:SubjectType;id:string;onClose:()=>void}){
+export function EsusComplementEntry({kind,id}:{kind:SubjectType;id:string}){const can=useAcsGovernance();const [open,setOpen]=useState(false);const online=useOnline();if(!can("acs.esus.complementar"))return null;return open&&online?<EsusComplement key={kind+id} kind={kind} id={id} onClose={()=>setOpen(false)}/>:<button disabled={!online} onClick={()=>setOpen(true)}>Complementar cadastro para futura integração e-SUS</button>}
+export function EsusComplement({kind,id,onClose}:{kind:SubjectType;id:string;onClose:()=>void}){
  const [questions,setQuestions]=useState<Question[]>([]),[blocks,setBlocks]=useState<Block[]>([]),[block,setBlock]=useState(""),[answers,setAnswers]=useState<Answers>({}),[step,setStep]=useState(0),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false);const operation=useRef<{key:string;id:string}|null>(null);
  useEffect(()=>{let alive=true;readComplement(kind,id).then(r=>{if(alive){setQuestions(r.questions);setBlocks(r.blocks)}}).catch(e=>{if(alive)setError(errorText(e))});return()=>{alive=false}},[kind,id]);
  const group=questions.filter(q=>q.block===block),visible=visibleQuestions(group,answers),q=visible[step],revision=blocks.find(b=>b.block===block)?.version??null;

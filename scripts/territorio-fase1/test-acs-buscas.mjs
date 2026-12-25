@@ -30,7 +30,7 @@ try {
  ('${TB}','${vb}','${lb}',null,'INCLUIR',extensions.ST_GeomFromText('POLYGON((2 0,2 1,3 1,3 0,2 0))',4326));
  CREATE FUNCTION territorio_previa.avaliar_uso_acs_lote(uuid,uuid) RETURNS text LANGUAGE sql AS $$ SELECT CASE WHEN $2='${la2}' THEN 'NAO_RESIDENCIAL' ELSE 'RESIDENCIAL_POTENCIAL' END $$;
  CREATE FUNCTION territorio_previa.avaliar_uso_acs_edificacao(uuid,uuid) RETURNS text LANGUAGE sql AS $$ SELECT CASE WHEN $2='${ba}' THEN 'RESIDENCIAL_POTENCIAL' ELSE 'REVISAR' END::text $$;`);
- for(const name of ["20261224020046_saude_microareas_lotes_acs.sql","20261224020523_acs_reconhecimento_microarea.sql"]) await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+name,import.meta.url),"utf8"));
+ for(const name of ["20261224135916_20261224020046_saude_microareas_lotes_acs.sql","20261224140004_20261224020523_acs_reconhecimento_microarea.sql"]) await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+name,import.meta.url),"utf8"));
  for(const [m,u,t,p,ar,uid] of [[HA,ua,ta,pa,a,3],[HB,ub,tb,pb,b,4]]){
  await db.query("INSERT INTO public.health_establishments(id,municipality_id,name,establishment_type) VALUES($1,$2,'UBS','UBS')",[u,m]);
  await db.query("INSERT INTO public.health_teams(id,municipality_id,establishment_id,name,team_type) VALUES($1,$2,$3,'Equipe','ESF')",[t,m,u]);
@@ -57,7 +57,7 @@ try {
  INSERT INTO public.pessoa_identificadores(pessoa_id,tipo,valor_hash) VALUES ('${id(701)}','CPF',encode(extensions.digest('52998224725','sha256'),'hex'));`);
  const cpfSource=await fs.readFile(new URL("../../supabase/migrations/20261201000520_biblioteca_pessoas_estrutura.sql",import.meta.url),"utf8");
  await db.exec(cpfSource.slice(cpfSource.indexOf("create or replace function app_private.bib_cpf_valido"),cpfSource.indexOf("create or replace function app_private.bib_validar_pessoa_leitor")));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224025838_acs_pessoa_mestre_motor_jornadas.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140121_20261224025838_acs_pessoa_mestre_motor_jornadas.sql",import.meta.url),"utf8"));
 
  await db.exec(`CREATE TABLE public.census_households(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),lot_id uuid NOT NULL,label text NOT NULL DEFAULT 'Domicílio',active boolean NOT NULL DEFAULT true,
@@ -80,7 +80,7 @@ try {
  CREATE TRIGGER census_households_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_households FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();
  CREATE FUNCTION app_private.census_households_link_municipal_lot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.lot_id IS NULL THEN RAISE EXCEPTION 'legacy lot required'; END IF; RETURN NEW; END$$;
  CREATE TRIGGER census_households_link_municipal_lot BEFORE INSERT OR UPDATE OF lot_id,municipal_lot_id ON public.census_households FOR EACH ROW EXECUTE FUNCTION app_private.census_households_link_municipal_lot();`);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224030532_acs_cadastro_domiciliar_canonico.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140236_20261224030532_acs_cadastro_domiciliar_canonico.sql",import.meta.url),"utf8"));
  const start=(op,l=la,build=ba,m=va)=>one("SELECT public.health_acs_start_draft($1,$2,$3,$4) AS x",[op,l,build,m]).then(r=>r.x);
  const answer=(d,op,key,value)=>one("SELECT public.health_acs_answer_draft($1,$2,$3,$4,$5::jsonb) AS x",[d.id,d.version,op,key,JSON.stringify(value)]).then(r=>r.x);
  const commit=(d,op)=>one("SELECT public.health_acs_commit_household($1,$2,$3) AS x",[d.id,d.version,op]).then(r=>r.x);
@@ -103,7 +103,7 @@ try {
  CREATE TRIGGER census_family_members_guard BEFORE INSERT OR UPDATE OR DELETE ON public.census_family_members FOR EACH ROW EXECUTE FUNCTION public.census_family_members_guard();
  CREATE TRIGGER census_families_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_families FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();
  CREATE TRIGGER census_family_members_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_family_members FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();`);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224035730_acs_familias_pessoas_canonicas.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140404_20261224035730_acs_familias_pessoas_canonicas.sql",import.meta.url),"utf8"));
  const open=(household,family,member,flow,op=id(n++))=>one("SELECT public.health_acs_open_family_person($1,$2,$3,$4,$5,$6) AS x",[op,household,family,member,flow,va]).then(r=>r.x);
  const finish=(d,op=id(n++))=>one("SELECT public.health_acs_commit_family_person($1,$2,$3) AS x",[d.id,d.version,op]).then(r=>r.x);
  const families=h=>one("SELECT public.health_acs_list_families($1) AS x",[h]).then(r=>r.x);
@@ -132,9 +132,9 @@ try {
  await fail(()=>db.query("SELECT * FROM app_private.acs_identity_reviews"),"42501","review payload private");
 
  await actor(db,null,"owner");
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040106_acs_movimentacao_obito.sql",import.meta.url),"utf8"));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040443_acs_progresso_cadastral.sql",import.meta.url),"utf8"));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040635_acs_revisao_identidade_transferencia.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140517_20261224040106_acs_movimentacao_obito.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140612_20261224040443_acs_progresso_cadastral.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145251_20261224040635_acs_revisao_identidade_transferencia.sql",import.meta.url),"utf8"));
  const reviews=()=>one("SELECT public.health_acs_manager_identity_reviews() AS x").then(r=>r.x);
  const decision=(review,accept,replacement=null,op=id(n++))=>one("SELECT public.health_acs_decide_identity($1,$2,$3,$4,'Decisão sintética após revisão') AS x",[review,op,accept,replacement]).then(r=>r.x);
  const notices=()=>one("SELECT public.health_acs_my_notifications() AS x").then(r=>r.x);
@@ -174,9 +174,9 @@ try {
  await actor(db,CA);await fail(()=>families(destHome.id),"42501","source ACS cannot inspect destination");
  assert.ok((await notices()).some(x=>x.kind==="TRANSFERENCIA_ENCERRADA"));pass("different microarea transfer verified with distinct ACS and scoped notifications");
 
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224045855_acs_mudanca_familiar.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145357_20261224045855_acs_mudanca_familiar.sql",import.meta.url),"utf8"));
 
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224050144_acs_visitas_agenda_retornos.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145538_20261224050144_acs_visitas_agenda_retornos.sql",import.meta.url),"utf8"));
  const plan=(kind,subject,days=0,op=id(n++))=>one("SELECT public.health_acs_plan_visit($1,$2,$3,null,$4,'Visita sintética planejada') AS x",[op,kind,subject,days]).then(r=>r.x);
  const agenda=()=>one("SELECT public.health_acs_agenda() AS x").then(r=>r.x);
  const hist=(k,s)=>one("SELECT public.health_acs_contact_history($1,$2) AS x",[k,s]).then(r=>r.x);
@@ -213,7 +213,7 @@ try {
  await actor(db,CA);assert.equal((await agenda()).length,0);await fail(()=>hist('PESSOA',id(701)),"42501","former ACS no longer authorized after movement");
  await actor(db,OUT);assert.equal((await agenda())[0].id,planned.id);assert.equal((await hist('PESSOA',id(701)))[0].can_correct,false);pass("pending task follows current person, history not editable by other ACS");
  await fail(()=>db.query("SELECT * FROM app_private.acs_field_contacts"),"42501","contact table private");
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224050615_acs_acompanhamentos_barreiras.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145630_20261224050615_acs_acompanhamentos_barreiras.sql",import.meta.url),"utf8"));
  const followPerson=id(701);
  const event=(action,followup,opts={})=>one("SELECT public.health_acs_followup_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,null,$13,$14) AS x",[opts.op??id(n++),followup?.id??null,followup?.version??null,followPerson,action,"ACESSO_ATENDIMENTO",action==="ENCERRAR"?null:opts.source??"AUTORRELATO",action==="ENCERRAR"?null:opts.barrier??"TRANSPORTE",action==="ENCERRAR"?null:opts.report??"Dificuldade de transporte relatada",opts.guidance??null,opts.next??null,opts.contact??null,opts.days??null,opts.close??null]).then(r=>r.x);
  const followups=()=>one("SELECT public.health_acs_followups(null) AS x").then(r=>r.x);
@@ -229,7 +229,7 @@ try {
  assert.ok(!(await agenda()).some(t=>t.reason==="Verificar consulta"));pass("close ends only linked return, not other agenda tasks");
  await fail(()=>db.query("SELECT * FROM app_private.acs_followup_events"),"42501","direct followup PII blocked");
 
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224060224_saude_central_demandas.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145959_20261224060224_saude_central_demandas.sql",import.meta.url),"utf8"));
  const operator=id(3100),opp=id(3101),opteam=id(3102);
  await db.query("INSERT INTO auth.users VALUES($1)",[operator]);
  await db.query("INSERT INTO public.usuarios VALUES(7,$1,'Operador','operador@example.invalid',true)",[operator]);
@@ -265,7 +265,7 @@ try {
  assert.equal((await dh()).length,6);assert.equal((await listDem())[0].unread,false);pass("creator alone receives minimal read/unread history");
  await fail(()=>db.query("SELECT * FROM app_private.health_demands"),"42501","demand PII table not exposed");
  await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.health_demand_notifications WHERE recipient_uid=$1",[OUT])).n,5);pass("five distinct creator notifications, retry deduplicated");
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224060528_acs_busca_ativa_necessidades.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224150855_acs_busca_ativa_necessidades.sql",import.meta.url),"utf8"));
  await actor(db,AA);const sv2=await service(svc.id,2,true);
  const rule=(await one("SELECT public.health_search_rule_save(null,null,'VACINA_PENDENTE',$1,'VACINA','fixture.imunizacao.v1',2,true) AS x",[sv2.id])).x;
  await actor(db,OUT);

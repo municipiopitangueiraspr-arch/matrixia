@@ -11,7 +11,7 @@ const map=(c,o=0,l=50)=>one("SELECT public.health_acs_field_map($1,$2,$3,$4,$5) 
 async function fail(fn,code,n){await assert.rejects(fn,e=>{assert.equal(e.code,code,e.message);return true});pass(n)}
 const a=id(101),b=id(102),ua=id(103),ub=id(104),ta=id(105),tb=id(106),pa=id(107),pb=id(108),la=id(301),lb=id(302),la2=id(303),va=id(401),vb=id(402),ba=id(501),ba2=id(502),bb=id(503);
 try {
- await initHealth(db);await applyHealthPhase2(db);
+ await initHealth(db);await db.exec("SET TIME ZONE 'America/Sao_Paulo'");await applyHealthPhase2(db);
  await db.exec(`CREATE SCHEMA extensions;CREATE EXTENSION postgis SCHEMA extensions; CREATE EXTENSION pgcrypto SCHEMA extensions;
  CREATE TABLE public.municipal_lots(id uuid PRIMARY KEY,municipio_id uuid NOT NULL REFERENCES public.municipios,registry_code text,registration_status text,property_type_code text,map_lot_id uuid,UNIQUE(municipio_id,id));
  INSERT INTO public.municipal_lots(id,municipio_id,registry_code,registration_status,property_type_code) VALUES ('${la}','${TA}','A-01','CONFIRMADO','RESIDENCIAL'),('${la2}','${TA}','A-02','CONFIRMADO','COMERCIAL'),('${lb}','${TB}','B-01','CONFIRMADO','RESIDENCIAL');
@@ -30,7 +30,7 @@ try {
  ('${TB}','${vb}','${lb}',null,'INCLUIR',extensions.ST_GeomFromText('POLYGON((2 0,2 1,3 1,3 0,2 0))',4326));
  CREATE FUNCTION territorio_previa.avaliar_uso_acs_lote(uuid,uuid) RETURNS text LANGUAGE sql AS $$ SELECT CASE WHEN $2='${la2}' THEN 'NAO_RESIDENCIAL' ELSE 'RESIDENCIAL_POTENCIAL' END $$;
  CREATE FUNCTION territorio_previa.avaliar_uso_acs_edificacao(uuid,uuid) RETURNS text LANGUAGE sql AS $$ SELECT CASE WHEN $2='${ba}' THEN 'RESIDENCIAL_POTENCIAL' ELSE 'REVISAR' END::text $$;`);
- for(const name of ["20261224020046_saude_microareas_lotes_acs.sql","20261224020523_acs_reconhecimento_microarea.sql"]) await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+name,import.meta.url),"utf8"));
+ for(const name of ["20261224135916_20261224020046_saude_microareas_lotes_acs.sql","20261224140004_20261224020523_acs_reconhecimento_microarea.sql"]) await db.exec(await fs.readFile(new URL("../../supabase/migrations/"+name,import.meta.url),"utf8"));
  for(const [m,u,t,p,ar,uid] of [[HA,ua,ta,pa,a,3],[HB,ub,tb,pb,b,4]]){
  await db.query("INSERT INTO public.health_establishments(id,municipality_id,name,establishment_type) VALUES($1,$2,'UBS','UBS')",[u,m]);
  await db.query("INSERT INTO public.health_teams(id,municipality_id,establishment_id,name,team_type) VALUES($1,$2,$3,'Equipe','ESF')",[t,m,u]);
@@ -57,7 +57,7 @@ try {
  INSERT INTO public.pessoa_identificadores(pessoa_id,tipo,valor_hash) VALUES ('${id(701)}','CPF',encode(extensions.digest('52998224725','sha256'),'hex'));`);
  const cpfSource=await fs.readFile(new URL("../../supabase/migrations/20261201000520_biblioteca_pessoas_estrutura.sql",import.meta.url),"utf8");
  await db.exec(cpfSource.slice(cpfSource.indexOf("create or replace function app_private.bib_cpf_valido"),cpfSource.indexOf("create or replace function app_private.bib_validar_pessoa_leitor")));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224025838_acs_pessoa_mestre_motor_jornadas.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140121_20261224025838_acs_pessoa_mestre_motor_jornadas.sql",import.meta.url),"utf8"));
 
  await db.exec(`CREATE TABLE public.census_households(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),lot_id uuid NOT NULL,label text NOT NULL DEFAULT 'Domicílio',active boolean NOT NULL DEFAULT true,
@@ -80,7 +80,7 @@ try {
  CREATE TRIGGER census_households_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_households FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();
  CREATE FUNCTION app_private.census_households_link_municipal_lot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.lot_id IS NULL THEN RAISE EXCEPTION 'legacy lot required'; END IF; RETURN NEW; END$$;
  CREATE TRIGGER census_households_link_municipal_lot BEFORE INSERT OR UPDATE OF lot_id,municipal_lot_id ON public.census_households FOR EACH ROW EXECUTE FUNCTION app_private.census_households_link_municipal_lot();`);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224030532_acs_cadastro_domiciliar_canonico.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140236_20261224030532_acs_cadastro_domiciliar_canonico.sql",import.meta.url),"utf8"));
  const start=(op,l=la,build=ba,m=va)=>one("SELECT public.health_acs_start_draft($1,$2,$3,$4) AS x",[op,l,build,m]).then(r=>r.x);
  const answer=(d,op,key,value)=>one("SELECT public.health_acs_answer_draft($1,$2,$3,$4,$5::jsonb) AS x",[d.id,d.version,op,key,JSON.stringify(value)]).then(r=>r.x);
  const commit=(d,op)=>one("SELECT public.health_acs_commit_household($1,$2,$3) AS x",[d.id,d.version,op]).then(r=>r.x);
@@ -103,7 +103,7 @@ try {
  CREATE TRIGGER census_family_members_guard BEFORE INSERT OR UPDATE OR DELETE ON public.census_family_members FOR EACH ROW EXECUTE FUNCTION public.census_family_members_guard();
  CREATE TRIGGER census_families_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_families FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();
  CREATE TRIGGER census_family_members_population_history AFTER INSERT OR UPDATE OR DELETE ON public.census_family_members FOR EACH ROW EXECUTE FUNCTION public.census_record_population_history();`);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224035730_acs_familias_pessoas_canonicas.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140404_20261224035730_acs_familias_pessoas_canonicas.sql",import.meta.url),"utf8"));
  const open=(household,family,member,flow,op=id(n++))=>one("SELECT public.health_acs_open_family_person($1,$2,$3,$4,$5,$6) AS x",[op,household,family,member,flow,va]).then(r=>r.x);
  const finish=(d,op=id(n++))=>one("SELECT public.health_acs_commit_family_person($1,$2,$3) AS x",[d.id,d.version,op]).then(r=>r.x);
  const families=h=>one("SELECT public.health_acs_list_families($1) AS x",[h]).then(r=>r.x);
@@ -132,9 +132,9 @@ try {
  await fail(()=>db.query("SELECT * FROM app_private.acs_identity_reviews"),"42501","review payload private");
 
  await actor(db,null,"owner");
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040106_acs_movimentacao_obito.sql",import.meta.url),"utf8"));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040443_acs_progresso_cadastral.sql",import.meta.url),"utf8"));
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224040635_acs_revisao_identidade_transferencia.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140517_20261224040106_acs_movimentacao_obito.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224140612_20261224040443_acs_progresso_cadastral.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145251_20261224040635_acs_revisao_identidade_transferencia.sql",import.meta.url),"utf8"));
  const reviews=()=>one("SELECT public.health_acs_manager_identity_reviews() AS x").then(r=>r.x);
  const decision=(review,accept,replacement=null,op=id(n++))=>one("SELECT public.health_acs_decide_identity($1,$2,$3,$4,'Decisão sintética após revisão') AS x",[review,op,accept,replacement]).then(r=>r.x);
  const notices=()=>one("SELECT public.health_acs_my_notifications() AS x").then(r=>r.x);
@@ -174,9 +174,9 @@ try {
  await actor(db,CA);await fail(()=>families(destHome.id),"42501","source ACS cannot inspect destination");
  assert.ok((await notices()).some(x=>x.kind==="TRANSFERENCIA_ENCERRADA"));pass("different microarea transfer verified with distinct ACS and scoped notifications");
 
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224045855_acs_mudanca_familiar.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145357_20261224045855_acs_mudanca_familiar.sql",import.meta.url),"utf8"));
 
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224050144_acs_visitas_agenda_retornos.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145538_20261224050144_acs_visitas_agenda_retornos.sql",import.meta.url),"utf8"));
  const plan=(kind,subject,days=0,op=id(n++))=>one("SELECT public.health_acs_plan_visit($1,$2,$3,null,$4,'Visita sintética planejada') AS x",[op,kind,subject,days]).then(r=>r.x);
  const agenda=()=>one("SELECT public.health_acs_agenda() AS x").then(r=>r.x);
  const hist=(k,s)=>one("SELECT public.health_acs_contact_history($1,$2) AS x",[k,s]).then(r=>r.x);
@@ -213,7 +213,7 @@ try {
  await actor(db,CA);assert.equal((await agenda()).length,0);await fail(()=>hist('PESSOA',id(701)),"42501","former ACS no longer authorized after movement");
  await actor(db,OUT);assert.equal((await agenda())[0].id,planned.id);assert.equal((await hist('PESSOA',id(701)))[0].can_correct,false);pass("pending task follows current person, history not editable by other ACS");
  await fail(()=>db.query("SELECT * FROM app_private.acs_field_contacts"),"42501","contact table private");
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224050615_acs_acompanhamentos_barreiras.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145630_20261224050615_acs_acompanhamentos_barreiras.sql",import.meta.url),"utf8"));
  const followPerson=id(701);
  const event=(action,followup,opts={})=>one("SELECT public.health_acs_followup_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,null,$13,$14) AS x",[opts.op??id(n++),followup?.id??null,followup?.version??null,followPerson,action,"ACESSO_ATENDIMENTO",action==="ENCERRAR"?null:opts.source??"AUTORRELATO",action==="ENCERRAR"?null:opts.barrier??"TRANSPORTE",action==="ENCERRAR"?null:opts.report??"Dificuldade de transporte relatada",opts.guidance??null,opts.next??null,opts.contact??null,opts.days??null,opts.close??null]).then(r=>r.x);
  const followups=()=>one("SELECT public.health_acs_followups(null) AS x").then(r=>r.x);
@@ -229,7 +229,7 @@ try {
  assert.ok(!(await agenda()).some(t=>t.reason==="Verificar consulta"));pass("close ends only linked return, not other agenda tasks");
  await fail(()=>db.query("SELECT * FROM app_private.acs_followup_events"),"42501","direct followup PII blocked");
 
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224060224_saude_central_demandas.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224145959_20261224060224_saude_central_demandas.sql",import.meta.url),"utf8"));
  const operator=id(3100),opp=id(3101),opteam=id(3102);
  await db.query("INSERT INTO auth.users VALUES($1)",[operator]);
  await db.query("INSERT INTO public.usuarios VALUES(7,$1,'Operador','operador@example.invalid',true)",[operator]);
@@ -265,7 +265,7 @@ try {
  assert.equal((await dh()).length,6);assert.equal((await listDem())[0].unread,false);pass("creator alone receives minimal read/unread history");
  await fail(()=>db.query("SELECT * FROM app_private.health_demands"),"42501","demand PII table not exposed");
  await actor(db,null,"owner");assert.equal((await one("SELECT count(*)::int n FROM app_private.health_demand_notifications WHERE recipient_uid=$1",[OUT])).n,5);pass("five distinct creator notifications, retry deduplicated");
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224060528_acs_busca_ativa_necessidades.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224150855_acs_busca_ativa_necessidades.sql",import.meta.url),"utf8"));
  await actor(db,AA);const sv2=await service(svc.id,2,true);
  const rule=(await one("SELECT public.health_search_rule_save(null,null,'VACINA_PENDENTE',$1,'VACINA','fixture.imunizacao.v1',2,true) AS x",[sv2.id])).x;
  await actor(db,OUT);
@@ -291,7 +291,7 @@ try {
  await actor(db,operator);await decide(system.id,3,"RESOLVER");assert.equal((await sector()).find(x=>x.id===system.id).status,"RESOLVIDA");
  await actor(db,OUT);assert.equal((await needs()).filter(x=>x.need_id===system.id&&x.task_status==="ABERTA").length,0);pass("source resolution closes open task only after reference and justification");
  await fail(()=>db.query("SELECT * FROM app_private.health_needs"),"42501","need PII private");
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224070126_acs_relatorios_operacionais.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224150958_acs_relatorios_operacionais.sql",import.meta.url),"utf8"));
  const report=(manage=false,area=null)=>one("SELECT public.health_acs_reports($1,$2,CURRENT_DATE-7,CURRENT_DATE) x",[manage,area]).then(r=>r.x);
  const directory=(kind,q="",offset=0,limit=50)=>one("SELECT public.health_acs_directory($1,$2,$3,$4) x",[kind,q,offset,limit]).then(r=>r.x);
  const audit=()=>one("SELECT public.health_acs_audit_list(CURRENT_DATE-7,CURRENT_DATE,null,null,0,100) x").then(r=>r.x);
@@ -304,7 +304,7 @@ try {
  await actor(db,AA);const mgr=await report(true);assert.equal(mgr.scope,"GESTAO");assert.ok(mgr.people>=rr.people);assert.ok(mgr.contacts>=rr.contacts);assert.ok(mgr.lots>=rr.lots);pass("manager receives municipal aggregate without names");await fail(()=>report(true,b),"42501","manager cannot query other municipality");
  const au=await audit();assert.ok(au.total>0);assert.ok(au.items.some(e=>e.actor_uid));assert.equal(au.items[0].old_data,undefined);pass("metadata-only audit filters and pagination");
 
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224070519_acs_base_integracao_esus.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224151119_acs_base_integracao_esus.sql",import.meta.url),"utf8"));
  const esusRead=()=>one("SELECT public.health_acs_esus_read('PESSOA',$1) x",[followPerson]).then(r=>r.x);
  const summary=()=>one("SELECT public.health_acs_esus_preparation_summary() x").then(r=>r.x);
  await actor(db,OUT);const eq=await esusRead();assert.ok(eq.questions.length>50);
@@ -364,7 +364,7 @@ try {
  INSERT INTO public.pessoas(id,municipio_id,nome_completo) VALUES ('${id(8090)}','${HA}','Fixture mantida'),('${id(8091)}','${HA}','Fixture origem'),('${id(8092)}','${HB}','Fixture outro município');
  CREATE VIEW public.visitas_acs AS SELECT * FROM public.census_households;GRANT SELECT ON public.visitas_acs TO anon,authenticated;
  `);
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224080550_acs_seguranca_fronteiras_legado.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224151231_acs_seguranca_fronteiras_legado.sql",import.meta.url),"utf8"));
  const legacyLot=async uuid=>(await one("SELECT public.census_user_can_access_lot($1) AS x",[uuid])).x;
  const pathConfig=(await one("SELECT proconfig FROM pg_proc WHERE oid='public.pessoas_fundir(uuid,uuid,text)'::regprocedure")).proconfig;assert.deepEqual(pathConfig,["search_path=pg_catalog"]);pass("legacy merge search path restricted to pg_catalog");
 
@@ -381,7 +381,7 @@ try {
  assert.equal((await one("SELECT version FROM public.pessoas WHERE id=$1",[id(8091)])).version,2);pass("retry neither appends second merge snapshot nor changes version");
  await actor(db,MULTI);assert.equal(await legacyLot(id(8011)),false);assert.equal(await legacyLot(id(8012)),false);pass("ambiguous legacy tenant cannot access either municipality");
  await actor(db,CA);assert.ok((await report()).lots>0);pass("canonical ACS reports still work");
- await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224090249_acs_auditoria_complementar.sql",import.meta.url),"utf8"));
+ await actor(db,null,"owner");await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224151344_acs_auditoria_complementar.sql",import.meta.url),"utf8"));
  await actor(db,AA);
  for(const kind of ['IDENTIDADE','CATALOGO_SERVICO','REGRA_BUSCA','COMPLEMENTO_ESUS']){
   const p=(await one("SELECT public.health_acs_audit_list(CURRENT_DATE-7,CURRENT_DATE,null,$1,0,100) x",[kind])).x;
@@ -390,6 +390,124 @@ try {
  pass("management audit includes identity, catalog, rule and supplemental revisions as metadata only");
  await actor(db,AB);assert.equal((await one("SELECT public.health_acs_audit_list(CURRENT_DATE-7,CURRENT_DATE,null,'COMPLEMENTO_ESUS',0,100) x")).x.total,0);
  pass("complement audit remains municipal");
+
+ // Governance enforcement on the actual cumulative ACS SQL contracts.
+ // Synthetic governance assignments, not municipal data.
+ await actor(db,null,"owner");
+ await db.exec(`
+ ALTER TABLE public.municipal_org_units ADD COLUMN parent_id text,ADD COLUMN unit_type text;
+ INSERT INTO public.municipal_org_units(id,name,parent_id,unit_type,is_active) VALUES ('ssvs','Saúde',NULL,'SECRETARIA',true),('ubs','UBS','ssvs','UNIDADE',true),('outside','Outro',NULL,'SECRETARIA',true) ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id,unit_type=excluded.unit_type;
+ UPDATE public.health_teams SET org_unit_id='ubs' WHERE id='${ta}';
+ ALTER TABLE public.municipal_roles ADD COLUMN IF NOT EXISTS is_active bool DEFAULT true;
+ INSERT INTO public.municipal_roles(id,is_active) VALUES('OPERATOR',true) ON CONFLICT DO NOTHING;
+ CREATE TABLE public.municipal_modules(id text PRIMARY KEY);
+ INSERT INTO public.municipal_modules VALUES ('census');
+ CREATE TABLE public.municipal_user_assignments(id uuid PRIMARY KEY,user_id int,org_unit_id text,role_id text,active bool,valid_from date,valid_until date);
+ CREATE TABLE public.municipal_assignment_modules(assignment_id uuid,module_id text);
+ CREATE TABLE public.municipal_module_tasks(id text PRIMARY KEY,module_id text,label text,description text,operation text,risk text,is_active bool,sort_order int,version int DEFAULT 1);
+ CREATE TABLE public.municipal_assignment_tasks(assignment_id uuid,task_id text,active bool,valid_from date,valid_until date,PRIMARY KEY(assignment_id,task_id));
+ CREATE FUNCTION public.municipal_governance_list_task_catalog(p_module_id text) RETURNS TABLE(id text,module_id text,label text,description text,operation text,risk text,is_active bool,sort_order int,version int) LANGUAGE sql AS $$SELECT t.id,t.module_id,t.label,t.description,t.operation,t.risk,t.is_active,t.sort_order,t.version FROM public.municipal_module_tasks t WHERE p_module_id IS NULL OR t.module_id=p_module_id$$;
+ CREATE FUNCTION app_private.governance_identity_ready() RETURNS bool STABLE SECURITY DEFINER LANGUAGE sql AS $$SELECT app_private.current_user_id() IS NOT NULL$$;
+ CREATE FUNCTION app_private.governance_municipio_for_actor(p_auth uuid) RETURNS uuid STABLE SECURITY DEFINER LANGUAGE sql AS $$SELECT (array_agg(DISTINCT v.municipio_id))[1] FROM public.vinculos_acesso_municipais v JOIN public.usuarios u ON u.id=v.user_id WHERE u.uuid=p_auth AND u.ativo AND v.ativo HAVING count(DISTINCT v.municipio_id)=1$$;
+ INSERT INTO public.municipal_user_assignments VALUES ('${id(9001)}',3,'ubs','ACS',true,current_date,NULL),('${id(9002)}',3,'ubs','OPERATOR',true,current_date,NULL),('${id(9003)}',4,'ubs','ACS',true,current_date,NULL),('${id(9004)}',1,'ssvs','SYSTEM_ADMIN',true,current_date,NULL);
+ INSERT INTO public.municipal_assignment_modules VALUES ('${id(9002)}','census'),('${id(9003)}','census'),('${id(9004)}','census');
+ `);
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225113727_governanca_catalogo_jornadas_acs.sql",import.meta.url),"utf8"));
+ assert.equal((await one("SELECT count(*)::int n FROM public.municipal_module_tasks WHERE surface='JORNADA' OR surface='RETAGUARDA'")).n,22);pass("governance catalogue creates 22 explicit tasks");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225113757_governanca_acs_autorizacao_real.sql",import.meta.url),"utf8"));
+ await db.exec(`
+ ALTER TABLE public.usuarios ADD COLUMN primeiro_acesso boolean DEFAULT false, ADD COLUMN perfil text DEFAULT 'OPERADOR';
+ ALTER TABLE public.municipal_modules ADD COLUMN is_ready boolean DEFAULT true, ADD COLUMN label text DEFAULT 'ACS', ADD COLUMN sort_order integer DEFAULT 1;
+ CREATE TABLE public.municipal_assignment_scopes(assignment_id uuid,scope_type text,scope_key text);
+ CREATE FUNCTION public.municipal_governance_is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$ SELECT EXISTS(SELECT 1 FROM public.municipal_user_assignments WHERE user_id=app_private.current_user_id() AND role_id='SYSTEM_ADMIN' AND active) $$;
+ CREATE FUNCTION public.municipal_role_module_compatible(text,text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
+ `);
+ const lifecycle=await fs.readFile(new URL("../../supabase/migrations/20261225114151_governanca_ciclo_atribuicao.sql",import.meta.url),"utf8");
+ await db.exec(lifecycle.slice(lifecycle.indexOf("CREATE FUNCTION app_private.governance_target_in_city"),lifecycle.indexOf("-- Direct table mutations")));
+ const scoped=await fs.readFile(new URL("../../supabase/migrations/20261225113751_governanca_concessao_escopo.sql",import.meta.url),"utf8");
+ await db.exec(scoped.slice(scoped.indexOf("CREATE FUNCTION app_private.governance_manages_assignment"),scoped.indexOf("CREATE FUNCTION app_private.governance_scoped_task_context")));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225114156_governanca_diagnostico_lotacao.sql",import.meta.url),"utf8"));
+
+ await db.exec(`UPDATE public.municipal_module_tasks SET is_active=true WHERE id IN ('acs.visita.agendar','acs.visita.consultar','acs.visita.registrar','acs.territorio.reconhecer','acs.cadastro.consultar'); INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE is_active; INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9004)}','acs.visita.agendar',true,current_date,NULL);`);
+ await actor(db,CA);await fail(()=>ctx(),"42501","split role and module cannot create field context");
+ await actor(db,null,"owner");await db.exec(`INSERT INTO public.municipal_assignment_modules VALUES ('${id(9001)}','census'); UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}' AND task_id<>'acs.visita.agendar';`);
+ await db.exec(`INSERT INTO public.municipal_org_units(id,name,parent_id,unit_type,is_active) VALUES ('ubs2','Outra UBS','ssvs','UNIDADE',true); UPDATE public.municipal_user_assignments SET org_unit_id='ubs2' WHERE id='${id(9001)}';`);
+ await actor(db,CA);await fail(()=>ctx(),"42501","other health unit assignment cannot unlock current professional lotação");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ubs' WHERE id='${id(9001)}';`);
+ await actor(db,CA);assert.deepEqual((await one("SELECT public.municipal_governance_acs_effective_tasks() x")).x,['acs.visita.agendar']);pass("effective ACS tasks require same active assignment");
+ const diagnose=async (assignment=id(9001))=>(await one("SELECT public.municipal_governance_acs_diagnose($1) x",[assignment])).x;
+ await fail(()=>diagnose(),"42501","ACS cannot diagnose another assignment through admin endpoint");
+ await actor(db,AA);const healthy=await diagnose();assert.equal(healthy.reason,'OPERACIONAL');assert.deepEqual(healthy.task_ids,['acs.visita.agendar']);assert.ok(healthy.team&&healthy.microarea&&healthy.establishment);pass("admin sees named operational lotação and exact effective tasks");
+ assert.deepEqual((await one("SELECT task_ids x FROM public.municipal_governance_list_effective_access() WHERE assignment_id=$1",[id(9001)])).x,['acs.visita.agendar']);pass("effective access listing uses the same target rule");
+ await fail(()=>diagnose(id(9003)),"42501","admin diagnosis blocked in another municipality");
+ await fail(()=>one("SELECT app_private.governance_acs_assignment_diagnosis($1,$2)",[id(9003),TB]),"42501","internal target evaluator not exposed");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.usuarios SET primeiro_acesso=true WHERE id=3;`);
+ await actor(db,AA);assert.equal((await diagnose()).reason,'PRIMEIRO_ACESSO');pass("diagnosis names onboarding blocker");
+ await actor(db,CA);await fail(()=>ctx(),"42501","pending account cannot use shared target rule");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.usuarios SET primeiro_acesso=false WHERE id=3;UPDATE public.health_professional_assignments SET active=false,valid_until=current_date WHERE id='${ass}';`);
+ await actor(db,AA);const dormant=await diagnose();assert.equal(dormant.reason,'LOTACAO_SEM_VIGENCIA');assert.deepEqual(dormant.task_ids,[]);pass("inactive professional lotação removes effective tasks");
+ assert.deepEqual((await one("SELECT task_ids x FROM public.municipal_governance_list_effective_access() WHERE assignment_id=$1",[id(9001)])).x,[]);pass("directory does not misrepresent inactive lotação grants");
+ await actor(db,CA);await fail(()=>ctx(),"42501","inactive lotação denies runtime");
+ await actor(db,AA);await one('SELECT public.health_acs_assign_area($1,$2,current_date,null)',[pa,a]);
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ubs2' WHERE id='${id(9001)}';`);
+ await actor(db,AA);const mismatch=await diagnose();assert.equal(mismatch.reason,'LOTACAO_DIVERGENTE');assert.equal(mismatch.team,undefined);pass("mismatched lotação blocks without revealing other unit names");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ubs' WHERE id='${id(9001)}';`);
+ await db.exec(`INSERT INTO public.municipal_user_assignments VALUES ('${id(9010)}',7,'ssvs','UNIT_MANAGER',true,current_date,NULL);INSERT INTO public.municipal_assignment_modules VALUES ('${id(9010)}','census');`);
+ await actor(db,operator);assert.equal((await diagnose()).reason,'OPERACIONAL');pass("secretary with same module and unit diagnoses its ACS");
+ await fail(()=>diagnose(id(9003)),"42501","secretary cannot diagnose another tenant");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='outside' WHERE id='${id(9010)}';`);
+ await actor(db,operator);await fail(()=>diagnose(),"42501","secretary outside health cannot diagnose ACS");
+ await actor(db,CA);
+
+ await fail(()=>one("SELECT public.health_acs_directory('PESSOA','',0,100)"),"42501","guided scheduling grant does not unlock directory");
+ await fail(()=>one("SELECT app_private.health_acs_directory('PESSOA','',0,100)"),"42501","private direct call also enforces task");
+ await fail(()=>one("SELECT public.health_acs_agenda(0,null)"),"42501","scheduling alone does not unlock agenda");
+ await fail(()=>one("SELECT public.health_acs_visit_subjects('PESSOA','a')"),"22023","context lookup requires search text");
+ const found=(await one("SELECT public.health_acs_visit_subjects('DOMICILIO','Casa') x")).x;
+ assert.ok(found.every(x=>Object.keys(x).sort().join(',')==='context,id,label'));assert.ok(found.length>0&&found.length<=10);assert.ok(found.every(x=>x.id!==destHome.id));pass("contextual selection bounded and minimal");
+ const scopedPlan=()=>one("SELECT public.health_acs_plan_visit($1,'DOMICILIO',$2,null,3,'Teste de governança') x",[id(9088),found[0].id]);
+ assert.equal((await scopedPlan()).x.status,'ABERTA');pass("real planning RPC accepts exact granted task");
+ await fail(()=>report(),"42501","report inaccessible to scheduling-only role");
+ await actor(db,AA);await fail(()=>scopedPlan(),"42501","admin is not an ACS by inheritance");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_assignment_tasks SET active=false WHERE assignment_id='${id(9001)}';`);
+ await actor(db,CA);await fail(()=>scopedPlan(),"42501","revocation blocks even retry of previous operation");
+ await fail(()=>one("SELECT public.health_acs_visit_subjects('PESSOA','Pessoa')"),"42501","revocation blocks contextual search");
+ await fail(()=>one("SELECT public.health_acs_journey_subjects('acs.demanda.criar','PESSOA','Pessoa')"),"42501","journey lookup requires its exact grant");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_module_tasks SET is_active=true WHERE id IN ('acs.esus.complementar','acs.acompanhamento.consultar','acs.relatorio.consultar','acs.relatorio.exportar'); INSERT INTO public.municipal_assignment_tasks SELECT '${id(9001)}',id,true,current_date,NULL FROM public.municipal_module_tasks WHERE id IN ('acs.esus.complementar','acs.acompanhamento.consultar','acs.relatorio.consultar');`);
+ await actor(db,CA);const complementTargets=(await one("SELECT public.health_acs_journey_subjects('acs.esus.complementar','DOMICILIO','Casa') x")).x;
+ assert.ok(complementTargets.some(x=>x.id===found[0].id));pass("e-SUS contextual lookup does not require ACS directory permission");
+ await fail(()=>one("SELECT public.health_acs_journey_subjects('acs.demanda.criar','PESSOA','Pessoa')"),"42501","e-SUS grant cannot unlock demand lookup");
+ await one("SELECT public.health_acs_followup_catalog()");pass("consult-only followup grant reads operational catalog");
+ const exportSql="SELECT public.health_acs_export_report(CURRENT_DATE-7,CURRENT_DATE,'CSV') x";
+ await report();await fail(()=>one(exportSql),"42501","report consultation does not authorize export");
+ await actor(db,null,"owner");await db.exec(`INSERT INTO public.municipal_assignment_tasks VALUES ('${id(9001)}','acs.relatorio.exportar',true,current_date,NULL)`);
+ await actor(db,CA);assert.equal((await one(exportSql)).x.scope,'ACS');pass("authorized export recomputes scoped aggregate");
+ await actor(db,AA);const exported=(await one("SELECT public.health_acs_audit_list(CURRENT_DATE-7,CURRENT_DATE,null,'RELATORIO',0,100) x")).x;assert.equal(exported.total,1);pass("export emits metadata-only audit event");
+ await actor(db,CA);await fail(()=>one("SELECT public.health_acs_export_report(CURRENT_DATE-7,CURRENT_DATE,'INVALID')"),"22023","invalid export format blocked");
+
+ await actor(db,null,"owner");
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225113822_governanca_gestao_clinica.sql",import.meta.url),"utf8"));
+ await actor(db,AA);assert.equal((await one("SELECT public.health_governance_can_manage_clinical() x")).x,false);pass("TI/system admin has no implicit clinical authority");
+ await fail(()=>one("SELECT public.health_acs_manager_identity_reviews()"),"42501","system admin cannot review nominal identities");
+ await fail(()=>audit(),"42501","system admin cannot view clinical audit");
+ await fail(()=>report(true),"42501","system admin cannot open manager ACS reports");
+ await actor(db,null,"owner");
+ await db.exec(`INSERT INTO public.municipal_user_assignments VALUES ('${id(9005)}',1,'ssvs','HEALTH_MANAGER',true,current_date,NULL);`);
+ await actor(db,AA);assert.equal((await one("SELECT public.health_governance_can_manage_clinical() x")).x,false);pass("clinical manager role and admin module split denied");
+ await actor(db,null,"owner");await db.exec(`INSERT INTO public.municipal_assignment_modules VALUES ('${id(9005)}','census');`);
+ await actor(db,AA);assert.equal((await one("SELECT public.health_governance_can_manage_clinical() x")).x,true);pass("explicit same assignment authorizes clinical manager");
+ assert.equal((await one("SELECT public.health_acs_audit_list(CURRENT_DATE-7,CURRENT_DATE,null,'RELATORIO',0,100) x")).x.total,1);pass("explicit manager can audit authorized tenant");
+ await actor(db,null,"owner");await db.exec(`UPDATE public.municipal_user_assignments SET org_unit_id='ubs' WHERE id='${id(9005)}';`);
+ await actor(db,AA);await fail(()=>audit(),"42501","UBS scope does not confer citywide clinical audit");
+ await actor(db,CA);await fail(()=>one("SELECT public.health_acs_manager_identity_reviews()"),"42501","ACS cannot enter nominal review queue");
+ await actor(db,null,"owner");
+ const beforeActivation=(await one("SELECT jsonb_agg(to_jsonb(t) ORDER BY assignment_id,task_id) x FROM public.municipal_assignment_tasks t")).x;
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261225114200_governanca_ativacao_catalogo_acs.sql",import.meta.url),"utf8"));
+ assert.equal((await one("SELECT count(*)::int n FROM public.municipal_module_tasks WHERE module_id='census' AND id LIKE 'acs.%' AND is_active")).n,22);
+ assert.deepEqual((await one("SELECT jsonb_agg(to_jsonb(t) ORDER BY assignment_id,task_id) x FROM public.municipal_assignment_tasks t")).x,beforeActivation);
+ pass("final catalog activates all 22 capabilities without granting a single task");
+ await actor(db,CA);await fail(()=>one("SELECT public.health_acs_journey_subjects('acs.demanda.criar','PESSOA','Pessoa')"),"42501","publishing the catalog does not grant missing journeys");
+ await actor(db,null,"anon");await fail(()=>one("SELECT public.municipal_governance_acs_effective_tasks()"),"42501","anonymous cannot read task permissions");
 
 }finally{await db.close()}
 console.log("PASS_TOTAL",passed)

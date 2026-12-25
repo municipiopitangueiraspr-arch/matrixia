@@ -8,6 +8,7 @@ export type DirectoryPage=Page<DirectoryItem>&{map_version_id:string};
 export type AuditItem={id:string;actor_uid:string|null;actor_name:string|null;entity_type:string;entity_id:string;action:string;occurred_at:string};
 export type Unassigned={id:string;kind:string;status:string;updated_at:string;area_id:string|null;area_code:string|null;issue:string};
 export const report=(manage:boolean,area:string|null,from:string,to:string)=>call<Report>("health_acs_reports",{p_manage:manage,p_area:area,p_from:from,p_to:to});
+export const exportReport=(from:string,to:string,format:"CSV"|"IMPRESSAO")=>call<Report>("health_acs_export_report",{p_from:from,p_to:to,p_format:format});
 export const directory=(kind:string,query:string,offset:number,limit=25)=>call<DirectoryPage>("health_acs_directory",{p_kind:kind,p_query:query,p_offset:offset,p_limit:limit});
 export const audit=(from:string,to:string,actor:string|null,entity:string|null,offset:number,limit=25)=>call<Page<AuditItem>>("health_acs_audit_list",{p_from:from,p_to:to,p_actor:actor,p_entity:entity,p_offset:offset,p_limit:limit});
 export const unassigned=(offset:number,limit=25)=>call<Page<Unassigned>>("health_acs_unassigned",{p_offset:offset,p_limit:limit});

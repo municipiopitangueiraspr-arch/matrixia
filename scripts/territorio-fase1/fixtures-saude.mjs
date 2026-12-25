@@ -63,5 +63,5 @@ export async function initHealth(db){
  `);
 }
 export async function applyHealthPhase2(db){
- await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224011636_saude_organizacao_escopo_municipal.sql",import.meta.url),"utf8"));
+ await db.exec(await fs.readFile(new URL("../../supabase/migrations/20261224135613_20261224011636_saude_organizacao_escopo_municipal.sql",import.meta.url),"utf8"));
 }

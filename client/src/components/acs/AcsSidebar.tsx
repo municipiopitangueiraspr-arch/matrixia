@@ -5,6 +5,7 @@ export type AcsScreen = "work" | "territory" | "households" | "families" | "peop
 
 type Props = {
   screen: AcsScreen;
+  taskIds?: readonly string[];
   onNavigate: (screen: AcsScreen) => void;
 };
 
@@ -26,9 +27,14 @@ const acsNav: Array<{ id: AcsScreen; label: string; icon: LucideIcon }> = [
   { id: "settings", label: "Catálogos e configurações", icon: Settings },
 ];
 
-export function AcsSidebar({ screen, onNavigate }: Props) {
+const screenTasks: Partial<Record<AcsScreen,readonly string[]>>={
+ territory:["acs.territorio.consultar"],households:["acs.cadastro.consultar"],families:["acs.cadastro.consultar"],people:["acs.cadastro.consultar"],
+ visits:["acs.visita.consultar","acs.visita.corrigir"],missions:["acs.visita.consultar"],followups:["acs.acompanhamento.consultar"],search:["acs.busca.consultar"],
+ referrals:["acs.demanda.consultar"],reports:["acs.relatorio.consultar","acs.relatorio.exportar"],
+};
+export function AcsSidebar({ screen, onNavigate, taskIds }: Props) {
   return <aside className="proc-sidebar" aria-label="Fluxos do módulo ACS">
-    {acsNav.map(({ id, label, icon: Icon }) => <button key={id} title={label} aria-label={label} className={screen === id ? "active" : ""} type="button" onClick={() => onNavigate(id)}><Icon size={17} /><span><strong>{label}</strong></span></button>)}
+    {acsNav.filter(({id})=>taskIds===undefined||id==="work"||id==="sync"||screenTasks[id]?.some(t=>taskIds.includes(t))).map(({ id, label, icon: Icon }) => <button key={id} title={label} aria-label={label} className={screen === id ? "active" : ""} type="button" onClick={() => onNavigate(id)}><Icon size={17} /><span><strong>{label}</strong></span></button>)}
     <div className="proc-sidebar-footer"><span><Archive size={14} /> Dados operacionais protegidos</span></div>
   </aside>;
 }

@@ -9,6 +9,8 @@ export type GovernanceTask = {
   description: string;
   status: GovernanceTaskStatus;
   risk: GovernanceTaskRisk;
+  surface?: "LEGADO" | "JORNADA" | "RETAGUARDA";
+  task_group?: string;
 };
 
 export type RemoteGovernanceTask = {
@@ -18,6 +20,8 @@ export type RemoteGovernanceTask = {
   description?: unknown;
   is_active?: unknown;
   risk?: unknown;
+  surface?: unknown;
+  task_group?: unknown;
 };
 
 /** Catálogo provisório da interface. Não representa registros persistidos no Supabase. */
@@ -49,6 +53,8 @@ export function normalizeGovernanceTaskCatalog(value: unknown): GovernanceTask[]
         description: String(row.description || ""),
         status: row.is_active === false ? "INATIVA" : "ATIVA",
         risk: normalizeTaskRisk(row.risk),
+        ...(row.surface === "JORNADA" || row.surface === "RETAGUARDA" || row.surface === "LEGADO" ? { surface: row.surface } : {}),
+        ...(typeof row.task_group === "string" ? { task_group: row.task_group } : {}),
     });
   });
   return normalized;

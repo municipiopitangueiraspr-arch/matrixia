@@ -9,8 +9,8 @@ type Professional={id:string;fullName:string;active:boolean};
 type Lot={id:string;registry_code:string|null;registration_status:string;microarea_id:string|null;version:number};
 type LotPage={items:Lot[];total:number;offset:number;limit:number};
 type Assignment={id:string;professional_id:string;microarea_id:string|null;valid_from:string;valid_until:string|null;active:boolean};
-type Props={areas:Area[];professionals:Professional[];municipalityId:string;today:string;onReload:()=>void};
-export function HealthAcsTerritoryWorkspace({areas,professionals,municipalityId,today,onReload}:Props){
+type Props={areas:Area[];professionals:Professional[];municipalityId:string;today:string;onReload:()=>void;clinicalManager?:boolean};
+export function HealthAcsTerritoryWorkspace({areas,professionals,municipalityId,today,onReload,clinicalManager=false}:Props){
  const {confirm}=useDialog();
  const [search,setSearch]=useState(""),[query,setQuery]=useState(""),[offset,setOffset]=useState(0);
  const [page,setPage]=useState<LotPage>({items:[],total:0,offset:0,limit:100}),[assignments,setAssignments]=useState<Assignment[]>([]);
@@ -78,6 +78,6 @@ export function HealthAcsTerritoryWorkspace({areas,professionals,municipalityId,
   </form>
   <h3>Atribuições registradas</h3>
   <ul>{assignments.map(a=><li key={a.id}>{professionalName(a.professional_id)} — {areaName(a.microarea_id)} · {a.valid_from} a {a.valid_until||"indeterminado"} · {a.valid_from>today?"Futura":a.valid_until&&a.valid_until<today?"Vencida":a.microarea_id?"Vigente":"Sem área explícita"}{" "}<button type="button" disabled={busy} onClick={()=>void endAssignment(a)}>Encerrar</button></li>)}</ul>
- <hr/><AcsDeathReviewPanel/><hr/><AcsIdentityReviewPanel/><hr/><AcsFamilyMoveReviewPanel/>
+ {clinicalManager&&<><hr/><AcsDeathReviewPanel/><hr/><AcsIdentityReviewPanel/><hr/><AcsFamilyMoveReviewPanel/></>}
  </section>;
 }

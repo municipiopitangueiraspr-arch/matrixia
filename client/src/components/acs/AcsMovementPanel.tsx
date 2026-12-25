@@ -1,9 +1,11 @@
+import {useAcsGovernance} from "./AcsGovernanceContext";
 import {useEffect,useRef,useState} from "react";
 import {listMoveTargets,recordMovement,type FieldMember,type MoveTarget,type MovementKind} from "@/lib/acsFieldDrafts";
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 export const movementLabel=(k:string)=>({TRANSFERENCIA:"Transferência",SAIDA:"Saída",OBITO:"Relato de óbito"} as Record<string,string>)[k]??k;
 export function AcsMovementPanel({member,members,onDone,onCancel}:{member:FieldMember;members:FieldMember[];onDone:()=>void;onCancel:()=>void}){
- const [kind,setKind]=useState<MovementKind>("TRANSFERENCIA"),[targets,setTargets]=useState<MoveTarget[]>([]),[target,setTarget]=useState(""),[relationship,setRelationship]=useState("MEMBER"),[replacement,setReplacement]=useState(""),[date,setDate]=useState(today()),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[error,setError]=useState(""),[result,setResult]=useState("");
+ const can=useAcsGovernance();
+ const [kind,setKind]=useState<MovementKind>(can("acs.cadastro.movimentar")?"TRANSFERENCIA":"OBITO"),[targets,setTargets]=useState<MoveTarget[]>([]),[target,setTarget]=useState(""),[relationship,setRelationship]=useState("MEMBER"),[replacement,setReplacement]=useState(""),[date,setDate]=useState(today()),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false),[error,setError]=useState(""),[result,setResult]=useState("");
  const operation=useRef<{hash:string;id:string}|null>(null);
  const other=members.filter(m=>m.id!==member.id),requiresReplacement=member.responsible&&other.length>0;
  useEffect(()=>{let alive=true;if(kind==="TRANSFERENCIA"){listMoveTargets(member.id).then(x=>{if(alive)setTargets(x)}).catch(e=>{if(alive)setError(e instanceof Error?e.message:"Destinos indisponíveis.");});}return()=>{alive=false};},[kind,member.id]);
@@ -16,7 +18,7 @@ export function AcsMovementPanel({member,members,onDone,onCancel}:{member:FieldM
  }
  if(result)return <section role="status"><p>{result}</p><button onClick={onDone}>Voltar à família</button></section>;
  return <section aria-label="Movimentação de integrante"><h4>{member.name}</h4>
- <label>O que aconteceu?<select value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as MovementKind);setConfirmed(false);setError("");}}><option value="TRANSFERENCIA">Mudou para outra família da minha microárea</option><option value="SAIDA">Não mora mais aqui</option><option value="OBITO">Foi relatado um falecimento</option></select></label>
+ <label>O que aconteceu?<select value={kind} disabled={busy} onChange={e=>{setKind(e.target.value as MovementKind);setConfirmed(false);setError("");}}>{can("acs.cadastro.movimentar")&&<><option value="TRANSFERENCIA">Mudou para outra família da minha microárea</option><option value="SAIDA">Não mora mais aqui</option></>}{can("acs.cadastro.obito")&&<option value="OBITO">Foi relatado um falecimento</option>}</select></label>
  {kind==="TRANSFERENCIA"&&<><label>Família de destino<select value={target} onChange={e=>{setTarget(e.target.value);setConfirmed(false)}}><option value="">Escolha</option>{targets.map(t=><option key={t.id} value={t.id}>{t.reference} · {t.household}{t.lot?" · "+t.lot:""}</option>)}</select></label><label>Vínculo na nova família<select value={relationship} onChange={e=>{setRelationship(e.target.value);setConfirmed(false)}}><option value="MEMBER">Integrante</option><option value="RESPONSIBLE">Responsável</option><option value="SPOUSE">Cônjuge</option><option value="CHILD">Filho(a)</option><option value="PARENT">Pai/mãe</option><option value="OTHER">Outro</option></select></label></>}
  {requiresReplacement&&<label>Quem será responsável pela família anterior?<select value={replacement} onChange={e=>{setReplacement(e.target.value);setConfirmed(false)}}><option value="">Escolha</option>{other.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
  {kind==="OBITO"&&<label>Data relatada<input type="date" value={date} max={today()} onChange={e=>{setDate(e.target.value);setConfirmed(false)}}/></label>}

@@ -4,7 +4,7 @@ import { postgis } from "@electric-sql/pglite-postgis";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import {phase12,A,B,C,UA,UB,UC,hash,square,init,actor} from "./fixtures-territorio.mjs";
-const phase13=await fs.readFile(new URL("../../supabase/migrations/20261224010700_territorio_edificacoes_permanentes.sql",import.meta.url),"utf8");
+const phase13=await fs.readFile(new URL("../../supabase/migrations/20261224135029_20261224000933_territorio_edificacoes_permanentes.sql",import.meta.url),"utf8");
 let passed=0;
 const pass=n=>{passed++;console.log("PASS",n);};
 const one=async(db,q,p=[]) => (await db.query(q,p)).rows[0];
