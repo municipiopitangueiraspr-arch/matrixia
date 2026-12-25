@@ -122,3 +122,39 @@ Estado do F1.4 após esta validação: **núcleo autenticado VERIFICADO** (mesmo
 - Commit: `23f7b90` (`fix(fase1-r2): contexto municipal aguardado e retomada manual só após seleção autorizada`)
 - Workflow `deploy-pages.yml`: `51854055676` — **concluído com sucesso**; aplicação publicada conferida (HTTP 200) em https://municipiopitangueiraspr-arch.github.io/matrixia/
 - Estado por requisito: correções R2 §1 e §2 **implementadas e testadas (simulação)**; F1.4 **PENDENTE** (sem sessão de teste autorizada — sem homologação autenticada nesta rodada); Fase 1 **em homologação até nova auditoria independente**; Fase 2 **não iniciada**; laboratório da MIA **não alterado**.
+
+## Fase 2 — Catálogo, regras e roteamento (2026-12-25, autorizada por “Implemente a próxima fase.”)
+
+Preservada a Fase 1 (em homologação até nova auditoria independente); laboratório da MIA não alterado; nenhuma Fase 3 iniciada.
+
+### Migrações aplicadas no Supabase ativo (incrementais, versionadas)
+
+- `20261225210000_saude_demandas_fase2_regras`: colunas de regra versionadas em `health_service_revisions` (`nature`, `audience`, `instructions`, `requirements`, `reasons`, `required_fields`, `origin_codes`, `confidential`, `sla_business_days`, `establishment_id`); `pessoa_id`/`creator_assignment_id` anuláveis para demanda administrativa; `health_service_save_v4` (v3 + regras, com recusa de contradições no servidor); `health_demand_creator_allowed`; `health_services` com leitura do solicitante interno habilitado sem vazar equipe/papel/unidade; `health_create_demand` unificada (assistencial exige pessoa autorizada ACS; administrativa dispensa cidadão, sem contato/acompanhamento, com revalidação da revisão vigente antes de gravar); `health_demands_list` com LEFT JOIN, natureza, `awaiting_route` e prazo em dias úteis. A coerência unidade×equipe é validada na função de salvamento (PostgreSQL não permite subconsulta em CHECK).
+- `20261225211000_saude_demandas_fase2_listagem_criador`: criador habilitado sem a tarefa ACS de consulta lista apenas as próprias demandas.
+
+### Evidência autenticada por RPC (contas sintéticas F1.4, dados fictícios)
+
+- Gestor lê o catálogo (`p_manage=true`) com `nature`/`origin_codes`/`has_destination`/`destination_ready`; ACS lê sem `team_id` (sem vazamento) e é bloqueado ao tentar gerenciar (“Gestão não autorizada.”).
+- Serviço administrativo sem setor só publica com triagem ativa (recusado antes da designação; publicado após ativar a triagem do gestor sintético pela RPC oficial).
+- Contradição recusada: administrativo exigindo contato (“Serviço administrativo não pode exigir contato ou acompanhamento.”). Assistencial sem pessoa recusado (“Atendimento assistencial exige a pessoa autorizada.”).
+- Demanda administrativa criada sem cidadão: serviço `INTERNO_F2` `ad8265a9-c5c3-4822-97d6-fabe8e6a9d7b`, demanda `0ba51d14-801c-4ee1-a96c-91940744954b` (ENVIADA, `awaiting_route=true`); retry com a mesma operação devolveu o mesmo ID; visível na caixa da triagem e em “Minhas solicitações” com pendência sinalizada; histórico com um único evento ENVIAR; serviço inativado ao final preservando a revisão histórica.
+
+### Frontend
+
+- `HealthServiceManager`: busca, tabela compacta (serviço/código/natureza/destino/prioridade/aceite/prazo/situação), edição guiada por blocos (Identificação; Natureza e público; Motivos e campos obrigatórios; Origens autorizadas; Destino e roteamento) com prévia somente leitura; gestão da triagem preservada.
+- `DemandFlow`: motivos da regra versionada (com fallback histórico da Fase 1), instruções/requisitos/prazo na etapa e na prévia, serviço administrativo sem etapa de pessoa e sem cidadão no envio, campos obrigatórios da regra exigidos, revalidação da revisão antes de confirmar e texto de pendência sem confirmar entrega inexistente.
+- `HealthDemandList`: natureza, prazo vencido (dias úteis) e pendência recuperável sinalizados; demanda administrativa sem inventar pessoa.
+
+### Testes e capturas
+
+- `pnpm test`: **116 arquivos / 674 testes** aprovados (inclui `DemandFlow.fase2.test.tsx` novo e atualização do teste do catálogo para `health_service_save_v4`); `pnpm check` OK; `pnpm build:static` OK.
+- Capturas emuladas autenticadas (preview local do build, Chromium): catálogo e edição em desktop 1440×900, tablet 1024×768 e 768×1024, celular 390×844; mesa/Minha solicitações do ACS em desktop. Navegação automatizada não completou o envio pela visita (fluxo de campo extenso); o envio administrativo foi comprovado por RPC autenticado e pelos testes da jornada — registrado como limitação de captura, não como evidência de tela de envio.
+
+### Matriz resumida da fase
+
+- **F2.1** — catálogo pesquisável/editável/versionado com natureza, público, instruções, requisitos, motivos, campos obrigatórios e critérios de roteamento: **implementado e comprovado** (UI + v4 + RPC).
+- **F2.2** — destino por equipe/função/unidade vigente, origens, sigilo, prioridade operacional, prazo configurável em dias úteis e aceite manual/automático, com recusa de contradições e preservação de revisões: **implementado e comprovado**.
+- **F2.3** — resolução no servidor, triagem quando sem equipe, pendência recuperável sem confirmar entrega e histórico sem duplicar: **implementado e comprovado** (demanda `0ba51d14…`).
+- **F2.4** — jornada lê regras versionadas; assistencial com pessoa autorizada; administrativo sem cidadão; criação por perfis habilitados sem o módulo ACS inteiro; revalidação de revisão antes do envio: **implementado e comprovado** (RPC + testes).
+
+Próximo ponto de retomada: Fase 3 somente mediante nova solicitação.

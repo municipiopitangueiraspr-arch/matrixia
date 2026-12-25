@@ -25,7 +25,7 @@ it("configures acceptance via the actual catalogue form and sends revision polic
  expect(selector.value).toBe("AVALIACAO");
  await choose(selector,"AUTOMATICO");
  await act(async()=>button("Salvar nova versão").click());
- expect(rpc).toHaveBeenCalledWith("health_service_save_v3",expect.objectContaining({p_id:"s1",p_expected:2,p_acceptance:"AUTOMATICO"}));
+ expect(rpc).toHaveBeenCalledWith("health_service_save_v4",expect.objectContaining({p_id:"s1",p_expected:2,p_acceptance:"AUTOMATICO",p_nature:"ASSISTENCIAL",p_origins:["ACS"]}));
 });
 it("automatic intake shows explicit reception action, not direct standalone acceptance",async()=>{
  await act(async()=>root.render(<HealthDemandList inbox/>));

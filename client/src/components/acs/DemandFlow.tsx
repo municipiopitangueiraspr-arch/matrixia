@@ -66,7 +66,7 @@ export type DemandFlowProps = {
 
 export type DemandFlowDeps = {
   listServices: () => Promise<Service[]>;
-  create: (op: string, person: string, service: Service, reason: string, contact: string | null, followup: string | null) => Promise<{ id: string; status: string; version: number }>;
+  create: (op: string, person: string | null, service: Service, reason: string, contact: string | null, followup: string | null) => Promise<{ id: string; status: string; version: number; awaiting_route?: boolean }>;
   searchPeople: (query: string) => Promise<Array<{ id: string; label: string; context: string | null }>>;
 };
 
@@ -100,9 +100,13 @@ const originLabel: Record<DemandFlowOrigin, string> = {
   manual: "Busca autorizada",
 };
 
-/** Opções pertinentes derivadas da descrição do serviço; a livre é sempre a última. */
+/** Motivos da jornada (F2.1/F2.4): vêm da regra versionada do catálogo quando
+ *  configurados; sem regra, mantêm-se as sugestões históricas derivadas do
+ *  serviço (Fase 1). A alternativa livre é sempre a última. */
 export function reasonOptionsFor(service: Service | null): string[] {
   if (!service) return [];
+  const configured = (service.reasons ?? []).map((r) => r.label.trim()).filter((x) => x.length >= 3);
+  if (configured.length) return [...new Set(configured)];
   const text = `${service.label} ${service.description}`.toLocaleLowerCase("pt-BR");
   const options: string[] = [];
   if (/odont|dente|boca/.test(text)) {
@@ -114,14 +118,16 @@ export function reasonOptionsFor(service: Service | null): string[] {
   return [...new Set(options)];
 }
 
-const FREE_REASON = "__livre__";
-
-function destinationText(service: Service | null): string {
+/** Destino exibido na jornada (F2.3): nunca confirma entrega sem destino. */
+export function destinationText(service: Service | null): string {
   if (!service) return "Destino ainda não definido";
-  return service.has_destination || service.team_id
-    ? "Setor responsável definido no catálogo"
+  if (service.has_destination || service.team_id) return "Setor responsável definido no catálogo";
+  return service.destination_ready === false
+    ? "Configuração pendente: a solicitação será registrada e aguardará destino; nenhum encaminhamento é confirmado agora"
     : "Triagem administrativa da Secretaria de Saúde";
 }
+
+const FREE_REASON = "__livre__";
 
 export function DemandFlow(props: DemandFlowProps) {
   const deps = props.deps ?? defaultDeps;
@@ -146,7 +152,7 @@ export function DemandFlow(props: DemandFlowProps) {
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ id: string; status: string } | null>(null);
+  const [result, setResult] = useState<{ id: string; status: string; awaiting?: boolean } | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
   const [draftNotice, setDraftNotice] = useState("");
   const [incompatibleDraft, setIncompatibleDraft] = useState(false);
@@ -170,13 +176,19 @@ export function DemandFlow(props: DemandFlowProps) {
   const reason = adjusted || (reasonOption && reasonOption !== FREE_REASON ? reasonOption : "");
   const reasonValid = reason.trim().length >= 3 && reason.trim().length <= 1000;
   const options = useMemo(() => reasonOptionsFor(service), [service]);
+  // F2.4: serviço administrativo dispensa cidadão; campos obrigatórios da
+  // regra versionada são exigidos antes de confirmar.
+  const isAdministrative = service?.nature === "ADMINISTRATIVA";
+  const requiredMissing = (service?.required_fields ?? []).filter((f) =>
+    f.field === "reason" ? !reasonValid : f.field === "contact" ? !contactId : !followupId,
+  );
 
   const steps = useMemo<StepId[]>(() => {
     const list: StepId[] = [];
-    if (!props.initialPerson) list.push("pessoa");
+    if (!props.initialPerson && !isAdministrative) list.push("pessoa");
     list.push("servico", "motivo", "revisao");
     return list;
-  }, [props.initialPerson]);
+  }, [props.initialPerson, isAdministrative]);
   const stepIndex = Math.max(0, steps.indexOf(step));
 
   useEffect(() => {
@@ -313,7 +325,7 @@ export function DemandFlow(props: DemandFlowProps) {
       ? ["servico", "motivo", "revisao"]
       : ["pessoa", "servico", "motivo", "revisao"];
     const restoredStep = localSteps[draft.step];
-    if (restoredStep && (props.initialPerson || draft.personId)) setStep(restoredStep);
+    if (restoredStep && (props.initialPerson || draft.personId)) setStep(restoredStep === "pessoa" ? "servico" : restoredStep);
     setDraftRestored(true);
     finish();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -493,7 +505,8 @@ export function DemandFlow(props: DemandFlowProps) {
   }
 
   async function confirm() {
-    if (busy || submitting.current || !person || !service || !reasonValid || !online) return;
+    const admin = service?.nature === "ADMINISTRATIVA";
+    if (busy || submitting.current || (!admin && !person) || !service || !reasonValid || requiredMissing.length || !online) return;
     submitting.current = true;
     setBusy(true);
     setError("");
@@ -511,14 +524,14 @@ export function DemandFlow(props: DemandFlowProps) {
       }
       const created = await deps.create(
         operationRef.current,
-        person.id,
+        current.nature === "ADMINISTRATIVA" ? null : person?.id ?? null,
         current,
         reason.trim(),
-        contactId,
-        followupId,
+        current.nature === "ADMINISTRATIVA" ? null : contactId,
+        current.nature === "ADMINISTRATIVA" ? null : followupId,
       );
       discardSeq.current++;
-      setResult({ id: created.id, status: created.status });
+      setResult({ id: created.id, status: created.status, awaiting: !!created.awaiting_route });
       await clearDemandDraft(props.userId);
     } catch (e) {
       // Timeout/resposta perdida: a mesma operação idempotente é reutilizada
@@ -590,7 +603,7 @@ export function DemandFlow(props: DemandFlowProps) {
         <MiaAvatar caption={false} inline />
         <h3>Solicitação encaminhada</h3>
         <p role="status">
-          Protocolo {result.id} · {result.status === "ENVIADA" ? "Enviada" : result.status}. O setor responsável já consegue localizar esta mesma solicitação.
+          Protocolo {result.id} · {result.status === "ENVIADA" ? "Enviada" : result.status}. {result.awaiting ? "A solicitação foi registrada e aguarda destino na triagem administrativa; nenhum encaminhamento a setor foi confirmado." : "O setor responsável já consegue localizar esta mesma solicitação."}
         </p>
         <p>Nenhum atendimento está agendado ainda; o setor avalia e devolve a situação nesta solicitação.</p>
         <div className="demand-flow-actions">
@@ -617,7 +630,7 @@ export function DemandFlow(props: DemandFlowProps) {
       <dl>
         <div>
           <dt>Pessoa</dt>
-          <dd>{person?.label ?? "Ainda não escolhida"}</dd>
+          <dd>{service?.nature === "ADMINISTRATIVA" ? "Não se aplica (demanda administrativa interna)" : person?.label ?? "Ainda não escolhida"}</dd>
           {!props.initialPerson && <button type="button" disabled={payloadLocked} onClick={() => edit("pessoa")}>Editar pessoa</button>}
         </div>
         <div>
@@ -638,6 +651,18 @@ export function DemandFlow(props: DemandFlowProps) {
           <dt>Destino</dt>
           <dd>{destinationText(service)}</dd>
         </div>
+        {service?.nature && (
+          <div>
+            <dt>Natureza</dt>
+            <dd>{service.nature === "ADMINISTRATIVA" ? "Administrativa interna" : "Assistencial"}{service.confidential ? " · Sigiloso" : ""}</dd>
+          </div>
+        )}
+        {service?.sla_business_days ? (
+          <div>
+            <dt>Prazo</dt>
+            <dd>{service.sla_business_days} dias úteis (a partir do dia seguinte à criação)</dd>
+          </div>
+        ) : null}
       </dl>
       <button type="button" disabled={payloadLocked} onClick={() => void discard()}>Descartar rascunho</button>
     </aside>
@@ -750,6 +775,9 @@ export function DemandFlow(props: DemandFlowProps) {
           {step === "servico" && (
             <div>
               <h4>Que atendimento vamos solicitar?</h4>
+              {items.some((item) => item.nature === "ADMINISTRATIVA") && (
+                <p>Serviços administrativos internos não pedem cidadão: escolha um atendimento assistencial para solicitar para uma pessoa, ou um administrativo para demanda interna.</p>
+              )}
               {loadingServices ? (
                 <p role="status">Carregando atendimentos…</p>
               ) : !items.length ? (
@@ -783,6 +811,15 @@ export function DemandFlow(props: DemandFlowProps) {
             <div>
               <h4>Qual é o motivo?</h4>
               <p>Informe só o necessário para o setor avaliar. Sem dados clínicos detalhados.</p>
+              {service?.instructions && <p>{service.instructions}</p>}
+              {service?.requirements && <p>Requisitos: {service.requirements}</p>}
+              {requiredMissing.length > 0 && (
+                <p role="status">
+                  Faltam campos exigidos por este serviço: {requiredMissing.map((f) => f.label).join("; ")}.
+                  {requiredMissing.some((f) => f.field === "contact") ? " Abra a solicitação a partir da visita registrada." : ""}
+                  {requiredMissing.some((f) => f.field === "followup") ? " Abra a solicitação a partir do acompanhamento." : ""}
+                </p>
+              )}
               {options.length > 0 && (
                 <ul className="demand-flow-options">
                   {options.map((option) => (
@@ -839,7 +876,8 @@ export function DemandFlow(props: DemandFlowProps) {
             <div>
               <h4>Confira e confirme</h4>
               <p>O setor vai avaliar a solicitação. Nenhum atendimento está agendado ainda.</p>
-              <p role="status">Destino: {destinationText(service)}. Prioridade operacional: {priorityText(service)}.</p>
+              <p role="status">Destino: {destinationText(service)}. Prioridade operacional: {priorityText(service)}{service?.sla_business_days ? `. Prazo: ${service.sla_business_days} dias úteis` : ""}.</p>
+              {service?.instructions && <p>{service.instructions}</p>}
             </div>
           )}
 
@@ -852,7 +890,7 @@ export function DemandFlow(props: DemandFlowProps) {
             {step !== "revisao" && (
               <button
                 type="button"
-                disabled={busy || (step === "pessoa" && !person) || (step === "servico" && !service) || (step === "motivo" && !reasonValid)}
+                disabled={busy || (step === "pessoa" && !person) || (step === "servico" && !service) || (step === "motivo" && (!reasonValid || requiredMissing.length > 0))}
                 onClick={() => setStep(steps[Math.min(steps.length - 1, stepIndex + 1)])}
               >
                 Continuar
@@ -862,7 +900,7 @@ export function DemandFlow(props: DemandFlowProps) {
               <button
                 type="button"
                 className="acs-primary"
-                disabled={busy || !person || !service || !reasonValid}
+                disabled={busy || (!isAdministrative && !person) || !service || !reasonValid || requiredMissing.length > 0}
                 onClick={() => void confirm()}
               >
                 {busy ? "Encaminhando…" : "Confirmar e encaminhar"}

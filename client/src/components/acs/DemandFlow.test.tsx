@@ -36,7 +36,7 @@ const vacina: Service = {
 
 let el: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-let createCalls: Array<{ op: string; person: string; service: string; reason: string }>;
+let createCalls: Array<{ op: string; person: string | null; service: string; reason: string }>;
 let deps: DemandFlowDeps;
 
 function button(text: string): HTMLButtonElement {
