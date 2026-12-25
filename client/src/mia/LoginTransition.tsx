@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   Suspense,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -35,15 +36,41 @@ export function LoginTransition({
   done,
   children,
 }: Props) {
-  const [readyFor, setReadyFor] = useState<number | null>(null);
+  const [readyFor, setReadyFor] = useState<{started: number; destination: "hall" | "screen"} | null>(null);
+  const overlay = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const wasActive = useRef(false);
   const [slowFor, setSlowFor] = useState<number | null>(null);
   const active = started !== null;
   const ready =
     active &&
     authenticated &&
     destination !== "pending" &&
-    readyFor === started;
-  const markReady = useCallback(() => setReadyFor(started), [started]);
+    readyFor?.started === started &&
+    readyFor.destination === destination;
+  const markReady = useCallback(() => {
+    if (started !== null && authenticated && destination !== "pending") {
+      setReadyFor({started, destination});
+    }
+  }, [started, authenticated, destination]);
+  // Reset readiness on logout or a new permission check. An obsolete Hall
+  // callback must never unlock a different destination or a later login.
+  useLayoutEffect(() => {
+    if (!active || !authenticated || destination === "pending") setReadyFor(null);
+  }, [active, authenticated, destination, started]);
+  useLayoutEffect(() => {
+    if (active && !wasActive.current) {
+      overlay.current?.focus({preventScroll: true});
+    } else if (!active && wasActive.current) {
+      const target = content.current?.querySelector<HTMLElement>(".mia-box input") ??
+        content.current?.querySelector<HTMLElement>(".dashboard-main, main, [role=alert]");
+      if (target) {
+        if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
+        target.focus({preventScroll: true});
+      }
+    }
+    wasActive.current = active;
+  }, [active]);
   useEffect(() => {
     if (started === null || ready) return;
     const slow = window.setTimeout(
@@ -64,7 +91,9 @@ export function LoginTransition({
   return (
     <>
       <div
-        style={{ display: "contents" }}
+        ref={content}
+        className={active ? "mia-preparing-content" : undefined}
+        style={active ? undefined : { display: "contents" }}
         inert={active}
         aria-hidden={active || undefined}
       >
@@ -85,6 +114,8 @@ export function LoginTransition({
       </div>
       {active && (
         <section
+          ref={overlay}
+          tabIndex={-1}
           className="mia-wait"
           role="status"
           aria-live="polite"

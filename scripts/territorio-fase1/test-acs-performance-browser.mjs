@@ -84,7 +84,7 @@ try{
  async function guestMeasure(base){
   dist=base;mode="guest";const ctx=await openContext(),p=await ctx.newPage(),requested=new Set();
   p.on("request",r=>{const u=new URL(r.url());if(u.origin===origin&&u.pathname.endsWith(".js")&&u.pathname.includes("/assets/"))requested.add(u.pathname.replace(/^\/matrixia\//,""))});
-  await p.goto(origin+"/matrixia/");await p.getByRole("heading",{name:"Acesso seguro à plataforma"}).waitFor();await p.waitForTimeout(350);
+  await p.goto(origin+"/matrixia/");await p.getByRole("heading",{name:/Acesso seguro à plataforma|Acesse o MatrixIA/}).waitFor();await p.waitForTimeout(350);
   const result={...(await buildSummary(base)),guestJs:await summarize(base,[...requested])};await ctx.close();return result;
  }
  const before=process.env.BASELINE_DIST?await guestMeasure(path.resolve(process.env.BASELINE_DIST)):null;
@@ -95,7 +95,7 @@ try{
  assert.ok(!after.cacheJs.files.some(f=>/GovernanceModule|xlsx-|jspdf|LibraryManagementModule|CentralFluxosComprasModule/.test(f)));pass("online-only modules and export engines excluded from cold guest and offline install");
  // Cold guest -> actual production PWA install -> first offline direct route.
  let ctx=await openContext(false,true);page=await ctx.newPage();
- await page.goto(origin+"/matrixia/");await page.getByRole("heading",{name:"Acesso seguro à plataforma"}).waitFor();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.goto(origin+"/matrixia/");await page.getByRole("heading",{name:/Acesso seguro à plataforma|Acesse o MatrixIA/}).waitFor();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const installed=await page.evaluate(async()=>{const out=[];for(const k of await caches.keys())for(const req of await(await caches.open(k)).keys())out.push(new URL(req.url).pathname.replace(/^\/matrixia\//,""));return out.sort()});
  assert.deepEqual(installed,after.cacheAll.files);
  await ctx.setOffline(true);await page.goto(origin+"/matrixia/acs-offline/");await page.getByRole("heading",{name:"ACS — trabalho sem conexão",exact:true}).waitFor();await page.getByText(/Não existe uma preparação de campo/).waitFor();pass("fresh first install prepares every offline route dependency without prior ACS visit");

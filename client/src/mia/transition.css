@@ -1,3 +1,13 @@
+/* Prepare the real destination without showing the page underneath the MIA.
+   Keep its DOM/layout and eager image requests alive, but do not let its
+   document height or offscreen content appear before the reveal. */
+.mia-preparing-content {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
 body:has(.mia-wait) {
   overflow: hidden;
 }

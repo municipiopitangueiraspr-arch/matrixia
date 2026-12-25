@@ -129,3 +129,37 @@ it("conclui se não houver imagens e cancela espera ao desmontar", async () => {
   ctrl.abort();
   await pending;
 });
+
+it("imagem em cache decodifica antes de ficar pronta", async () => {
+  const img = new Image();
+  Object.defineProperty(img, "complete", {value:true});
+  Object.defineProperty(img, "naturalWidth", {value:800});
+  let release!: () => void;
+  img.decode = () => new Promise(resolve => { release = resolve; });
+  const settled = vi.fn();
+  const pending = prepareHall([img], new AbortController().signal).then(settled);
+  await Promise.resolve();
+  expect(settled).not.toHaveBeenCalled();
+  release();
+  await pending;
+  expect(settled).toHaveBeenCalledWith([]);
+});
+it("timeout de decodificação ou download devolve as mídias indisponíveis", async () => {
+  const cached = new Image(), stalled = new Image();
+  Object.defineProperty(cached, "complete", {value:true});
+  Object.defineProperty(cached, "naturalWidth", {value:800});
+  cached.decode = () => new Promise(()=>{});
+  Object.defineProperty(stalled,"complete",{value:false});
+  const pending = prepareHall([cached,stalled],new AbortController().signal,1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await pending).toEqual([cached,stalled]);
+});
+it("cancelamento também encerra decode pendente e não tem efeito tardio", async () => {
+  const img = new Image(), controller=new AbortController();
+  Object.defineProperty(img,"complete",{value:true});
+  Object.defineProperty(img,"naturalWidth",{value:800});
+  img.decode=()=>new Promise(()=>{});
+  const pending=prepareHall([img],controller.signal);
+  controller.abort();
+  expect(await pending).toEqual([]);
+});
