@@ -34,7 +34,6 @@ body:has(.mia-access) .matrixia-assistant {display:none}
 .mia-access :is(button,a):focus-visible{outline:3px solid #6252f7;outline-offset:3px}
 .mia-left,.mia-right{transition:transform .38s ease}
 .mia-access:has(.field-control:focus-within input[autocomplete$=password]) .mia-left{transform:translate(285px,-326px)}
-.mia-access:has(.field-control:focus-within input[autocomplete$=password]) .mia-right{transform:translate(-70px,-430px)}
 .mia-access:has(input[type=email]:focus) .mia-float{rotate:7deg}
 .mia-access[data-error=true] .mia-float{rotate:-11deg}
 .mia-access[data-busy=true] .mia-float{rotate:4deg}
@@ -84,3 +83,5 @@ body:has(.mia-access) .matrixia-assistant {display:none}
 @media(prefers-reduced-motion:reduce){
  .mia-access *{animation:none!important;transition:none!important;rotate:none!important}
 }
+.mia-right{transform-box:view-box;transform-origin:805px 765px}
+.mia-access:has(.field-control:focus-within input[autocomplete$=password]) .mia-right{transform:translate(-89px,-426px) scale(1.16)}
