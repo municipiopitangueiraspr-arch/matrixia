@@ -20,18 +20,18 @@ export function GovernanceFirstAccess({state,onDone,onLogout}:{state:FirstAccess
    setPassword("");setConfirmation("");await onDone();
   } catch {setError("Falha de conexão. Tente novamente.");} finally {setBusy(false);}
  }
- return <main className="app-shell"><section className="login-panel">
+ return <main className="app-shell governance-first-access"><section className="governance-workflow">
  <h1>Complete seu primeiro acesso</h1>
  <p>Confirme seus dados e crie sua senha definitiva. Os módulos serão liberados conforme suas permissões.</p>
- <form onSubmit={submit}>
+ <form className="governance-first-access-form" onSubmit={submit}>
  <label htmlFor="first-name">Nome completo</label><input id="first-name" value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={160}/>
  <label htmlFor="first-phone">Telefone (opcional)</label><input id="first-phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={30}/>
  <label htmlFor="first-password">Nova senha</label><input id="first-password" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={12}/>
  <p>Use 12 caracteres ou mais, com maiúsculas, minúsculas e números.</p>
  <label htmlFor="first-confirm">Confirme a senha</label><input id="first-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={e=>setConfirmation(e.target.value)} required minLength={12}/>
- {error&&<p role="alert">{error}</p>}
- <button type="submit" disabled={busy}>{busy?"Salvando…":"Concluir primeiro acesso"}</button>
+ {error&&<div role="alert" className="governance-feedback governance-feedback--error">{error}</div>}
+ <button type="submit" className="governance-primary" disabled={busy}>{busy?"Salvando…":"Concluir primeiro acesso"}</button>
  </form>
- <button type="button" onClick={()=>void onLogout()} disabled={busy}>Sair</button>
+ <button type="button" className="governance-secondary" onClick={()=>void onLogout()} disabled={busy}>Sair</button>
  </section></main>;
 }

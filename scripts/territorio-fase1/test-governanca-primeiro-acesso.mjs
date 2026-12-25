@@ -1,6 +1,7 @@
 import {PGlite} from "@electric-sql/pglite";
 import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
+import {applyExistingServiceBridges} from "./governance-service-bridge-fixtures.mjs";
 const db=new PGlite();
 const uid="11111111-1111-4111-8111-111111111111", existing="22222222-2222-4222-8222-222222222222";
 const session="33333333-3333-4333-8333-333333333333", operation="44444444-4444-4444-8444-444444444444", fresh="55555555-5555-4555-8555-555555555555";
@@ -10,7 +11,8 @@ async function deny(label,query){await assert.rejects(db.query(query),e=>e.code=
 try{
 await db.exec(`
 CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;CREATE SCHEMA app_private;
-GRANT USAGE ON SCHEMA auth,app_private TO authenticated,service_role,anon;
+GRANT USAGE ON SCHEMA auth TO authenticated,service_role,anon;
+GRANT USAGE ON SCHEMA app_private TO authenticated;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('session_id',current_setting('request.jwt.claim.session_id',true))$$;
 CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,created_at timestamptz,not_after timestamptz);
@@ -29,6 +31,16 @@ CREATE FUNCTION public.municipal_governance_complete_first_access() RETURNS void
 GRANT SELECT,UPDATE ON public.usuarios TO authenticated,service_role;
 `);
 await db.exec(await readFile(new URL("../../supabase/migrations/20261225113735_governanca_primeiro_acesso.sql",import.meta.url),"utf8"));
+await db.exec("SET ROLE service_role");
+await assert.rejects(db.query(`SELECT municipal_governance_begin_first_access_service('${uid}','${session}','${operation}')`),e=>e.code==="42501"&&e.message.includes("schema app_private"));
+console.log("PASS reproduz 42501 real antes da correção");count++;
+await db.exec("RESET ROLE");
+await applyExistingServiceBridges(db);
+await db.exec("SET ROLE service_role");
+await check("service_role continua sem USAGE em app_private","SELECT has_schema_privilege(current_user,'app_private','USAGE')",false);
+await deny("service_role sem chamada privada direta",`SELECT app_private.governance_begin_first_access('${uid}','${session}','${operation}')`);
+await db.exec("RESET ROLE");
+
 await db.exec(`SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','${uid}',false); SELECT set_config('request.jwt.claim.session_id','${session}',false);`);
 await check("status pendente","SELECT municipal_governance_first_access_status()->>'status'","PENDENTE");
 await check("admin pendente bloqueado","SELECT municipal_governance_is_admin()",false);

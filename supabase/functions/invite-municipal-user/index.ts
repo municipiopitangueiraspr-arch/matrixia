@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {governanceRpcFailure} from "../_shared/governance-errors.ts";
 
 const fallbackPortal = "https://municipiopitangueiraspr-arch.github.io/matrixia/";
 const portalUrl = (Deno.env.get("MUNICIPAL_PORTAL_URL") || fallbackPortal).replace(/^https:\/\/municipiopitangueiraspr-arch\.github\.io\/inteligencia-municipal\/?$/, fallbackPortal);
@@ -15,6 +16,7 @@ function headers(origin: string | null): HeadersInit {
   return value;
 }
 function json(request: Request, payload: unknown, status = 200): Response { return new Response(JSON.stringify(payload), { status, headers: headers(request.headers.get("Origin")) }); }
+function rpcFailure(request:Request,operation:string,error:unknown,conflict:string){const failure=governanceRpcFailure(operation,error,conflict);return json(request,failure.body,failure.status);}
 function provisionalPassword():string{return "Aa9!"+btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g,"-").replace(/\//g,"_");}
 function stringIds(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null;
@@ -84,14 +86,16 @@ Deno.serve(async (request: Request) => {
       const args={p_actor:context.actor_user_id,p_municipio:context.municipality_id};
       if(action==="credential_queue"){
         const result=await serviceClient.rpc("municipal_governance_credential_queue_service",args);
-        return result.error?json(request,{error:"Não foi possível consultar os cadastros pendentes."},409):json(request,{ok:true,items:result.data});
+        if(result.error)return rpcFailure(request,"credential_queue",result.error,"Fila em processamento. Atualize a situação.");
+        if(!Array.isArray(result.data))return rpcFailure(request,"credential_queue_shape",null,"Atualize a situação.");
+        return json(request,{ok:true,items:result.data});
       }
       const id=typeof body.request_id==="string"?body.request_id:"";
       if(!/^[0-9a-f-]{36}$/i.test(id))return json(request,{error:"Solicitação inválida."},400);
       const requestArgs={...args,p_request:id};
       if(action==="approve_delegate"){
         const begin=await serviceClient.rpc("municipal_governance_approve_delegate_begin_service",requestArgs);
-        if(begin.error)return json(request,{error:"Pedido indisponível, fora do escopo ou em processamento. Atualize a fila."},409);
+        if(begin.error)return rpcFailure(request,"approve_delegate_begin",begin.error,"Pedido indisponível ou em processamento. Atualize a fila.");
         if(begin.data?.status==="APPROVED")return json(request,{ok:true,status:"APPROVED",idempotent:true});
         if(begin.data?.status!=="SENDING"||typeof begin.data.email!=="string"||typeof begin.data.name!=="string")return json(request,{error:"Reserva inválida."},409);
         provisionId=id;
@@ -107,16 +111,20 @@ Deno.serve(async (request: Request) => {
       }
       if(action==="recover_provision"){
         const result=await serviceClient.rpc("municipal_governance_recover_provision_service",requestArgs);
-        return result.error?json(request,{error:"A recuperação não está disponível. Nenhum vínculo foi sobrescrito."},409):json(request,{ok:true,...result.data});
+        return result.error?rpcFailure(request,"recover_provision",result.error,"A recuperação não está disponível. Nenhum vínculo foi sobrescrito."):json(request,{ok:true,...result.data});
       }
       const operation=crypto.randomUUID();
       const begin=await serviceClient.rpc("municipal_governance_begin_reissue_service",{...requestArgs,p_operation:operation});
-      if(begin.error||!begin.data?.auth_user_id)return json(request,{error:"Reemissão indisponível; confira a situação da conta."},409);
+      if(begin.error)return rpcFailure(request,"begin_reissue",begin.error,"Reemissão indisponível; confira a situação da conta.");
+      if(!begin.data?.auth_user_id)return rpcFailure(request,"begin_reissue_shape",null,"Reemissão indisponível.");
       const password=provisionalPassword();
       const changed=await serviceClient.auth.admin.updateUserById(begin.data.auth_user_id,{password});
       if(changed.error)return json(request,{error:"Não foi possível confirmar a mudança. A credencial está bloqueada; tente novamente após dez minutos."},409);
       const finished=await serviceClient.rpc("municipal_governance_finish_reissue_service",{...requestArgs,p_operation:operation});
-      if(finished.error)return json(request,{error:"A credencial permanece bloqueada. Aguarde dez minutos e reemita novamente."},409);
+      if(finished.error){
+        governanceRpcFailure("finish_reissue",finished.error,"");
+        return json(request,{code:"REEMISSAO_PENDENTE",error:"A credencial permanece bloqueada. Aguarde dez minutos e reemita novamente."},409);
+      }
       return json(request,{ok:true,...finished.data,temporary_password:password});
     }
 
@@ -150,10 +158,9 @@ Deno.serve(async (request: Request) => {
     }
 
     const { error: assignmentValidationError } = await userClient.rpc("municipal_governance_validate_assignment", { p_role_id: roleId, p_module_ids: assignmentModuleIds });
-    if (assignmentValidationError) return json(request, { error: assignmentValidationError.message }, 400);
-    const { data: existing, error: existingError } = await serviceClient.from("usuarios").select("id,uuid,perfil").ilike("email", email).limit(1).maybeSingle();
-    if (existingError) throw existingError;
-    if (existing) return json(request, { error: "Este e-mail já está registrado. Não é possível reutilizar a identidade existente por este fluxo." }, 409);
+    if (assignmentValidationError) return rpcFailure(request,"validate_assignment",assignmentValidationError,"A atribuição está indisponível. Atualize os dados.");
+    // A reserva SQL verifica lower(email)=p_email nas duas fontes, sob as
+    // regras de unicidade. Evitar ILIKE do PostgREST (%, _, * são curingas).
     const { data: knownSecretariats, error: secretariatError } = await serviceClient.from("municipal_secretariats").select("id").in("id", secretariatIds);
     if (secretariatError) throw secretariatError;
     if ((knownSecretariats || []).length !== secretariatIds.length) return json(request, { error: "Uma ou mais secretarias selecionadas não existem mais. Atualize a tela e tente novamente." }, 400);
@@ -174,7 +181,7 @@ Deno.serve(async (request: Request) => {
       return json(request,{error:"Os módulos institucionais e da atribuição devem corresponder."},400);
     provisionId=crypto.randomUUID();
     const {error:prepareProvisionError}=await serviceClient.rpc("municipal_governance_prepare_provision_service",{p_request:provisionId,p_actor:rawAuditContext.actor_user_id,p_municipio:rawAuditContext.municipality_id,p_email:email,p_mode:temporary?"TEMPORARIA":"CONVITE",p_name:name,p_profile:profile,p_secretariat_ids:secretariatIds,p_module_ids:moduleIds,p_org_unit_id:orgUnitId,p_role_id:roleId,p_task_ids:assignmentTaskIds||[]});
-    if(prepareProvisionError)return json(request,{error:"Não foi possível reservar o cadastro. Confira se o usuário ou uma criação pendente já existe."},409);
+    if(prepareProvisionError)return rpcFailure(request,"prepare_provision",prepareProvisionError,"Este e-mail já está registrado ou possui criação pendente. Consulte Usuários e a recuperação.");
 
     const redirectTo = portalUrl;
     // 192 bits de aleatoriedade; prefixo garante classes de caracteres.

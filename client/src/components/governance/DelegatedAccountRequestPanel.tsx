@@ -27,17 +27,17 @@ export function DelegatedAccountRequestPanel({moduleId="census"}:{moduleId?:stri
   finally{writing.current=false;setBusy(false);}
  }
  if(!ctx)return null; // Only an authorized secretary gets the request form.
- return <section className="governance-panel" aria-label="Solicitações de novos usuários"><h3>Solicitar novo usuário</h3><p>O administrador libera o módulo e cria a conta. Depois da aprovação, você poderá distribuir jornadas na atribuição concedida.</p>
- {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
- <form onSubmit={e=>{e.preventDefault();setConfirm(true)}}>
+ return <section className="governance-workflow governance-delegated-requests" aria-label="Solicitações de novos usuários"><span className="governance-panel-kicker">Gestão da equipe</span><h3>Solicitar novo usuário</h3><p>O administrador libera o módulo e cria a conta. Depois da aprovação, você poderá distribuir jornadas na atribuição concedida.</p>
+ {notice&&<div role="status" className="governance-feedback governance-feedback--success">{notice}</div>}{error&&<div role="alert" className="governance-feedback governance-feedback--error">{error}</div>}
+ <form className="governance-form-grid" onSubmit={e=>{e.preventDefault();setConfirm(true)}}>
  <label>Nome completo<input value={name} onChange={e=>setName(e.target.value)} maxLength={160} required disabled={busy||confirm}/></label>
  <label>E-mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={254} required disabled={busy||confirm}/></label>
  <label>Lotação<select value={unit} onChange={e=>setUnit(e.target.value)} required disabled={busy||confirm}><option value="">Escolha a unidade</option>{ctx.units.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
  <label>Perfil profissional<select value={role} onChange={e=>setRole(e.target.value)} required disabled={busy||confirm}><option value="">Escolha o papel</option>{ctx.roles.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
- <button disabled={!valid||busy||confirm}>Revisar pedido</button>
+ <div className="governance-form-wide governance-workflow-actions"><button className="governance-primary" disabled={!valid||busy||confirm}>Revisar pedido</button></div>
  </form>
- {confirm&&<section role="alertdialog" aria-label="Confirmar pedido"><p>{name} ({email}) · {ctx.units.find(u=>u.id===unit)?.name} · {ctx.roles.find(r=>r.id===role)?.label}</p><p>Nenhuma conta será criada agora.</p><button disabled={busy} onClick={()=>setConfirm(false)}>Cancelar</button><button disabled={busy} onClick={()=>void submit()}>Confirmar solicitação</button></section>}
- <h4>Meus pedidos</h4><button disabled={busy} onClick={()=>void load()}>Atualizar pedidos</button>
- {!ctx.requests.length?<p>Nenhuma solicitação registrada.</p>:<ul>{ctx.requests.map(q=><li key={q.id}><strong>{q.invitee_name}</strong> · {statusLabel[q.status]??q.status} · {new Date(q.requested_at).toLocaleDateString("pt-BR")}</li>)}</ul>}
+ {confirm&&<section className="governance-workflow-confirm" role="alertdialog" aria-label="Confirmar pedido"><p>{name} ({email}) · {ctx.units.find(u=>u.id===unit)?.name} · {ctx.roles.find(r=>r.id===role)?.label}</p><p>Nenhuma conta será criada agora.</p><div className="governance-workflow-actions"><button className="governance-secondary" disabled={busy} onClick={()=>setConfirm(false)}>Cancelar</button><button className="governance-primary" disabled={busy} onClick={()=>void submit()}>Confirmar solicitação</button></div></section>}
+ <div className="governance-workflow-toolbar"><h4>Meus pedidos</h4><button className="governance-secondary" disabled={busy} onClick={()=>void load()}>Atualizar pedidos</button></div>
+ {!ctx.requests.length?<p className="governance-workflow-empty">Nenhuma solicitação registrada.</p>:<ul className="governance-workflow-list">{ctx.requests.map(q=><li key={q.id}><strong>{q.invitee_name}</strong> · {statusLabel[q.status]??q.status} · {new Date(q.requested_at).toLocaleDateString("pt-BR")}</li>)}</ul>}
  </section>;
 }

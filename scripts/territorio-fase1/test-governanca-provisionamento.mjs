@@ -1,6 +1,7 @@
 import {PGlite} from "@electric-sql/pglite";
 import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
+import {applyExistingServiceBridges} from "./governance-service-bridge-fixtures.mjs";
 const db=new PGlite();
 const actor="10000000-0000-4000-8000-000000000001", municipal="10000000-0000-4000-8000-000000000002", request="10000000-0000-4000-8000-000000000003", target="10000000-0000-4000-8000-000000000004", other="10000000-0000-4000-8000-000000000005", request2="10000000-0000-4000-8000-000000000006";
 let count=0;
@@ -11,7 +12,8 @@ const finalize=(role="ACS")=>`SELECT municipal_governance_finalize_provision_ser
 try{
 await db.exec(`
 CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role;CREATE SCHEMA auth;CREATE SCHEMA app_private;
-GRANT USAGE ON SCHEMA auth,app_private TO authenticated,service_role,anon;
+GRANT USAGE ON SCHEMA auth TO authenticated,service_role,anon;
+GRANT USAGE ON SCHEMA app_private TO authenticated;
 CREATE TABLE auth.users(id uuid PRIMARY KEY,email text UNIQUE,created_at timestamptz,raw_app_meta_data jsonb,invited_at timestamptz);
 CREATE TABLE public.usuarios(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,uuid uuid UNIQUE,email text,nome text,perfil_municipal text,ativo bool,primeiro_acesso bool,convite_enviado_em timestamptz);
 CREATE TABLE public.vinculos_acesso_municipais(municipio_id uuid,user_id integer,role text,ativo bool,
@@ -34,6 +36,18 @@ INSERT INTO public.municipal_user_assignments(user_id,role_id,org_unit_id,active
 `);
 await db.exec(await readFile(new URL("../../supabase/migrations/20261225113739_governanca_provisionamento_atomico.sql",import.meta.url),"utf8"));
 await db.exec(await readFile(new URL("../../supabase/migrations/20261225113746_governanca_recuperacao_credenciais.sql",import.meta.url),"utf8"));
+await db.exec("SET ROLE service_role");
+await assert.rejects(db.query(`SELECT municipal_governance_credential_queue_service('${actor}','${municipal}')`),e=>e.code==="42501"&&e.message.includes("schema app_private"));
+console.log("PASS reproduz erro da fila com service_role sem USAGE");count++;
+await db.exec("RESET ROLE");
+await applyExistingServiceBridges(db);
+await db.exec("SET ROLE service_role");
+await check("service_role continua sem USAGE","SELECT has_schema_privilege(current_user,'app_private','USAGE')",false);
+await check("fila vazia funciona sem abrir schema",`SELECT jsonb_array_length(municipal_governance_credential_queue_service('${actor}','${municipal}'))`,0);
+await deny("acesso privado direto permanece negado",`SELECT app_private.governance_credential_queue('${actor}','${municipal}')`,"42501");
+await deny("guardas da fila ainda rejeitam ator fora de escopo",`SELECT municipal_governance_credential_queue_service('${other}','${municipal}')`,"42501");
+await db.exec("RESET ROLE");
+
 await db.exec("SET ROLE authenticated");
 await deny("cliente não reserva",prepare(),"42501");
 await db.exec("RESET ROLE; SET ROLE service_role");
@@ -132,6 +146,7 @@ CREATE FUNCTION public.municipal_role_module_compatible(text,text) RETURNS bool 
 CREATE FUNCTION public.municipal_governance_review_invite_request_once(uuid,text) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"success":true}'::jsonb$$;
 `);
 await db.exec(await readFile(new URL("../../supabase/migrations/20261225113802_governanca_solicitacao_previa.sql",import.meta.url),"utf8"));
+await applyExistingServiceBridges(db);
 const asUser=async uid=>db.exec(`RESET ROLE; SELECT set_config('request.jwt.claim.sub','${uid}',false); SET ROLE authenticated`);
 const createRequest=(email="delegate@example.invalid",unit="ubs",role="ACS",mods="{census}",tasks="{acs.visita.agendar}")=>`SELECT municipal_module_invite_request_prepare('Pessoa','${email}','${role}','${unit}','${mods}','${tasks}')`;
 await asUser(secretary);
