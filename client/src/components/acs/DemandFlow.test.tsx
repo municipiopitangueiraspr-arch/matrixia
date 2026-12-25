@@ -97,10 +97,10 @@ it("F1.2/F1.3: pergunta o atendimento, o motivo e confirma uma única vez com re
   await render();
   expect(el.textContent).toContain("Que atendimento vamos solicitar?");
   await click("Odontologia");
-  await click("Continuar");
+  await tick();
   expect(el.textContent).toContain("Qual é o motivo?");
   await click("Dor ou desconforto na boca");
-  await click("Continuar");
+  await tick();
   expect(el.textContent).toContain("Confira e confirme");
   expect(el.textContent).toContain("Setor responsável definido no catálogo");
   // duplo toque não duplica a operação
@@ -154,14 +154,15 @@ it("F1.2: destino sem equipe vai para a triagem administrativa, sem inventar dis
 it("F1.3: trocar o serviço invalida o motivo anterior e voltar preserva as escolhas", async () => {
   await render();
   await click("Odontologia");
-  await click("Continuar");
+  await tick();
   await click("Dor ou desconforto na boca");
-  await click("Continuar");
+  await tick();
   await click("Editar atendimento");
   await click("Vacinação");
+  await tick();
   // motivo odontológico não pode permanecer como prévia válida
   expect(el.textContent).not.toContain("Dor ou desconforto na boca");
-  await click("Continuar");
+  // a ativação do novo serviço já avançou para o motivo
   expect(el.textContent).toContain("Qual é o motivo?");
 });
 
@@ -192,7 +193,7 @@ function setTextarea(el: HTMLDivElement, index: number, value: string) {
 it("F1.3: motivo livre exige texto e o ajuste manual prevalece sobre a opção", async () => {
   await render();
   await click("Odontologia");
-  await click("Continuar");
+  await tick();
   await click("Outro motivo");
   await tick();
   expect((button("Continuar") as HTMLButtonElement).disabled).toBe(true);
@@ -200,8 +201,9 @@ it("F1.3: motivo livre exige texto e o ajuste manual prevalece sobre a opção",
   await tick();
   expect((button("Continuar") as HTMLButtonElement).disabled).toBe(false);
   await click("Dor ou desconforto na boca");
+  await tick();
   // o texto ajustado continua valendo até ser limpo
-  await click("Continuar");
+  expect(el.textContent).toContain("Confira e confirme");
   await act(async () => button("Confirmar e encaminhar").click());
   await tick();
   expect(createCalls[0]?.reason).toBe("Necessidade relatada na visita");
@@ -211,9 +213,9 @@ it("F1.3: editar pela prévia retorna à etapa e voltar preserva as escolhas", a
   const onClose = vi.fn();
   await render({ onClose });
   await click("Odontologia");
-  await click("Continuar");
+  await tick();
   await click("Dor ou desconforto na boca");
-  await click("Continuar");
+  await tick();
   expect(el.textContent).toContain("Confira e confirme");
   await click("Editar motivo");
   expect(el.textContent).toContain("Qual é o motivo?");

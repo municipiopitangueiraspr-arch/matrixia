@@ -5,7 +5,7 @@ import {AcsContactWithDemand,ScheduleFields,isScheduleValid} from "./AcsContactP
 
 type VisitTarget={id:string;label:string;context:string|null};
 /** Contextual selection does not require directory access and never exports it. */
-export function AcsGuidedVisit({mode,onClose,allowDemand=false}:{mode:"plan"|"record";onClose:()=>void;allowDemand?:boolean}){
+export function AcsGuidedVisit({mode,onClose,allowDemand=false,onTrackDemand}:{mode:"plan"|"record";onClose:()=>void;allowDemand?:boolean;onTrackDemand?:(id:string)=>void}){
  const [kind,setKind]=useState<Exclude<ContactSubjectKind,"LOTE">>("DOMICILIO"),[query,setQuery]=useState(""),[results,setResults]=useState<VisitTarget[]>([]),[subject,setSubject]=useState<ContactSubject|null>(null);
  const [step,setStep]=useState(0),[method,setMethod]=useState("DIAS"),[date,setDate]=useState(municipalToday()),[days,setDays]=useState("1"),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState("");
  const active=useRef(true),request=useRef(0),operation=useRef<{key:string;id:string}|null>(null),writing=useRef(false);
@@ -29,7 +29,7 @@ export function AcsGuidedVisit({mode,onClose,allowDemand=false}:{mode:"plan"|"re
   finally{writing.current=false;if(active.current)setBusy(false);}
  }
  if(saved)return <section className="acs-journey-card" role="status"><h2>Visita agendada</h2><p>Programada para {saved.split("-").reverse().join("/")}. A visita ainda não foi realizada.</p><button onClick={onClose}>Voltar à mesa</button></section>;
- if(mode==="record"&&subject)return <AcsContactWithDemand subject={subject} onClose={onClose} allowDemand={allowDemand}/>;
+ if(mode==="record"&&subject)return <AcsContactWithDemand subject={subject} onClose={onClose} allowDemand={allowDemand} onTrackDemand={onTrackDemand}/>;
  return <section className="acs-journey-card" aria-label={mode==="plan"?"Agendar visita":"Registrar visita"}><h2>{mode==="plan"?"Agendar visita":"Registrar visita"}</h2><p>Passo {step+1} de {mode==="plan"?4:1}</p>
  {step===0&&<><label>Quem você vai visitar?<select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setQuery("");resetSearch()}}><option value="DOMICILIO">Um domicílio</option><option value="FAMILIA">Uma família</option><option value="PESSOA">Uma pessoa</option></select></label>
  <label>Como você identifica {kind==="PESSOA"?"essa pessoa":kind==="FAMILIA"?"essa família":"o domicílio"}?<input value={query} onChange={e=>{setQuery(e.target.value);resetSearch()}} maxLength={100}/></label><button disabled={busy||query.trim().length<3} onClick={search}>Localizar</button>

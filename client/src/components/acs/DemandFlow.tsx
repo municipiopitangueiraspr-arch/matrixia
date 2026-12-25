@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { createDemand, services, type Service } from "@/lib/healthDemands";
-import { clearDemandDraft, readDemandDraft, saveDemandDraft } from "@/lib/demandDraft";
+import {
+  clearDemandDraft,
+  draftMatchesContext,
+  newDemandOperation,
+  readDemandDraft,
+  saveDemandDraft,
+} from "@/lib/demandDraft";
 import { MiaAvatar } from "@/mia/Mia";
 
 /**
@@ -13,6 +19,21 @@ import { MiaAvatar } from "@/mia/Mia";
  * edição direta por item. Nenhuma escolha isolada grava ou encaminha; a
  * gravação ocorre uma única vez, no “Confirmar e encaminhar”, chamando a
  * operação existente `health_acs_create_demand` com operação idempotente.
+ *
+ * Correções da auditoria independente da Fase 1:
+ * - o rascunho só é retomado quando usuário, município, pessoa, visita e
+ *   acompanhamento coincidem exatamente com a jornada aberta; rascunho de
+ *   outro contexto não é exibido, usado nem sobrescrito silenciosamente;
+ * - trocar a pessoa limpa serviço/motivo dependentes e gera nova operação;
+ * - o serviço retomado é revalidado (ativo + mesma revisão) ao carregar o
+ *   catálogo e novamente antes de confirmar;
+ * - serviço e motivo de escolha única avançam na ativação explícita da
+ *   opção (clique/toque/Enter/Espaço no botão), nunca por foco ou setas;
+ *   texto livre mantém avanço explícito e a confirmação final é obrigatória;
+ * - falha de salvamento no cofre vira aviso visível; descarte explícito
+ *   impede que gravação atrasada restaure o rascunho;
+ * - após falha no envio (possível resposta perdida), as escolhas ficam
+ *   travadas para nova tentativa com a mesma operação idempotente.
  */
 
 export type DemandFlowPerson = { id: string; label: string };
@@ -98,12 +119,15 @@ function destinationText(service: Service | null): string {
 export function DemandFlow(props: DemandFlowProps) {
   const deps = props.deps ?? defaultDeps;
   const origin = props.origin ?? "manual";
+  const contactId = props.contactId ?? null;
+  const followupId = props.followupId ?? null;
   const [online, setOnline] = useState(() => navigator.onLine);
   const [items, setItems] = useState<Service[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [servicesError, setServicesError] = useState("");
   const [person, setPerson] = useState<DemandFlowPerson | null>(props.initialPerson ?? null);
   const [serviceId, setServiceId] = useState("");
+  const [selectedRevision, setSelectedRevision] = useState<number | null>(null);
   const [reasonOption, setReasonOption] = useState<string | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [step, setStep] = useState<StepId>(props.initialPerson ? "servico" : "pessoa");
@@ -117,10 +141,18 @@ export function DemandFlow(props: DemandFlowProps) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ id: string; status: string } | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
+  const [draftNotice, setDraftNotice] = useState("");
+  const [incompatibleDraft, setIncompatibleDraft] = useState(false);
+  const [saveWarning, setSaveWarning] = useState(false);
+  const [payloadLocked, setPayloadLocked] = useState(false);
   const submitting = useRef(false);
   const operationRef = useRef<string | null>(null);
   const searchSeq = useRef(0);
   const hydrated = useRef(false);
+  const discardSeq = useRef(0);
+  const saveSuppressed = useRef(false);
+  const supersededIncompatible = useRef(false);
+  const restoredService = useRef<{ id: string; revision: number | null } | null>(null);
 
   const service = useMemo(() => items.find((s) => s.id === serviceId) ?? null, [items, serviceId]);
   const adjusted = reasonText.trim();
@@ -170,41 +202,113 @@ export function DemandFlow(props: DemandFlowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online]);
 
-  // Restaura rascunho protegido uma única vez (usuário+município).
+  // Restaura o rascunho uma única vez, somente no contexto exato da jornada
+  // aberta (usuário, município, pessoa, visita e acompanhamento). Rascunho
+  // incompatível não é exibido nem reutilizado: fica preservado e o ACS é
+  // avisado, podendo descartá-lo ou começar explicitamente neste contexto.
   useEffect(() => {
     hydrated.current = true;
     const draft = readDemandDraft(props.userId, props.municipalityId);
     if (!draft) return;
-    if (!operationRef.current) operationRef.current = draft.operationId;
+    const base = {
+      userId: props.userId,
+      municipalityId: props.municipalityId,
+      contactId,
+      followupId,
+    };
+    let compatible = false;
+    if (props.initialPerson) {
+      compatible = draftMatchesContext(draft, { ...base, personId: props.initialPerson.id });
+    } else if (props.familyCandidates && props.familyCandidates.length > 0) {
+      compatible =
+        !!draft.personId &&
+        props.familyCandidates.some((candidate) => candidate.id === draft.personId) &&
+        draft.userId === base.userId &&
+        (draft.municipalityId ?? null) === (base.municipalityId ?? null) &&
+        (draft.contactId ?? null) === base.contactId &&
+        (draft.followupId ?? null) === base.followupId;
+    } else {
+      // Busca manual: a pessoa do rascunho é retomada apenas se todo o
+      // restante do contexto coincidir; a autorização é revalidada pelo
+      // servidor na busca/confirmação.
+      compatible =
+        !!draft.personId &&
+        draft.userId === base.userId &&
+        (draft.municipalityId ?? null) === (base.municipalityId ?? null) &&
+        (draft.contactId ?? null) === base.contactId &&
+        (draft.followupId ?? null) === base.followupId;
+    }
+    if (!compatible) {
+      setIncompatibleDraft(true);
+      return;
+    }
+    operationRef.current = draft.operationId;
     if (!props.initialPerson && draft.personId) {
       setPerson({ id: draft.personId, label: draft.personLabel ?? "Pessoa" });
-      if (draft.step === 0) setStep("pessoa");
     }
-    if (draft.serviceId) setServiceId(draft.serviceId);
+    if (draft.serviceId) {
+      setServiceId(draft.serviceId);
+      setSelectedRevision(draft.serviceRevision);
+      restoredService.current = { id: draft.serviceId, revision: draft.serviceRevision };
+    }
     if (draft.reasonOption) setReasonOption(draft.reasonOption);
     if (draft.reasonText) setReasonText(draft.reasonText);
+    const localSteps: StepId[] = props.initialPerson
+      ? ["servico", "motivo", "revisao"]
+      : ["pessoa", "servico", "motivo", "revisao"];
+    const restoredStep = localSteps[draft.step];
+    if (restoredStep && (props.initialPerson || draft.personId)) setStep(restoredStep);
     setDraftRestored(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Revalida o serviço retomado contra o catálogo atual: se saiu do catálogo
+  // ou mudou de revisão, serviço e motivo dependentes são invalidados.
+  useEffect(() => {
+    const restored = restoredService.current;
+    if (!restored || !items.length) return;
+    restoredService.current = null;
+    const found = items.find((candidate) => candidate.id === restored.id);
+    if (!found || found.active === false || found.revision !== restored.revision) {
+      setServiceId("");
+      setSelectedRevision(null);
+      setReasonOption(null);
+      setReasonText("");
+      setDraftRestored(false);
+      setStep((current) => (current === "motivo" || current === "revisao" ? "servico" : current));
+      setDraftNotice(
+        "O atendimento salvo neste dispositivo mudou de versão ou ficou indisponível. Escolha novamente; nenhum motivo anterior foi reaproveitado.",
+      );
+    }
+  }, [items]);
+
   const persist = useCallback(
     (patch: Parameters<typeof saveDemandDraft>[2]) => {
-      if (!operationRef.current) operationRef.current = crypto.randomUUID();
+      if (saveSuppressed.current) return;
+      if (incompatibleDraft && !supersededIncompatible.current) return;
+      const seq = discardSeq.current;
+      if (!operationRef.current) operationRef.current = newDemandOperation();
       void saveDemandDraft(props.userId, props.municipalityId, {
         operationId: operationRef.current,
+        userId: props.userId,
+        municipalityId: props.municipalityId,
         personId: person?.id ?? null,
         personLabel: person?.label ?? null,
         serviceId: serviceId || null,
-        serviceRevision: service?.revision ?? null,
+        serviceRevision: selectedRevision,
         reasonOption,
         reasonText,
-        contactId: props.contactId ?? null,
-        followupId: props.followupId ?? null,
+        contactId,
+        followupId,
         step: steps.indexOf(step),
         ...patch,
+      }).then((saved) => {
+        if (seq !== discardSeq.current) return;
+        const hasContent = !!serviceId || !!reasonOption || !!reasonText.trim();
+        setSaveWarning(!saved && hasContent);
       });
     },
-    [props.userId, props.municipalityId, person, serviceId, service, reasonOption, reasonText, props.contactId, props.followupId, steps, step],
+    [props.userId, props.municipalityId, person, serviceId, selectedRevision, reasonOption, reasonText, contactId, followupId, steps, step, incompatibleDraft],
   );
 
   useEffect(() => {
@@ -212,25 +316,66 @@ export function DemandFlow(props: DemandFlowProps) {
     if (result) return;
     persist({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [person, serviceId, reasonOption, reasonText, step]);
+  }, [person, serviceId, selectedRevision, reasonOption, reasonText, step, incompatibleDraft]);
+
+  function lockBlocked(): boolean {
+    if (!payloadLocked) return false;
+    setError(
+      "O envio anterior não foi confirmado. Antes de alterar pessoa, atendimento ou motivo, confirme novamente: a mesma operação é reconhecida pelo sistema e não duplica a solicitação.",
+    );
+    return true;
+  }
 
   function choosePerson(next: DemandFlowPerson) {
+    if (lockBlocked()) return;
+    saveSuppressed.current = false;
+    const changed = !!person && person.id !== next.id;
     setPerson(next);
     setError("");
-    setStep((current) => (current === "pessoa" ? "servico" : current));
-    // Trocar a pessoa invalida o destino calculado até revalidar no servidor.
-    persist({ personId: next.id, personLabel: next.label });
+    if (changed) {
+      // Troca de pessoa invalida tudo que dependia da pessoa anterior e
+      // encerra a operação anterior: o próximo envio é uma nova solicitação.
+      setServiceId("");
+      setSelectedRevision(null);
+      setReasonOption(null);
+      setReasonText("");
+      setDraftRestored(false);
+      operationRef.current = newDemandOperation();
+      setStep("servico");
+    } else {
+      setStep((current) => (current === "pessoa" ? "servico" : current));
+    }
   }
 
   function chooseService(nextId: string) {
+    if (lockBlocked()) return;
+    saveSuppressed.current = false;
+    const found = items.find((candidate) => candidate.id === nextId) ?? null;
     setServiceId(nextId);
+    setSelectedRevision(found?.revision ?? null);
     setReasonOption(null);
     setReasonText("");
     setError("");
-    persist({ serviceId: nextId || null, reasonOption: null, reasonText: "" });
+    // T1: opção única avança na ativação explícita (clique/toque/Enter/Espaço
+    // do botão). Foco e setas não avançam — nenhum handler de foco/tecla aqui.
+    if (nextId) setStep("motivo");
+  }
+
+  function chooseReasonOption(option: string) {
+    if (lockBlocked()) return;
+    saveSuppressed.current = false;
+    setReasonOption(option);
+    setError("");
+    // T1: motivo de escolha única avança na ativação explícita. “Outro
+    // motivo” permanece na etapa para o texto livre, com avanço explícito.
+    if (option !== FREE_REASON) setStep("revisao");
   }
 
   function edit(stepId: StepId) {
+    if (payloadLocked) {
+      lockBlocked();
+      return;
+    }
     setStep(stepId);
     setSummaryOpen(false);
   }
@@ -259,22 +404,37 @@ export function DemandFlow(props: DemandFlowProps) {
     submitting.current = true;
     setBusy(true);
     setError("");
-    if (!operationRef.current) operationRef.current = crypto.randomUUID();
+    if (!operationRef.current) operationRef.current = newDemandOperation();
     try {
+      // Revalidação final: o serviço precisa continuar ativo na mesma
+      // revisão escolhida. Mudança no meio do caminho interrompe o envio.
+      const fresh = await deps.listServices();
+      const current = fresh.find((candidate) => candidate.id === service.id);
+      if (!current || current.active === false || current.revision !== (selectedRevision ?? service.revision)) {
+        setError("O atendimento escolhido mudou ou ficou indisponível. Escolha novamente na etapa de atendimento.");
+        setPayloadLocked(false);
+        setStep("servico");
+        return;
+      }
       const created = await deps.create(
         operationRef.current,
         person.id,
-        service,
+        current,
         reason.trim(),
-        props.contactId ?? null,
-        props.followupId ?? null,
+        contactId,
+        followupId,
       );
+      discardSeq.current++;
       setResult({ id: created.id, status: created.status });
       await clearDemandDraft(props.userId);
     } catch (e) {
-      // Timeout/resposta perdida: a mesma operação idempotente é reutilizada;
-      // o servidor devolve a solicitação já criada em vez de duplicar.
-      setError(e instanceof Error ? e.message : "Não foi possível encaminhar. Tente novamente.");
+      // Timeout/resposta perdida: a mesma operação idempotente é reutilizada
+      // na nova tentativa; o servidor devolve a solicitação já criada em vez
+      // de duplicar. Até reconciliar, as escolhas ficam travadas.
+      setPayloadLocked(true);
+      setError(
+        `${e instanceof Error ? e.message : "Não foi possível encaminhar. Tente novamente."} Se já tiver sido encaminhada, confirmar novamente reconhece a mesma solicitação, sem duplicar.`,
+      );
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -282,14 +442,43 @@ export function DemandFlow(props: DemandFlowProps) {
   }
 
   async function discard() {
+    if (payloadLocked) {
+      lockBlocked();
+      return;
+    }
+    discardSeq.current++;
+    saveSuppressed.current = true;
     await clearDemandDraft(props.userId);
-    operationRef.current = crypto.randomUUID();
+    operationRef.current = newDemandOperation();
+    supersededIncompatible.current = false;
     setPerson(props.initialPerson ?? null);
     setServiceId("");
+    setSelectedRevision(null);
     setReasonOption(null);
     setReasonText("");
     setStep(props.initialPerson ? "servico" : "pessoa");
     setError("");
+    setDraftRestored(false);
+    setDraftNotice("");
+    setIncompatibleDraft(false);
+    setSaveWarning(false);
+  }
+
+  async function discardIncompatibleDraft() {
+    discardSeq.current++;
+    await clearDemandDraft(props.userId);
+    supersededIncompatible.current = true;
+    setIncompatibleDraft(false);
+    operationRef.current = newDemandOperation();
+    setDraftNotice("O rascunho salvo de outro contexto foi descartado. Esta solicitação começa vazia.");
+  }
+
+  function supersedeIncompatibleDraft() {
+    // Decisão explícita do ACS: o rascunho de outro contexto continua
+    // preservado até a próxima gravação consciente deste contexto.
+    supersededIncompatible.current = true;
+    setIncompatibleDraft(false);
+    setDraftNotice("Você escolheu começar uma nova solicitação neste contexto. O rascunho de outro contexto não foi aberto.");
   }
 
   if (!online) {
@@ -326,17 +515,17 @@ export function DemandFlow(props: DemandFlowProps) {
         <div>
           <dt>Pessoa</dt>
           <dd>{person?.label ?? "Ainda não escolhida"}</dd>
-          {!props.initialPerson && <button type="button" onClick={() => edit("pessoa")}>Editar pessoa</button>}
+          {!props.initialPerson && <button type="button" disabled={payloadLocked} onClick={() => edit("pessoa")}>Editar pessoa</button>}
         </div>
         <div>
           <dt>Atendimento</dt>
           <dd>{service ? `${service.label} · revisão ${service.revision}` : "Ainda não escolhido"}</dd>
-          <button type="button" onClick={() => edit("servico")}>Editar atendimento</button>
+          <button type="button" disabled={payloadLocked} onClick={() => edit("servico")}>Editar atendimento</button>
         </div>
         <div>
           <dt>Motivo</dt>
           <dd>{reason || "Ainda não informado"}</dd>
-          <button type="button" onClick={() => edit("motivo")}>Editar motivo</button>
+          <button type="button" disabled={payloadLocked} onClick={() => edit("motivo")}>Editar motivo</button>
         </div>
         <div>
           <dt>Origem</dt>
@@ -347,7 +536,7 @@ export function DemandFlow(props: DemandFlowProps) {
           <dd>{destinationText(service)}</dd>
         </div>
       </dl>
-      <button type="button" onClick={() => void discard()}>Descartar rascunho</button>
+      <button type="button" disabled={payloadLocked} onClick={() => void discard()}>Descartar rascunho</button>
     </aside>
   );
 
@@ -374,6 +563,28 @@ export function DemandFlow(props: DemandFlowProps) {
 
         <div className="demand-flow-main">
           {servicesError && <p role="alert">Não foi possível carregar os atendimentos. {servicesError}</p>}
+          {draftNotice && <p role="alert">{draftNotice}</p>}
+          {saveWarning && (
+            <p role="alert">
+              O progresso não foi salvo neste dispositivo porque o armazenamento protegido está indisponível. A solicitação continua nesta tela, mas pode ser perdida se fechar antes de enviar.
+            </p>
+          )}
+          {incompatibleDraft && (
+            <div role="alert">
+              <p>
+                Há um rascunho salvo neste dispositivo para outro contexto (outra pessoa, visita ou acompanhamento). Ele não foi aberto, exibido nem usado nesta solicitação, e continua preservado até você decidir.
+              </p>
+              <div className="demand-flow-actions">
+                <button type="button" onClick={() => void discardIncompatibleDraft()}>Descartar o rascunho salvo</button>
+                <button type="button" onClick={supersedeIncompatibleDraft}>Começar nova solicitação neste contexto</button>
+              </div>
+            </div>
+          )}
+          {payloadLocked && (
+            <p role="alert">
+              O envio anterior não foi confirmado. As escolhas estão travadas para nova tentativa com a mesma operação; se já tiver sido encaminhada, o sistema reconhece a mesma solicitação, sem duplicar.
+            </p>
+          )}
 
           {step === "pessoa" && (
             <div>
@@ -384,7 +595,7 @@ export function DemandFlow(props: DemandFlowProps) {
                   <ul className="demand-flow-options">
                     {props.familyCandidates.map((candidate) => (
                       <li key={candidate.id}>
-                        <button type="button" onClick={() => choosePerson(candidate)}>{candidate.label}</button>
+                        <button type="button" disabled={payloadLocked} onClick={() => choosePerson(candidate)}>{candidate.label}</button>
                       </li>
                     ))}
                   </ul>
@@ -418,7 +629,7 @@ export function DemandFlow(props: DemandFlowProps) {
               <ul className="demand-flow-options">
                 {results.map((found) => (
                   <li key={found.id}>
-                    <button type="button" onClick={() => choosePerson({ id: found.id, label: found.label })}>
+                    <button type="button" disabled={payloadLocked} onClick={() => choosePerson({ id: found.id, label: found.label })}>
                       {found.label}{found.context ? ` · ${found.context}` : ""}
                     </button>
                   </li>
@@ -444,6 +655,7 @@ export function DemandFlow(props: DemandFlowProps) {
                     <li key={item.id}>
                       <button
                         type="button"
+                        disabled={payloadLocked}
                         aria-pressed={item.id === serviceId}
                         onClick={() => chooseService(item.id)}
                       >
@@ -467,13 +679,13 @@ export function DemandFlow(props: DemandFlowProps) {
                 <ul className="demand-flow-options">
                   {options.map((option) => (
                     <li key={option}>
-                      <button type="button" aria-pressed={reasonOption === option} onClick={() => { setReasonOption(option); setError(""); }}>
+                      <button type="button" disabled={payloadLocked} aria-pressed={reasonOption === option} onClick={() => chooseReasonOption(option)}>
                         {option}
                       </button>
                     </li>
                   ))}
                   <li>
-                    <button type="button" aria-pressed={reasonOption === FREE_REASON} onClick={() => setReasonOption(FREE_REASON)}>
+                    <button type="button" disabled={payloadLocked} aria-pressed={reasonOption === FREE_REASON} onClick={() => chooseReasonOption(FREE_REASON)}>
                       Outro motivo
                     </button>
                   </li>
@@ -483,10 +695,12 @@ export function DemandFlow(props: DemandFlowProps) {
                 <label>
                   Motivo (texto curto)
                   <textarea
+                    disabled={payloadLocked}
                     value={reasonText}
                     maxLength={1000}
                     rows={3}
                     onChange={(event) => {
+                      saveSuppressed.current = false;
                       setReasonText(event.target.value);
                       if (!options.length) setReasonOption(FREE_REASON);
                     }}
@@ -496,7 +710,17 @@ export function DemandFlow(props: DemandFlowProps) {
               {reasonOption && reasonOption !== FREE_REASON && (
                 <label>
                   Ajustar o motivo (opcional)
-                  <textarea value={reasonText} maxLength={1000} rows={2} onChange={(event) => setReasonText(event.target.value)} placeholder={reasonOption} />
+                  <textarea
+                    disabled={payloadLocked}
+                    value={reasonText}
+                    maxLength={1000}
+                    rows={2}
+                    onChange={(event) => {
+                      saveSuppressed.current = false;
+                      setReasonText(event.target.value);
+                    }}
+                    placeholder={reasonOption}
+                  />
                 </label>
               )}
               <p>Destino: {destinationText(service)}</p>
