@@ -23,7 +23,6 @@ import {
   Star,
   Store,
   Trash2,
-  Truck,
   Undo2,
   Upload,
   UsersRound,
@@ -169,20 +168,6 @@ export function ProcurementMinutesModule({
     Array<{ itemPedidoId: number; quantidadeSugerida: number }>
   >([]);
   const [returnJustification, setReturnJustification] = useState("");
-  const [deliveryEditorPedidoId, setDeliveryEditorPedidoId] = useState<
-    number | null
-  >(null);
-  const [deliveryRows, setDeliveryRows] = useState<
-    Array<{ itemPedidoId: number; quantidade: number }>
-  >([]);
-  const [deliveryType, setDeliveryType] = useState<"PARCIAL" | "FINAL">(
-    "PARCIAL"
-  );
-  const [deliveryDate, setDeliveryDate] = useState(
-    new Date().toISOString().slice(0, 10)
-  );
-  const [deliveryDocument, setDeliveryDocument] = useState("");
-  const [deliveryObservation, setDeliveryObservation] = useState("");
   const [newOrderEditorOpen, setNewOrderEditorOpen] = useState(false);
   const [newOrderNumber, setNewOrderNumber] = useState("");
   const [newOrderOrgaoId, setNewOrderOrgaoId] = useState("");
@@ -397,7 +382,6 @@ export function ProcurementMinutesModule({
     );
     setItemsEditorPedidoId(null);
     setReturnEditorPedidoId(null);
-    setDeliveryEditorPedidoId(null);
   };
   const addNewOrderRow = () =>
     setNewOrderRows(rows => [
@@ -634,46 +618,6 @@ export function ProcurementMinutesModule({
         { p_justificativa: text },
         "Pedido cancelado."
       );
-  };
-  const startDeliveryEditor = (pedido: (typeof selectedPedidos)[number]) => {
-    const rows =
-      data?.itensPedidos
-        .filter(item => item.pedido_id === pedido.id)
-        .map(item => ({ itemPedidoId: item.id, quantidade: 0 })) || [];
-    setDeliveryEditorPedidoId(pedido.id);
-    setDeliveryRows(rows);
-    setDeliveryType("PARCIAL");
-    setDeliveryDate(new Date().toISOString().slice(0, 10));
-    setDeliveryDocument("");
-    setDeliveryObservation("");
-    setItemsEditorPedidoId(null);
-    setReturnEditorPedidoId(null);
-  };
-  const submitDelivery = (pedidoId: number) => {
-    const rows = deliveryRows.filter(
-      row => Number.isFinite(row.quantidade) && row.quantidade > 0
-    );
-    if (!rows.length)
-      return setError("Informe a quantidade entregue em pelo menos um item.");
-    if (!deliveryDate || deliveryDate > new Date().toISOString().slice(0, 10))
-      return setError("A data da entrega não pode ser futura.");
-    void pedidoAction(
-      pedidoId,
-      "compras_registrar_entrega",
-      {
-        p_itens: rows.map(row => ({
-          item_pedido_id: row.itemPedidoId,
-          quantidade: row.quantidade,
-        })),
-        p_tipo: deliveryType,
-        p_data_entrega: deliveryDate,
-        p_documento: deliveryDocument.trim() || null,
-        p_observacao: deliveryObservation.trim() || null,
-      },
-      "Entrega registrada para os itens informados."
-    );
-    setDeliveryEditorPedidoId(null);
-    setDeliveryRows([]);
   };
   const requestReversal = (pedidoId: number) => {
     const pedidoItems =
@@ -1102,15 +1046,6 @@ export function ProcurementMinutesModule({
           "RECEBIDO",
         ].includes(state) && (
           <>
-            {state !== "RECEBIDO" && (
-              <button
-                type="button"
-                onClick={() => startDeliveryEditor(pedido)}
-                disabled={busy}
-              >
-                <Truck size={13} /> Registrar entrega
-              </button>
-            )}
             {["PARCIALMENTE_RECEBIDO", "RECEBIDO"].includes(state) && (
               <button
                 type="button"
@@ -1498,112 +1433,6 @@ export function ProcurementMinutesModule({
             disabled={busy}
           >
             <Save size={14} /> Criar rascunho
-          </button>
-        </div>
-      </div>
-    );
-  const deliveryEditor = (pedido: (typeof selectedPedidos)[number]) =>
-    deliveryEditorPedidoId !== pedido.id ? null : (
-      <div className="minutes-inline-editor minutes-inline-editor--delivery">
-        <div className="minutes-inline-editor-head">
-          <strong>Registrar entrega</strong>
-          <button
-            type="button"
-            onClick={() => setDeliveryEditorPedidoId(null)}
-            aria-label="Fechar entrega"
-          >
-            <X size={14} />
-          </button>
-        </div>
-        <p>
-          Informe somente os itens recebidos nesta entrega. A RPC impede exceder
-          a quantidade solicitada e valida o recebimento final.
-        </p>
-        {deliveryRows.map(row => {
-          const item = data?.itensPedidos.find(
-            current => current.id === row.itemPedidoId
-          );
-          const ataItem = selectedItems.find(
-            current => current.id === item?.item_ata_id
-          );
-          const remaining = Math.max(
-            Number(item?.quantidade_solicitada || 0) -
-              deliveredQuantity(row.itemPedidoId),
-            0
-          );
-          return (
-            <label className="minutes-inline-row" key={row.itemPedidoId}>
-              <span>
-                {ataItem?.item_numero || `Item ${item?.item_ata_id}`} · restante{" "}
-                {formatNumber(remaining)}
-              </span>
-              <input
-                type="number"
-                min="0"
-                max={remaining}
-                step="any"
-                value={row.quantidade}
-                onChange={event =>
-                  setDeliveryRows(current =>
-                    current.map(entry =>
-                      entry.itemPedidoId === row.itemPedidoId
-                        ? { ...entry, quantidade: Number(event.target.value) }
-                        : entry
-                    )
-                  )
-                }
-              />
-            </label>
-          );
-        })}
-        <div className="minutes-delivery-fields">
-          <label>
-            Tipo
-            <select
-              value={deliveryType}
-              onChange={event =>
-                setDeliveryType(event.target.value as "PARCIAL" | "FINAL")
-              }
-            >
-              <option value="PARCIAL">Parcial</option>
-              <option value="FINAL">Final</option>
-            </select>
-          </label>
-          <label>
-            Data
-            <input
-              type="date"
-              value={deliveryDate}
-              max={new Date().toISOString().slice(0, 10)}
-              onChange={event => setDeliveryDate(event.target.value)}
-            />
-          </label>
-          <label>
-            Documento de referência
-            <input
-              value={deliveryDocument}
-              onChange={event => setDeliveryDocument(event.target.value)}
-              placeholder="NF, protocolo ou documento"
-            />
-          </label>
-        </div>
-        <textarea
-          value={deliveryObservation}
-          onChange={event => setDeliveryObservation(event.target.value)}
-          placeholder="Observação da entrega (opcional)"
-          rows={2}
-        />
-        <div className="minutes-inline-footer">
-          <button type="button" onClick={() => setDeliveryEditorPedidoId(null)}>
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className="minutes-primary"
-            onClick={() => submitDelivery(pedido.id)}
-            disabled={busy}
-          >
-            <Save size={14} /> Registrar entrega
           </button>
         </div>
       </div>
