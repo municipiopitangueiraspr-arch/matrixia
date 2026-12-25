@@ -1,3 +1,4 @@
+import { authStorage } from "../mia/session";
 import { createClient } from "@supabase/supabase-js";
 
 // Valores publicáveis do navegador. Variáveis de build podem substituí-los;
@@ -6,4 +7,4 @@ const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.t
 const supabasePublishableKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() || "sb_publishable_gbXPIpkbYvf3YKITplkjpg_eKrPHhYw";
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
-export const supabase = createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+export const supabase = createClient(supabaseUrl, supabasePublishableKey, { auth: { storage: typeof window === "undefined" ? undefined : authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
