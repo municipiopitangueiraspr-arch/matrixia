@@ -1,0 +1,133 @@
+body:has(.mia-wait) {
+  overflow: hidden;
+}
+body:has(.mia-wait) .matrixia-assistant {
+  display: none;
+}
+.mia-wait {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  color: #090f35;
+  text-align: center;
+  padding: 20px;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #d9f7ff 0%,
+    #eeecff 36%,
+    white 78%
+  );
+}
+.mia-wait .mia-logo {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  font-size: clamp(22px, 2.8vw, 38px);
+}
+.mia-wait .mia-art {
+  display: flex;
+  transform: none;
+  position: relative;
+}
+.mia-wait .mia-art strong {
+  display: none;
+}
+.mia-wait .mia-float {
+  width: min(55vw, 40dvh, 310px);
+  animation: miaCheck 1.7s ease-in-out infinite;
+}
+.mia-wait .mia-art:before {
+  content: "";
+  position: absolute;
+  inset: -5% -10% 4%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 20deg,
+    transparent 8%,
+    #5adbe2,
+    transparent 47%,
+    #7768ff,
+    transparent 85%
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent 96%,
+    black 97%,
+    black 98%,
+    transparent 99%
+  );
+  animation: miaOrbitSpin 2s linear infinite;
+}
+.mia-wait .mia-art:after {
+  margin: 2.5vh auto 3.4vh;
+  width: 35%;
+  height: 10px;
+}
+.mia-wait-copy h1 {
+  margin: 0;
+  font:
+    800 clamp(20px, 3vw, 32px) / 1.25 Manrope,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.mia-wait-copy p {
+  margin: 16px 0 0;
+}
+.mia-trail {
+  width: min(60vw, 210px);
+  height: 5px;
+  margin: 22px auto 0;
+  background: #dedcf8;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.mia-trail:after {
+  content: "";
+  display: block;
+  width: 52%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4424ce, #25cdc7);
+  animation: miaScan 1s ease-in-out infinite alternate;
+}
+@keyframes miaScan {
+  to {
+    transform: translateX(94%);
+  }
+}
+@keyframes miaOrbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes miaCheck {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-4%) rotate(6deg);
+  }
+}
+@media (max-height: 460px) {
+  .mia-wait .mia-logo {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mia-wait *,
+  .mia-wait *:before,
+  .mia-wait *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .mia-wait .mia-trail {
+    display: none;
+  }
+}

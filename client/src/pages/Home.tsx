@@ -1,3 +1,5 @@
+import {useCallback, useContext} from "react";
+import {LoginTransition, NoticeReady} from "../mia/LoginTransition";
 import {Mia} from "../mia/Mia";
 import {rememberLogin} from "../mia/session";
 import {rememberedOfflineOwner,forgetOfflineOwner,lockOfflineVault} from "@/lib/acsSecureOffline";
@@ -638,6 +640,7 @@ const secretariatIcons: Record<SecretariatArt, LucideIcon> = {
 type ActiveNotice = { id: string; title: string; body: string; image_path: string; image_alt: string; sort_order: number; valid_from: string; valid_until?: string | null };
 
 function InstitutionalCarousel() {
+  const notifyReady = useContext(NoticeReady);
   const [items, setItems] = useState<ActiveNotice[]>([]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -654,11 +657,26 @@ function InstitutionalCarousel() {
   useEffect(() => { let mounted = true; supabase.rpc("municipal_governance_list_active_internal_notices").then(({ data, error }) => { if (!mounted) return; if (error) setLoadError("Não foi possível carregar os informativos institucionais."); else setItems(Array.isArray(data) ? data as ActiveNotice[] : data ? [data as ActiveNotice] : []); setLoading(false); }); return () => { mounted = false; }; }, []);
   useEffect(() => { if (items.length < 2 || paused) return; const timer = window.setInterval(() => setIndex((current) => (current + 1) % items.length), 5000); return () => window.clearInterval(timer); }, [items.length, paused]);
   useEffect(() => { if (index >= items.length) setIndex(0); }, [index, items.length]);
+  useEffect(() => {
+    if (!loading && (loadError || !items.length)) notifyReady?.();
+  }, [loading, loadError, items.length, notifyReady]);
+  useEffect(() => {
+    if (items.length < 2 || navigator.onLine === false) return;
+    const images = [];
+    for (let step = 1; step <= Math.min(2, items.length - 1); step++) {
+      const item = items[(index + step) % items.length];
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = supabase.storage.from("municipal-informativos").getPublicUrl(item.image_path).data.publicUrl;
+      images.push(image);
+    }
+    return () => { images.length = 0; };
+  }, [items, index]);
   if (loading) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><span>Carregando informativos institucionais…</span></section>;
   if (loadError) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><AlertTriangle size={22} /><div><strong>Informativos indisponíveis</strong><span>{loadError}</span><button type="button" className="institutional-carousel-retry" onClick={loadNotices}>Tentar novamente</button></div></section>;
   if (!items.length) return <section className="institutional-carousel institutional-carousel--empty" aria-label="Informativos institucionais"><ShieldCheck size={22} /><div><strong>Apresentação institucional</strong><span>Nenhum informativo está vigente neste momento.</span></div></section>;
   const current = items[index]; const imageUrl = supabase.storage.from("municipal-informativos").getPublicUrl(current.image_path).data.publicUrl;
-  return <section className="institutional-carousel institutional-carousel--public" aria-live="polite" aria-label="Informativos institucionais" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPaused(false); }}><img src={imageUrl} alt={current.image_alt} /><div className="institutional-carousel-content"><span className="section-kicker">Informativo institucional</span><h1>{current.title}</h1></div>{items.length > 1 && <><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--prev" onClick={() => setIndex((index - 1 + items.length) % items.length)} aria-label="Informativo anterior"><ArrowLeft size={17} /></button><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--next" onClick={() => setIndex((index + 1) % items.length)} aria-label="Próximo informativo"><ArrowRight size={17} /></button></>}<div className="institutional-carousel-dots" role="tablist" aria-label="Selecionar informativo">{items.map((item, itemIndex) => <button key={item.id} type="button" role="tab" aria-selected={itemIndex === index} className={itemIndex === index ? "is-active" : ""} onClick={() => setIndex(itemIndex)} aria-label={`Exibir informativo ${itemIndex + 1}`} />)}</div></section>;
+  return <section className="institutional-carousel institutional-carousel--public" aria-live="polite" aria-label="Informativos institucionais" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPaused(false); }}><img src={imageUrl} fetchPriority="high" loading="eager" onLoad={notifyReady} onError={notifyReady} alt={current.image_alt} /><div className="institutional-carousel-content"><span className="section-kicker">Informativo institucional</span><h1>{current.title}</h1></div>{items.length > 1 && <><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--prev" onClick={() => setIndex((index - 1 + items.length) % items.length)} aria-label="Informativo anterior"><ArrowLeft size={17} /></button><button type="button" className="institutional-carousel-arrow institutional-carousel-arrow--next" onClick={() => setIndex((index + 1) % items.length)} aria-label="Próximo informativo"><ArrowRight size={17} /></button></>}<div className="institutional-carousel-dots" role="tablist" aria-label="Selecionar informativo">{items.map((item, itemIndex) => <button key={item.id} type="button" role="tab" aria-selected={itemIndex === index} className={itemIndex === index ? "is-active" : ""} onClick={() => setIndex(itemIndex)} aria-label={`Exibir informativo ${itemIndex + 1}`} />)}</div></section>;
 }
 
 
@@ -814,17 +832,21 @@ export default function Home() {
     }
   };
 
+  const [loginStarted,setLoginStarted] = useState<number|null>(null);
+  const finishTransition = useCallback(() => setLoginStarted(null), []);
   const [loginError, setLoginError] = useState("");
   const submitLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loading) return;
+    setLoginStarted(performance.now());
     rememberLogin(new FormData(event.currentTarget).has("remember"));
     setLoginError("");
     setLoading(true);
     try {
       const {error} = await supabase.auth.signInWithPassword({email:email.trim(), password});
-      if (error) setLoginError("Não foi possível entrar. Confira o e-mail e a senha e tente novamente.");
+      if (error) { finishTransition(); setLoginError("Não foi possível entrar. Confira o e-mail e a senha e tente novamente."); }
     } catch {
+      finishTransition();
       setLoginError("Não foi possível conectar. Confira sua conexão e tente novamente.");
     } finally {
       rememberLogin(false);
@@ -835,6 +857,7 @@ export default function Home() {
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
   const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); await supabase.auth.signOut(); setUser(null); setAcsScreen(false); setHealthScreen(false); setHealthObligationsScreen(false); setHealthQuestionnairesScreen(false); setTerritoryScreen(false); setIntegratedTerritoryScreen(false); setCultureScreen(false); setAgricultureEnvironmentScreen(false); setEconomicDevelopmentScreen(false); setEducationScreen(false); setSportsLeisureScreen(false); setObrasScreen(false); setSecurityTransitScreen(false); setPlanningUrbanismScreen(false); setSocialAssistanceScreen(false); setLibraryScreen(false); setMinutesScreen(false); setReceivingScreen(false); setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setGovernanceScreen(false); } };
 
+  const renderPage = () => {
   if (user && view === "login" && !connectionOnline && offlineLink && !acsScreen) return <main className="app-shell"><section className="acs-entry-card"><h1>Trabalho de campo sem conexão</h1><p>Abra somente as atividades preparadas neste dispositivo.</p>{offlineLink}<button onClick={()=>void logout()}>Sair</button></section></main>;
   if (user && view === "login") {
     if(identity?.uid!==user.id) return <main className="app-shell"><p role="status">Verificando seu acesso…</p>{offlineLink}</main>;
@@ -870,10 +893,14 @@ export default function Home() {
   if (user && view === "login") return acsScreen && entry?.policy.acsModule ? <AcsModuleShell key={user.id} user={user} onBack={() => setAcsScreen(false)} onLogout={logout} /> : socialAssistanceScreen ? <SocialAssistanceModules user={user} onBack={() => setSocialAssistanceScreen(false)} onMinutesShortcut={() => openProcurementFrom("social")} onLogout={logout} /> : governanceScreen ? <GovernanceModule user={user} onBack={() => { setGovernanceScreen(false); window.history.pushState({}, "", "/matrixia/"); }} onLogout={logout} /> : receivingScreen ? <ReceivingAlmoxarifadoModule user={user} onBack={() => { setReceivingScreen(false); setAdministrationScreen(true); }} onLogout={logout} /> : minutesScreen ? <CentralFluxosComprasModule user={user} initialScreen={minutesScreen || "balcao"} initialRequest={directProcurementJourney?.type === "entrega" ? null : directProcurementJourney} onBack={returnFromMinutes} onLogout={logout} /> : administrationScreen ? <AdministrationModules user={user} onBack={() => setAdministrationScreen(false)} onMinutes={(screen) => { setReturnToCultureAfterMinutes(false); setReturnToSocialAfterMinutes(false); setReturnToAgricultureAfterMinutes(false); setReturnToEconomicAfterMinutes(false); setReturnToEducationAfterMinutes(false); setReturnToSportsAfterMinutes(false); setReturnToObrasAfterMinutes(false); setReturnToSecurityTransitAfterMinutes(false); setReturnToPlanningAfterMinutes(false); setReturnToHealthAfterMinutes(false); setAdministrationScreen(false); setMinutesScreen(screen || "balcao"); }} onReceiving={() => { setAdministrationScreen(false); setReceivingScreen(true); }} onLogout={logout} /> : libraryScreen ? <LibraryManagementModule user={user} onBack={() => { setLibraryScreen(false); setCultureScreen(true); }} onLogout={logout} /> : cultureScreen ? <CultureModules user={user} onBack={() => setCultureScreen(false)} onLibrary={() => { setCultureScreen(false); setLibraryScreen(true); }} onMinutesShortcut={() => openProcurementFrom("culture")} onLogout={logout} /> : integratedTerritoryScreen ? <IntegratedTerritoryModule user={user} onBack={() => setIntegratedTerritoryScreen(false)} onLogout={logout} /> : territoryScreen ? <TerritoryModule user={user} onBack={() => setTerritoryScreen(false)} onLogout={logout} /> : healthQuestionnairesScreen ? <HealthQuestionnairesModule user={user} onBack={() => setHealthQuestionnairesScreen(false)} onLogout={logout} /> : healthObligationsScreen ? <HealthObligationsModule user={user} onBack={() => setHealthObligationsScreen(false)} onLogout={logout} /> : healthScreen ? <HealthModules acsAllowed={entry?.policy.acsModule===true} user={user} onBack={() => setHealthScreen(false)} onTerritory={() => setTerritoryScreen(true)} onObligations={() => setHealthObligationsScreen(true)} onQuestionnaires={() => setHealthQuestionnairesScreen(true)} onMinutesShortcut={() => openProcurementFrom("health")} onAcs={() => { if(entry?.policy.acsModule){setHealthScreen(false); setAcsScreen(true);} }} onLogout={logout} /> : <Dashboard user={user} onLogout={logout} onOpen={(item) => item.name === "Planejamento e Urbanismo" ? setPlanningUrbanismScreen(true) : item.name === "Segurança Pública e Trânsito" ? setSecurityTransitScreen(true) : item.name === "Governança" ? (() => { setGovernanceScreen(true); window.history.pushState({}, "", "/matrixia/governanca"); })() : item.name === "Agricultura e Meio Ambiente" ? setAgricultureEnvironmentScreen(true) : item.name === "Desenvolvimento Econômico" ? setEconomicDevelopmentScreen(true) : item.name === "Assistência Social" ? setSocialAssistanceScreen(true) : item.art === "territorio" ? setIntegratedTerritoryScreen(true) : item.name === "Saúde e Vigilância Sanitária" ? setHealthScreen(true) : item.name === "Cultura e Turismo" ? setCultureScreen(true) : item.name === "Educação" ? setEducationScreen(true) : item.name === "Esporte e Lazer" ? setSportsLeisureScreen(true) : item.name === "Obras e Serviços Públicos" ? setObrasScreen(true) : item.name === "Administração e Finanças" ? setAdministrationScreen(true) : undefined} />;
 
   return <main className="mia-access" data-error={!!loginError && view==="login"} data-busy={loading}>
-    <Mia />
+    {loginStarted === null && <Mia />}
     <section className="mia-box" aria-labelledby="mia-heading">
     <h1 id="mia-heading">{title}</h1>
     {view === "login" && <form onSubmit={submitLogin} onInput={()=>setLoginError("")} className="auth-form"><Field label="E-mail institucional" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="" autoComplete="email" disabled={loading} /><Field label="Senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={password} onChange={(e: any) => setPassword(e.target.value)} placeholder="" autoComplete="current-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>} />{loginError && <p className="mia-error" role="alert">{loginError}</p>}<div className="form-meta"><label className="remember"><input type="checkbox" name="remember" /> <span>Manter conectado</span></label><button type="button" className="link-button" disabled={loading} onClick={() => {setLoginError("");setView("forgot")}}>Esqueci minha senha</button></div><button className="primary-button" disabled={loading}>{loading ? "Entrando..." : <>Entrar <ArrowRight size={18} /></>}</button></form>}{view === "forgot" && <div className="recovery-screen"><div className="recovery-intro"><div className="recovery-icon"><Mail size={23} /></div><p>Digite o e-mail associado à sua conta. Enviaremos um link seguro para criar uma nova senha.</p></div><form onSubmit={submitForgot} className="auth-form"><Field label="E-mail cadastrado" icon={Mail} type="email" value={email} onChange={(e: any) => setEmail(e.target.value)} placeholder="seu.nome@municipio.pr.gov.br" autoComplete="email" disabled={loading} /><button className="primary-button" disabled={loading}>{loading ? "Enviando..." : <>Enviar link de recuperação <ArrowRight size={18} /></>}</button><button type="button" className="back-button" onClick={() => setView("login")}>Voltar para o login</button></form><div className="recovery-steps"><span>1</span><p>Confira sua caixa de entrada e a pasta de spam.</p><span>2</span><p>Abra o link e defina uma nova senha.</p></div></div>}{view === "reset" && <form onSubmit={submitReset} className="auth-form"><Field label="Nova senha" icon={LockKeyhole} type={showPassword ? "text" : "password"} value={newPassword} onChange={(e: any) => setNewPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" autoComplete="new-password" disabled={loading} suffix={<button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar senha":"Mostrar senha"}><Eye size={18} /></button>} /><button className="primary-button" disabled={loading}>{loading ? "Salvando..." : <>Salvar nova senha <ArrowRight size={18} /></>}</button></form>}{view==="login" && offlineLink}
     </section>
   </main>;
+  };
+  return <LoginTransition started={loginStarted} authenticated={!!user} done={finishTransition}>
+    {renderPage()}
+  </LoginTransition>;
 }
