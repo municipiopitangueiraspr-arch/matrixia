@@ -7,6 +7,7 @@ import {
   newDemandOperation,
   readDemandDraft,
   saveDemandDraft,
+  type DemandDraft,
 } from "@/lib/demandDraft";
 import { MiaAvatar } from "@/mia/Mia";
 
@@ -34,6 +35,12 @@ import { MiaAvatar } from "@/mia/Mia";
  *   impede que gravação atrasada restaure o rascunho;
  * - após falha no envio (possível resposta perdida), as escolhas ficam
  *   travadas para nova tentativa com a mesma operação idempotente.
+ * - o contexto municipal é aguardado antes de ler/gravar o rascunho
+ *   (auditoria R2): município tardio retoma o rascunho legítimo; troca de
+ *   contexto descarta o estado em memória sem sobrescrever o rascunho
+ *   anterior; na busca manual, pessoa/serviço/motivo do rascunho só são
+ *   exibidos depois que a busca autorizada devolver e o ACS escolher essa
+ *   mesma pessoa.
  */
 
 export type DemandFlowPerson = { id: string; label: string };
@@ -143,12 +150,16 @@ export function DemandFlow(props: DemandFlowProps) {
   const [draftRestored, setDraftRestored] = useState(false);
   const [draftNotice, setDraftNotice] = useState("");
   const [incompatibleDraft, setIncompatibleDraft] = useState(false);
+  const [pendingManualDraft, setPendingManualDraft] = useState<DemandDraft | null>(null);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [saveWarning, setSaveWarning] = useState(false);
   const [payloadLocked, setPayloadLocked] = useState(false);
   const submitting = useRef(false);
   const operationRef = useRef<string | null>(null);
   const searchSeq = useRef(0);
   const hydrated = useRef(false);
+  const hydratedFor = useRef<string | null>(null);
+  const justHydrated = useRef(false);
   const discardSeq = useRef(0);
   const saveSuppressed = useRef(false);
   const supersededIncompatible = useRef(false);
@@ -206,10 +217,51 @@ export function DemandFlow(props: DemandFlowProps) {
   // aberta (usuário, município, pessoa, visita e acompanhamento). Rascunho
   // incompatível não é exibido nem reutilizado: fica preservado e o ACS é
   // avisado, podendo descartá-lo ou começar explicitamente neste contexto.
+  const initialPersonId = props.initialPerson?.id ?? null;
+  const contextKey = props.municipalityId
+    ? `${props.userId}|${props.municipalityId}|${contactId ?? ""}|${followupId ?? ""}|${initialPersonId ?? ""}`
+    : null;
+
+  // Hidratação do rascunho (auditoria R2): roda somente com o contexto
+  // municipal já resolvido e uma única vez por contexto (usuário, município,
+  // pessoa conhecida, visita e acompanhamento). Enquanto o município não
+  // chega, nada é lido, gravado ou exibido. Troca de contexto no meio do
+  // fluxo descarta o estado em memória do contexto anterior sem sobrescrever
+  // o rascunho dele. Na busca manual, o rascunho compatível fica pendente sem
+  // exibir conteúdo até a seleção autorizada da mesma pessoa (choosePerson).
   useEffect(() => {
-    hydrated.current = true;
+    if (!contextKey || !props.municipalityId) return;
+    if (hydratedFor.current === contextKey) return;
+    const isContextSwitch = hydratedFor.current !== null;
+    hydratedFor.current = contextKey;
+    hydrated.current = false;
+    if (isContextSwitch) {
+      operationRef.current = null;
+      restoredService.current = null;
+      setPerson(props.initialPerson ?? null);
+      setServiceId("");
+      setSelectedRevision(null);
+      setReasonOption(null);
+      setReasonText("");
+      setStep(props.initialPerson ? "servico" : "pessoa");
+      setDraftRestored(false);
+      setDraftNotice("");
+      setIncompatibleDraft(false);
+      setSaveWarning(false);
+      setPendingManualDraft(null);
+      setPayloadLocked(false);
+      setError("");
+    }
+    const finish = () => {
+      hydrated.current = true;
+      justHydrated.current = true;
+      setHydratedKey(contextKey);
+    };
     const draft = readDemandDraft(props.userId, props.municipalityId);
-    if (!draft) return;
+    if (!draft) {
+      finish();
+      return;
+    }
     const base = {
       userId: props.userId,
       municipalityId: props.municipalityId,
@@ -217,6 +269,7 @@ export function DemandFlow(props: DemandFlowProps) {
       followupId,
     };
     let compatible = false;
+    let manualPending = false;
     if (props.initialPerson) {
       compatible = draftMatchesContext(draft, { ...base, personId: props.initialPerson.id });
     } else if (props.familyCandidates && props.familyCandidates.length > 0) {
@@ -227,19 +280,22 @@ export function DemandFlow(props: DemandFlowProps) {
         (draft.municipalityId ?? null) === (base.municipalityId ?? null) &&
         (draft.contactId ?? null) === base.contactId &&
         (draft.followupId ?? null) === base.followupId;
-    } else {
-      // Busca manual: a pessoa do rascunho é retomada apenas se todo o
-      // restante do contexto coincidir; a autorização é revalidada pelo
-      // servidor na busca/confirmação.
-      compatible =
-        !!draft.personId &&
-        draft.userId === base.userId &&
-        (draft.municipalityId ?? null) === (base.municipalityId ?? null) &&
-        (draft.contactId ?? null) === base.contactId &&
-        (draft.followupId ?? null) === base.followupId;
+    } else if (
+      draft.userId === base.userId &&
+      (draft.municipalityId ?? null) === (base.municipalityId ?? null) &&
+      (draft.contactId ?? null) === base.contactId &&
+      (draft.followupId ?? null) === base.followupId
+    ) {
+      manualPending = true;
+    }
+    if (manualPending) {
+      setPendingManualDraft(draft);
+      finish();
+      return;
     }
     if (!compatible) {
       setIncompatibleDraft(true);
+      finish();
       return;
     }
     operationRef.current = draft.operationId;
@@ -259,8 +315,9 @@ export function DemandFlow(props: DemandFlowProps) {
     const restoredStep = localSteps[draft.step];
     if (restoredStep && (props.initialPerson || draft.personId)) setStep(restoredStep);
     setDraftRestored(true);
+    finish();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [contextKey]);
 
   // Revalida o serviço retomado contra o catálogo atual: se saiu do catálogo
   // ou mudou de revisão, serviço e motivo dependentes são invalidados.
@@ -285,6 +342,7 @@ export function DemandFlow(props: DemandFlowProps) {
   const persist = useCallback(
     (patch: Parameters<typeof saveDemandDraft>[2]) => {
       if (saveSuppressed.current) return;
+      if (!props.municipalityId) return;
       if (incompatibleDraft && !supersededIncompatible.current) return;
       const seq = discardSeq.current;
       if (!operationRef.current) operationRef.current = newDemandOperation();
@@ -313,6 +371,10 @@ export function DemandFlow(props: DemandFlowProps) {
 
   useEffect(() => {
     if (!hydrated.current) return;
+    if (justHydrated.current) {
+      justHydrated.current = false;
+      return;
+    }
     if (result) return;
     persist({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -329,6 +391,37 @@ export function DemandFlow(props: DemandFlowProps) {
   function choosePerson(next: DemandFlowPerson) {
     if (lockBlocked()) return;
     saveSuppressed.current = false;
+    const pending = pendingManualDraft;
+    if (
+      pending &&
+      draftMatchesContext(pending, {
+        userId: props.userId,
+        municipalityId: props.municipalityId,
+        personId: next.id,
+        contactId,
+        followupId,
+      })
+    ) {
+      // Seleção atual validada pela busca autorizada/candidatos: somente
+      // agora o conteúdo do rascunho pendente é exibido e retomado.
+      operationRef.current = pending.operationId;
+      setPerson(next);
+      setError("");
+      setPendingManualDraft(null);
+      if (pending.serviceId) {
+        setServiceId(pending.serviceId);
+        setSelectedRevision(pending.serviceRevision);
+        restoredService.current = { id: pending.serviceId, revision: pending.serviceRevision };
+      }
+      if (pending.reasonOption) setReasonOption(pending.reasonOption);
+      if (pending.reasonText) setReasonText(pending.reasonText);
+      const localSteps: StepId[] = ["pessoa", "servico", "motivo", "revisao"];
+      const restoredStep = localSteps[pending.step];
+      setStep(restoredStep && restoredStep !== "pessoa" ? restoredStep : "servico");
+      setDraftRestored(true);
+      return;
+    }
+    if (pending) setPendingManualDraft(null);
     const changed = !!person && person.id !== next.id;
     setPerson(next);
     setError("");
@@ -461,6 +554,7 @@ export function DemandFlow(props: DemandFlowProps) {
     setDraftRestored(false);
     setDraftNotice("");
     setIncompatibleDraft(false);
+    setPendingManualDraft(null);
     setSaveWarning(false);
   }
 
@@ -503,6 +597,15 @@ export function DemandFlow(props: DemandFlowProps) {
           <button type="button" onClick={props.onClose}>Voltar à visita</button>
           {props.onTrack && <button type="button" className="acs-primary" onClick={() => props.onTrack!(result.id)}>Acompanhar solicitação</button>}
         </div>
+      </section>
+    );
+  }
+
+  if (!contextKey || hydratedKey !== contextKey) {
+    return (
+      <section className="demand-flow" aria-label="Solicitar atendimento">
+        <p role="status">Confirmando contexto municipal…</p>
+        <button type="button" onClick={props.onClose}>Voltar ao trabalho em andamento</button>
       </section>
     );
   }
@@ -583,6 +686,11 @@ export function DemandFlow(props: DemandFlowProps) {
           {payloadLocked && (
             <p role="alert">
               O envio anterior não foi confirmado. As escolhas estão travadas para nova tentativa com a mesma operação; se já tiver sido encaminhada, o sistema reconhece a mesma solicitação, sem duplicar.
+            </p>
+          )}
+          {pendingManualDraft && !person && (
+            <p role="status">
+              Há um rascunho salvo neste dispositivo. Ele será retomado apenas se você escolher, na busca autorizada, a mesma pessoa.
             </p>
           )}
 
