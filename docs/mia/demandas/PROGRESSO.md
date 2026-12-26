@@ -61,14 +61,14 @@ Legenda de estado: `PENDENTE` · `EM ANDAMENTO` · `IMPLEMENTADO` (código+teste
 | F3.3 | IMPLEMENTADO (simulação) | Quadro por situação com arrastar HTML5 que apenas abre a decisão equivalente (nunca grava sem confirmar); equivalentes por botão/teclado/toque; coleta mínima (data/motivo) no detalhe; conflito local de horário para o mesmo responsável antes do envio; cancelamento/recusa não persiste mudança visual. | Teste em dispositivo físico com toque/teclado virtual pendente. | Não simular agenda clínica externa. |
 | F3.4 | IMPLEMENTADO E COMPROVADO POR RPC | Guarda pós-transferência: com responsável designado, só ele transiciona (leitura da caixa permanece para a equipe); Minhas Solicitações sincroniza por polling de 60s + foco + Atualizar; devolução acionável com formulário de correção; anti-duplicação por `operation_id` + versão esperada. | Sincronia em tempo real com canal persistente não implementada (polling/foco é o desenho atual). | Acompanhar auditoria independente. |
 
-### Fase 4 — Acompanhamento, avisos, auditoria e homologação (não iniciada)
+### Fase 4 — Acompanhamento, avisos, auditoria e homologação integrada
 
-| ID | Estado | Implementação encontrada | Lacuna | Próximo passo |
-|---|---|---|---|---|
-| F4.1 | PENDENTE | Notificações internas por evento e “não lidas” na lista atual; pendências do Espaço MIA agregam contagens ACS. | Minhas Solicitações completa, avisos por evento pertinentes integrados ao Espaço MIA, marcar como lido com revalidação, sem duplicação/sensíveis. | Somente na Fase 4. |
-| F4.2 | PENDENTE | Relatórios ACS existentes (outro escopo). | Visão gerencial de demandas com numeradores/datas/exclusões definidos e validados. | Somente na Fase 4. |
-| F4.3 | PENDENTE | Trilha de eventos append-only por versão; auditoria do sistema. | Integração completa à auditoria existente com antes/depois controlado e testes de leitura indevida/cruzamentos. | Somente na Fase 4. |
-| F4.4 | PENDENTE | Suíte atual (640 testes) e roteiros isolados existentes. | Homologação acumulada com usuários de papéis diferentes e guia por perfil. | Somente na Fase 4. |
+| ID | Estado | Implementação/evidência | Limitação |
+|---|---|---|---|
+| F4.1 | IMPLEMENTADO E COMPROVADO POR RPC | `health_demand_my_notices`, `health_demand_mark_read` (chave `event_id`, idempotente) e `health_demand_pending_counts`; `DemandCreatorNotices` integrado a Minhas Solicitações; pendências do Espaço MIA só com contagens próprias via intenção `acs.demanda.consultar`; abrir destino revalida no servidor. ACS pós-ciclo: `{active:0,unread:13,finalized:2,awaiting_action:0}` antes da marcação; marcação própria OK. | Sem canal em tempo real (polling/foco); homologação física pendente. |
+| F4.2 | IMPLEMENTADO E COMPROVADO POR RPC | `health_demand_manager_summary` com mesmo escopo em totais/detalhes, por setor/serviço/situação, prazos, espera e concluídas no período; definições no retorno/SQL. Gestor: `total:3`, `REALIZADA:2`, `CONCLUIDA:1`, `completed_in_period:3`. Integrado a Território → Catálogos, sem painel obrigatório ao entrar. | Cenário sintético conhecido (3 demandas); sem série histórica municipal ampla. |
+| F4.3 | IMPLEMENTADO E COMPROVADO POR RPC | Espelho `health_demand_audit_mirror` para `municipal_audit_events` (autor, data/hora, ação mapeada INSERT/UPDATE com ação original em `after_data`, situação, versão, serviço/revisão, agendamento, justificativa administrativa); leitura `health_demand_audit_list` só gestor. Negativos: ACS e operador recusados (42501), ID aleatório vazio para gestor, sem claims recusado, aviso alheio/aleatório recusado. | Antes/depois só de controle; motivo clínico permanece no histórico autorizado. |
+| F4.4 | IMPLEMENTADO COM HOMOLOGAÇÃO FÍSICA PENDENTE | Ciclo contínuo sintético ODONTO `f8bb33d3…`: ACEITAR v7 → AGENDAR v8 → REALIZAR v9; CLÍNICA `e73bb9a7…`: REALIZAR v7; ADMIN já CONCLUIDA v2. Guia `docs/mia/demandas/fase4/GUIA-POR-PERFIL.md`; capturas emuladas 4 tamanhos. | Ajuste transparente de horário sintético para permitir REALIZAR; sem dispositivo físico nem atendimento real. |
 
 ### Requisitos transversais
 
@@ -207,3 +207,44 @@ Limitações declaradas: reprovação terminal e roteamento (ENCAMINHAR) não fo
 - **F3.4** — sincronia criador/caixa pela mesma fonte (polling 60s + foco), devolução acionável, anti-duplicação por operação/versão e restrição pós-transferência: **implementado e comprovado por RPC**.
 
 Próximo ponto de retomada: publicação (commit em `main`, workflow do GitHub Pages e verificação online) e, depois, Fase 4 somente mediante nova solicitação. Pendências externas: homologação em dispositivo físico, retomada de rascunho em campo e nova auditoria independente.
+
+## Fase 4 — Acompanhamento, avisos, auditoria e homologação integrada (2026-12-25)
+
+Preservadas Fases 1–3, correções R2 (`23f7b90`, `64684f5`) e laboratório da MIA não alterado. Autorizada por “Pode iniciar a Fase 4”.
+
+### Migração versionada e aplicação incremental
+
+- Arquivo: `supabase/migrations/20261225230000_saude_demandas_fase4_avisos_auditoria.sql` — avisos do criador (`health_demand_my_notices`, `health_demand_mark_read`, `health_demand_pending_counts`), visão gerencial (`health_demand_manager_summary`) e espelho/leitura de auditoria (`health_demand_audit_mirror`, `health_demand_audit_list`).
+- Aplicada no projeto `qgkjnzcqjhhqdgxmvtew` em partes incrementais nomeadas: `saude_demandas_fase4_avisos`, `saude_demandas_fase4_gerencial_auditoria`, `saude_demandas_fase4_notices_fix`, `saude_demandas_fase4_manager_scope`, `saude_demandas_fase4_unit_manager`, `saude_demandas_fase4_audit_action_fix`, `saude_demandas_fase4_audit_origin_fix` e `saude_demandas_fase4_summary_total_fix`.
+- Correções consolidadas no arquivo: `health_demand_notifications` não tem `id` próprio (chave = `event_id`); gestor sintético vigente é `UNIT_MANAGER`, reconhecido ao lado de admin/`HEALTH_MANAGER`/`SECRETARIO`; ação municipal mapeada para `INSERT`/`UPDATE` com ação original em `after_data`; origem removida do UPDATE de retorno porque `health_demand_events_audit_origin_check` só permite `FILA_OFFLINE`/`ONLINE`/`SISTEMA`; `total` do resumo calculado de `in_period` (retornou 1 em leitura anterior, corrigido para 3).
+
+### Evidência autenticada por RPC (claims + `session_id` real, contas sintéticas)
+
+- **Trigger corrigido:** antes, ACEITAR na ODONTO falhava no CHECK de `audit_origin` e a transação fazia rollback (permaneceu RECEBIDA v6). Após `saude_demandas_fase4_audit_origin_fix`, ACEITAR → `ACEITA_AGUARDANDO` v7 e o espelho foi criado em `municipal_audit_events` com `action=UPDATE`, `after_data.action=ACEITAR`, versão 7, `audit_origin=ONLINE`.
+- **Ciclo contínuo ODONTO** `f8bb33d3-c07c-4ed4-af66-c2c114ec5b46`: ACEITAR v7 → AGENDAR v8 (2026-12-29T14:00-03:00) → ajuste transparente da massa sintética (appointment para 1h no passado, sem evento) → REALIZAR v9 `REALIZADA`.
+- **CLÍNICA** `e73bb9a7-23e7-4229-b356-c518f0dc65a2`: ajuste sintético (2h no passado) → REALIZAR v7 `REALIZADA`. **ADMINISTRATIVA** `0ba51d14-801c-4ee1-a96c-91940744954b` já estava `CONCLUIDA` v2. Com isso, as pendências ativas do ACS zeraram (`active:0`) e as finalizadas passaram a 2 assistenciais + 1 administrativa no resumo.
+- **Avisos/contagens ACS:** `health_demand_pending_counts()` retornou `{active:0, unread:13, finalized:2, awaiting_action:0}` após o ciclo; `health_demand_my_notices(0)` retornou avisos pertinentes (ACEITAR, AGENDAR, REALIZAR, FALTA, REAGENDAR, DEVOLVER etc.) sem nome de pessoa/clínica além de serviço e justificativa administrativa do setor. `health_demand_mark_read` do próprio aviso OK; repetição idempotente pelo desenho (só atualiza se `read_at` nulo).
+- **Gerencial gestor:** `health_demand_manager_summary()` retornou `total:3`, `by_status {CONCLUIDA:1, REALIZADA:2}`, `completed_in_period:3`, `overdue:0`, `due_soon:0`, `avg_wait_days:0.1`, por setor (Equipe Sintética F1.4 total 2; Triagem administrativa total 1) e por serviço (1 cada). Definições: período por `created_at` para ativas e evento final para concluídas; espera em dias corridos; SLA em dias úteis com vencendo em breve até 2 dias úteis; reenvio conta como a mesma demanda.
+- **Auditoria gestor:** `health_demand_audit_list` para a ODONTO retornou ACEITAR v7, AGENDAR v8 e REALIZAR v9 com autor operador, data/hora, antes versão anterior e depois de controle. Para ID aleatório retornou `[]` sem vazar dados.
+- **Negativos:** auditoria como ACS → `42501 Auditoria não autorizada.`; como operador → mesmo erro; marcar aviso de outro usuário → `42501 Aviso indisponível.`; ID aleatório → mesmo erro; sem claims → `42501 Contexto inválido.`.
+
+### Frontend
+
+- `client/src/lib/healthDemands.ts`: tipos e RPCs F4 (`myNotices`, `markNoticeRead`, `pendingCounts`, `managerSummary`, `demandAuditList`).
+- `HealthDemandPanel.tsx`: `DemandCreatorNotices` integrado ao modo criador de Minhas Solicitações (abrir destino revalida; se fora da página/filtro atual, muda para TODAS e avisa), `DemandManagerSummary` e `DemandAuditList` exportados. Resumo gerencial ligado a Território → Catálogos; auditoria de demandas ligada a Território → Auditoria, reutilizando a trilha municipal sem duplicar a auditoria ACS existente.
+- Espaço MIA: `pendingFromDemands`/`canQueryDemandPending` usam somente contagens próprias agregadas, sem serviço/pessoa/motivo; `useMiaContextualData` inclui a fonte `health_demand_pending_counts` nas pendências. Laboratório da MIA não foi alterado.
+
+### Testes, capturas e guia
+
+- Focados: `HealthDemandList.fase4.test.tsx` (7), `HealthDemandList.fase3.test.tsx` (6), `miaPending.test.ts` (2) = **15 aprovados**. Suíte completa após endurecer `DemandAuditList` contra resposta não-array (mock territorial): **119 arquivos / 695 testes aprovados**; `pnpm check` OK; `pnpm build:static` OK.
+- Capturas **emuladas** (Chromium headless, HTML sintético, sem Auth/RPC/dispositivo físico): `docs/mia/demandas/capturas/fase4-desktop-1440x900.png`, `fase4-tablet-h-1024x768.png`, `fase4-tablet-v-768x1024.png`, `fase4-celular-390x844.png`.
+- Guia por perfil: `docs/mia/demandas/fase4/GUIA-POR-PERFIL.md`.
+
+### Limitações reais (não apresentar como concluído integralmente)
+
+- Homologação em dispositivo físico não executada; capturas são emulação.
+- REALIZAR exigiu ajuste transparente do `appointment` sintético para o passado; comprova o fluxo no servidor, não atendimento real.
+- Reprovação/roteamento preservados das fases anteriores e cobertos pela suíte, sem reexecução autenticada nesta rodada F4.
+- Sem canal em tempo real: sincronia por polling/foco/atualização manual.
+- Troca de perfil no mesmo tablet: evidência por sessão/contexto R2 + testes de logout simulado; homologação física de campo permanece pendente.
+- Estado final: **PUBLICADA COM HOMOLOGAÇÃO PENDENTE** quanto a dispositivo físico/campo; núcleo F4.1–F4.3 comprovado por RPC autenticado e F4.4 executado como demonstração contínua sintética. SHA/workflow registrados após publicação.

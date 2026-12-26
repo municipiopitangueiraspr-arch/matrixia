@@ -37,3 +37,12 @@ export type TriageAssignment={assignment_id:string;label:string;unit_name:string
 export const triageAssignments=()=>call<TriageAssignment[]>("health_demand_triage_list",{});
 export const setTriageAssignment=(id:string,active:boolean)=>call<TriageAssignment[]>("health_demand_triage_set",{p_assignment:id,p_active:active});
 export const canOpenDemandInbox=()=>call<boolean>("health_demand_inbox_allowed",{});
+// Fase 4 — avisos ao criador, contagens de pendências e visão gerencial.
+export type DemandNotice={notification_id:string;event_id:string;demand_id:string;action:string;status:string;version:number;appointment:string|null;justification:string|null;created_at:string;read_at:string|null;service:string};
+export type DemandPendingCounts={active:number;awaiting_action:number;finalized:number;unread:number};
+export type DemandManagerSummary={total:number;by_status:Record<string,number>;completed_in_period:number;overdue:number;due_soon:number;avg_wait_days:number|null;by_sector:{sector:string;unit_name:string;total:number;active:number;overdue:number}[];by_service:{service:string;total:number;active:number;overdue:number}[];definitions?:Record<string,string>};
+export const myNotices=(offset=0)=>call<DemandNotice[]>("health_demand_my_notices",{p_offset:offset});
+export const markNoticeRead=(notificationId:string)=>call<{id:string;read_at:string|null}>("health_demand_mark_read",{p_notification:notificationId});
+export const pendingCounts=()=>call<DemandPendingCounts>("health_demand_pending_counts",{});
+export const managerSummary=(from:string|null=null,to:string|null=null)=>call<DemandManagerSummary>("health_demand_manager_summary",{p_from:from,p_to:to,p_service:null,p_team:null,p_status:null});
+export const demandAuditList=(demandId:string|null=null,offset=0)=>call<{id:number;created_at:string;action:string;entity_id:string;before_data:unknown;after_data:unknown;reason:string|null}[]>("health_demand_audit_list",{p_from:null,p_to:null,p_demand:demandId,p_offset:offset});

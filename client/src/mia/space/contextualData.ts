@@ -109,3 +109,22 @@ export function pendingFromProcurement(report:unknown,intents:readonly MiaIntent
    return count>0?[{id:"compras."+key,label,detail:count.toLocaleString("pt-BR")+" no resumo municipal de Compras · não é atribuição individual",intentId:intent.id}]:[];
  });
 }
+
+// F4.1 — pendências do próprio criador (contagens agregadas, sem serviço,
+// pessoa ou motivo no painel; o detalhe é aberto após revalidar a permissão).
+export function canQueryDemandPending(intents:readonly MiaIntent[],access:MiaAccess){
+ return access.online&&intents.some(i=>i.id==="acs.demanda.consultar"&&isIntentAvailable(i,access));
+}
+export function pendingFromDemands(counts:unknown,intents:readonly MiaIntent[],access:MiaAccess):MiaPendingItem[]{
+ if(!counts||typeof counts!=="object")throw Error("Pendências indisponíveis");
+ const c=counts as Record<string,unknown>,available=intents.filter(i=>isIntentAvailable(i,access));
+ const intent=available.find(i=>i.id==="acs.demanda.consultar");
+ if(!intent)return [];
+ const read=(key:string)=>{const v=c[key];if(typeof v!=="number"||!Number.isSafeInteger(v)||v<0)throw Error("Contagem de pendências inconsistente");return v};
+ const rows=[
+  {key:"awaiting_action",label:"Solicitações devolvidas aguardando sua correção",detail:"aguardando sua ação em Minhas Solicitações"},
+  {key:"unread",label:"Avisos não lidos de suas solicitações",detail:"não lidos em Minhas Solicitações"},
+  {key:"active",label:"Solicitações de Saúde em andamento",detail:"ativas em Minhas Solicitações"},
+ ];
+ return rows.flatMap(({key,label,detail})=>{const n=read(key);return n>0?[{id:"demandas."+key,label,detail:n.toLocaleString("pt-BR")+" "+detail,intentId:intent.id}]:[]});
+}

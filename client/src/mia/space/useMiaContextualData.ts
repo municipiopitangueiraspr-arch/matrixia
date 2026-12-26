@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import type {MiaAccess,MiaActivityReference,MiaIntent,MiaPendingItem} from "./contracts";
 import {isIntentAvailable} from "./catalogue";
-import {scopeHistoryKey,filterHistory,readHistory,writeHistory,clearMiaActivityHistory,normalizeNotices,rpcBounded,pendingFromReport,canQueryPending,pendingFromProcurement,canQueryProcurementPending,pendingDate,type MiaNotices,type MiaPending} from "./contextualData";
+import {scopeHistoryKey,filterHistory,readHistory,writeHistory,clearMiaActivityHistory,normalizeNotices,rpcBounded,pendingFromReport,canQueryPending,pendingFromProcurement,canQueryProcurementPending,pendingFromDemands,canQueryDemandPending,pendingDate,type MiaNotices,type MiaPending} from "./contextualData";
 export interface MiaContextualDataInput{userId:string;municipalityKey?:string|null;access:MiaAccess;intents:readonly MiaIntent[]}
 const TIMEOUT=3500;
 export function useMiaContextualData({userId,municipalityKey,access,intents}:MiaContextualDataInput){
@@ -13,8 +13,8 @@ export function useMiaContextualData({userId,municipalityKey,access,intents}:Mia
  const [historyResult,setHistoryResult]=useState<{key:string;rows:unknown}|null>(null);
  const capabilityKey=JSON.stringify([...access.capabilities].sort());
  const intentKey=JSON.stringify(intents.map(i=>i.id+":"+i.version));
- const queryAcs=canQueryPending(intents,access),queryProcurement=canQueryProcurementPending(intents,access);
- const queryPending=queryAcs||queryProcurement;
+ const queryAcs=canQueryPending(intents,access),queryProcurement=canQueryProcurementPending(intents,access),queryDemands=canQueryDemandPending(intents,access);
+ const queryPending=queryAcs||queryProcurement||queryDemands;
  const pendingScope=JSON.stringify([scope,capabilityKey,intentKey]);
  // Only the current scope's result is ever displayed, including between the
  // render of an account change and cleanup of the previous effect.
@@ -44,6 +44,7 @@ export function useMiaContextualData({userId,municipalityKey,access,intents}:Mia
   const today=pendingDate();
   if(queryAcs)sources.push(async()=>pendingFromReport(await rpcBounded("health_acs_reports",{p_manage:false,p_area:null,p_from:today,p_to:today},ctl.signal),intents,access));
   if(queryProcurement)sources.push(async()=>pendingFromProcurement(await rpcBounded("compras_mesa_resumo",undefined,ctl.signal),intents,access));
+  if(queryDemands)sources.push(async()=>pendingFromDemands(await rpcBounded("health_demand_pending_counts",{},ctl.signal),intents,access));
   const results=new Map<number,MiaPendingItem[]>();let settled=0;
   const finish=()=>{
    if(!alive||finished)return;finished=true;window.clearTimeout(timer);
@@ -53,7 +54,7 @@ export function useMiaContextualData({userId,municipalityKey,access,intents}:Mia
   const timer=window.setTimeout(()=>{ctl.abort();finish()},TIMEOUT);
   sources.forEach((source,index)=>{void source().then(items=>{if(alive&&!finished&&!ctl.signal.aborted)results.set(index,items)}).catch(()=>{}).finally(()=>{settled++;if(settled===sources.length)finish()})});
   return ()=>{alive=false;ctl.abort();window.clearTimeout(timer)};
- },[scope,key,queryAcs,queryProcurement,access.online,capabilityKey,intentKey,refreshIndex]);
+ },[scope,key,queryAcs,queryProcurement,queryDemands,access.online,capabilityKey,intentKey,refreshIndex]);
  useEffect(()=>{
   if(rawNotices.status!=="ready"||!access.online)return;
   const expiry=rawNotices.rows.map(n=>n.valid_until?Date.parse(n.valid_until):Infinity).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];
