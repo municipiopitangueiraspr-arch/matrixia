@@ -4,9 +4,16 @@ import type {MiaCapabilityInput,MiaIntent,MiaDestination} from "../contracts";
 const known=new Set<string>(acsGovernanceCatalog.map(x=>x.id));
 export async function loadAcsCapabilities(input:MiaCapabilityInput):Promise<string[]>{
  if(!input.online||!input.userId)return [];
+ // Skip field-only RPCs for accounts without an active ACS assignment.
+ // This filter never grants access. The server still validates tasks and territory.
+ const context=input.context as {assignments?:{role_id?:string}[];acs?:{active?:boolean}}|null;
+ if(!Array.isArray(context?.assignments)||!context.assignments.some(a=>a?.role_id==="ACS"))return [];
+ if(context.acs===null||context.acs?.active===false)return [];
  try{
  const {data:user,error:authError}=await supabase.auth.getUser();if(authError||user.user?.id!==input.userId)return [];
- const [ctx,tasks]=await Promise.all([supabase.rpc("health_acs_field_context"),supabase.rpc("municipal_governance_acs_effective_tasks")]);
+ const tasks=await supabase.rpc("municipal_governance_acs_effective_tasks");
+ if(tasks.error||!Array.isArray(tasks.data)||!tasks.data.length)return [];
+ const ctx=await supabase.rpc("health_acs_field_context");
  const c=Array.isArray(ctx.data)?ctx.data[0]:ctx.data;
  if(ctx.error||tasks.error||!c?.assignment_id||!c?.microarea_id||!c?.municipality_id||!c?.municipio_id||!Array.isArray(tasks.data))return [];
  const effective=[...new Set(tasks.data.filter((t:unknown):t is string=>typeof t==="string"&&known.has(t)))];

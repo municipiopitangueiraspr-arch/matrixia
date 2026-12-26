@@ -8,6 +8,7 @@ export function useMiaAccess(uid:string|null,context:unknown,online:boolean){
  const [state,setState]=useState<State|null>(null),[refreshing,setRefreshing]=useState(false);
  const identityRef=useRef({uid,context,online});identityRef.current={uid,context,online};
  const serial=useRef(0);
+ const activeCheck=useRef(0),lastCheck=useRef(0);
  const replace=useCallback((value:MiaAccessSnapshot)=>{
    const now=identityRef.current;
    if(now.uid===value.uid&&now.online===value.access.online){serial.current++;setState({context:now.context,value});setRefreshing(false);}
@@ -15,7 +16,7 @@ export function useMiaAccess(uid:string|null,context:unknown,online:boolean){
  const verify=useCallback(async(fresh=true)=>{
    const input=identityRef.current;
    if(!input.uid||!input.context||!input.online)return null;
-   const ticket=++serial.current;setRefreshing(true);
+   const ticket=++serial.current;activeCheck.current=ticket;lastCheck.current=Date.now();setRefreshing(true);
    try{
      const service=await import("./access");
      const value=fresh?await service.refreshMiaAccess(input.uid,true):await service.loadMiaAccess({context:input.context,userId:input.uid,online:true});
@@ -25,7 +26,7 @@ export function useMiaAccess(uid:string|null,context:unknown,online:boolean){
    }catch{
      if(ticket===serial.current){const value={...blank(input.uid,true),incomplete:true};setState({context:input.context,value});return value;}
      return null;
-   }finally{if(ticket===serial.current)setRefreshing(false)}
+   }finally{if(activeCheck.current===ticket)activeCheck.current=0;if(ticket===serial.current)setRefreshing(false)}
  },[]);
  useEffect(()=>{
    serial.current++;setState(null);setRefreshing(false);
@@ -35,7 +36,10 @@ export function useMiaAccess(uid:string|null,context:unknown,online:boolean){
  },[uid,context,online,verify]);
  useEffect(()=>{
    if(!uid||!context||!online)return;
-   const run=()=>{if(document.visibilityState!=="hidden")void verify(true);};
+   const run=()=>{
+     if(document.visibilityState==="hidden"||activeCheck.current||Date.now()-lastCheck.current<10000)return;
+     void verify(true);
+   };
    const timer=window.setInterval(run,60000);
    window.addEventListener("focus",run);
    return()=>{window.clearInterval(timer);window.removeEventListener("focus",run)};
