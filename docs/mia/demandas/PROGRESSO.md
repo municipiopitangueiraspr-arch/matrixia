@@ -247,4 +247,11 @@ Preservadas Fases 1–3, correções R2 (`23f7b90`, `64684f5`) e laboratório da
 - Reprovação/roteamento preservados das fases anteriores e cobertos pela suíte, sem reexecução autenticada nesta rodada F4.
 - Sem canal em tempo real: sincronia por polling/foco/atualização manual.
 - Troca de perfil no mesmo tablet: evidência por sessão/contexto R2 + testes de logout simulado; homologação física de campo permanece pendente.
-- Estado final: **PUBLICADA COM HOMOLOGAÇÃO PENDENTE** quanto a dispositivo físico/campo; núcleo F4.1–F4.3 comprovado por RPC autenticado e F4.4 executado como demonstração contínua sintética. SHA/workflow registrados após publicação.
+- Estado final: **PUBLICADA COM HOMOLOGAÇÃO PENDENTE** quanto a dispositivo físico/campo; núcleo F4.1–F4.3 comprovado por RPC autenticado e F4.4 executado como demonstração contínua sintética.
+
+### Publicação verificada
+
+- Implementação Fase 4: commit `039cb5a37e7b0112027c39cffa0e9134c4114de0` (`feat(fase4): avisos ao criador, visão gerencial e auditoria de demandas`) em `main`.
+- O primeiro workflow dessa implementação (`51883252200`) falhou em `HealthDemandPanel.audit-r2.test.tsx` por intermitência da asserção de troca de sessão (`SIGNED_IN`): o `setTimeout(0)` do hook pode resolver o novo contexto antes da asserção pontual em máquinas rápidas. A correção (`686831e`, somente teste) mantém o invariante R2 — o município antigo (`mun-1`) nunca aparece após a troca e o fluxo final é `user-2:mun-2` — sem montar a jornada com contexto inválido. Reproduzido localmente (falha intermitente antes; 6/6 execuções aprovadas depois) e suíte completa reaprovada: 119 arquivos / 695 testes, `pnpm check` OK, `pnpm build:static` OK.
+- Workflow final verde: `51883694215` (build + testes + TypeScript check + deploy GitHub Pages), URL `https://github.com/municipiopitangueiraspr-arch/matrixia/actions/runs/51883694215`.
+- Aplicação publicada: `https://municipiopitangueiraspr-arch.github.io/matrixia/` com HTTP 200 verificado após o deploy.
