@@ -5,6 +5,7 @@ import {Mia} from "../mia/Mia";
 import {rememberLogin} from "../mia/session";
 import {rememberedOfflineOwner,forgetOfflineOwner,lockOfflineVault} from "@/lib/acsSecureOffline";
 import type { FirstAccessState } from "@/components/GovernanceFirstAccess";
+import {GovernancePendingAssignment,isAwaitingAssignments} from "@/components/GovernancePendingAssignment";
 import {canOpenDemandInbox} from "@/lib/healthDemands";
 import {canOpenSectorNeeds} from "@/lib/healthSearch";
 import { lazy, FormEvent, useEffect, useMemo, useState } from "react";
@@ -956,7 +957,7 @@ export default function Home() {
   };
   const submitForgot = async (event: FormEvent) => { event.preventDefault(); setLoading(true); const redirectTo = `${window.location.origin}${window.location.pathname}`; const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo }); setLoading(false); if (error) await alert("Não foi possível enviar o e-mail agora. Verifique o endereço e tente novamente.", { kind: "error", title: "Falha na recuperação" }); else await alert("Se este e-mail estiver cadastrado, você receberá as instruções de redefinição em instantes.", { kind: "success", title: "E-mail enviado" }); };
   const submitReset = async (event: FormEvent) => { event.preventDefault(); if (newPassword.length < 8) { await alert("A nova senha deve ter pelo menos 8 caracteres.", { kind: "warning", title: "Senha muito curta" }); return; } setLoading(true); const { error } = await supabase.auth.updateUser({ password: newPassword }); setLoading(false); if (error) await alert("Não foi possível atualizar a senha. Solicite um novo link.", { kind: "error", title: "Falha ao atualizar senha" }); else { await alert("Senha atualizada. Você já pode acessar a plataforma.", { kind: "success", title: "Senha alterada" }); setView("login"); setPassword(""); setNewPassword(""); } };
-  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); await supabase.auth.signOut(); userIdRef.current=null;setUser(null);resetNavigation(); } };
+  const logout = async () => { if (await confirm("Deseja realmente sair da sua conta?", { title: "Confirmar saída", kind: "warning", confirmLabel: "Sair" })) { forgetOfflineOwner(); try{for(const k of Object.keys(sessionStorage))if(k.startsWith("matrixia-governance-journey"))sessionStorage.removeItem(k);}catch{} await supabase.auth.signOut(); userIdRef.current=null;setUser(null);resetNavigation(); } };
 
   const onMiaOpen=async(requested:MiaIntent,requestedParameters:MiaParameters):Promise<boolean>=>{
     if(!user||!navigator.onLine||launchPending.current)return false;
@@ -1003,7 +1004,7 @@ export default function Home() {
   useEffect(()=>{if(legacyHall&&mia.ready&&!mia.refreshing&&connectionOnline&&!canOpenLegacy){resetNavigation();}},[legacyHall,canOpenLegacy,mia.ready,mia.refreshing,connectionOnline,resetNavigation]);
 
   const renderMiaSpace=()=>user?<MiaSpace key={user.id} user={user} access={mia.access} municipalityKey={mia.snapshot.municipalityKey}
-     onOpen={onMiaOpen} onLogout={logout} onLegacyHall={()=>void enterLegacy()} canOpenLegacy={canOpenLegacy}
+     enableGovernanceJourney onOpen={onMiaOpen} onLogout={logout} onLegacyHall={()=>void enterLegacy()} canOpenLegacy={canOpenLegacy}
      parkedActivity={currentLaunch?.parked?{label:currentLaunch.intent.label,intentId:currentLaunch.intent.id}:undefined} onResume={resumeMia}
      accessRefreshing={mia.refreshing} accessIncomplete={mia.snapshot.incomplete} onRefreshAccess={mia.refresh}/>:null;
 
@@ -1024,6 +1025,11 @@ export default function Home() {
 
   if(user&&view==="login"&&entry?.uid!==user.id)return <main className="app-shell"><p role="status">Verificando os módulos disponíveis…</p>{offlineLink}</main>;
   if(user&&view==="login"&&!entry?.policy.contextValid)return <main className="app-shell"><p role="alert">Não foi possível confirmar os módulos liberados. Confira a conexão antes de continuar.</p>{offlineLink}<button onClick={()=>setIdentityRetry(n=>n+1)}>Tentar novamente</button><button onClick={()=>void logout()}>Sair</button></main>;
+  // An identity-only account can finish onboarding without acquiring any
+  // operational capability. This card is only a projection of its verified
+  // current context and offers a new lookup, never a grant or fallback.
+  if(user&&view==="login"&&entry?.policy.contextValid&&!entry.policy.fieldOnly&&isAwaitingAssignments(entry.context,user.id))
+    return <GovernancePendingAssignment onRefresh={()=>setIdentityRetry(n=>n+1)} onLogout={()=>void logout()}/>;
   if(user&&view==="login"&&currentLaunch){
     return <>{<div hidden={currentLaunch.parked} style={currentLaunch.parked?{display:"none"}:undefined} inert={currentLaunch.parked} aria-hidden={currentLaunch.parked||undefined}>
       <MiaDestinationView key={currentLaunch.key} user={user} intent={currentLaunch.intent} parameters={currentLaunch.parameters} onBack={parkActivity} onLogout={logout}/>

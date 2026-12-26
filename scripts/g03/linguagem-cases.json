@@ -1,0 +1,38 @@
+[
+  {
+    "id": "L09-01",
+    "expected": "consulta positiva após negativa de criar; Ana explícita, nenhuma gravação"
+  },
+  {
+    "id": "L09-02",
+    "expected": "consulta sem identificação pede escolha de usuário e distingue homônimos"
+  },
+  {
+    "id": "L09-03",
+    "expected": "condição futura e pedido de esclarecimento não abrem proposta"
+  },
+  {
+    "id": "L09-04",
+    "expected": "nova consulta no meio de revisão elimina autorização e não grava"
+  },
+  {
+    "id": "L09-05",
+    "expected": "corrigir alvo invalida revisão; cancelar não ressuscita atividade"
+  },
+  {
+    "id": "L09-06",
+    "expected": "falha de leitura e perfil sem permissão não geram proposta ou gravação"
+  },
+  {
+    "id": "L09-07",
+    "expected": "nomes em cláusulas distintas: consulta somente Ana Costa, não Ana Silva"
+  },
+  {
+    "id": "L09-08",
+    "expected": "e-mails em cláusulas distintas: consulta somente Ana Costa, sem concessão"
+  },
+  {
+    "id": "L09-09",
+    "expected": "nova solicitação no Hall não retoma a revisão antiga; escolha explícita descarta rascunho e consulta outro alvo, zero gravações"
+  }
+]

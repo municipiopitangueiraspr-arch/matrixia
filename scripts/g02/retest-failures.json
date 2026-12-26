@@ -1,0 +1,22 @@
+[
+  {
+    "id": "R17",
+    "text": "Não vamos cadastrar o usuário agora.",
+    "result": "hold"
+  },
+  {
+    "id": "RR16",
+    "text": "Espere minha autorização antes de convidar a pessoa.",
+    "result": "hold"
+  },
+  {
+    "id": "F12",
+    "text": "Não iremos incluir a nova usuária hoje.",
+    "result": "hold"
+  },
+  {
+    "id": "F15",
+    "text": "Aguarde meu consentimento antes de criar a conta.",
+    "result": "hold"
+  }
+]

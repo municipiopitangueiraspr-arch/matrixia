@@ -197,10 +197,13 @@
  .mia-drawer{inset:10px 12px auto auto;max-height:calc(100dvh - 20px)}
 }
 @media(pointer:coarse) and (max-width:800px){
- .mia-space:has(.mia-composer textarea:focus) .mia-portrait .mia-float{width:86px}
- .mia-space:has(.mia-composer textarea:focus) .mia-portrait:before{width:120px}
- .mia-space:has(.mia-composer textarea:focus) .mia-space-main{padding-top:5px}
- .mia-space:has(.mia-composer textarea:focus) .mia-welcome h1{font-size:25px}
+ /* During a touch on a choice, textarea blur happens before synthetic click.
+    Keep the compact layout until the choice disappears, so the tap target
+    cannot move between touchend and click. No special second-tap behavior. */
+ .mia-space:is(:has(.mia-composer textarea:focus),:has(.mia-response-options)) .mia-portrait .mia-float{width:86px}
+ .mia-space:is(:has(.mia-composer textarea:focus),:has(.mia-response-options)) .mia-portrait:before{width:120px}
+ .mia-space:is(:has(.mia-composer textarea:focus),:has(.mia-response-options)) .mia-space-main{padding-top:5px}
+ .mia-space:is(:has(.mia-composer textarea:focus),:has(.mia-response-options)) .mia-welcome h1{font-size:25px}
 }
 @media(prefers-reduced-motion:reduce){
  .mia-space *,.mia-space *:before,.mia-space *:after,.mia-compact *{animation:none!important;transition:none!important;rotate:none!important;scale:1!important}

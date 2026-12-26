@@ -55,6 +55,10 @@ Deno.serve(async (request: Request) => {
     temporary=body.creation_mode==="TEMPORARIA";
     if(body.creation_mode!==undefined && !["CONVITE","TEMPORARIA"].includes(String(body.creation_mode)))return json(request,{error:"Forma de criação inválida."},400);
     managerRequest = body.request_type === "health_manager_invite" || body.request_type === "module_manager_invite" || body.request_type === "delegated_manager_invite";
+    const accountOnly=body.assignment_mode==="ACCOUNT_ONLY";
+    if(body.assignment_mode!==undefined && !["ACCOUNT_ONLY","WITH_ASSIGNMENT"].includes(String(body.assignment_mode)))return json(request,{error:"Forma de atribuição inválida."},400);
+    if(accountOnly&&(managerRequest||body.action!==undefined))return json(request,{error:"Use o fluxo administrativo de criação de conta."},400);
+
     const name = typeof body.nome === "string" ? body.nome.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const roleId = typeof body.role_id === "string" ? body.role_id.trim() : "";
@@ -62,7 +66,14 @@ Deno.serve(async (request: Request) => {
     const hasAssignmentTasks = Object.prototype.hasOwnProperty.call(body, "assignment_task_ids");
     const assignmentTaskIds = stringIds(body.assignment_task_ids);
     const action=body.action;
-    if(action!==undefined&&!["credential_queue","recover_provision","reissue_credential","approve_delegate"].includes(String(action)))return json(request,{error:"Operação inválida."},400);
+    const reason=typeof body.justification==="string"?body.justification.trim():"";
+    if(accountOnly&&(
+      roleId||orgUnitId||body.perfil_municipal!=="ADMINISTRATIVO"
+      ||!["secretariat_ids","module_ids","assignment_module_ids","assignment_task_ids"].every(k=>Array.isArray(body[k])&&(body[k] as unknown[]).length===0)
+      ||reason.length<3||reason.length>400
+    ))return json(request,{error:"Criação somente da conta não aceita papel, unidade, módulos ou jornadas. Confira a justificativa."},400);
+
+    if(action!==undefined&&!["credential_queue","recover_provision","reissue_credential","approve_delegate","g03_credential_status","g03_resend_invite","g03_recover_access"].includes(String(action)))return json(request,{error:"Operação inválida."},400);
     if (!action && (name.length < 2 || name.length > 160)) return json(request, { error: "Informe o nome completo do usuário." }, 400);
     if (!action && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return json(request, { error: "Informe um e-mail válido." }, 400);
     if (hasAssignmentTasks && !assignmentTaskIds) return json(request, { error: "A lista de tarefas da atribuição é inválida." }, 400);
@@ -90,11 +101,43 @@ Deno.serve(async (request: Request) => {
         if(!Array.isArray(result.data))return rpcFailure(request,"credential_queue_shape",null,"Atualize a situação.");
         return json(request,{ok:true,items:result.data});
       }
+      if(action==="g03_credential_status"||action==="g03_resend_invite"||action==="g03_recover_access"){
+        const userId=Number(body.user_id);
+        if(!Number.isSafeInteger(userId)||userId<=0)return json(request,{error:"Conta inválida."},400);
+        const scoped={...args,p_user_id:userId};
+        if(action==="g03_credential_status"){
+          const state=await serviceClient.rpc("municipal_g03_credential_status_service",scoped);
+          if(state.error||!state.data)return rpcFailure(request,"g03_credential_status",state.error,"Não foi possível conferir a credencial.");
+          // Auth expiry is installation-specific; never invent a deadline.
+          const ttl=Number(Deno.env.get("GOVERNANCE_INVITATION_TTL_SECONDS"));
+          const sent=Date.parse(String(state.data.sent_at||""));
+          const expiresAt=state.data.state==="INVITED"&&Number.isFinite(sent)&&Number.isFinite(ttl)&&ttl>0?new Date(sent+ttl*1000).toISOString():null;
+          return json(request,{ok:true,...state.data,expires_at:expiresAt});
+        }
+        if(typeof body.expected!=="string"||typeof body.reason!=="string")return json(request,{error:"Revise a operação."},400);
+        const operation=crypto.randomUUID(), mode=action==="g03_resend_invite"?"RESEND":"RECOVERY";
+        const begin=await serviceClient.rpc("municipal_g03_begin_delivery_service",{...scoped,p_expected:body.expected,p_operation:operation,p_mode:mode,p_reason:body.reason});
+        if(begin.error||!begin.data?.auth_user_id||typeof begin.data.email!=="string")return rpcFailure(request,"g03_begin_delivery",begin.error,"Envio recente ou situação alterada. Consulte antes de repetir.");
+        if(mode==="RESEND"){
+          // The service only permits an existing, unconfirmed invitation to the same identity.
+          const result=await serviceClient.auth.admin.inviteUserByEmail(begin.data.email,{redirectTo:portalUrl});
+          if(result.error||result.data.user?.id!==begin.data.auth_user_id)return json(request,{error:"Reenvio não confirmado. Aguarde e consulte novamente."},409);
+        }else{
+          const recoveryClient=createClient(supabaseUrl,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
+          const result=await recoveryClient.auth.resetPasswordForEmail(begin.data.email,{redirectTo:portalUrl});
+          if(result.error)return json(request,{error:"Recuperação não confirmada. Aguarde e consulte novamente."},409);
+        }
+        const finish=await serviceClient.rpc("municipal_g03_finish_delivery_service",{...scoped,p_operation:operation,p_mode:mode});
+        if(finish.error||finish.data?.accepted!==true)return json(request,{error:"O serviço pode ter aceitado o envio. Consulte a situação antes de repetir."},409);
+        // No password, token, or private URL is returned by this branch.
+        return json(request,{ok:true,accepted:true,delivery_confirmed:false});
+      }
       const id=typeof body.request_id==="string"?body.request_id:"";
       if(!/^[0-9a-f-]{36}$/i.test(id))return json(request,{error:"Solicitação inválida."},400);
       const requestArgs={...args,p_request:id};
       if(action==="approve_delegate"){
-        const begin=await serviceClient.rpc("municipal_governance_approve_delegate_begin_service",requestArgs);
+        const guarded=typeof body.expected==="string"&&typeof body.reason==="string";
+        const begin=guarded?await serviceClient.rpc("municipal_g03_approve_delegate_begin_service",{...requestArgs,p_expected:body.expected,p_reason:body.reason}):await serviceClient.rpc("municipal_governance_approve_delegate_begin_service",requestArgs);
         if(begin.error)return rpcFailure(request,"approve_delegate_begin",begin.error,"Pedido indisponível ou em processamento. Atualize a fila.");
         if(begin.data?.status==="APPROVED")return json(request,{ok:true,status:"APPROVED",idempotent:true});
         if(begin.data?.status!=="SENDING"||typeof begin.data.email!=="string"||typeof begin.data.name!=="string")return json(request,{error:"Reserva inválida."},409);
@@ -110,11 +153,13 @@ Deno.serve(async (request: Request) => {
         return json(request,{ok:true,status:"APPROVED",invitation_sent:true});
       }
       if(action==="recover_provision"){
-        const result=await serviceClient.rpc("municipal_governance_recover_provision_service",requestArgs);
+        const guarded=typeof body.expected==="object"&&body.expected!==null&&typeof body.reason==="string";
+        const result=guarded?await serviceClient.rpc("municipal_g03_recover_provision_service",{...requestArgs,p_expected:body.expected,p_reason:body.reason}):await serviceClient.rpc("municipal_governance_recover_provision_service",requestArgs);
         return result.error?rpcFailure(request,"recover_provision",result.error,"A recuperação não está disponível. Nenhum vínculo foi sobrescrito."):json(request,{ok:true,...result.data});
       }
       const operation=crypto.randomUUID();
-      const begin=await serviceClient.rpc("municipal_governance_begin_reissue_service",{...requestArgs,p_operation:operation});
+      const guarded=typeof body.expected==="object"&&body.expected!==null&&typeof body.reason==="string";
+      const begin=guarded?await serviceClient.rpc("municipal_g03_begin_reissue_service",{...requestArgs,p_operation:operation,p_expected:body.expected,p_reason:body.reason}):await serviceClient.rpc("municipal_governance_begin_reissue_service",{...requestArgs,p_operation:operation});
       if(begin.error)return rpcFailure(request,"begin_reissue",begin.error,"Reemissão indisponível; confira a situação da conta.");
       if(!begin.data?.auth_user_id)return rpcFailure(request,"begin_reissue_shape",null,"Reemissão indisponível.");
       const password=provisionalPassword();
@@ -143,6 +188,29 @@ Deno.serve(async (request: Request) => {
     }
 
     if (isAdmin !== true) return json(request, { error: "Acesso administrativo obrigatório." }, 403);
+
+    if(accountOnly){
+      const {data:context,error:contextError}=await userClient.rpc("municipal_governance_get_audit_context");
+      if(contextError||!isAuditContext(context)||context.actor_user_id!==authData.user.id)return json(request,{error:"Contexto municipal inválido."},403);
+      const requestId=crypto.randomUUID();
+      const prepare=await serviceClient.rpc("municipal_governance_prepare_account_only_service",{p_request:requestId,p_actor:context.actor_user_id,p_municipio:context.municipality_id,p_email:email,p_mode:temporary?"TEMPORARIA":"CONVITE",p_name:name,p_reason:reason});
+      // Ausência do contrato é rejeição segura ANTES de invocar Auth.
+      if(prepare.error)return rpcFailure(request,"prepare_account_only",prepare.error,"Criação de conta sem atribuição indisponível ou e-mail já cadastrado. Consulte a situação antes de tentar novamente.");
+      provisionId=requestId;
+      const provisional=temporary?provisionalPassword():null;
+      const authResult=temporary
+       ? await serviceClient.auth.admin.createUser({email,password:provisional!,email_confirm:true,app_metadata:{governance_provision_id:provisionId},user_metadata:{nome:name,full_name:name}})
+       : await serviceClient.auth.admin.inviteUserByEmail(email,{redirectTo:portalUrl,data:{nome:name,full_name:name,cadastro_por_convite:true,senha_configurada:false}});
+      if(authResult.error||!authResult.data.user){
+        if(authResult.error?.status&&[400,422].includes(authResult.error.status))await serviceClient.rpc("municipal_governance_release_provision_service",{p_request:provisionId});
+        return json(request,{error:"Criação da identidade não confirmada. Consulte a recuperação antes de repetir."},409);
+      }
+      invitedUserId=authResult.data.user.id;
+      const finalized=await serviceClient.rpc("municipal_governance_finalize_account_only_service",{p_request:provisionId,p_auth_user_id:invitedUserId});
+      if(finalized.error||finalized.data?.account_only!==true||finalized.data?.assignment_id!==null)throw finalized.error||new Error("Cadastro sem atribuição não confirmado");
+      return json(request,{ok:true,account_only:true,assignment_id:null,invitation_sent:!temporary,creation_mode:temporary?"TEMPORARIA":"CONVITE",user_id:finalized.data.user_id,perfil_municipal:"ADMINISTRATIVO",assignment_task_ids:[],...(temporary?{temporary_password:provisional,credential_expires_at:finalized.data.credential_expires_at}:{})});
+    }
+
     const profile = typeof body.perfil_municipal === "string" ? body.perfil_municipal : "";
     const secretariatIds = stringIds(body.secretariat_ids);
     const moduleIds = stringIds(body.module_ids);

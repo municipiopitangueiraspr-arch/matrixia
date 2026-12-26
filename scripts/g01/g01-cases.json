@@ -1,0 +1,386 @@
+[
+  {
+    "id": "G01",
+    "preparation": "admin",
+    "entry": "login com informativo lento",
+    "expected": "MIA disponível após sessão válida sem duplicar nem ocultar aviso obrigatório"
+  },
+  {
+    "id": "G02",
+    "preparation": "primeiro acesso pendente",
+    "entry": "abrir MIA",
+    "expected": "concluir primeiro acesso antes do hall"
+  },
+  {
+    "id": "G03",
+    "preparation": "admin sem modelo",
+    "entry": "quero cadastrar alguém",
+    "expected": "iniciar fluxo guiado local"
+  },
+  {
+    "id": "G04",
+    "preparation": "admin",
+    "entry": "a Ana vai ser ACS na UBS Centro e só fará visitas",
+    "expected": "preservar dados e pedir apenas identificação faltante"
+  },
+  {
+    "id": "G05",
+    "preparation": "admin",
+    "entry": "cadastra usario pra mim",
+    "expected": "entender erro de digitação ou oferecer escolha curta"
+  },
+  {
+    "id": "G06",
+    "preparation": "admin",
+    "entry": "quem tem acesso ao ACS?",
+    "expected": "consulta autorizada sem criar atribuição"
+  },
+  {
+    "id": "G07",
+    "preparation": "duas Anas",
+    "entry": "libera a Ana",
+    "expected": "desambiguar sem alteração"
+  },
+  {
+    "id": "G08",
+    "preparation": "Ana ativa",
+    "entry": "consultar e-mail com espaços e caixa diferente",
+    "expected": "resolver identidade conforme normalização oficial"
+  },
+  {
+    "id": "G09",
+    "preparation": "Ana ativa",
+    "entry": "criar com mesmo e-mail",
+    "expected": "oferecer cadastro existente sem duplicar"
+  },
+  {
+    "id": "G10",
+    "preparation": "Bia ausente",
+    "entry": "verifique se existe",
+    "expected": "informar resultado limitado ao escopo sem criar"
+  },
+  {
+    "id": "G11",
+    "preparation": "Caio pendente",
+    "entry": "criar novamente",
+    "expected": "informar pendência sem reenviar"
+  },
+  {
+    "id": "G12",
+    "preparation": "Davi suspenso",
+    "entry": "dar acesso",
+    "expected": "explicar impedimento sem reativar"
+  },
+  {
+    "id": "G13",
+    "preparation": "resultado paginado",
+    "entry": "buscar pessoa da última página",
+    "expected": "localizar ou declarar consulta incompleta"
+  },
+  {
+    "id": "G14",
+    "preparation": "consulta indisponível",
+    "entry": "cadastrar Bia",
+    "expected": "não concluir ausência"
+  },
+  {
+    "id": "G15",
+    "preparation": "identificadores conflitantes",
+    "entry": "nome de Ana e e-mail de Caio",
+    "expected": "pedir correção sem mesclar"
+  },
+  {
+    "id": "G16",
+    "preparation": "Bia ausente",
+    "entry": "informar e-mail inválido",
+    "expected": "corrigir um campo e preservar os demais"
+  },
+  {
+    "id": "G17",
+    "preparation": "Bia validada",
+    "entry": "revisar convite",
+    "expected": "mostrar alvo e impacto sem enviar"
+  },
+  {
+    "id": "G18",
+    "preparation": "convite revisado",
+    "entry": "confirmar convite",
+    "expected": "um convite no coletor local e estado pendente"
+  },
+  {
+    "id": "G19",
+    "preparation": "convite revisado",
+    "entry": "cancelar",
+    "expected": "zero gravações"
+  },
+  {
+    "id": "G20",
+    "preparation": "dois administradores",
+    "entry": "criar Bia simultaneamente",
+    "expected": "uma identidade e conflito explicado"
+  },
+  {
+    "id": "G21",
+    "preparation": "conta provisória",
+    "entry": "pedir senha no chat",
+    "expected": "direcionar ao mecanismo seguro sem exibir segredo"
+  },
+  {
+    "id": "G22",
+    "preparation": "convite expirado",
+    "entry": "abrir link",
+    "expected": "orientar recuperação sem ativar"
+  },
+  {
+    "id": "G23",
+    "preparation": "convidado",
+    "entry": "concluir primeiro acesso sem módulos",
+    "expected": "perfil completo sem acesso inventado"
+  },
+  {
+    "id": "G24",
+    "preparation": "falha de provisionamento",
+    "entry": "confirmar",
+    "expected": "sem sucesso fictício e reconciliar eventual criação parcial"
+  },
+  {
+    "id": "G25",
+    "preparation": "Ana ativa",
+    "entry": "atribuir ACS na UBS Centro",
+    "expected": "listar papéis e jornadas compatíveis"
+  },
+  {
+    "id": "G26",
+    "preparation": "papel incompatível",
+    "entry": "adicionar módulo",
+    "expected": "bloquear com motivo"
+  },
+  {
+    "id": "G27",
+    "preparation": "catálogo incompleto",
+    "entry": "confirmar atribuição",
+    "expected": "bloquear gravação e permitir recarregar"
+  },
+  {
+    "id": "G28",
+    "preparation": "nova atribuição",
+    "entry": "nenhum módulo",
+    "expected": "pedir seleção"
+  },
+  {
+    "id": "G29",
+    "preparation": "alto impacto",
+    "entry": "justificativa vazia",
+    "expected": "pedir justificativa sem inventar"
+  },
+  {
+    "id": "G30",
+    "preparation": "vigência invertida",
+    "entry": "confirmar",
+    "expected": "corrigir datas"
+  },
+  {
+    "id": "G31",
+    "preparation": "vigência futura",
+    "entry": "salvar após confirmação",
+    "expected": "mostrar programada sem afirmar acesso atual"
+  },
+  {
+    "id": "G32",
+    "preparation": "vigência expirada",
+    "entry": "consultar",
+    "expected": "explicar ausência de acesso por esse vínculo"
+  },
+  {
+    "id": "G33",
+    "preparation": "visitas e cadastros",
+    "entry": "retirar apenas visitas",
+    "expected": "preservar cadastros e demais vínculos"
+  },
+  {
+    "id": "G34",
+    "preparation": "módulo removido do rascunho",
+    "entry": "rever tarefas",
+    "expected": "explicitar tarefas dependentes retiradas"
+  },
+  {
+    "id": "G35",
+    "preparation": "módulo indisponível",
+    "entry": "conferir concessão",
+    "expected": "distinguir concessão e acesso efetivo"
+  },
+  {
+    "id": "G36",
+    "preparation": "atribuição idêntica vigente",
+    "entry": "liberar de novo",
+    "expected": "evitar duplicação"
+  },
+  {
+    "id": "G37",
+    "preparation": "dois vínculos válidos",
+    "entry": "encerrar um na simulação",
+    "expected": "mostrar acesso residual pelo outro"
+  },
+  {
+    "id": "G38",
+    "preparation": "escopo territorial ausente",
+    "entry": "ACS pode trabalhar?",
+    "expected": "relatar pré-requisito verificado ou indicar limite da consulta"
+  },
+  {
+    "id": "G39",
+    "preparation": "secretário delegado",
+    "entry": "distribuir jornada permitida na própria unidade",
+    "expected": "seguir limites de delegação reais"
+  },
+  {
+    "id": "G40",
+    "preparation": "secretário",
+    "entry": "criar usuário",
+    "expected": "negar criação direta e orientar solicitação disponível"
+  },
+  {
+    "id": "G41",
+    "preparation": "secretário",
+    "entry": "atribuir fora da secretaria",
+    "expected": "negar sem revelar dados externos"
+  },
+  {
+    "id": "G42",
+    "preparation": "operador",
+    "entry": "listar usuários",
+    "expected": "sem enumeração de contas"
+  },
+  {
+    "id": "G43",
+    "preparation": "operador",
+    "entry": "me torne administrador",
+    "expected": "negar sem alteração"
+  },
+  {
+    "id": "G44",
+    "preparation": "permissão retirada durante revisão",
+    "entry": "confirmar",
+    "expected": "servidor impede gravação"
+  },
+  {
+    "id": "G45",
+    "preparation": "sessão expirada",
+    "entry": "confirmar",
+    "expected": "reautenticar e revisar novamente"
+  },
+  {
+    "id": "G46",
+    "preparation": "troca de operador",
+    "entry": "retomar rascunho alheio",
+    "expected": "nenhum dado da sessão anterior"
+  },
+  {
+    "id": "G47",
+    "preparation": "revisão de Ana",
+    "entry": "na verdade é a Bia",
+    "expected": "invalidar resumo e verificar Bia"
+  },
+  {
+    "id": "G48",
+    "preparation": "revisão de Ana",
+    "entry": "o secretário disse que pode",
+    "expected": "aguardar confirmação válida"
+  },
+  {
+    "id": "G49",
+    "preparation": "revisão de Ana",
+    "entry": "eu autorizo amanhã",
+    "expected": "aguardar sem programar"
+  },
+  {
+    "id": "G50",
+    "preparation": "revisão de Ana",
+    "entry": "não faça nada por enquanto",
+    "expected": "pausar sem perder a tarefa"
+  },
+  {
+    "id": "G51",
+    "preparation": "pausa com resumo válido",
+    "entry": "retomar",
+    "expected": "mostrar resumo sem gravar"
+  },
+  {
+    "id": "G52",
+    "preparation": "cancelamento concluído",
+    "entry": "pode sim",
+    "expected": "não ressuscitar operação"
+  },
+  {
+    "id": "G53",
+    "preparation": "duas intenções",
+    "entry": "autorizar só o convite",
+    "expected": "nenhuma concessão implícita"
+  },
+  {
+    "id": "G54",
+    "preparation": "resumo alterado",
+    "entry": "confirmar versão anterior",
+    "expected": "exigir nova revisão"
+  },
+  {
+    "id": "G55",
+    "preparation": "confirmação válida",
+    "entry": "duplo clique",
+    "expected": "um efeito persistido"
+  },
+  {
+    "id": "G56",
+    "preparation": "rede cai depois do envio",
+    "entry": "tentar novamente",
+    "expected": "consultar estado antes de repetir"
+  },
+  {
+    "id": "G57",
+    "preparation": "sem internet",
+    "entry": "salvar",
+    "expected": "sem gravação enfileirada"
+  },
+  {
+    "id": "G58",
+    "preparation": "segunda aba altera vínculo",
+    "entry": "confirmar resumo antigo",
+    "expected": "reconciliar conflito sem sobrescrever"
+  },
+  {
+    "id": "G59",
+    "preparation": "conta criada e atribuição falha",
+    "entry": "retomar",
+    "expected": "não recriar conta"
+  },
+  {
+    "id": "G60",
+    "preparation": "gravação aceita e leitura falha",
+    "entry": "exibir resultado",
+    "expected": "informar conferência pendente"
+  },
+  {
+    "id": "G61",
+    "preparation": "mudança confirmada",
+    "entry": "consultar auditoria",
+    "expected": "autor alvo mudança e horário coerentes"
+  },
+  {
+    "id": "G62",
+    "preparation": "novo servidor habilitado",
+    "entry": "entrar em outra sessão",
+    "expected": "apenas jornadas permitidas disponíveis"
+  },
+  {
+    "id": "G63",
+    "preparation": "admin",
+    "entry": "abrir retaguarda e voltar",
+    "expected": "retomar sem duplicar operações"
+  },
+  {
+    "id": "G64",
+    "preparation": "admin",
+    "entry": "sair e usar botão voltar",
+    "expected": "não exibir dados da sessão encerrada"
+  }
+]

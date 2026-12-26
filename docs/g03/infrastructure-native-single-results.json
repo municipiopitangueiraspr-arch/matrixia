@@ -1,0 +1,64 @@
+{
+  "mode": "PostgreSQL17-single-user-fixture",
+  "version": "postgres (PostgreSQL) 17.6",
+  "checks": [
+    {
+      "id": "EMPTY_APP_PRIVATE",
+      "status": "PASS",
+      "actual": "true"
+    },
+    {
+      "id": "EMPTY_LEGACY_USER_RPC",
+      "status": "PASS",
+      "actual": "true"
+    },
+    {
+      "id": "EMPTY_FIRST_MIGRATION_FAILS",
+      "status": "PASS",
+      "actual": true
+    },
+    {
+      "id": "SERVICE_NO_PRIVATE_USAGE",
+      "status": "PASS",
+      "actual": "false"
+    },
+    {
+      "id": "CLIENT_DENIED_PREPARE",
+      "status": "PASS",
+      "actual": true
+    },
+    {
+      "id": "SECRETARY_DENIED_PREPARE",
+      "status": "PASS",
+      "actual": true
+    },
+    {
+      "id": "SEQUENTIAL_DUPLICATE_REJECTED",
+      "status": "PASS",
+      "actual": true
+    },
+    {
+      "id": "SEQUENTIAL_ONE_RESERVATION",
+      "status": "PASS",
+      "actual": "1"
+    },
+    {
+      "id": "SEQUENTIAL_NO_AUTH_OR_PROFILE",
+      "status": "PASS",
+      "actual": "0"
+    },
+    {
+      "id": "SEQUENTIAL_NO_PROVISION_AUDIT",
+      "status": "PASS",
+      "actual": "0"
+    }
+  ],
+  "fullSupabaseAuth": false,
+  "concurrency": false,
+  "limitations": [
+    "Executa SQL nativo PostgreSQL em cluster recém-criado; não abre servidor ou conexão de rede.",
+    "G20 com dois backends e Auth/Mailpit não executados. Duplicação sequencial não substitui concorrência.",
+    "Fixture G01 tem schema/identidade Auth sintéticos e função municipal legada simulada; não homologação do baseline."
+  ],
+  "status": "PASS_NATIVE_SEQUENTIAL_ONLY"
+}

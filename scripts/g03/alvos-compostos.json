@@ -1,0 +1,12 @@
+[
+{"id":"A01","text":"Não crie conta da Ana, só consulte a conta da Bia","action":"search","readOnly":true,"name":"Bia"},
+{"id":"A02","text":"Não atribua o ACS à Ana, verifique a conta da Bia","action":"search","readOnly":true,"name":"Bia"},
+{"id":"A03","text":"Só consulte a conta da Bia, não crie conta da Ana","action":"search","readOnly":true,"name":"Bia"},
+{"id":"A04","text":"Não crie ana@example.invalid, só consulte bia@example.invalid","action":"search","readOnly":true,"email":"bia@example.invalid"},
+{"id":"A05","text":"Não conceda permissões à Ana Maria; confira a conta de Bia Souza","action":"search","readOnly":true,"name":"Bia Souza"},
+{"id":"A06","text":"Não convide Ana, só consulte a conta","action":"search","readOnly":true,"name":""},
+{"id":"A07","text":"Consulte a conta da Ana e verifique a conta da Bia, sem criar ninguém","action":"search","readOnly":true,"name":""},
+{"id":"A08","text":"Crie a conta do usuário. Pensando melhor, não precisa mais.","result":"hold"},
+{"id":"A09","text":"Reenvie o convite da Ana; melhor não.","result":"hold"},
+{"id":"A10","text":"Verifique o cadastro da Ana, não crie conta para Bia","action":"search","readOnly":true,"name":"Ana"}
+]

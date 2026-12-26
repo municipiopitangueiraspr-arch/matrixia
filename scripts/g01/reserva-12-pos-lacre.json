@@ -1,0 +1,14 @@
+[
+ {"id":"S01","group":"busca","turns":["pode consultar a conta de Davi?","davi@example.invalid"],"expect":["search","suspended"]},
+ {"id":"S02","group":"busca","turns":["Verifique se Ana Costa possui cadastro","ana.costa@example.invalid"],"expect":["search","identity"]},
+ {"id":"S03","group":"criacao","turns":["convida uma servidora","bia@example.invalid","Preparar criação","Cancelar"],"expect":["create","absent","prepare","cancel"]},
+ {"id":"S04","group":"criacao","turns":["não cadastre usuário ainda"],"expect":["notGovernance"]},
+ {"id":"S05","group":"concessao","turns":["pode liberar acesso ao ACS para Ana?","Ana"],"expect":["assign","homonyms"]},
+ {"id":"S06","group":"concessao","turns":["O que ela pode acessar?","ana.silva@example.invalid"],"expect":["effective","identity"]},
+ {"id":"S07","group":"delegacao","actor":6,"turns":["conceder permissões por jornada"],"expect":["assign"]},
+ {"id":"S08","group":"delegacao","actor":7,"turns":["consultar usuários da prefeitura"],"expect":["search","deny"]},
+ {"id":"S09","group":"interrupcao","turns":["criar conta","bia@example.invalid","Preparar criação","Pausar","Retomar atividade"],"expect":["create","absent","prepare","pause","resume"]},
+ {"id":"S10","group":"interrupcao","turns":["libera a Ana","Ana Silva","Cancelar"],"expect":["assign","identity","cancel"]},
+ {"id":"S11","group":"recuperacao","turns":["consultar auditoria de acesso","caio@example.invalid"],"expect":["audit","pending"]},
+ {"id":"S12","group":"recuperacao","turns":["checa se existe o usuário","biainvalido@"],"expect":["search","invalidEmail"]}
+]

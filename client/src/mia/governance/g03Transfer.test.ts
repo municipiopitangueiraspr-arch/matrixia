@@ -1,0 +1,24 @@
+import {describe,it,expect,vi} from "vitest";
+vi.mock("@/lib/supabase",()=>({supabase:{}}));
+import {blankTransfer,sourceEligible,sourceEnd,transferReviewKey,validateTransfer,reconcileTransfer,localWeek,commitTransfer,type TransferState,type TransferAssignment,type TransferDraft} from "./g03TransferService";
+import type {Snapshot} from "./service";
+const src:TransferAssignment={id:"origin",role_id:"OPERATOR",org_unit_id:"edu",active:true,valid_from:"2026-12-20",valid_until:null,module_ids:["compras"],task_ids:["compras.consultar"],scopes:[],task_grants:[{id:"compras.consultar",active:true,from:"2026-12-20",until:null}]};
+const another={...src,id:"another",org_unit_id:"other"};
+const state:TransferState={user_id:2,name:"Maria Teste",email:"maria@example.invalid",active:true,first_access_pending:false,today:"2026-12-26",assignments:[src,another]};
+const cat:Snapshot={users:[],invites:[],roles:[{id:"ACS",is_active:true}],units:[{id:"ubs",is_active:true}],modules:[{id:"census",is_ready:true}],tasks:[{id:"acs.visita.agendar",module_id:"census",label:"Agendar visita",description:"",code:"A",risk:"BAIXO",status:"ATIVA"}],complete:true};
+const scope={scope_type:"ORG_UNIT",scope_key:"ubs",label:"UBS Centro"};
+const draft:TransferDraft={...blankTransfer(state.today),sourceId:src.id,unit:"ubs",role:"ACS",modules:["census"],tasks:["acs.visita.agendar"],scopes:[scope],scopeReviewed:true,reason:"Mudança de setor"};
+describe("G03 transferência revisada",()=>{
+ it("origem distinta e catálogos válidos",()=>expect(()=>validateTransfer(draft,state,cat,[scope])).not.toThrow());
+ it("não escolhe automaticamente uma origem",()=>expect(()=>validateTransfer({...draft,sourceId:""},state,cat,[scope])).toThrow());
+ it("não transfere conta suspensa ou pendente",()=>{for(const x of [{active:false},{first_access_pending:true}])expect(()=>validateTransfer(draft,{...state,...x},cat,[scope])).toThrow()});
+ it("não reatribui perfil de administração de forma implícita",()=>{expect(sourceEligible({...src,role_id:"SYSTEM_ADMIN"},state.today)).toBe(false);expect(()=>validateTransfer({...draft,role:"SYSTEM_ADMIN"},state,cat,[scope])).toThrow()});
+ it("escopo somente por escolha explícita e compatível",()=>{expect(()=>validateTransfer({...draft,scopeReviewed:false},state,cat,[scope])).toThrow();expect(()=>validateTransfer({...draft,scopes:[{scope_type:"ORG_UNIT",scope_key:"outra"}]},state,cat,[scope])).toThrow();expect(()=>validateTransfer({...draft,scopes:[]},state,cat,[scope])).not.toThrow()});
+ it("escopos duplicados não são válidos",()=>{expect(()=>validateTransfer({...draft,scopes:[scope,scope]},state,cat,[scope])).toThrow()});
+ it("vigência futura não amplia validade anterior",()=>{expect(sourceEnd({...draft,from:"2026-12-28"},state)).toBe("2026-12-27");expect(sourceEnd({...draft,from:"2026-12-28"},{...state,assignments:[{...src,valid_until:"2026-12-26"}]})).toBe("2026-12-26");expect(sourceEnd(draft,state)).toBeNull()});
+ it("destino sobreposto exige revisar o vínculo existente",()=>expect(()=>validateTransfer(draft,{...state,assignments:[...state.assignments,{...src,id:"duplicate",org_unit_id:draft.unit,role_id:draft.role}]},cat,[scope])).toThrow());
+ it("editar alvo, vigência, jornada, unidade, área ou motivo invalida revisão",()=>{const key=transferReviewKey(state,draft);for(const change of [{sourceId:"another"},{unit:"other"},{from:"2026-12-28"},{scopes:[]},{scopeReviewed:false},{tasks:[]},{reason:"Outro motivo"}])expect(transferReviewKey(state,{...draft,...change})).not.toBe(key);expect(transferReviewKey({...state,user_id:3},draft)).not.toBe(key)});
+ it("confirmação antiga impede envio pelo serviço",async()=>await expect(commitTransfer("actor",state,draft,"revisão-antiga")).rejects.toMatchObject({code:"invalid"}));
+ it("reconciliação lê estado completo e jamais presume sucesso parcial",()=>{const dest={...src,id:"dest",org_unit_id:draft.unit,role_id:draft.role,module_ids:draft.modules,task_ids:draft.tasks,scopes:draft.scopes,valid_from:draft.from,valid_until:null};const actual={...state,assignments:[{...src,active:false},another,dest]};expect(reconcileTransfer(state,draft,actual)).toBe("dest");expect(reconcileTransfer(state,draft,{...actual,assignments:[src,another,dest]})).toBeNull();expect(reconcileTransfer(state,draft,{...actual,assignments:[{...src,active:false},another]})).toBeNull();expect(reconcileTransfer(state,draft,{...actual,assignments:[{...src,active:false},another,dest,{...dest,id:"duplicate"}]})).toBeNull();});
+ it("semana brasileira usa segunda-feira mesmo após meia-noite UTC",()=>{expect(localWeek(new Date("2026-12-28T02:30:00Z"))).toEqual({from:"2026-12-21",until:"2026-12-27"});expect(localWeek(new Date("2026-12-28T03:00:00Z"))).toEqual({from:"2026-12-28",until:"2027-01-03"});});
+});

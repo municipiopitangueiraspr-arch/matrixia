@@ -1,0 +1,29 @@
+.mia-gov{width:min(1120px,100%);margin:1.25rem auto;background:#fff;border:1px solid #d9e4ef;border-radius:20px;box-shadow:0 10px 40px #102f5a12;color:#172b46;text-align:left;overflow:hidden}
+.mia-gov-header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid #e0eaf3;flex-wrap:wrap}.mia-gov-header strong{display:block;font-size:1.15rem}.mia-gov-header small{display:block;color:#52687d}.mia-gov-header button{margin-left:auto}
+.mia-gov-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr)}.mia-gov-main{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:24px;min-width:0}.mia-gov-main h2{font-size:1.4rem;margin:0}.mia-gov-main h3{font-size:1.05rem;font-weight:650}.mia-gov-main p{overflow-wrap:anywhere}.mia-gov-main label{display:flex;flex-direction:column;gap:6px;font-weight:560}.mia-gov input:not([type=checkbox]),.mia-gov select,.mia-gov textarea{display:block;width:100%;min-height:44px;border:1px solid #9db4c8;background:#fff;border-radius:10px;padding:9px 12px;color:#172b46;font-size:1rem}.mia-gov textarea{min-height:90px}.mia-gov button{min-height:44px;padding:9px 14px;border:1px solid #8aa9c6;background:#eff6ff;border-radius:10px;color:#173d6a;font-weight:600;cursor:pointer}.mia-gov button:hover:not(:disabled){background:#e1efff}.mia-gov button:disabled{opacity:.55;cursor:not-allowed}.mia-gov :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #2479c6;outline-offset:2px}.mia-gov fieldset{border:1px solid #d3e1ed;border-radius:12px;padding:12px;max-height:330px;overflow:auto}.mia-gov legend{font-weight:650}.mia-gov label.mia-gov-check{display:flex;flex-direction:row;align-items:center;min-height:44px;font-weight:400}.mia-gov input[type=checkbox]{width:20px;height:20px;accent-color:#245dc8;flex:none}.mia-gov-actions{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #e2eaf0;padding-top:12px}.mia-gov-summary{padding:24px;background:#f1f7ff;border-left:1px solid #d9e4ef;min-width:0}.mia-gov-summary summary{cursor:pointer;font-weight:700}.mia-gov-summary dl{display:grid;gap:6px;margin-top:18px}.mia-gov-summary dt{font-size:.82rem;color:#4b6382;font-weight:650}.mia-gov-summary dd{overflow-wrap:anywhere;margin-bottom:10px}.mia-gov-summary small,.mia-gov-person small{display:block;font-weight:400;overflow-wrap:anywhere}.mia-gov-person{text-align:left}.mia-gov-error{border-left:4px solid #a42d27;background:#fff0ed;padding:12px;color:#86211c}.mia-gov dialog{position:static;width:100%;padding:12px;border:2px solid #274e7c;border-radius:12px}
+@media(max-width:760px){.mia-gov-grid{grid-template-columns:1fr}.mia-gov-summary{border-left:0;border-top:1px solid #d9e4ef;padding:16px}.mia-gov-main{padding:16px}.mia-gov-header{padding:12px}.mia-gov-header button{margin-left:0}}
+.mia-gov-header .mia-art{display:inline-flex;flex:0 0 66px;width:66px;height:66px;margin:0;align-items:center;justify-content:center}.mia-gov-header .mia-art svg{width:66px!important;height:66px!important;max-width:66px;max-height:66px;animation:none}
+.mia-space:has(.mia-gov) .mia-space-main{width:min(1200px,100%);max-width:1200px;padding-top:16px}
+@media(max-width:760px){.mia-gov-header .mia-art{flex-basis:48px;width:48px;height:48px}.mia-gov-header .mia-art svg{width:48px!important;height:48px!important}.mia-gov-main h2{font-size:1.26rem}}
+.mia-gov-command{border-top:1px solid #e2eaf0;padding-top:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}.mia-gov-main article{border:1px solid #dce8f1;border-radius:10px;padding:12px;margin:8px 0;overflow-wrap:anywhere}@media(max-width:760px){.mia-gov-command{grid-template-columns:1fr}}
+
+/* G03: inline avatar uses original MIA artwork, not the login-only vertical offset/shadow. */
+.mia-gov-header .mia-art{transform:none;flex-direction:row;flex-shrink:0;padding:0;overflow:visible}
+.mia-gov-header .mia-art:after{display:none}
+.mia-gov-header .mia-art svg{flex:none;transform:none}
+/* At enlarged text/zoom the actual panel can be narrower than the CSS
+   viewport. Use its inline size as well as viewport breakpoints. */
+.mia-gov{container-type:inline-size;min-width:0;max-width:100%}
+.mia-gov-header>div,.mia-gov-main label,.mia-gov-actions{min-width:0}
+.mia-gov button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:760px){
+ .mia-gov-grid{grid-template-columns:minmax(0,1fr)}
+ .mia-gov-summary{border-left:0;border-top:1px solid #d9e4ef;padding:16px}
+ .mia-gov-main{padding:16px}
+ .mia-gov-header{padding:12px}
+ .mia-gov-header button{margin-left:0}
+ .mia-gov-command{grid-template-columns:minmax(0,1fr)}
+}
+.mia-gov-slot{width:100%;max-width:100%;min-width:0}
+/* The decorative town background must not create horizontal scroll at high zoom. */
+.mia-space:has(.mia-gov):after{max-width:100%}

@@ -40,7 +40,7 @@ try{
   await context.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin)return route.continue();
-   if(!["homologacao.invalid","qgkjnzcqjhhqdgxmvtew.supabase.co"].includes(u.hostname))return route.abort();
+   if(u.origin!=="http://127.0.0.1:9"&&u.hostname!=="homologacao.invalid")return route.abort();
    try{
     if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
     if(u.pathname==="/auth/v1/token"){
@@ -103,13 +103,14 @@ try{
  assert.ok(c.requests.includes("cartaz1"));await save(c.page,"04-comunicados-tablet");await c.page.keyboard.press("Escape");
  assert.deepEqual(c.writes,[]);assert.deepEqual(c.errors,[]);await c.context.close();pass("entrada contínua real: credencial, identidade, permissões, metadados; cartazes fechados não atrasam nem aparecem antes");
  c=await open({empty:true});const start=await c.login();await c.waiting();await c.revealed();assert.ok(Date.now()-start>=2350);await save(c.page,"05-espaco-desktop");
- await c.query("Quero cadastrar um usuário");await c.page.locator(".governance-shell").waitFor({state:"visible"});
- assert.equal(await c.page.locator(".mia-space:visible").count(),0);await save(c.page,"06-governanca-lancada");
- await c.page.getByRole("button",{name:"Voltar ao Espaço MIA",exact:true}).click();
- await c.revealed();await c.page.getByRole("button",{name:/Continuar atividade/}).waitFor();
+ await c.query("Quero cadastrar um usuário");await c.page.getByRole("region",{name:"Jornada guiada da Governança"}).waitFor({state:"visible"});
+ await save(c.page,"06-governanca-guiada");await c.page.getByRole("button",{name:"Voltar ao hall",exact:true}).click();
+ await c.revealed();await c.page.getByRole("button",{name:/Continuar atividade/}).waitFor({timeout:8000}).catch(async e=>{console.log(await c.page.locator("body").innerText(),c.errors);await save(c.page,"07-red-hall");throw e});
  await c.page.getByRole("button",{name:"Histórico",exact:true}).click();await c.page.getByText("Área acessada",{exact:false}).waitFor();await save(c.page,"07-atividade-estacionada-historico");
- await c.page.getByRole("button",{name:/Continuar atividade/}).click();await c.page.locator(".governance-shell").waitFor({state:"visible"});
- assert.deepEqual(c.writes,[]);assert.deepEqual(c.errors,[]);await c.context.close();pass("mínimo de 2,4 s, intenção abre Governança real, volta com histórico e retoma a mesma área sem gravação");
+ await c.page.getByRole("button",{name:/Continuar atividade/}).click();await c.page.getByRole("region",{name:"Jornada guiada da Governança"}).waitFor({state:"visible"});
+ await c.page.getByRole("button",{name:"Abrir retaguarda",exact:true}).click();await c.page.locator(".governance-shell").waitFor({state:"visible"});
+ await c.page.getByRole("button",{name:"Voltar aos módulos",exact:true}).click();await c.page.getByRole("region",{name:"Jornada guiada da Governança"}).waitFor({state:"visible"});
+ assert.deepEqual(c.writes,[]);assert.deepEqual(c.errors,[]);await c.context.close();pass("mínimo 2,4 s, jornada guiada abre, estaciona, retoma e acessa retaguarda sem gravação");
  c=await open({role:"operator",empty:true,viewport:{width:390,height:844}});await c.login();await c.revealed();await c.query("Quero cadastrar um usuário");
  assert.equal(await c.page.locator(".governance-shell").count(),0);assert.equal(await c.page.getByRole("button",{name:"Administração",exact:true}).count(),0);
  await save(c.page,"08-sem-permissao-smartphone");assert.deepEqual(c.writes,[]);assert.deepEqual(c.errors,[]);await c.context.close();pass("perfil sem grants não vê retaguarda nem abre intenção restrita");

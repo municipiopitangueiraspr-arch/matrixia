@@ -1,0 +1,20 @@
+[
+ {"id":"L01-01","expected":"Suspender Ana, acesso efetivo e sessão antiga negados; atribuição preservada."},
+ {"id":"L01-02","expected":"Motivo inválido bloqueia preparação; zero mutação."},
+ {"id":"L01-03","expected":"Fora do município invisível e bloqueado; própria conta protegida."},
+ {"id":"L01-04","expected":"Cancelamento antes da confirmação invalida resumo; zero mutação."},
+ {"id":"L01-05","expected":"Após perda de resposta, reconciliar sem repetir a suspensão."},
+ {"id":"L01-06","expected":"Reativação e repetição sem duplicidade; não recuperar concessões."},
+ {"id":"L02-01","expected":"Reenvio aceito para a mesma identidade; não afirmar entrega."},
+ {"id":"L02-02","expected":"Justificativa ausente bloqueia reenvio."},
+ {"id":"L02-03","expected":"Conta suspensa/secretário não podem pedir recuperação."},
+ {"id":"L02-04","expected":"Cancelamento bloqueia envio antes de confirmação."},
+ {"id":"L02-05","expected":"Resposta perdida; reconsulta sem novo envio."},
+ {"id":"L02-06","expected":"Reemissão uma só vez, credencial protegida e temporária; revisão antiga bloqueada."},
+ {"id":"L03-01","expected":"Análise de solicitação com origem, papel, unidade e tarefas; aprovação cria um convite."},
+ {"id":"L03-02","expected":"Jornada inválida bloqueia aprovação; ajuste separado salva sem aprovar."},
+ {"id":"L03-03","expected":"Pedido de outro município e revisão por secretário bloqueados."},
+ {"id":"L03-04","expected":"Cancelar recusa não decide solicitação."},
+ {"id":"L03-05","expected":"Após perda de resposta, consultar estado final sem nova identidade/e-mail."},
+ {"id":"L03-06","expected":"Dois revisores com snapshot: decisão posterior obsoleta recusada; não enviar convite."}
+]

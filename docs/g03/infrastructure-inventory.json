@@ -1,0 +1,1624 @@
+{
+  "mode": "static_source_inventory",
+  "migrationCount": 184,
+  "firstMigration": "20261125004000-biblioteca-saas-operacao-legado.sql",
+  "lastMigration": "20261226222008_mia_account_only.sql",
+  "baseline": [
+    {
+      "kind": "schema",
+      "name": "app_private",
+      "reason": "primeira migration + helpers de Governança",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.usuarios",
+      "reason": "identidade institucional/trigger Auth",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.vinculos_acesso_municipais",
+      "reason": "vínculo de município; constraint alterada em 20261225113739",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_roles",
+      "reason": "papéis",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_org_units",
+      "reason": "estrutura",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_modules",
+      "reason": "catálogo",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_user_assignments",
+      "reason": "atribuições",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_assignment_modules",
+      "reason": "módulos atribuídos",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_assignment_scopes",
+      "reason": "escopos",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_access_audit",
+      "reason": "histórico",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_user_invite_requests",
+      "reason": "fila de convites",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_secretariats",
+      "reason": "catálogo de secretarias",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_user_modules",
+      "reason": "concessão legada, pós-condição conta sem vínculo",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_user_secretariats",
+      "reason": "concessão legada, pós-condição conta sem vínculo",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.municipal_role_module_restrictions",
+      "reason": "compatibilidade dos papéis com módulos",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.bib_leitores",
+      "reason": "FK da primeira migration",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.bib_exemplares",
+      "reason": "FK da primeira migration",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "public.bib_configuracoes",
+      "reason": "RPCs da primeira migration",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "app_private.current_tenant_id",
+      "signature": "app_private.current_tenant_id()",
+      "reason": "default de tenant da primeira migration",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_register_invited_user",
+      "signature": "public.municipal_governance_register_invited_user(uuid,text,text,text,text[],text[])",
+      "reason": "finalização de provisionamento e conta institucional",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_roles",
+      "signature": "public.municipal_governance_list_roles()",
+      "reason": "catálogo de papéis",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_org_units",
+      "signature": "public.municipal_governance_list_org_units()",
+      "reason": "catálogo de unidades",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_validate_assignment",
+      "signature": "public.municipal_governance_validate_assignment(text,text[])",
+      "reason": "validação de concessões",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_module",
+      "signature": "public.municipal_governance_save_module(text,text,text,text,text,integer,boolean)",
+      "reason": "disponibilidade de módulo",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_role_module_compatible",
+      "signature": "public.municipal_role_module_compatible(text,text)",
+      "reason": "validação do papel por módulo",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "app_private.current_municipio_id",
+      "signature": "app_private.current_municipio_id()",
+      "reason": "limites municipais",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    }
+  ],
+  "platform": [
+    {
+      "kind": "schema",
+      "name": "auth",
+      "reason": "Supabase Auth",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "auth.users",
+      "reason": "GoTrue, trigger de identidade real",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "relation",
+      "name": "auth.sessions",
+      "reason": "controle de sessão após primeiro acesso",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "auth.uid",
+      "signature": "auth.uid()",
+      "reason": "identidade JWT",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "function",
+      "name": "auth.jwt",
+      "signature": "auth.jwt()",
+      "reason": "identificador de sessão",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    },
+    {
+      "kind": "trigger",
+      "name": "auth.users/trigger_institucional_candidato",
+      "reason": "trigger original de criação de public.usuarios; resultado positivo exige revisão manual",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE"
+    }
+  ],
+  "rpcs": [
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_approve_delegate_begin_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 164
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 140
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_begin_delivery_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 85
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 119
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_begin_reissue_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 198
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 162
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_credential_status_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 62
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 109
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_decide_request",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 150
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03IdentityService.ts",
+          "line": 104
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_finish_delivery_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 104
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 130
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_identity_review",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 23
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03IdentityService.ts",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_recover_provision_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 191
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 157
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_request_review",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 132
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03IdentityService.ts",
+          "line": 86
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_set_user_active",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 33
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03IdentityService.ts",
+          "line": 44
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_g03_update_request_tasks",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222001_g03_identity_queue.sql",
+          "line": 138
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03IdentityService.ts",
+          "line": 97
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_account_only_supported",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222008_mia_account_only.sql",
+          "line": 180
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_approve_delegate_begin_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 128
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 8
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 140
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_approve_delegate_finish_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 130
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 19
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 151
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_begin_first_access_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113735_governanca_primeiro_acesso.sql",
+          "line": 159
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 30
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/governance-first-access/index.ts",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_begin_reissue_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113746_governanca_recuperacao_credenciais.sql",
+          "line": 88
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 41
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 162
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_credential_queue_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113746_governanca_recuperacao_credenciais.sql",
+          "line": 84
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 52
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 99
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_delete_assignment",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225122254_governanca_disponibilidade_modulos.sql",
+          "line": 62
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 319
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_delete_assignment_scope",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 441
+        },
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 121
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 265
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 375
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_finalize_account_only_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222008_mia_account_only.sql",
+          "line": 176
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 209
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_finalize_provision_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113739_governanca_provisionamento_atomico.sql",
+          "line": 118
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 63
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 269
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_finish_first_access_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113735_governanca_primeiro_acesso.sql",
+          "line": 163
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 74
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/governance-first-access/index.ts",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_finish_reissue_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113746_governanca_recuperacao_credenciais.sql",
+          "line": 90
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 85
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 168
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_first_access_status",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113735_governanca_primeiro_acesso.sql",
+          "line": 111
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/governance-first-access/index.ts",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_get_audit_context",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261214110000_governance_invite_recovery_and_canonical_audit.sql",
+          "line": 37
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 95
+        },
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 193
+        },
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 222
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_get_my_context",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225122254_governanca_disponibilidade_modulos.sql",
+          "line": 180
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 152
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 46
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_is_admin",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261219141103_20261219111000_system_admin_health_secretary_access.sql",
+          "line": 5
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 89
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 49
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_assignment_scopes",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 473
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 159
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 253
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_audit",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261214110000_governance_invite_recovery_and_canonical_audit.sql",
+          "line": 532
+        },
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 492
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 157
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 78
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_effective_access",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261212222000_governance_effective_access_tasks.sql",
+          "line": 8
+        },
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 330
+        },
+        {
+          "kind": "function",
+          "source": "20261225114156_governanca_diagnostico_lotacao.sql",
+          "line": 95
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 160
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 76
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 77
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_internal_notices",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 161
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_org_units",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 154
+        },
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 86
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_pending_invite_requests",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261214100000_governance_pending_invites_tasks.sql",
+          "line": 3
+        },
+        {
+          "kind": "function",
+          "source": "20261214110000_governance_invite_recovery_and_canonical_audit.sql",
+          "line": 159
+        },
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 389
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_pending_invite_requests_v2",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261218130944_governance_invite_queue_multimodule.sql",
+          "line": 6
+        },
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 268
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_roles",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 155
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_task_catalog",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261212220000_governance_task_catalog.sql",
+          "line": 136
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_task_catalog_v2",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113727_governanca_catalogo_jornadas_acs.sql",
+          "line": 31
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 25
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_list_users_v2",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 287
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 153
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_access_page",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222005_g03_transfer_access_audit.sql",
+          "line": 101
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 93
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_audit_page",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222005_g03_transfer_access_audit.sql",
+          "line": 128
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 104
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_delegable_modules",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 4
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 106
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_save_assignment",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226200142_mia_governance_guarded_review.sql",
+          "line": 4
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 87
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_save_scoped_tasks",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226200142_mia_governance_guarded_review.sql",
+          "line": 60
+        },
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 201
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 124
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_save_scopes",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 141
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/scopeService.ts",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_scope_context",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 73
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/scopeService.ts",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_scope_destination_options",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 45
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_structure_context",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222006_g03_guarded_structure.sql",
+          "line": 162
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/structureService.ts",
+          "line": 38
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_transfer",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222005_g03_transfer_access_audit.sql",
+          "line": 27
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 72
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_mia_transfer_snapshot",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222005_g03_transfer_access_audit.sql",
+          "line": 5
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/g03TransferService.ts",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_prepare_account_only_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261226222008_mia_account_only.sql",
+          "line": 171
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 196
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_prepare_provision_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113739_governanca_provisionamento_atomico.sql",
+          "line": 113
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 96
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 251
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_recover_provision_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113746_governanca_recuperacao_credenciais.sql",
+          "line": 86
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 107
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 157
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_release_provision_service",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113739_governanca_provisionamento_atomico.sql",
+          "line": 123
+        },
+        {
+          "kind": "function",
+          "source": "20261225122259_governanca_service_rpc_bindings.sql",
+          "line": 118
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 147
+        },
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 205
+        },
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 265
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_review_invite_request",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261214110000_governance_invite_recovery_and_canonical_audit.sql",
+          "line": 251
+        },
+        {
+          "kind": "function",
+          "source": "20261218130944_governance_invite_queue_multimodule.sql",
+          "line": 132
+        },
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 568
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 303
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_assignment",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261212221000_governance_save_assignment_tasks.sql",
+          "line": 6
+        },
+        {
+          "kind": "function",
+          "source": "20261212221000_governance_save_assignment_tasks.sql",
+          "line": 38
+        },
+        {
+          "kind": "function",
+          "source": "20261212221100_governance_save_assignment_signature_fix.sql",
+          "line": 6
+        },
+        {
+          "kind": "function",
+          "source": "20261212221200_governance_save_assignment_legacy_preserve_tasks.sql",
+          "line": 6
+        },
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 29
+        },
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 239
+        },
+        {
+          "kind": "function",
+          "source": "20261225122254_governanca_disponibilidade_modulos.sql",
+          "line": 300
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 236
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 317
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_assignment_scope",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 402
+        },
+        {
+          "kind": "function",
+          "source": "20261226222004_mia_governance_delegation_scopes.sql",
+          "line": 98
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 264
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 374
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_internal_notice",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 337
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 348
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 367
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_module",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 373
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_save_org_unit",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225122254_governanca_disponibilidade_modulos.sql",
+          "line": 99
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 379
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 384
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_scoped_task_context",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225113751_governanca_concessao_escopo.sql",
+          "line": 99
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 115
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_set_user_active",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261225114151_governanca_ciclo_atribuicao.sql",
+          "line": 269
+        },
+        {
+          "kind": "function",
+          "source": "20261225122254_governanca_disponibilidade_modulos.sql",
+          "line": 511
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 281
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_update_invite_request_tasks",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261214110000_governance_invite_recovery_and_canonical_audit.sql",
+          "line": 60
+        },
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 473
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 567
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_governance_validate_assignment",
+      "definitions": [],
+      "status": "ORIGEM_AUSENTE",
+      "usage": [
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 232
+        },
+        {
+          "source": "client/src/components/GovernanceModule.tsx",
+          "line": 317
+        },
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 228
+        },
+        {
+          "source": "client/src/mia/governance/service.ts",
+          "line": 75
+        }
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "public.municipal_module_invite_request_prepare",
+      "definitions": [
+        {
+          "kind": "function",
+          "source": "20261216134154_governance_delegated_invites_multi_module.sql",
+          "line": 6
+        },
+        {
+          "kind": "function",
+          "source": "20261216134154_governance_delegated_invites_multi_module.sql",
+          "line": 29
+        },
+        {
+          "kind": "function",
+          "source": "20261216134154_governance_delegated_invites_multi_module.sql",
+          "line": 53
+        },
+        {
+          "kind": "function",
+          "source": "20261225113802_governanca_solicitacao_previa.sql",
+          "line": 135
+        }
+      ],
+      "status": "CREATE_DECLARADO",
+      "usage": [
+        {
+          "source": "supabase/functions/invite-municipal-user/index.ts",
+          "line": 184
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "CREATE reconhecido lexicalmente, não comprova assinatura nem execução.",
+    "Ausência de CREATE explícito exige origem histórica ou confirmação do catálogo instalado; não fabricar função.",
+    "Chamadas dinâmicas podem não aparecer no inventário; revisão manual continua necessária."
+  ]
+}

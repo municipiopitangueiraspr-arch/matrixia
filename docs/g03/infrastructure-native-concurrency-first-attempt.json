@@ -1,0 +1,12 @@
+{
+  "mode": "PostgreSQL17-nativo-fixture",
+  "version": "postgres (PostgreSQL) 17.6",
+  "fullSupabaseAuth": false,
+  "checks": [],
+  "limitations": [
+    "Banco descartável nativo; sem GoTrue, PostgREST, Edge server ou Mailpit.",
+    "Fixture G01 substitui identidade legada e tabelas Auth; não é homologação municipal nem solução de baseline."
+  ],
+  "status": "FAIL_NATIVE",
+  "error": "pg_ctl falhou (1)"
+}

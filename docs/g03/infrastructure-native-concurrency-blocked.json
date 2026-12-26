@@ -1,0 +1,13 @@
+{
+  "mode": "PostgreSQL17-nativo-fixture",
+  "version": "postgres (PostgreSQL) 17.6",
+  "fullSupabaseAuth": false,
+  "checks": [],
+  "limitations": [
+    "Banco descartável nativo; sem GoTrue, PostgREST, Edge server ou Mailpit.",
+    "Fixture G01 substitui identidade legada e tabelas Auth; não é homologação municipal nem solução de baseline."
+  ],
+  "status": "FAIL_NATIVE",
+  "error": "pg_ctl falhou (1): pg_ctl: could not start server\nExamine the log output.",
+  "serverLogTail": "2026-12-26 19:19:31.398 -03 [32] LOG:  starting PostgreSQL 17.6 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit\n2026-12-26 19:19:31.398 -03 [32] LOG:  could not create Unix socket for address \"<CLUSTER>/sock/.s.PGSQL.55473\": Operation not permitted\n2026-12-26 19:19:31.398 -03 [32] WARNING:  could not create Unix-domain socket in directory \"<CLUSTER>/sock\"\n2026-12-26 19:19:31.398 -03 [32] FATAL:  could not create any Unix-domain sockets\n2026-12-26 19:19:31.398 -03 [32] LOG:  database system is shut down"
+}

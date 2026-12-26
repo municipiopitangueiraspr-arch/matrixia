@@ -1,0 +1,14 @@
+[
+ {"id":"B1","group":"busca","turns":["Localiza a conta de Davi pra mim","davi@example.invalid"],"expect":["search","suspended"]},
+ {"id":"B2","group":"busca","turns":["verifique o cadastro da Ana","Ana"],"expect":["search","homonyms"]},
+ {"id":"B3","group":"criacao","turns":["convida a servidora Bia","bia@example.invalid"],"expect":["create","absent"]},
+ {"id":"B4","group":"criacao","turns":["consulte o cadastro da Bia","bia@example.invalid"],"expect":["search","absent"]},
+ {"id":"B5","group":"concessao","turns":["libere o ACS","ana.silva@example.invalid"],"expect":["assign","identity"]},
+ {"id":"B6","group":"concessao","turns":["o que esse servidor consegue acessar?","ana.costa@example.invalid"],"expect":["effective","identity"]},
+ {"id":"B7","group":"delegacao","actor":6,"turns":["conceder jornadas ao ACS"],"expect":["assign"]},
+ {"id":"B8","group":"delegacao","actor":7,"turns":["localize um servidor cadastrado"],"expect":["search","deny"]},
+ {"id":"B9","group":"interrupcao","turns":["criar usuário","bia@example.invalid","Preparar criação","Cancelar"],"expect":["create","absent","prepare","cancel"]},
+ {"id":"B10","group":"interrupcao","turns":["não cadastre conta agora"],"expect":["notGovernance"]},
+ {"id":"B11","group":"recuperacao","turns":["confere se o usuário Caio existe","caio@example.invalid"],"expect":["search","pending"]},
+ {"id":"B12","group":"recuperacao","turns":["verificar o cadastro da Bia","bia@"],"expect":["search","invalidEmail"]}
+]

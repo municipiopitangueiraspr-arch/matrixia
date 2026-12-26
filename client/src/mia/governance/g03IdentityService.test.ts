@@ -1,0 +1,40 @@
+import {beforeEach,describe,expect,it,vi} from "vitest";
+const {rpc,invoke,verify}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn(),verify:vi.fn()}));
+vi.mock("@/lib/supabase",()=>({supabase:{rpc,functions:{invoke}}}));
+vi.mock("./service",async(original)=>{const actual=await original<typeof import("./service")>();return {...actual,verifyIdentity:verify};});
+import {applyActive,applyDelivery,applyQueue,applyRequest,identityReview,loadCredentialStatus,loadQueue,loadRequestReview,maskEmail,validReason,type IdentityReview,type QueueItem,type RequestReview,type CredentialStatus} from "./g03IdentityService";
+const i:IdentityReview={token:"review-token",name:"Teste",email:"teste@example.invalid",active:true,pending:false,self:false,assignments:2};
+const c:CredentialStatus={token:"credential-token",state:"INVITED",can_resend:true,can_recover:false};
+const q:QueueItem={request_id:"request-id",name:"Teste",email:"teste@example.invalid",mode:"TEMPORARIA",created_at:"2026-12-01",expires_at:null,action:"REEMITIR"};
+const r:RequestReview={id:"request-id",token:"review-token",name:"Teste",email:"teste@example.invalid",requested_by:"Secretário",status:"PENDING_ADMIN_APPROVAL",requested_at:"2026-12-01",accesses:[],tasks:[{id:"valid",label:"Válida",active:true,valid:true},{id:"invalid",label:"Inválida",active:true,valid:false}]};
+beforeEach(()=>{vi.resetAllMocks();verify.mockResolvedValue({status:"ready"});});
+describe("G03 L01 account lifecycle",()=>{
+ it("rejects empty/short/oversized reason before API",async()=>{for(const reason of [""," x ","a".repeat(401)])await expect(applyActive("actor",2,i,false,reason)).rejects.toThrow();expect(rpc).not.toHaveBeenCalled()});
+ it("denies self-suspension before API",async()=>{await expect(applyActive("actor",1,{...i,self:true},false,"Teste")).rejects.toThrow();expect(rpc).not.toHaveBeenCalled()});
+ it("revalidates actor; no write if authorization lost",async()=>{verify.mockRejectedValueOnce(Error("denied"));await expect(applyActive("actor",2,i,false,"Teste")).rejects.toThrow();expect(rpc).not.toHaveBeenCalled()});
+ it("writes only reviewed target/state, with exact token and reason",async()=>{rpc.mockResolvedValueOnce({data:{active:false,already:false},error:null});await expect(applyActive("actor",2,i,false,"  Teste ")).resolves.toEqual({active:false,already:false});expect(rpc).toHaveBeenCalledWith("municipal_g03_set_user_active",{p_user_id:2,p_active:false,p_expected:i.token,p_reason:"Teste"})});
+ it("does not retry on loss",async()=>{rpc.mockResolvedValueOnce({data:null,error:{code:"transport"}});await expect(applyActive("actor",2,i,false,"Teste")).rejects.toThrow();expect(rpc).toHaveBeenCalledTimes(1)});
+ it("requires current state confirmed from server",async()=>{rpc.mockResolvedValueOnce({data:{active:true,already:false},error:null});await expect(applyActive("actor",2,i,false,"Teste")).rejects.toThrow()});
+ it("rejects malformed review",async()=>{rpc.mockResolvedValueOnce({data:{token:null},error:null});await expect(identityReview("actor",2)).rejects.toThrow()});
+});
+describe("G03 L02 credential recovery",()=>{
+ it("masks each destination without showing local part or host",()=>{expect(maskEmail("servidor@municipio.invalid")).toBe("s•••@m•••.invalid");expect(maskEmail("invalid")).toBe("destino não informado")});
+ it("never invokes delivery for suspended account",async()=>{await expect(applyDelivery("actor",2,{...c,state:"SUSPENDED",can_resend:false},"Teste")).rejects.toThrow();expect(invoke).not.toHaveBeenCalled()});
+ it("calls existing account resend and distinguishes acceptance from delivery",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,accepted:true,delivery_confirmed:false},error:null});await expect(applyDelivery("actor",2,c,"Teste")).resolves.toMatchObject({accepted:true,delivery_confirmed:false});expect(invoke).toHaveBeenCalledWith("invite-municipal-user",{body:{action:"g03_resend_invite",user_id:2,expected:c.token,reason:"Teste"}})});
+ it("uses recovery for confirmed active account, not invite",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,accepted:true,delivery_confirmed:false},error:null});await applyDelivery("actor",2,{...c,state:"ACTIVE",can_resend:false,can_recover:true},"Teste");expect(invoke.mock.calls[0][1].body.action).toBe("g03_recover_access")});
+ it("does not issue credential for conflicting queue entry",async()=>{await expect(applyQueue("actor",{...q,action:"BLOQUEADO"},"Teste")).rejects.toThrow();expect(invoke).not.toHaveBeenCalled()});
+ it("calls reissue only for exact pending reviewed queue item",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,temporary_password:"synthetic-test-value",credential_expires_at:"2026-12-01"},error:null});const result=await applyQueue("actor",q,"Teste");expect(result.temporary_password).toBe("synthetic-test-value");expect(invoke).toHaveBeenCalledWith("invite-municipal-user",{body:{action:"reissue_credential",request_id:q.request_id,expected:q,reason:"Teste"}})});
+ it("does not report success without an actual credential result",async()=>{invoke.mockResolvedValueOnce({data:{ok:true},error:null});await expect(applyQueue("actor",q,"Teste")).rejects.toThrow()});
+ it("denies malformed queue/status",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,items:null},error:null});await expect(loadQueue("actor")).rejects.toThrow();invoke.mockResolvedValueOnce({data:{ok:true,state:"INVITED"},error:null});await expect(loadCredentialStatus("actor",1)).rejects.toThrow()});
+});
+describe("G03 L03 request review",()=>{
+ it("blocks already decided request",async()=>{await expect(applyRequest("actor",{...r,status:"APPROVED"},"approve","Teste",[])).rejects.toThrow();expect(invoke).not.toHaveBeenCalled()});
+ it("blocks approval with invalid requested tasks",async()=>{await expect(applyRequest("actor",r,"approve","Teste",[])).rejects.toThrow();expect(invoke).not.toHaveBeenCalled()});
+ it("blocks new task outside requested scope",async()=>{await expect(applyRequest("actor",r,"tasks","Teste",["other"])).rejects.toThrow();expect(rpc).not.toHaveBeenCalled()});
+ it("uses guarded task update as separate operation",async()=>{rpc.mockResolvedValueOnce({data:r,error:null});await applyRequest("actor",r,"tasks","Teste",["valid"]);expect(rpc).toHaveBeenCalledWith("municipal_g03_update_request_tasks",{p_request_id:r.id,p_expected:r.token,p_task_ids:["valid"],p_reason:"Teste"});expect(invoke).not.toHaveBeenCalled()});
+ it("approval without sent invite reserves via Edge",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,status:"APPROVED"},error:null});await applyRequest("actor",{...r,tasks:[]},"approve","Teste",[]);expect(invoke.mock.calls[0][1].body).toEqual({action:"approve_delegate",request_id:r.id,expected:r.token,reason:"Teste"});expect(rpc).not.toHaveBeenCalled()});
+ it("approval of existing sent invite never resends",async()=>{rpc.mockResolvedValueOnce({data:{success:true,status:"APPROVED"},error:null});await applyRequest("actor",{...r,tasks:[],invitation_sent_at:"2026-12-01"},"approve","Teste",[]);expect(rpc.mock.calls[0][0]).toBe("municipal_g03_decide_request");expect(invoke).not.toHaveBeenCalled()});
+ it("reject sends reviewed reason, even if invalid tasks are present",async()=>{rpc.mockResolvedValueOnce({data:{success:true,status:"REJECTED"},error:null});await applyRequest("actor",r,"reject","Teste",[]);expect(rpc.mock.calls[0][1]).toMatchObject({p_decision:"reject",p_reason:"Teste"});expect(invoke).not.toHaveBeenCalled()});
+ it("does not report success without committed status",async()=>{invoke.mockResolvedValueOnce({data:{ok:true,status:"SENDING"},error:null});await expect(applyRequest("actor",{...r,tasks:[]},"approve","Teste",[])).rejects.toThrow()});
+ it("invalid review shape fails closed",async()=>{rpc.mockResolvedValueOnce({data:{...r,token:null},error:null});await expect(loadRequestReview("actor",r.id)).rejects.toThrow()});
+});

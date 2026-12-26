@@ -6,6 +6,7 @@ export const ADMIN_CAPABILITIES={
  health:"mia.admin.health-structure",
  clinical:"mia.admin.health-clinical",
  healthGrants:"mia.admin.health-grants",
+ delegatedGrants:"mia.admin.delegated-grants",
  legacy:"mia.legacy",
 } as const;
 type Obj=Record<string,unknown>;
@@ -56,6 +57,14 @@ async function resolveAdminCapabilities(input:MiaCapabilityInput,only?:AdminKind
   ]);
   const out:string[]=[];
   if(admin&&(!only||only==="governance"))out.push(ADMIN_CAPABILITIES.governance,ADMIN_CAPABILITIES.legacy);
+  // New generic delegation capability is based on the server's exact
+  // same-assignment unit-manager proof, independent of Health access.
+  // It does not confer municipal administration/retaguarda or list people.
+  if(!admin&&(!only||only==="governance")&&(c.assignments as unknown[]).some(item=>{
+   const a=obj(item);return a?.role_id==="UNIT_MANAGER"&&Array.isArray(a.module_ids)&&a.module_ids.length>0;
+  })&&await probe("municipal_governance_mia_delegable_modules",undefined,x=>Array.isArray(x)&&x.length>0&&x.length<500&&x.every(row=>{
+   const m=obj(row);return typeof m?.id==="string"&&typeof m.label==="string"&&typeof m.is_ready==="boolean";
+  })))out.push(ADMIN_CAPABILITIES.delegatedGrants);
   if(territory)out.push(ADMIN_CAPABILITIES.territory);
   if(health){
    out.push(ADMIN_CAPABILITIES.health);
@@ -88,7 +97,12 @@ export const adminIntents:readonly MiaIntent[]=[
  g("review-access","Revisar acessos inconsistentes","Diagnosticar usuários sem acesso efetivo ou atribuição válida.","mesa",["acessos inconsistentes","usuário sem acesso"],["corrigir acesso","diagnosticar acesso"],["Revisar usuários sem acesso"],"review-access"),
  g("assign","Conceder ou alterar acesso","Conduzir a atribuição de papel, lotação, módulos, tarefas e vigência.","mesa",["atribuição","conceder acesso"],["alterar perfil","atribuir módulos","revogar módulo"],["Atribuir um módulo a um servidor","Preciso liberar uma permissão"],"manage-assignment"),
  g("state","Ativar ou desativar usuário","Revisar e confirmar mudança de estado de conta.","mesa",["desativar usuário","reativar usuário"],["inativar conta","ativar servidor"],["Desativar um usuário"],"manage-user-state"),
+ nav("gov.delegate","Distribuir jornadas do meu módulo","Revisar jornadas de profissionais no escopo que o servidor autorizou.","governance","delegated",ADMIN_CAPABILITIES.delegatedGrants,["delegar jornadas","permissões por jornada"],["concessões do meu módulo","distribuir tarefas"],["Distribuir jornadas na minha secretaria"],"delegate-tasks","restricted"),
  g("tasks","Gerenciar permissões por jornada","Abrir a retaguarda de grants e catálogo vigente de tarefas.","tarefas",["permissões por jornada","tarefas de usuário"],["conceder jornada","revogar jornada","permissões individuais"],["Gerenciar permissões por jornada"]),
+ g("scopes","Revisar áreas de atuação","Consultar e revisar somente os escopos do vínculo escolhido.","atribuicoes",["escopos","áreas de atuação"],["revisar escopo","alterar áreas"],["Consultar os escopos de uma atribuição"]),
+ g("transfer","Transferir vínculo de servidor","Revisar a origem e o destino antes de transferir uma atribuição; preserva outros vínculos.","atribuicoes",["transferir vínculo","transferir servidor"],["mudar lotação de secretaria","transferência de lotação"],["Transferir um servidor para outra secretaria"]),
+ g("directory","Consultar quem tem acesso","Consultar acessos efetivos por módulo ou unidade, sem alteração.","acessos",["quem tem acesso","acessos por módulo"],["diretório de acessos","listar pessoas com acesso"],["Quem tem acesso à Saúde?"]),
+ g("weekly-audit","Consultar minhas alterações nesta semana","Consultar os eventos administrativos do próprio ator no período local.","auditoria",["minhas alterações","auditoria semanal"],["o que alterei","histórico desta semana"],["O que alterei esta semana?"]),
  g("effective","Consultar acessos efetivos","Abrir a jornada que confere os acessos de um usuário.","mesa",["acesso efetivo","ver permissões"],["o que o usuário pode acessar","consultar autorização"],["Consultar acessos efetivos"],"consult-effective-access"),
  g("units","Gerenciar secretarias e unidades","Abrir estrutura organizacional com as regras administrativas vigentes.","unidades",["secretarias","lotação","estrutura organizacional"],["criar secretaria","editar departamento","unidade administrativa"],["Gerenciar secretarias e departamentos"],undefined,"ordinary"),
  g("modules","Configurar módulos","Revisar situação, nome e disponibilidade dos módulos existentes; não instala módulos novos.","modulos",["catálogo de módulos","configurar módulo"],["disponibilidade de módulo","gerenciar módulos"],["Configurar a disponibilidade dos módulos"],undefined,"ordinary"),
@@ -112,6 +126,9 @@ export const adminIntents:readonly MiaIntent[]=[
 /** Direct entry guard for navigation props. Never writes or executes a journey. */
 export async function verifyAdminDestination(userId:string,destination:MiaDestination):Promise<boolean>{
  if(!["governance","territory","health-territory"].includes(destination.kind)||!destination.screen)return false;
+ // This destination exists only for the guided journey. Never pass it to
+ // the ordinary Governance retaguarda even with delegated capability.
+ if(destination.kind==="governance"&&destination.screen==="delegated")return false;
  const item=adminIntents.find(i=>i.destination.kind===destination.kind&&i.destination.screen===destination.screen&&i.destination.journey===destination.journey);
  if(!item||!navigator.onLine)return false;
  try{

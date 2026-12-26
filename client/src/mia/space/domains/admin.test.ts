@@ -45,6 +45,18 @@ describe("catálogo administrativo e autorização MIA",()=>{
   answers.health_governance_can_manage_clinical=false;
   expect(await loadAdminCapabilities(input(split))).toEqual([C.health]);
  });
+ it("delegação dinâmica usa prova do servidor e não concede retaguarda",async()=>{
+  answers.municipal_lot_registry_can_manage=false;answers.municipal_health_territory_can_manage=false;
+  answers.municipal_governance_mia_delegable_modules=[{id:"compras",label:"Compras",is_ready:true}];
+  const manager=ready({is_administrator:false,assignments:[{role_id:"UNIT_MANAGER",org_unit_id:"outra",module_ids:["compras"]}],module_ids:["compras"]});
+  expect(await loadAdminCapabilities(input(manager))).toEqual([C.delegatedGrants]);
+  expect(rpc).toHaveBeenCalledWith("municipal_governance_mia_delegable_modules",undefined);
+  expect(rpc.mock.calls.some(x=>x[0]==="municipal_governance_scoped_task_context")).toBe(false);
+  answers.municipal_governance_mia_delegable_modules=[];
+  expect(await loadAdminCapabilities(input(manager))).toEqual([]);
+  vi.stubGlobal("navigator",{onLine:true});
+  try{expect(await verifyAdminDestination(uid,{kind:"governance",screen:"delegated",journey:"delegate-tasks"})).toBe(false);}finally{vi.unstubAllGlobals();}
+ });
  it("falha isolada de RPC não libera domínio ou privilégio colateral",async()=>{
   rpc.mockImplementation((name:string)=>name==="municipal_governance_is_admin"?Promise.reject(Error("network")):Promise.resolve({data:answers[name],error:null}));
   expect(new Set(await loadAdminCapabilities(input()))).toEqual(new Set([C.territory,C.health]));

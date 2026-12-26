@@ -34,7 +34,7 @@ createRoot(document.getElementById("root")!).render(<Fixture/>);
 `,{flag:"wx"});
  server=await createServer({server:{host:"127.0.0.1",port:4204,strictPort:true,hmr:false,watch:{ignored:["**/client/src/**"]}},logLevel:"error"});await server.listen();
  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"],});
- const ctx=await browser.newContext({viewport:{width:1440,height:900},hasTouch:true});await ctx.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:4204/")?r.continue():r.abort());
+ const ctx=await browser.newContext({serviceWorkers:"block",viewport:{width:1440,height:900},hasTouch:true});await ctx.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:4204/")?r.continue():r.abort());
  const page=await ctx.newPage(),errors=[],requests=[];page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push(r.url()));
  await page.goto("http://127.0.0.1:4204/"+name+".html");
  const input=page.getByRole("textbox",{name:"Diga o que você precisa fazer"});

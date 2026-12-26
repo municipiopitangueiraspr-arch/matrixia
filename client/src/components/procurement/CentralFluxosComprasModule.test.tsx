@@ -5,6 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AtasWorkspaceData } from "@/lib/atas";
 
+// A tela de pedidos passou a paginar no servidor. Sem esta fixture, o
+// teste anterior acessava o cliente Supabase padrão fora do laboratório.
+const {rpcFixture}=vi.hoisted(()=>({rpcFixture:vi.fn()}));
+vi.mock("@/lib/supabase",()=>({supabase:{rpc:rpcFixture},isSupabaseConfigured:true}));
 const workspace: AtasWorkspaceData = {
   atas: [],
   fornecedores: [],
@@ -63,6 +67,15 @@ describe("entrada da Central de Compras", () => {
   let container: HTMLElement | null = null;
 
   beforeEach(() => {
+    rpcFixture.mockReset();
+    rpcFixture.mockImplementation(async (name:string,args:Record<string,unknown>={})=>{
+      if(name==="compras_onda3_pagina"){
+        const rows=args.p_recurso==="pedidos"?workspace.pedidos:args.p_recurso==="entregas"?workspace.entregas:[];
+        return {data:{rows,total:rows.length,page:1,page_size:Number(args.p_page_size||25),page_count:1,has_next:false,has_previous:false},error:null};
+      }
+      if(name==="compras_mesa_resumo")return {data:null,error:null};
+      return {data:null,error:{code:"FIXTURE_DENIED"}};
+    });
     window.sessionStorage.clear();
     document.body.innerHTML = "";
   });
@@ -154,6 +167,7 @@ describe("entrada da Central de Compras", () => {
     });
     await settle();
     expect(rendered.textContent).toContain("PED-0001");
+    expect(rpcFixture).toHaveBeenCalledWith("compras_onda3_pagina",expect.objectContaining({p_recurso:"pedidos"}));
 
     act(() => buttonByText(rendered, "Acompanhar recebimento").click());
     await settle();

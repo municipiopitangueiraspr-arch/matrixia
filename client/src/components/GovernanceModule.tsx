@@ -1,3 +1,4 @@
+import {queryPendingInvites,queryTaskCatalog} from "@/mia/governance/service";
 import {verifyAdminDestination} from "@/mia/space/domains/admin";
 import {AcsAccessDiagnosis} from "./governance/AcsAccessDiagnosis";
 import { FormEvent, useEffect, useMemo, useState, useRef } from "react";
@@ -66,11 +67,7 @@ async function receiveEdgeCode(error:unknown,data:unknown):Promise<string>{
   return "";
 }
 function isMissingRpc(error: { code?: string; message?: string } | null) { return Boolean(error && (error.code === "PGRST202" || error.code === "42883" || /could not find the function|function .* does not exist/i.test(error.message || ""))); }
-async function loadGovernanceTaskCatalog(moduleId: string) {
-  const result = await supabase.rpc("municipal_governance_list_task_catalog_v2", { p_module_id: moduleId });
-  if (isMissingRpc(result.error)) return supabase.rpc("municipal_governance_list_task_catalog", { p_module_id: moduleId });
-  return result;
-}
+const loadGovernanceTaskCatalog = queryTaskCatalog;
 
 function dateLabel(value?: string | null) { return value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—"; }
 function dateOnlyLabel(value?: string | null) { return value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(`${value}T00:00:00`)) : "—"; }
@@ -95,7 +92,7 @@ function noticeISO(value: string) { return value ? new Date(value).toISOString()
 function emptyNotice(): NoticeForm { return { id: "", title: "", body: "", image_path: "", image_alt: "", sort_order: "1", active: true, valid_from: localDateTime(new Date().toISOString()), valid_until: "", file: null, previewUrl: "" }; }
 function noticeStatusClass(status: Notice["availability_status"]) { return status === "vigente" ? "governance-pill--green" : status === "agendado" ? "governance-pill--blue" : status === "expirado" ? "governance-pill--amber" : "governance-pill--gray"; }
 
-export function GovernanceModule({ user, onBack, onLogout, initialScreen, initialJourney }: { user: User; onBack: () => void; onLogout: () => void; initialScreen?: string; initialJourney?: string }) {
+export function GovernanceModule({ user, onBack, onLogout, initialScreen, initialJourney, ephemeralJourney=false }: { user: User; onBack: () => void; onLogout: () => void; initialScreen?: string; initialJourney?: string; ephemeralJourney?:boolean }) {
   const directRequested=initialScreen!==undefined||initialJourney!==undefined;
   const [entryState,setEntryState]=useState<"checking"|"ready"|"denied">(directRequested?"checking":"ready");
   const journeyStorageKey="matrixia-governance-journey:"+user.id;
@@ -145,11 +142,7 @@ export function GovernanceModule({ user, onBack, onLogout, initialScreen, initia
   const summary = calculateGovernanceSummary({ users, units, assignments: assignmentViews.map((view) => ({ ...view.assignment, user_id: view.user.user_id, issues: view.issues, effective: view.effective, status: view.status, module_ids: moduleIds(view.assignment.module_ids) })), effectiveAccesses: effectiveAccessRows.length, pendingInvites: pendingInvites.length, auditEvents: audits.length });
   const currentModule = modules.find((item) => item.id === selectedModule);
 
-  async function loadPendingInvites() {
-    const current = await supabase.rpc("municipal_governance_list_pending_invite_requests_v2");
-    if (current.error && isMissingRpc(current.error)) return supabase.rpc("municipal_governance_list_pending_invite_requests");
-    return current;
-  }
+  const loadPendingInvites = queryPendingInvites;
 
   async function loadAll(options: { background?: boolean } = {}) {
     const ticket=++loadGeneration.current;
@@ -198,11 +191,11 @@ export function GovernanceModule({ user, onBack, onLogout, initialScreen, initia
     }catch{if(ticket===loadGeneration.current){setSnapshotState("stale");setTaskCatalogReady(false);setTaskCatalogError("Catálogo não confirmado. Atualize os dados antes de alterar permissões.");}}
     finally{if(ticket===loadGeneration.current)setLoading(false);}
   }
-  useEffect(() => { if(entryState!=="ready")return; try { sessionStorage.removeItem("matrixia-governance-journey"); if(!directRequested){const raw = sessionStorage.getItem(journeyStorageKey); if (raw) { const restored = JSON.parse(raw) as GovernanceJourneyContext; if (restored?.journeyId && restored.status === "active") setActiveJourney(restored); }} } catch { /* descarta contexto local inválido */ } void loadAll(); }, [user.id, auditSearch,entryState,directRequested,journeyStorageKey]);
+  useEffect(() => { if(entryState!=="ready")return; try { sessionStorage.removeItem("matrixia-governance-journey"); if(!directRequested&&!ephemeralJourney){const raw = sessionStorage.getItem(journeyStorageKey); if (raw) { const restored = JSON.parse(raw) as GovernanceJourneyContext; if (restored?.journeyId && restored.status === "active") setActiveJourney(restored); }} } catch { /* descarta contexto local inválido */ } void loadAll(); }, [user.id, auditSearch,entryState,directRequested,journeyStorageKey,ephemeralJourney]);
   async function run(operation: () => PromiseLike<{ error: { message?: string } | null }>, success: string): Promise<boolean> { if(snapshotState!=="ready")return false;setBusy(true); setError("");try{const result = await operation(); if (result.error) setError(errorText(result.error)); else { setNotice(success); await loadAll(); } return !result.error;}catch{setError("Não foi possível confirmar a operação. Atualize os dados antes de repetir.");await loadAll();return false;}finally{setBusy(false);} }
-  function persistJourney(next: GovernanceJourneyContext | null) { setActiveJourney(next); if (next && next.status === "active") sessionStorage.setItem(journeyStorageKey, JSON.stringify(next)); else sessionStorage.removeItem(journeyStorageKey); }
-  function updateJourney(patch: Partial<GovernanceJourneyContext>) { setActiveJourney((current) => { if (!current) return current; const next = { ...current, ...patch }; if (next.status === "active") sessionStorage.setItem("matrixia-governance-journey", JSON.stringify(next)); return next; }); }
-  function transitionJourney(status: GovernanceJourneyContext["status"], step: string, eventType: string, data?: Record<string, unknown>) { setActiveJourney((current) => { if (!current) return current; const next = { ...current, status, step, events: [...current.events, createGovernanceJourneyEvent(eventType, status, data)] }; if (next.status === "active") sessionStorage.setItem(journeyStorageKey, JSON.stringify(next)); else sessionStorage.removeItem(journeyStorageKey); return next; }); }
+  function persistJourney(next: GovernanceJourneyContext | null) { setActiveJourney(next); if (!ephemeralJourney&&next && next.status === "active") sessionStorage.setItem(journeyStorageKey, JSON.stringify(next)); else sessionStorage.removeItem(journeyStorageKey); }
+  function updateJourney(patch: Partial<GovernanceJourneyContext>) { setActiveJourney((current) => { if (!current) return current; const next = { ...current, ...patch }; if (!ephemeralJourney&&next.status === "active") sessionStorage.setItem(journeyStorageKey, JSON.stringify(next)); return next; }); }
+  function transitionJourney(status: GovernanceJourneyContext["status"], step: string, eventType: string, data?: Record<string, unknown>) { setActiveJourney((current) => { if (!current) return current; const next = { ...current, status, step, events: [...current.events, createGovernanceJourneyEvent(eventType, status, data)] }; if (!ephemeralJourney&&next.status === "active") sessionStorage.setItem(journeyStorageKey, JSON.stringify(next)); else sessionStorage.removeItem(journeyStorageKey); return next; }); }
   async function conductedInvite(data:InviteInput) {
     if (!data.nome || !data.email || !data.role_id || !data.org_unit_id || !data.module_ids.length) {setError("Informe nome, e-mail, papel, unidade e ao menos um módulo.");return false;}
     setBusy(true);setError("");
@@ -388,7 +381,7 @@ export function GovernanceModule({ user, onBack, onLogout, initialScreen, initia
     await loadAll(); setNotice("Lotação criada. O restante da atribuição foi preservado."); setBusy(false);
     return createdUnit;
   }
-  async function submitUnit(event: FormEvent) { event.preventDefault(); if (!unitForm.code || !unitForm.name) { setError("Informe código e nome da unidade."); return; } if (unitForm.id && !unitForm.is_active && currentUnitImpact?.activeAssignments && !(await requestImpactConfirmation({ title: "Inativar unidade organizacional", description: `Esta unidade possui atribuições com acesso efetivo.`, details: [`Unidade: ${unitForm.name}`, `Acessos efetivos afetados: ${currentUnitImpact.activeAssignments}`], impact: "Os acessos serão recalculados pelo servidor e o histórico será preservado." }))) { transitionJourney("cancelled", "unit_change_cancelled", "unit_change_cancelled", { unitId: unitForm.id }); return; } const unitId = unitForm.id; const succeeded = await run(() => supabase.rpc("municipal_governance_save_org_unit", { p_id: unitForm.id || null, p_parent_id: unitForm.parent_id || null, p_code: unitForm.code, p_name: unitForm.name, p_unit_type: unitForm.unit_type, p_description: unitForm.description, p_sort_order: Number(unitForm.sort_order) || 0, p_is_active: unitForm.is_active }), unitId ? "Unidade atualizada." : "Unidade criada."); if (succeeded) { transitionJourney("completed", unitId ? "unit_updated" : "unit_created", unitId ? "unit_updated" : "unit_created", { unitId: unitId || null }); setUnitForm({ id: "", parent_id: "", code: "", name: "", unit_type: "SECRETARIA", description: "", sort_order: "0", is_active: true }); } else transitionJourney("blocked", "unit_save_failed", "unit_save_failed", { unitId: unitId || null }); }
+  async function submitUnit(event: FormEvent) { event.preventDefault(); if (!unitForm.code || !unitForm.name) { setError("Informe código e nome da unidade."); return; } if (unitForm.id && !unitForm.is_active && currentUnitImpact?.activeAssignments && !(await requestImpactConfirmation({ title: "Inativar unidade organizacional", description: `Esta unidade possui atribuições com acesso efetivo.`, details: [`Unidade: ${unitForm.name}`, `Acessos efetivos afetados: ${currentUnitImpact.activeAssignments}`], impact: "Os acessos serão recalculados pelo servidor e o histórico será preservado." }))) { transitionJourney("cancelled", "unit_change_cancelled", "unit_change_cancelled", { unitId: unitForm.id }); return; } const unitId = unitForm.id; const succeeded = await run(() => supabase.rpc("municipal_governance_save_org_unit", { p_id: unitForm.id || crypto.randomUUID(), p_parent_id: unitForm.parent_id || null, p_code: unitForm.code, p_name: unitForm.name, p_unit_type: unitForm.unit_type, p_description: unitForm.description, p_sort_order: Number(unitForm.sort_order) || 0, p_is_active: unitForm.is_active }), unitId ? "Unidade atualizada." : "Unidade criada."); if (succeeded) { transitionJourney("completed", unitId ? "unit_updated" : "unit_created", unitId ? "unit_updated" : "unit_created", { unitId: unitId || null }); setUnitForm({ id: "", parent_id: "", code: "", name: "", unit_type: "SECRETARIA", description: "", sort_order: "0", is_active: true }); } else transitionJourney("blocked", "unit_save_failed", "unit_save_failed", { unitId: unitId || null }); }
   const resetUnitForm = () => setUnitForm({ id: "", parent_id: "", code: "", name: "", unit_type: "SECRETARIA", description: "", sort_order: "0", is_active: true });
 
   if(entryState!=="ready")return <main className="dashboard-shell"><p role={entryState==="checking"?"status":"alert"}>{entryState==="checking"?"Confirmando acesso administrativo…":"A atividade não está disponível com as permissões atuais."}</p><button type="button" onClick={onBack}>Voltar ao Espaço MIA</button></main>;
