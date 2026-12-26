@@ -52,14 +52,14 @@ Legenda de estado: `PENDENTE` · `EM ANDAMENTO` · `IMPLEMENTADO` (código+teste
 | F2.3 | IMPLEMENTADO E COMPROVADO | Resolução de destino no servidor, fallback para triagem, `awaiting_route` recuperável sem declarar entrega, retry idempotente e listagem do criador (`20261225211000_saude_demandas_fase2_listagem_criador`). | Cenário sintético e RPC autenticada registrados; não há nova pendência de implementação identificada. | Não reaplicar migrations; acompanhar homologação operacional. |
 | F2.4 | IMPLEMENTADO E COMPROVADO | Jornada lê a revisão vigente; assistencial exige pessoa autorizada; demanda administrativa dispensa cidadão; perfis habilitados podem criar; revisão revalidada antes do envio. | RPC autenticada e testes automatizados registrados; teste visual em dispositivo físico não executado. | Preservar o contrato atual; homologação física/operacional permanece distinta dos testes automatizados. |
 
-### Fase 3 — Mesa de trabalho do setor e resolução (não iniciada)
+### Fase 3 — Mesa de trabalho do setor e resolução (implementada; homologação física pendente)
 
-| ID | Estado | Implementação encontrada | Lacuna | Próximo passo |
+| ID | Estado | Implementação/evidência | Validação remanescente | Próximo passo |
 |---|---|---|---|---|
-| F3.1 | PENDENTE | `HealthDemandList inbox` atual (lista simples, filtro por situação). | Sem “Minha fila” no Espaço MIA completa, quadro alternável, agrupamento, paginação/filtros completos, totais reais, assumir/atribuir com histórico. | Somente na Fase 3. |
-| F3.2 | PENDENTE | Transições básicas no servidor (receber/aceitar/agendar/falta/realizar/devolver/reprovar) e na lista atual. | Ciclo completo por demanda, corrigir/reenviando pelo solicitante integrado, agendar/reagendar com calendário e conflito, encerramento administrativo. | Somente na Fase 3. |
-| F3.3 | PENDENTE | Ações por botão na lista atual. | Arrastar entre colunas válidas + equivalente por teclado/toque, coleta mínima de dados, desfazer em cancelamento/recusa, validação de conflito. | Somente na Fase 3. |
-| F3.4 | PENDENTE | Sincronização por atualização manual da lista; reenvio existente. | Sincronia com eventos, devolução acionável, anti-duplicação em reencaminhamento, restrição pós-transferência. | Somente na Fase 3. |
+| F3.1 | IMPLEMENTADO E COMPROVADO POR RPC | `health_demands_worklist` (filtros server-side por busca, serviço, equipe, prioridade, responsável, prazo e situação; totais reais sem LIMIT e contagens por situação/atraso/sem responsável), `health_demand_assign` (assumir/atribuir com evento ASSUMIR/ATRIBUIR, versão esperada e notificação ao criador) e `health_demand_operators`; UI lista/quadro alternável com selects de serviço/equipe/responsável derivados dos itens retornados. | Inspeção visual em dispositivo físico não executada (capturas emuladas registradas). | Preservar contratos; não reaplicar migration já aplicada. |
+| F3.2 | IMPLEMENTADO E COMPROVADO POR RPC | Ciclo completo no servidor preservando transições válidas, idempotência e versão; novo `CONCLUIR`→`CONCLUIDA` apenas para natureza ADMINISTRATIVA em ENVIADA/RECEBIDA/ACEITA_AGUARDANDO; devolução recuperável distinta de reprovação; reenvio pelo ACS e reagendamento após falta reutilizados. | Homologação operacional/física separada. | Manter encerramento administrativo sem agenda clínica. |
+| F3.3 | IMPLEMENTADO (simulação) | Quadro por situação com arrastar HTML5 que apenas abre a decisão equivalente (nunca grava sem confirmar); equivalentes por botão/teclado/toque; coleta mínima (data/motivo) no detalhe; conflito local de horário para o mesmo responsável antes do envio; cancelamento/recusa não persiste mudança visual. | Teste em dispositivo físico com toque/teclado virtual pendente. | Não simular agenda clínica externa. |
+| F3.4 | IMPLEMENTADO E COMPROVADO POR RPC | Guarda pós-transferência: com responsável designado, só ele transiciona (leitura da caixa permanece para a equipe); Minhas Solicitações sincroniza por polling de 60s + foco + Atualizar; devolução acionável com formulário de correção; anti-duplicação por `operation_id` + versão esperada. | Sincronia em tempo real com canal persistente não implementada (polling/foco é o desenho atual). | Acompanhar auditoria independente. |
 
 ### Fase 4 — Acompanhamento, avisos, auditoria e homologação (não iniciada)
 
@@ -168,3 +168,42 @@ Próximo ponto de retomada: Fase 3 somente mediante nova solicitação.
 - Workflow `Deploy MatrixIA to GitHub Pages` `51870064992` concluído com sucesso para o SHA acima: `pnpm test` **117 arquivos / 682 testes aprovados**, checagem TypeScript (`pnpm check`), build estático (`pnpm build:static`) e deploy aprovados. URL publicada https://municipiopitangueiraspr-arch.github.io/matrixia/ respondeu HTTP 200; o chunk `HealthDemandPanel-C4UsdCcN.js` contém o listener de sessão e o gate atualizado.
 - Fase 2 F2.1–F2.4 já estava implementada e validada no HEAD anterior; as migrations `20261225210000_saude_demandas_fase2_regras` e `20261225211000_saude_demandas_fase2_listagem_criador` já constavam aplicadas no projeto autorizado `qgkjnzcqjhhqdgxmvtew` e não foram reaplicadas nesta continuação. Nenhuma escrita nova foi feita no Supabase.
 - Pendência externa remanescente: retomada autenticada de rascunho em campo e inspeção em dispositivo físico. A evidência RPC autenticada do núcleo F1.4 e as simulações automatizadas permanecem discriminadas, sem alegar uma validação física não executada.
+
+## Fase 3 — Mesa de trabalho do setor e resolução (2026-12-25, autorizada por “Implemente fase 3”)
+
+Correções R2 preservadas (commits `23f7b90` e `64684f5`); laboratório da MIA **não alterado**; Fase 4 **não iniciada**.
+
+### Migração aplicada no Supabase ativo
+
+- Arquivo versionado: `supabase/migrations/20261225220000_saude_demandas_fase3_mesa.sql` (coluna `assignee_professional_id` + índice, status `CONCLUIDA`, `health_assignment_eligible`, `health_is_assignment_self`, `health_demand_operators`, `health_demand_assign`, `health_demand_transition` com guarda de responsável e `CONCLUIR`, `health_demands_worklist` com CTE único/agregação `agg` e `health_demands_list` compatível).
+- Aplicação incremental no projeto `qgkjnzcqjhhqdgxmvtew` em nove migrações nomeadas: `saude_demandas_fase3_mesa`, `saude_demandas_fase3_helpers`, `saude_demandas_fase3_assign`, `saude_demandas_fase3_assign2`, `saude_demandas_fase3_transition`, `saude_demandas_fase3_worklist`, `saude_demandas_fase3_worklist_fix`, `saude_demandas_fase3_worklist_fix2` e `saude_demandas_fase3_list` (versões `20261226015721`–`20261226015811`). Assinaturas vivas conferidas em `pg_proc` e coincidentes com o arquivo versionado. **Não reaplicar.**
+
+### Evidência autenticada por RPC (simulação com sessão real, dados sintéticos)
+
+Execução via claims + `session_id` real das contas sintéticas F1.4 (gestor 80, ACS 81, operador 82), sem senhas no repositório. Resultado por demanda:
+
+- **Administrativa** `0ba51d14-801c-4ee1-a96c-91940744954b`: gestor/triagem executou `CONCLUIR` → `CONCLUIDA` (versão 2).
+- **Odontológica** `f8bb33d3-c07c-4ed4-af66-c2c114ec5b46`: operador assumiu (ASSUMIR, v2) e recebeu (RECEBER, v3); devolveu para correção (DEVOLVER, v4); ACS reenviou com `SET ROLE authenticated` (REENVIAR, v5, `ENVIADA`) — o contexto de campo exige `role=authenticated`, por isso a simulação inicial como `postgres` falhou com “Sessão ACS autenticada necessária.”; operador recebeu novamente (RECEBER, v6, `RECEBIDA`). Responsável designado permanece o operador sintético.
+- **Clínica geral** `e73bb9a7-23e7-4229-b356-c518f0dc65a2`: RECEBER (v2) → ACEITAR (v3) → AGENDAR (v4). FALTA com agendamento futuro foi **recusada** (“Transição ou dados inválidos.”); após ajuste transparente da massa sintética (appointment para o passado, sem evento), FALTA → `NAO_COMPARECEU` (v5) e REAGENDAR → `AGENDADA` (v6).
+- **Negativos comprovados:** REALIZAR a partir de ENVIADA recusado (22023); segunda alteração simultânea com versão esperada obsoleta recusada (40001 “Solicitação alterada.”) — a primeira alteração da mesma chamada não persistiu por rollback da transação, sendo refeita em chamada separada.
+- **Histórico coerente:** eventos por versão conferidos nas três demandas (ENVIAR→ASSUMIR→RECEBER→DEVOLVER→REENVIAR→RECEBER; ENVIAR→RECEBER→ACEITAR→AGENDAR→FALTA→REAGENDAR; ENVIAR→CONCLUIR), sem duplicação.
+- **Worklist:** operador retornou total real com `unassigned` e contagens por situação para a equipe acessível; filtros de serviço/equipe/responsável/prioridade/prazo/situação são server-side.
+
+Limitações declaradas: reprovação terminal e roteamento (ENCAMINHAR) não foram reexecutados nesta rodada de aceite (contratos preservados da Fase 1/2 e cobertos pela suíte); nenhum cenário é apresentado como homologação em dispositivo físico.
+
+### Frontend e testes
+
+- `client/src/lib/healthDemands.ts`: tipos `WorklistItem`/`WorklistCounts`/`Worklist`/`DemandOperator`/`WorklistFilters`; `worklist`, `demandOperators`, `assignDemand`; `demandActionsFor` com `CONCLUIR` apenas para administrativa ativa; labels ASSUMIR/ATRIBUIR/CONCLUIR/CONCLUIDA.
+- `HealthDemandPanel.tsx` (`HealthDemandList`): mesa com lista/quadro, filtros (busca, situação, prioridade, prazo, serviço, equipe, responsável), totais reais, assumir/atribuir, arrastar que só abre a decisão, conflito local de horário, conclusão administrativa e polling/foco em Minhas Solicitações. `acs.css`: estilos do quadro.
+- Novo `HealthDemandList.fase3.test.tsx` (6 cenários) e ajuste em `HealthDemandsPolicy.test.tsx` para a worklist.
+- Suíte: **118 arquivos / 688 testes aprovados**; `pnpm check` OK; `pnpm build:static` OK.
+- Capturas **emuladas** (HTML sintético, Chromium headless, sem Auth/RPC): `docs/mia/demandas/capturas/fase3-desktop-1440x900.png`, `fase3-tablet-h-1024x768.png`, `fase3-tablet-v-768x1024.png`, `fase3-celular-390x844.png` — demonstração visual, não prova de RPC/dispositivo físico.
+
+### Matriz resumida da fase
+
+- **F3.1** — fila no Espaço MIA/área ACS, lista e quadro alternáveis, filtros completos, totais reais, ações disponíveis e assumir/atribuir com histórico: **implementado e comprovado por RPC**.
+- **F3.2** — ciclo por demanda com resumo mínimo, histórico autorizado e ações contextuais; devolução recuperável ≠ reprovação; corrigir/reenviando pelo solicitante; agendar/reagendar/falta/reagendar após falta; encerramento administrativo próprio: **implementado e comprovado por RPC** (reprovação/roteamento preservados, sem reexecução nesta rodada).
+- **F3.3** — arrastar entre colunas válidas + equivalente por botão/teclado/toque; gesto abre a decisão; coleta mínima; desfazer em cancelamento/recusa; calendário com conflito local: **implementado (simulação)**.
+- **F3.4** — sincronia criador/caixa pela mesma fonte (polling 60s + foco), devolução acionável, anti-duplicação por operação/versão e restrição pós-transferência: **implementado e comprovado por RPC**.
+
+Próximo ponto de retomada: publicação (commit em `main`, workflow do GitHub Pages e verificação online) e, depois, Fase 4 somente mediante nova solicitação. Pendências externas: homologação em dispositivo físico, retomada de rascunho em campo e nova auditoria independente.

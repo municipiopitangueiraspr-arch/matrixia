@@ -819,3 +819,10 @@
 .demand-flow-done .mia-art svg{width:72px;height:72px}
 .demand-flow-head .mia-art,.demand-flow-done .mia-art{transform:none;padding-top:8px}
 .demand-flow-head .mia-art:after,.demand-flow-done .mia-art:after{display:none}
+
+/* Fase 3 — mesa de trabalho: quadro alternável por situação (F3.1/F3.3). */
+.acs-demand-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
+.acs-demand-board>section{border:1px solid #d7e0ea;border-radius:12px;padding:10px;background:#f7fafc;min-height:120px}
+.acs-demand-board>section>h4{margin:4px 0 8px;font-size:15px}
+.acs-demand-board article[draggable="true"]{cursor:grab}
+@media (max-width:700px){.acs-demand-board{grid-template-columns:1fr}}

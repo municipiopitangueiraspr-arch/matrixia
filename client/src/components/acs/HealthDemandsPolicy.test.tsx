@@ -14,7 +14,7 @@ function button(name:string){return Array.from(el.querySelectorAll("button")).fi
 async function choose(sel:HTMLSelectElement,value:string){await act(async()=>{sel.value=value;sel.dispatchEvent(new Event("change",{bubbles:true}))});}
 beforeEach(()=>{
  rpc.mockReset();Object.defineProperty(navigator,"onLine",{configurable:true,value:true});
- rpc.mockImplementation(async(name:string)=>({data:name==="health_services"?[service]:name==="health_demand_triage_list"?[]:name==="health_demands_list"?[demand]:name==="health_demand_history"?[]:{id:"s1",revision:3},error:null}));
+ rpc.mockImplementation(async(name:string)=>({data:name==="health_services"?[service]:name==="health_demand_triage_list"?[]:name==="health_demands_worklist"?{items:[demand],total:1,counts:{total:1,by_status:{ENVIADA:1},overdue:0,unassigned:1}}:name==="health_demands_list"?[demand]:name==="health_demand_history"?[]:{id:"s1",revision:3},error:null}));
  el=document.createElement("div");document.body.appendChild(el);root=createRoot(el);
 });
 afterEach(async()=>{await act(async()=>root.unmount());el.remove()});
