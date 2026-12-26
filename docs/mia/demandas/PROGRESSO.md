@@ -160,3 +160,11 @@ Preservada a Fase 1 (em homologação até nova auditoria independente); laborat
 - **F2.4** — jornada lê regras versionadas; assistencial com pessoa autorizada; administrativo sem cidadão; criação por perfis habilitados sem o módulo ACS inteiro; revalidação de revisão antes do envio: **implementado e comprovado** (RPC + testes).
 
 Próximo ponto de retomada: Fase 3 somente mediante nova solicitação.
+
+## Continuação da auditoria R2 e validação publicada (2026-12-25)
+
+- Commit de implementação: `64684f5097efd0531d1912a0c060789ffe908bc3`. `DemandRunner` e `DemandEntryFlow` agora usam um gate compartilhado de sessão/contexto; login/logout invalida contexto antigo e respostas RPC atrasadas não reabrem o município anterior. A jornada só é montada após sessão e `health_acs_field_context` válidos. Nenhuma tela do laboratório MIA foi alterada.
+- Testes novos em `HealthDemandPanel.audit-r2.test.tsx`: oito cenários, quatro por wrapper — RPC municipal atrasada; falha do contexto; troca de sessão/município enquanto a RPC anterior está pendente; logout com resposta tardia. O resultado do fluxo integrado não é confundido com homologação autenticada em dispositivo físico.
+- Workflow `Deploy MatrixIA to GitHub Pages` `51870064992` concluído com sucesso para o SHA acima: `pnpm test` **117 arquivos / 682 testes aprovados**, checagem TypeScript (`pnpm check`), build estático (`pnpm build:static`) e deploy aprovados. URL publicada https://municipiopitangueiraspr-arch.github.io/matrixia/ respondeu HTTP 200; o chunk `HealthDemandPanel-C4UsdCcN.js` contém o listener de sessão e o gate atualizado.
+- Fase 2 F2.1–F2.4 já estava implementada e validada no HEAD anterior; as migrations `20261225210000_saude_demandas_fase2_regras` e `20261225211000_saude_demandas_fase2_listagem_criador` já constavam aplicadas no projeto autorizado `qgkjnzcqjhhqdgxmvtew` e não foram reaplicadas nesta continuação. Nenhuma escrita nova foi feita no Supabase.
+- Pendência externa remanescente: retomada autenticada de rascunho em campo e inspeção em dispositivo físico. A evidência RPC autenticada do núcleo F1.4 e as simulações automatizadas permanecem discriminadas, sem alegar uma validação física não executada.
