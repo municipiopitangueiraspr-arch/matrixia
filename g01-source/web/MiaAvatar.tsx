@@ -5,7 +5,6 @@ import avatar from "./mia.webp";
 export function MiaAvatar({caption=true,inline=false}:{caption?:boolean;inline?:boolean}){
   const id=useId(),head=id+"head",body=id+"body",left=id+"left",right=id+"right",orbit=id+"orbit",skin=id+"skin",Tag=inline?"span":"div";
   return <Tag className="mia-art" aria-hidden="true">
-      <span className="mia-hop"><span className="mia-spin">
       <svg viewBox="120 90 1030 1090" className="mia-float">
         <defs>
           <clipPath id={head}>
@@ -31,7 +30,6 @@ export function MiaAvatar({caption=true,inline=false}:{caption?:boolean;inline?:
         <g className="mia-left"><use href={`#${skin}`} clipPath={`url(#${left})`}/></g>
         <g className="mia-right"><use href={`#${skin}`} clipPath={`url(#${right})`}/></g>
       </svg>
-      </span></span>
       {caption&&<strong>Olá, eu sou a MIA.</strong>}
     </Tag>;
 }

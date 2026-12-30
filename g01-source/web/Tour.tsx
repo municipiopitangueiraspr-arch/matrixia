@@ -1,21 +1,22 @@
 import { useState } from "react";
 import { MiaAvatar } from "./MiaAvatar";
 import { MatrixHeader } from "./MatrixHeader";
+import { ProfileView, contextKey, contextLabel, type PersonalProfile } from "./Profile";
 import {
-  ArrowRight,
-  ShieldCheck,
   Users,
   Building2,
   Layers,
 } from "lucide-react";
+const sample:PersonalProfile={name:"Pessoa de exemplo",preferred:"Equipe de exemplo",job:"Cargo de exemplo",phone:null,photo:null,contexts:[{id:"demo-admin",role:"admin",sec:null,section:null,dept:"",department:null,unit:null,journeys:[],configured:false},{id:"demo-saude",role:"operacional",sec:"saude",section:"Saúde",dept:"ubs",department:"Atenção básica",unit:"Unidade Modelo",journeys:[],configured:true}]};
 export function Tour({ close }: { close: () => void }) {
   const [tab, set] = useState(0);
+  const [current,pickContext]=useState(sample.contexts[0]);
   const [role, roleSet] = useState("Servidor comum");
   const [kind, kindSet] = useState("Unidade");
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
-      <MatrixHeader name="Equipe de exemplo" home={() => set(0)} manage={() => set(1)} exit={close} preview />
+      <MatrixHeader name="Equipe de exemplo" home={() => set(0)} manage={current.role==="admin"?()=>set(1):undefined} openProfile={()=>set(4)} contexts={sample.contexts} current={current} choose={key=>{const next=sample.contexts.find(c=>contextKey(c)===key);if(next){pickContext(next);set(0)}}} exit={close} preview />
       <main>
         <p className="notice">
           Visita guiada · Dados fictícios, sem acesso às contas e sem gravação.
@@ -25,20 +26,16 @@ export function Tour({ close }: { close: () => void }) {
             <MiaAvatar caption={false} />
             <strong>MIA</strong>
             <h1>Olá, equipe!</h1>
-            <p>Seu espaço de trabalho</p>
-            <button className="card gate" onClick={() => set(1)}>
-              <ShieldCheck />
-              Governança
-              <ArrowRight />
-            </button>
-            <h2>Jornadas</h2>
+            <p>O que vamos fazer hoje?</p>
+            <p className="desk-context">{contextLabel(current)}</p>
+            <h2>Minhas jornadas</h2>
             <p>Nenhuma jornada disponível.</p>
           </section>
-        ) : (
-          <>
-            <button onClick={() => set(0)}>← Mesa da MIA</button>
-            <h1>Governança</h1>
-            <nav>
+        ) : tab===4 ? <ProfileView profile={sample} readonly back={()=>set(0)}/> : (
+          <div className="governance-space">
+            <button className="quiet-back" onClick={() => set(0)}>← Mesa da MIA</button>
+            <div className="profile-heading"><span className="eyebrow">Administração da prefeitura</span><h1>Governança</h1><p>Organize as pessoas, acessos e estrutura do município.</p></div>
+            <nav className="governance-nav">
               {["Usuários", "Estrutura", "Mapa compartilhado"].map((t, i) => {
                 const Icon = [Users, Building2, Layers][i];
                 return (
@@ -221,7 +218,7 @@ export function Tour({ close }: { close: () => void }) {
                 </section>
               </div>
             )}
-          </>
+          </div>
         )}
       </main>
     </div>

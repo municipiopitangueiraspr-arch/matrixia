@@ -428,42 +428,56 @@ input[type="file"] {
   transform-origin: 650px 510px;
   animation: miaHeadLook 17s ease-in-out infinite;
 }
-.mia-hop, .mia-spin { display:grid; place-items:center; }
-.desk .mia-hop {
-  transform-origin:center bottom;
-  animation:miaBalletHop 48s ease-in-out infinite;
-}
-.desk .mia-spin {
-  transform-origin:center;
-  animation:miaOccasionalSpin 48s linear infinite;
-}
-.desk .mia-art::after { animation:miaSoftLandingShadow 48s ease-in-out infinite; }
 @keyframes miaHeadLook {
   0%, 7%, 24%, 48%, 67%, 100% { transform: none; }
   14%, 18% { transform: translateX(-19px) rotate(-5deg) scaleX(.96); }
   55%, 61% { transform: translateX(19px) rotate(5deg) scaleX(.96); }
 }
-/* Salto, pirueta no eixo vertical e pouso. O personagem permanece em pé.
-   A rotação é separada do arco para não parar a cada quarto de volta. */
-@keyframes miaBalletHop {
-  0%, 29%, 36.5%, 100% { transform:translateY(0px) scaleY(1); }
-  29.7% { transform:translateY(2px) scaleY(.98); }
-  32.5% { transform:translateY(-21px) scaleY(1); }
-  35% { transform:translateY(0px) scaleY(1); }
-  35.6% { transform:translateY(2px) scaleY(.985); }
-}
-@keyframes miaOccasionalSpin {
-  0%, 30% { transform:perspective(650px) rotateY(0deg); }
-  35%, 100% { transform:perspective(650px) rotateY(360deg); }
-}
-@keyframes miaSoftLandingShadow {
-  0%, 29%, 36.5%, 100% { transform:scaleX(1); opacity:1; }
-  29.7%, 35.6% { transform:scaleX(1.12); opacity:1; }
-  32.5% { transform:scaleX(.78); opacity:.48; }
-}
 /* Enquanto a pessoa escreve a senha, o movimento de olhar fica neutro. */
 .entry--access:has(input[type=password]:focus) .mia-head { animation: none; transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  :is(.entry--access, .desk) .mia-head,
-  .desk .mia-spin, .desk .mia-hop, .desk .mia-art::after { animation: none !important; transform: none !important; }
+  :is(.entry--access, .desk) .mia-head { animation: none !important; transform: none !important; }
 }
+
+/* Identidade funcional e navegação administrativa no padrão do Espaço MIA. */
+.mia-space-header .mia-current-context{max-width:clamp(100px,24vw,340px);font-size:12px;font-weight:650;color:#596580;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 4px}
+.mia-account-button .profile-picture,.mia-account-button .profile-initials{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #d0d7eb}
+.profile-initials{display:grid;place-items:center;width:100%;height:100%;font-weight:800;color:#3b259f;background:linear-gradient(135deg,#ddf5f6,#e9e4ff)}
+.mia-space-header .mia-account-menu button.context-choice{background:#f7f7ff;color:#354364;border-color:#e0e4f0;text-align:left;justify-content:flex-start;margin:0 0 7px;min-height:42px;font-size:13px}
+.mia-space-header .mia-account-menu button.context-choice[aria-pressed=true]{background:#eeeaff;color:#4824d0;border-color:#c9b9ff}
+.mia-settings-menu{width:min(320px,calc(100vw - 24px));right:0}
+.profile-page,.governance-space{max-width:1080px;margin:auto;padding-bottom:24px}
+.profile-heading{margin:18px 0 24px}
+.profile-heading h1{font-family:Manrope,"Segoe UI",sans-serif;color:#101c40;margin:8px 0}
+.profile-heading .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5d4abb;font-weight:750}
+.profile-heading p{margin:0;color:#596580}
+.quiet-back{background:transparent;border:0;color:#5a46bb;min-height:44px;padding:8px 0}
+.profile-grid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.4fr);gap:20px;align-items:start}
+.profile-grid .card,.profile-contexts,.profile-admin,.governance-space .card{border-radius:16px;border-color:#e1e5ef;box-shadow:0 7px 22px #25336308}
+.profile-person{text-align:center}
+.profile-portrait{width:116px;height:116px;margin:0 auto 16px;border:4px solid #ece8ff;border-radius:50%;overflow:hidden}
+.profile-portrait .profile-picture{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profile-portrait .profile-initials{font-size:34px}
+.profile-file{position:relative;display:flex;justify-content:center;align-items:center;gap:7px;padding:12px 14px;border:1px solid #dad5f3;border-radius:12px;color:#4b32bd;background:#f8f6ff;cursor:pointer}
+.profile-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;margin:0}
+.profile-file:focus-within{outline:3px solid #6752dc;outline-offset:3px}
+.profile-person .subtle{margin:8px auto;background:transparent;border:0;color:#536382;font-size:13px}
+.profile-person .muted{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px}
+.profile-page input[readonly]{background:#f4f6fa;color:#586580}
+.profile-success{color:#12683b;background:#e6f7ec;padding:12px;border-radius:9px}
+.profile-error{color:#6c420c}
+.profile-contexts{margin-top:20px}
+.profile-contexts h2,.profile-admin h2{display:flex;align-items:center;gap:8px}
+.context-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #edf0f6;padding:14px 0;min-width:0;overflow-wrap:anywhere}
+.context-row p{font-size:13px;margin:4px 0 0}
+.context-row>span{min-width:0}
+.profile-admin{grid-column:1/-1}
+.desk-context{font-size:13px;color:#6b5ca9;margin:0 auto 20px;max-width:420px}
+.governance-nav{border-bottom:1px solid #e2e5ef;padding-bottom:10px;gap:8px}
+.governance-nav button{border-radius:9px;font-size:14px}
+.governance-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.governance-options button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:12px;border-radius:14px;background:#fafaff;color:#3723a0;padding:18px;min-height:135px}
+.governance-options button span{font-size:16px;font-weight:750}
+.governance-options small{display:block;color:#536382;font-weight:400;font-size:12px;margin-top:4px}
+.governance-options button svg:last-child{align-self:flex-end}
+@media(max-width:680px){.profile-grid,.governance-options{grid-template-columns:1fr}.mia-space-header .mia-current-context{display:none}.profile-heading h1{font-size:29px}.profile-person{padding:24px}.governance-options button{min-height:84px;flex-direction:row;align-items:center}.governance-options button svg:last-child{margin-left:auto;align-self:center}.mia-settings-menu{right:-48px}}

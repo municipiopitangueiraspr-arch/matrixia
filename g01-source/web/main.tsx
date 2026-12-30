@@ -1,5 +1,7 @@
 import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
+import { ProfileView, AdminProfile, contextKey, contextLabel, type PersonalProfile } from "./Profile";
+import { profileApi } from "./profileApi";
 import { MiaAvatar } from "./MiaAvatar";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -279,6 +281,7 @@ export function Accounts({ dir, run }: { dir: Dir; run: Run }) {
           </button>
         </form>
       </section>
+      {found && <AdminProfile key={found.subject} subject={found.subject} departments={dir.departments}/>}
     </div>
   );
 }
@@ -633,12 +636,20 @@ function App() {
     [busy, wait] = useState(false),
     [signed, mark] = useState(false);
   const lock = useRef(false);
+  const [profile, setProfile] = useState<PersonalProfile|null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [selection, selectContext] = useState("");
+  async function refreshProfile() {
+    try { const p=await profileApi(); setProfile(p); setProfileError(""); selectContext(old=>p.contexts.some(c=>contextKey(c)===old)?old:(p.contexts[0]?contextKey(p.contexts[0]):"")); }
+    catch(e) { setProfile(null); setProfileError(e instanceof Error?e.message:"Perfil indisponível."); selectContext(""); }
+  }
   async function refresh() {
     const c: Context = await api("context");
     set(c);
     if (c.state !== "ready") {
       data(null);
       maps([]);
+      setProfile(null); selectContext(""); setProfileError("");
       return;
     }
     const [d, l] = await Promise.all([
@@ -647,11 +658,13 @@ function App() {
     ]);
     data(d);
     maps(l);
+    await refreshProfile();
   }
   function clear() {
     set(undefined);
     data(null);
     maps([]);
+    setProfile(null); selectContext(""); setProfileError("");
     go("mesa");
   }
   async function work(fn: () => Promise<void>) {
@@ -719,13 +732,24 @@ function App() {
     });
   };
   const ready = ctx?.state === "ready";
+  const current = profile?.contexts.find(c=>contextKey(c)===selection);
+  const displayName = profile?.preferred || ctx?.name || "";
+  const governanceAllowed = !!ctx?.admin && (!profile || current?.role==="admin");
+  function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
+  function openMyProfile(){go("profile");say("");}
+  function chooseContext(key:string){if(profile?.contexts.some(c=>contextKey(c)===key)){selectContext(key);go("mesa");say("");}}
   if (!signed && tour) return <Tour close={() => preview(false)} />;
   return (
     <div className="app">
       <MatrixHeader
-        name={signed && ready ? ctx.name : undefined}
+        name={signed && ready ? displayName : undefined}
+        photo={signed && ready ? profile?.photo : undefined}
+        contexts={signed && ready ? profile?.contexts : undefined}
+        current={signed && ready ? current : undefined}
+        choose={signed && ready ? chooseContext : undefined}
+        openProfile={signed && ready ? openMyProfile : undefined}
         home={signed && ready ? () => { go("mesa"); say(""); } : undefined}
-        manage={signed && ready && ctx.admin ? () => void work(async () => { await refresh(); go("gov"); }) : undefined}
+        manage={signed && ready && governanceAllowed ? openGovernance : undefined}
         exit={signed ? () => void work(exit) : undefined}
         busy={busy}
       />
@@ -878,36 +902,27 @@ function App() {
               </p>
               <button onClick={() => void work(refresh)}>Atualizar</button>
             </section>
+          ) : page === "profile" ? (
+            profile ? <ProfileView profile={profile} back={()=>go("mesa")} save={async edit=>{if(lock.current)throw Error("Aguarde a operação atual.");lock.current=true;wait(true);try{const p=await profileApi(undefined,edit);setProfile(p);return p;}finally{wait(false);lock.current=false;}}}/> :
+            <section className="card entry"><h1>Meu Perfil</h1><p role="alert">{profileError||"Perfil indisponível."}</p><button onClick={()=>void work(refreshProfile)}>Tentar novamente</button><button onClick={()=>go("mesa")}>Voltar ao Espaço MIA</button></section>
           ) : page === "mesa" ? (
             <section className="desk">
               <MiaAvatar caption={false} />
               <strong>MIA</strong>
-              <h1>Olá, {ctx.name.split(" ")[0]}!</h1>
-              <p>Seu espaço de trabalho</p>
-              {ctx.admin || layers.length > 0 ? (
-                <button
-                  className="card gate"
-                  onClick={() =>
-                    void work(async () => {
-                      await refresh();
-                      go("gov");
-                    })
-                  }
-                >
-                  <ShieldCheck />
-                  Governança
-                  <ArrowRight />
-                </button>
-              ) : (
-                <p>Ainda não há opções disponíveis para sua conta.</p>
-              )}
-              <h2>Jornadas</h2>
-              <p>Nenhuma jornada disponível.</p>
+              <h1>Olá, {displayName.split(" ")[0]}!</h1>
+              <p>O que vamos fazer hoje?</p>
+              {current&&<p className="desk-context">{contextLabel(current)}</p>}
+              {profileError&&<p role="status">Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.</p>}
+              {layers.length>0&&!ctx.admin&&<button className="card gate" onClick={()=>go("shared-map")}><Layers/>Mapa compartilhado<ArrowRight/></button>}
+              <h2>Minhas jornadas</h2>
+              {current?.journeys.length ? <p>Consulte as jornadas atribuídas em Meu Perfil. As atividades serão liberadas conforme os módulos forem integrados.</p> : <p>Nenhuma jornada disponível.</p>}
               <button onClick={() => void work(refresh)}>Atualizar mesa</button>
             </section>
-          ) : (
-            <>
-              <button
+          ) : page === "shared-map" && !ctx.admin ? (
+            <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
+          ) : governanceAllowed && ctx.admin ? (
+            <div className="governance-space">
+              <button className="quiet-back"
                 onClick={() => {
                   go("mesa");
                   say("");
@@ -916,8 +931,8 @@ function App() {
                 <ChevronLeft />
                 Mesa da MIA
               </button>
-              <h1>Governança</h1>
-              <nav>
+              <div className="profile-heading"><span className="eyebrow">Administração da prefeitura</span><h1>Governança</h1><p>Organize as pessoas, acessos e estrutura do município.</p></div>
+              <nav className="governance-nav">
                 {ctx.admin && dir && (
                   <>
                     <button
@@ -965,13 +980,14 @@ function App() {
                 </button>
               </nav>
               {page === "gov" ? (
-                <section className="card">
+                <section className="card governance-start">
                   <h2>Por onde começar?</h2>
-                  <p>
-                    {ctx.admin
-                      ? "Em Estrutura, confira as secretarias e cadastre suas unidades. Depois, em Usuários, crie a conta e escolha o papel."
-                      : "Consulte as camadas disponíveis para sua pasta no mapa compartilhado."}
-                  </p>
+                  <p>Escolha a área que deseja organizar.</p>
+                  <div className="governance-options">
+                    <button onClick={()=>go("users")}><Users/><span>Usuários<small>{dir ? dir.users.length+" contas cadastradas" : "Consultar contas"}{dir&&dir.pending.length>0?" · "+dir.pending.length+" cadastros a conferir":""}</small></span><ArrowRight/></button>
+                    <button onClick={()=>go("org")}><Building2/><span>Estrutura<small>{dir?dir.sections.length+" secretarias cadastradas":"Consultar estrutura"}</small></span><ArrowRight/></button>
+                    <button onClick={()=>go("map")}><Layers/><span>Mapa compartilhado<small>{layers.length+" camadas disponíveis"}</small></span><ArrowRight/></button>
+                  </div>
                 </section>
               ) : page === "org" && dir ? (
                 <Structure dir={dir} run={run} />
@@ -982,8 +998,8 @@ function App() {
               ) : (
                 <p>Opção indisponível.</p>
               )}
-            </>
-          )}
+            </div>
+          ) : <section className="card"><h1>Área indisponível neste contexto</h1><button onClick={()=>go("mesa")}>Voltar ao Espaço MIA</button></section>}
         </fieldset>
       </main>
     </div>
