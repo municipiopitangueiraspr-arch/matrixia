@@ -1,0 +1,8 @@
+# Estrutura municipal — gestão G01
+
+Migration 20261230204802_g01_estrutura_gestao aplicada no ambiente Prefeitura Única; Edge pu-governanca v3 ativa com verificação JWT e entrypoint de autenticação / DXF inalterados. A alteração é incremental: nenhum registro, código, vínculo, política ou migration histórica foi removido. Contagem anterior e posterior: onze secretarias, dois departamentos, zero unidades, um vínculo e zero lotações complementares. Todos os registros existentes mantiveram-se ativos.
+
+- Cadastro por sigla e código gerado no banco permanece.
+- Administração: edição de nome/sigla não altera chave ou vínculo. Detalhes, vínculos e os 40 eventos mais recentes são consultados pelo serviço já protegido pela verificação administrativa. O histórico apresenta apenas fatos estruturais registrados e nome do responsável.
+- Status: desativar não exclui nem revoga silenciosamente. O banco recusa a mudança se houver crianças ativas, vínculos de pessoal, compartilhamento ou dependências operacionais. Para reativação, os níveis superiores devem estar ativos. A alteração de referências a uma estrutura inativa é recusada pelo banco; referências históricas não são reescritas. Os 17 gatilhos de consistência cobrem as relações existentes inventariadas, sem concessões adicionais de acesso. Novos módulos precisam respeitar esse contrato.
+- Laboratório descartável: `PGLITE_MODULE=/caminho/para/@electric-sql/pglite/dist/index.js node backend/tests/structure-gestao.mjs` e `npm test`. Nenhuma conta ou estrutura fictícia foi gravada no ambiente remoto pelo Dot. Homologação autenticada real pendente com Renan.

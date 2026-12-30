@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Desk, deskActions } from "./Desk";
+import { Structure } from "./Structure";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
 import {
@@ -12,7 +13,6 @@ export function Tour({ close }: { close: () => void }) {
   const [tab, set] = useState(0);
   const [current,pickContext]=useState(sample.contexts[0]);
   const [role, roleSet] = useState("Servidor comum");
-  const [kind, kindSet] = useState("Unidade");
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
@@ -25,8 +25,7 @@ export function Tour({ close }: { close: () => void }) {
           <Desk name="Equipe" actions={deskActions(current.role==="admin",false)} open={id=>set(id==="profile"?4:id==="org"?2:id==="map"?3:1)}/>
         ) : tab===4 ? <ProfileView profile={sample} readonly back={()=>set(0)}/> : (
           <div className="governance-space">
-            <button className="quiet-back" onClick={() => set(0)}>← Mesa da MIA</button>
-            <div className="profile-heading"><span className="eyebrow">Administração da prefeitura</span><h1>Governança</h1><p>Organize as pessoas, acessos e estrutura do município.</p></div>
+            <div className="governance-heading"><div className="governance-breadcrumb"><button onClick={()=>set(0)}>Espaço MIA</button><span>›</span><span>Governança</span><span>›</span><span>{tab===1?"Usuários":tab===2?"Estrutura":"Mapa compartilhado"}</span></div><h1>Governança</h1></div>
             <nav className="governance-nav">
               {["Usuários", "Estrutura", "Mapa compartilhado"].map((t, i) => {
                 const Icon = [Users, Building2, Layers][i];
@@ -110,48 +109,11 @@ export function Tour({ close }: { close: () => void }) {
                 </section>
               </div>
             ) : tab === 2 ? (
-              <div className="grid">
-                <section className="card">
-                  <h2>Estrutura municipal</h2>
-                  <details open>
-                    <summary>Saúde</summary>
-                    <p>Departamento · Atenção básica</p>
-                    <p>Unidade · Unidade Modelo</p>
-                  </details>
-                </section>
-                <section className="card">
-                  <h2>Novo cadastro</h2>
-                  <label>
-                    O que deseja cadastrar?
-                    <select
-                      value={kind}
-                      onChange={(e) => kindSet(e.target.value)}
-                    >
-                      {["Secretaria", "Departamento", "Unidade"].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {kind !== "Secretaria" && (
-                    <label>
-                      Secretaria
-                      <input disabled value="Saúde" />
-                    </label>
-                  )}
-                  {kind === "Unidade" && (
-                    <label>
-                      Departamento
-                      <input disabled value="Atenção básica" />
-                    </label>
-                  )}
-                  <label>
-                    Nome
-                    <input disabled value={kind + " de exemplo"} />
-                  </label>
-                  <label>Sigla<input disabled value={kind==="Secretaria"?"SMS":kind==="Departamento"?"TI":"UBS"}/></label>
-                  <p>O código interno é gerado automaticamente pelo banco.</p>
-                </section>
-              </div>
+              <Structure preview run={async()=>false} dir={{
+                sections:[{name:"Administração e Finanças",code:"adm",id:"",sec:"",dept:"",acronym:"ADM",active:true},{name:"Saúde",code:"saude",id:"",sec:"",dept:"",acronym:"SMS",active:true}],
+                departments:[{name:"Tecnologia da Informação",code:"ti",id:"",sec:"adm",dept:"",acronym:"TI",active:true},{name:"Atenção básica",code:"ab",id:"",sec:"saude",dept:"",acronym:"AB",active:true}],
+                units:[{name:"Suporte Técnico",code:"sup",id:"sup",sec:"adm",dept:"ti",acronym:"SUP",active:true},{name:"Unidade Modelo",code:"ubs",id:"ubs",sec:"saude",dept:"ab",acronym:"UBS",active:true}]
+              }}/>
             ) : (
               <div className="grid">
                 <section className="card">

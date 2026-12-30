@@ -87,7 +87,7 @@ async function place(q: DB, subject: string, b: Input) {
   if (sec)
     requireValue(
       (
-        await q("select 1 from public.municipal_secretariats where code=$1", [
+        await q("select 1 from public.municipal_secretariats where code=$1 and active", [
           sec,
         ])
       ).length,
@@ -97,13 +97,70 @@ async function place(q: DB, subject: string, b: Input) {
     requireValue(
       (
         await q(
-          "select 1 from public.municipal_service_units where id=$1 and secretariat_code=$2",
+          "select 1 from public.municipal_service_units where id=$1 and secretariat_code=$2 and active",
           [unit, sec],
         )
       ).length,
       "Unidade de outra secretaria.",
     );
   return { subject, role, sec, unit };
+}
+type OrgKind = "section" | "department" | "unit";
+function orgKind(v:unknown):OrgKind {
+  requireValue(v==="section"||v==="department"||v==="unit","Escolha uma estrutura válida.");
+  return v;
+}
+function acronymValue(v:unknown) {
+  const a=typeof v==="string"?v.trim().toUpperCase():"";
+  requireValue(/^[A-Z][A-Z0-9-]{1,15}$/.test(a),"Informe a sigla com 2 a 16 caracteres, começando por uma letra. Ex.: TI.");
+  return a;
+}
+async function readOrg(q:DB,b:Input) {
+  const kind=orgKind(b.kind);
+  const c=kind==="unit"?null:code(b.code),sec=kind==="section"?null:code(b.sec),id=kind==="unit"?uuid(b.id):null;
+  const rows=kind==="section"?await q("select code,null::text sec,null::uuid id,null::text dept,display_name name,acronym,active from public.municipal_secretariats where code=$1 for update",[c]):
+    kind==="department"?await q("select code,secretariat_code sec,null::uuid id,null::text dept,display_name name,acronym,active from public.municipal_departments where secretariat_code=$1 and code=$2 for update",[sec,c]):
+    await q("select code,secretariat_code sec,id,department_code dept,display_name name,acronym,active from public.municipal_service_units where secretariat_code=$1 and id=$2 for update",[sec,id]);
+  const row=rows[0];requireValue(row,"Estrutura não encontrada. Atualize a lista.");
+  return {kind,...row};
+}
+async function structureDetail(q:DB,b:Input) {
+  const r=await readOrg(q,b);
+  const members = r.kind==="section" ? await q("select distinct a.name,p.role,a.active from pu_entry.placement p join pu_entry.account a on a.subject=p.subject where p.sec=$1 order by a.name,p.role",[r.code]) :
+    r.kind==="department" ? await q(`select distinct a.name,p.role,a.active from pu_entry.placement p join pu_entry.account a on a.subject=p.subject where p.sec=$1 and (exists(select 1 from pu_entry.mia_scope m where m.placement=p.id and m.dept=$2) or exists(select 1 from public.municipal_service_units u where u.id=p.unit_id and u.secretariat_code=$1 and u.department_code=$2)) order by a.name,p.role`,[r.sec,r.code]) :
+    await q("select distinct a.name,p.role,a.active from pu_entry.placement p join pu_entry.account a on a.subject=p.subject where p.unit_id=$1 order by a.name,p.role",[r.id]);
+  const history=await q(`select e.happened,e.action,coalesce(a.name,'Servidor não identificado') as actor,e.info->>'name' as name,e.info->>'acronym' as acronym,e.info->'active' as active,e.info->'before' as before
+   from pu_entry.event e left join pu_entry.account a on a.subject=e.actor
+   where e.info->>'code'=$1 and ((e.action=$2) or (e.action in ('org.edit','org.status') and e.info->>'kind'=$2)) and (e.info->>'sec') is not distinct from $3::text
+   order by e.happened desc,e.id desc limit 40`,[r.code,r.kind,r.sec]);
+  return {members,history};
+}
+async function changeOrg(q:DB,id:string,op:string,b:Input) {
+  const r=await readOrg(q,b);
+  const where=r.kind==="section"?[r.code]:r.kind==="department"?[r.sec,r.code]:[r.sec,r.id];
+  if(op==="structure_edit") {
+    const name=string(b.name),acronym=acronymValue(b.acronym);
+    const rows=r.kind==="section"?await q("update public.municipal_secretariats set display_name=$2,acronym=$3 where code=$1 returning code",[...where,name,acronym]):
+      r.kind==="department"?await q("update public.municipal_departments set display_name=$3,acronym=$4 where secretariat_code=$1 and code=$2 returning code",[...where,name,acronym]):
+      await q("update public.municipal_service_units set display_name=$3,acronym=$4 where secretariat_code=$1 and id=$2 returning code",[...where,name,acronym]);
+    requireValue(rows.length,"O cadastro não foi confirmado.");
+    await audit(q,id,"org.edit",{kind:r.kind,code:r.code,sec:r.sec,name,acronym,before:{name:r.name,acronym:r.acronym}});
+  } else {
+    requireValue(b.active==="yes"||b.active==="no","Escolha o novo estado.");
+    const active=b.active==="yes";
+    if(r.active===active) return {ok:true};
+    try {
+      const rows=r.kind==="section"?await q("update public.municipal_secretariats set active=$2 where code=$1 returning code",[...where,active]):
+        r.kind==="department"?await q("update public.municipal_departments set active=$3 where secretariat_code=$1 and code=$2 returning code",[...where,active]):
+        await q("update public.municipal_service_units set active=$3 where secretariat_code=$1 and id=$2 returning code",[...where,active]);
+      requireValue(rows.length,"O estado não foi confirmado.");
+    } catch(e) {
+      if((e as {code?:string}).code==="23514")throw new PublicError(active?"Reative primeiro a estrutura superior.":"Não é possível desativar enquanto houver unidades ativas, vínculos ou registros dependentes. Revise a estrutura antes.");
+      throw e;
+    }
+    await audit(q,id,"org.status",{kind:r.kind,code:r.code,sec:r.sec,name:r.name,acronym:r.acronym,active,before:{active:r.active}});
+  }
+  return {ok:true};
 }
 export async function execute(
   q: DB,
@@ -133,16 +190,18 @@ export async function execute(
     return r;
   }
   requireValue(ctx.admin);
+  if(op==="structure_detail")return structureDetail(q,b);
+  if(op==="structure_edit"||op==="structure_status")return changeOrg(q,id,op,b);
   if (op === "directory")
     return {
       sections: await q(
-        "select code,display_name as name,acronym from public.municipal_secretariats order by display_name",
+        "select code,display_name as name,acronym,active from public.municipal_secretariats order by display_name",
       ),
       departments: await q(
-        "select code,display_name as name,acronym,secretariat_code as sec from public.municipal_departments order by display_name",
+        "select code,display_name as name,acronym,active,secretariat_code as sec from public.municipal_departments order by display_name",
       ),
       units: await q(
-        "select id,code,display_name as name,acronym,secretariat_code as sec,department_code as dept from public.municipal_service_units order by display_name",
+        "select id,code,display_name as name,acronym,active,secretariat_code as sec,department_code as dept from public.municipal_service_units order by display_name",
       ),
       users: await q(
         "select subject,name,login,provisional,active from pu_entry.account order by name,login",
@@ -156,11 +215,9 @@ export async function execute(
     };
   if (["section", "department", "unit"].includes(op)) {
     const name = string(b.name),
-      acronym = typeof b.acronym === "string" ? b.acronym.trim().toUpperCase() : "",
+      acronym = acronymValue(b.acronym),
       s = op === "section" ? null : code(b.sec),
       department = op === "unit" && b.dept ? code(b.dept) : null;
-    requireValue(/^[A-Z][A-Z0-9-]{1,15}$/.test(acronym),
-      "Informe a sigla com 2 a 16 caracteres, começando por uma letra. Ex.: TI.");
     let result: any[];
     if (op === "section")
       result = await q(

@@ -3,6 +3,8 @@ import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, AdminProfile, contextKey, type PersonalProfile } from "./Profile";
 import { profileApi } from "./profileApi";
 import { Desk, deskActions, type Destination } from "./Desk";
+import { Structure, orgLabel, orgActive, type Org } from "./Structure";
+export { Structure } from "./Structure";
 import { MiaAvatar } from "./MiaAvatar";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,14 +24,6 @@ import {
 } from "./dxf";
 import "./style.css";
 type Context = { state: string; name: string; admin: boolean; secs: string[] };
-type Org = {
-  name: string;
-  acronym?: string | null;
-  code: string;
-  id: string;
-  sec: string;
-  dept: string;
-};
 type User = {
   subject: string;
   name: string;
@@ -72,7 +66,6 @@ const titles: Fields = {
   unit: "Unidade",
   department: "Departamento",
 };
-const orgLabel = (o: Org) => o.acronym ? `${o.acronym} · ${o.name}` : o.name;
 const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Fields;
 function Role({ dir }: { dir: Dir }) {
@@ -107,9 +100,9 @@ function Role({ dir }: { dir: Dir }) {
               onChange={(e) => pick(e.target.value)}
             >
               <option value="">Escolha a pasta</option>
-              {dir.sections.map((s) => (
+              {dir.sections.filter(orgActive).map((s) => (
                 <option key={s.code} value={s.code}>
-                  {s.name}
+                  {orgLabel(s)}
                 </option>
               ))}
             </select>
@@ -119,10 +112,10 @@ function Role({ dir }: { dir: Dir }) {
             <select name="unit" key={sec}>
               <option value="">Somente secretaria</option>
               {dir.units
-                .filter((u) => u.sec === sec)
+                .filter((u) => u.sec === sec && orgActive(u))
                 .map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name}
+                    {orgLabel(u)}
                   </option>
                 ))}
             </select>
@@ -284,129 +277,7 @@ export function Accounts({ dir, run }: { dir: Dir; run: Run }) {
           </button>
         </form>
       </section>
-      {found && <AdminProfile key={found.subject} subject={found.subject} departments={dir.departments}/>}
-    </div>
-  );
-}
-export function Structure({ dir, run }: { dir: Dir; run: Run }) {
-  const [type, set] = useState("section"),
-    [sec, pick] = useState("");
-  return (
-    <div className="grid">
-      <section className="card">
-        <h2>Estrutura municipal</h2>
-        {dir.sections.map((s) => (
-          <details key={s.code}>
-            <summary>{orgLabel(s)}</summary>
-            {dir.departments
-              .filter((d) => d.sec === s.code)
-              .map((d) => (
-                <p key={d.code}>Departamento · {orgLabel(d)}</p>
-              ))}
-            {dir.units
-              .filter((u) => u.sec === s.code)
-              .map((u) => (
-                <p key={u.id}>
-                  Unidade · {orgLabel(u)}{" "}
-                  {
-                    dir.departments.find(
-                      (d) => d.sec === s.code && d.code === u.dept,
-                    )?.name
-                  }
-                </p>
-              ))}
-            {!dir.units.some((u) => u.sec === s.code) &&
-              !dir.departments.some((d) => d.sec === s.code) && (
-                <p>Sem departamentos ou unidades.</p>
-              )}
-          </details>
-        ))}
-      </section>
-      <section className="card">
-        <h2>Novo cadastro</h2>
-        <label>
-          O que deseja cadastrar?
-          <select
-            value={type}
-            onChange={(e) => {
-              set(e.target.value);
-              pick("");
-            }}
-          >
-            {Object.entries(titles).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-        <form
-          key={type}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            if (await run(type, read(f))) {
-              f.reset();
-              pick("");
-            }
-          }}
-        >
-          {type !== "section" && (
-            <label>
-              Secretaria
-              <select
-                name="sec"
-                required
-                value={sec}
-                onChange={(e) => pick(e.target.value)}
-              >
-                <option value="">Escolha a pasta</option>
-                {dir.sections.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {orgLabel(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {type === "unit" && (
-            <label>
-              Departamento
-              <select name="dept" key={sec}>
-                <option value="">Direto na secretaria</option>
-                {dir.departments
-                  .filter((d) => d.sec === sec)
-                  .map((d) => (
-                    <option key={d.code} value={d.code}>
-                      {orgLabel(d)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          <label>
-            Nome
-            <input name="name" minLength={2} maxLength={120} required />
-          </label>
-          <label>
-            Sigla
-            <input
-              name="acronym"
-              required
-              minLength={2}
-              maxLength={16}
-              autoCapitalize="characters"
-              pattern="[A-Za-z][A-Za-z0-9\-]{1,15}"
-              placeholder={type==="section"?"Ex.: SMS":type==="department"?"Ex.: TI, GAB":"Ex.: UBS"}
-              onInput={e=>{e.currentTarget.value=e.currentTarget.value.toUpperCase()}}
-            />
-          </label>
-          <p className="muted">Use uma sigla curta para identificar na tela. O código interno é gerado automaticamente pelo banco.</p>
-          <button className="primary">
-            Cadastrar {titles[type].toLowerCase()}
-          </button>
-        </form>
-      </section>
+      {found && <AdminProfile key={found.subject} subject={found.subject} departments={dir.departments.filter(orgActive)}/>}
     </div>
   );
 }
@@ -591,7 +462,7 @@ export function Maps({
               Ver no mapa
             </button>
             {dir &&
-              dir.sections.map((s) => {
+              dir.sections.filter(orgActive).map((s) => {
                 const yes = l.scopes.includes(s.code);
                 return (
                   <div className="line" key={s.code}>
@@ -644,6 +515,9 @@ function App() {
     [busy, wait] = useState(false),
     [signed, mark] = useState(false);
   const lock = useRef(false);
+  const [toast,setToast]=useState<{kind:"success"|"info"|"error"|"warning";text:string;id:number}|null>(null);
+  const notify=(kind:"success"|"info"|"error"|"warning",text:string)=>setToast({kind,text,id:Date.now()});
+  useEffect(()=>{if(!toast||toast.kind==="error"||toast.kind==="warning")return;const timer=window.setTimeout(()=>setToast(null),4500);return()=>window.clearTimeout(timer)},[toast]);
   const lastRefresh=useRef(0);
   const [silent,setSilent]=useState(false);
   const [profile, setProfile] = useState<PersonalProfile|null>(null);
@@ -705,10 +579,28 @@ function App() {
     work(async () => {
       await api(op, b, file);
       await refresh();
-      say("Alteração confirmada pelo servidor.");
+      notify("success","Alteração confirmada pelo servidor.");
     });
+  const runStructure:Run=async(op,b)=>{
+    if(lock.current)return false;
+    lock.current=true;wait(true);say("");setToast(null);
+    let committed=false;
+    try{
+      await api(op,b);committed=true;
+      await refresh();
+      const label=op==="section"?"Secretaria cadastrada":op==="department"?"Departamento cadastrado":op==="unit"?"Unidade cadastrada":op==="structure_edit"?"Cadastro atualizado":b.active==="yes"?"Estrutura reativada":"Estrutura desativada";
+      notify("success",label+" com sucesso.");
+      return true;
+    }catch(e){
+      if(committed){notify("warning","Alteração confirmada, mas a lista não atualizou. Atualize o ambiente antes de repetir.");return true;}
+      const message=e instanceof Error?e.message:"Não foi possível concluir o cadastro.";
+      notify(/já existe|duplicad|não é possível desativar/i.test(message)?"warning":"error",message);
+      return false;
+    }finally{wait(false);lock.current=false}
+  };
   async function exit() {
     clear();
+    setToast(null);
     mark(false);
     if (client) await client.auth.signOut({ scope: "local" });
   }
@@ -789,7 +681,7 @@ function App() {
         fullName={signed && ready ? ctx.name : undefined}
         job={signed && ready ? profile?.job : undefined}
         changePassword={signed && ready ? ()=>{go("password");say("");} : undefined}
-        refresh={signed && ready && page==="mesa" ? ()=>void work(refresh) : undefined}
+        refresh={signed && ready ? ()=>void work(async()=>{await refresh();notify("info","Ambiente atualizado.")}) : undefined}
         photo={signed && ready ? profile?.photo : undefined}
         contexts={signed && ready ? profile?.contexts : undefined}
         current={signed && ready ? current : undefined}
@@ -800,6 +692,7 @@ function App() {
         exit={signed ? () => void work(exit) : undefined}
         busy={busy}
       />
+      {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
       <main>
         <fieldset disabled={busy}>
           {msg && (
@@ -971,16 +864,10 @@ function App() {
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (
             <div className="governance-space">
-              <button className="quiet-back"
-                onClick={() => {
-                  go("mesa");
-                  say("");
-                }}
-              >
-                <ChevronLeft />
-                Mesa da MIA
-              </button>
-              <div className="profile-heading"><span className="eyebrow">Administração da prefeitura</span><h1>Governança</h1><p>Organize as pessoas, acessos e estrutura do município.</p></div>
+              <div className="governance-heading">
+                <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":"Mapa compartilhado"}</span></>}</div>
+                <h1>Governança</h1>
+              </div>
               <nav className="governance-nav">
                 {ctx.admin && dir && (
                   <>
@@ -1016,17 +903,6 @@ function App() {
                   <Layers />
                   Mapa compartilhado
                 </button>
-                <button
-                  onClick={() =>
-                    void work(async () => {
-                      clear();
-                      await refresh();
-                      go("gov");
-                    })
-                  }
-                >
-                  Atualizar
-                </button>
               </nav>
               {page === "gov" ? (
                 <section className="card governance-start">
@@ -1039,7 +915,7 @@ function App() {
                   </div>
                 </section>
               ) : page === "org" && dir ? (
-                <Structure dir={dir} run={run} />
+                <Structure dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
               ) : page === "users" && dir ? (
                 <Accounts dir={dir} run={run} />
               ) : page === "map" ? (

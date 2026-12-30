@@ -7,8 +7,9 @@ const bundle = require("esbuild").buildSync({
  import {createRoot} from 'react-dom/client'
  import {Accounts,Structure,Maps} from './web/main'
  const dir={users:[],pending:[],roles:[],sections:[{code:'saude',name:'Saúde'},{code:'outra',name:'Outra'}],departments:[{code:'ubs',name:'Equipe',sec:'saude'}],units:[{id:'u1',name:'Norte',sec:'saude',dept:'ubs'},{id:'u2',name:'Sul',sec:'outra'}]}
- const run=async(op,data)=>{window.requests.push([op,Object.keys(data)]);return false}
- createRoot(document.getElementById('parts')).render(<><Accounts dir={dir} run={run}/><Structure dir={dir} run={run}/><Maps dir={null} layers={[]} run={run}/></>)
+ const detail=async()=>({members:[{name:'Servidor de exemplo',role:'servidor',active:true}],history:[{happened:'2026-12-30T10:00:00Z',action:'org.edit',actor:'Admin exemplo',name:'Equipe'}]});
+ const run=async(op,data)=>{window.requests.push([op,data]);return window.accept===true}
+ createRoot(document.getElementById('parts')).render(<><Accounts dir={dir} run={run}/><Structure dir={dir} run={run} detail={detail}/><Maps dir={null} layers={[]} run={run}/></>)
  `,
     loader: "tsx",
     resolveDir: process.cwd(),
@@ -71,26 +72,33 @@ async function runTests() {
   console.log(
     "PASS cinco papéis, unidade por secretaria e diferenças de perfis nos formulários isolados",
   );
-  await select("#parts .grid:nth-child(2) select", "unit");
-  await select("#parts .grid:nth-child(2) [name=sec]", "saude");
-  assert(d.querySelector("[name=dept]").textContent.includes("Equipe"));
-  await select("#parts .grid:nth-child(2) [name=sec]", "outra");
-  assert(!d.querySelector("[name=dept]").textContent.includes("Equipe"));
-  assert(!d.querySelector("[type=file]"));
-  const structure=d.querySelector("#parts .grid:nth-child(2)");
-  assert(!structure.querySelector('[name=code]'));
-  assert(structure.querySelector('[name=acronym]').required);
-  await select("#parts .grid:nth-child(2) select","department");
-  await select("#parts .grid:nth-child(2) [name=sec]","saude");
-  const form=structure.querySelector("form");form.querySelector('[name=name]').value="Tecnologia";
-  const sigla=form.querySelector('[name=acronym]');sigla.value="ti";sigla.dispatchEvent(new w.Event("input",{bubbles:true}));
-  assert.equal(sigla.value,"TI");
+  const structure=d.querySelector(".org-surface");assert(structure);assert(!structure.querySelector("form"));assert(!structure.querySelector('[name=code]'));
+  const click=async el=>{assert(el);el.click();await tick()}
+  const menuButton=t=>[...structure.querySelectorAll(".org-more-menu button")].find(x=>x.textContent.trim()===t)
+  await click(structure.querySelector('[aria-label="Adicionar departamento em Saúde"]'));
+  let dialog=d.querySelector('.org-drawer');assert(dialog);assert.match(dialog.textContent,/Vinculado a Saúde/);assert(!dialog.querySelector('[name=sec]'));assert(!dialog.querySelector('[name=code]'));
+  let form=dialog.querySelector("form");form.querySelector('[name=name]').value="Tecnologia";
+  const sigla=form.querySelector('[name=acronym]');sigla.value="ti";sigla.dispatchEvent(new w.Event("input",{bubbles:true}));assert.equal(sigla.value,"TI");
   form.requestSubmit();await tick();
-  assert.equal(w.requests.length,1);assert.equal(w.requests[0][0],"department");assert(w.requests[0][1].includes("acronym"));assert(!w.requests[0][1].includes("code"));w.requests.length=0;
+  assert.equal(w.requests.length,1);assert.equal(w.requests[0][0],"department");assert.equal(w.requests[0][1].sec,"saude");assert.equal(w.requests[0][1].acronym,"TI");assert(!("code" in w.requests[0][1]));assert(d.querySelector('.org-drawer [role=alert]'));
+  await click(d.querySelector('[aria-label="Fechar painel"]'));
+  await click(structure.querySelector('[aria-label="Adicionar unidade em Equipe"]'));
+  dialog=d.querySelector('.org-drawer');assert.match(dialog.textContent,/Vinculado a Saúde/);assert.match(dialog.textContent,/Equipe/);
+  form=dialog.querySelector('form');form.querySelector('[name=name]').value="Unidade exemplo";form.querySelector('[name=acronym]').value="UBS";
+  w.accept=true;form.requestSubmit();await tick();assert(!d.querySelector('.org-drawer'));assert.equal(w.requests[1][1].dept,'ubs');assert.equal(w.requests[1][1].sec,'saude');
+  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Editar'));dialog=d.querySelector('.org-drawer');
+  assert.equal(dialog.querySelector('[name=name]').value,'Equipe');dialog.querySelector('[name=acronym]').value='EQ';dialog.querySelector('form').requestSubmit();await tick();
+  assert.equal(w.requests[2][0],'structure_edit');assert.equal(w.requests[2][1].code,'ubs');assert.equal(w.requests[2][1].sec,'saude');assert(!d.querySelector('.org-drawer'));
+  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Servidores vinculados'));assert.match(d.querySelector('.org-drawer').textContent,/Servidor de exemplo/);await click(d.querySelector('[aria-label="Fechar painel"]'));
+  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Histórico de alterações'));assert.match(d.querySelector('.org-drawer').textContent,/Dados alterados/);await click(d.querySelector('[aria-label="Fechar painel"]'));
+  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Desativar'));assert.match(d.querySelector('.org-drawer').textContent,/não há dependências/);d.querySelector('.org-drawer form').requestSubmit();await tick();assert.equal(w.requests[3][0],'structure_status');assert.equal(w.requests[3][1].active,'no');
+  const search=structure.querySelector('.org-search input');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(search,'Norte');search.dispatchEvent(new w.Event('input',{bubbles:true}));await tick();
+  assert.match(structure.querySelector('.org-tree').textContent,/Saúde/);assert.match(structure.querySelector('.org-tree').textContent,/Equipe/);assert.match(structure.querySelector('.org-tree').textContent,/Norte/);assert(!structure.querySelector('.org-tree').textContent.includes('Sul'));
+  assert(!d.querySelector('[type=file]'));w.requests.length=0;
   assert.deepEqual(errors, []);
   assert.equal(w.requests.length, 0);
   console.log(
-    "PASS departamentos da pasta, sem importação na leitura, sem chamadas externas ou gravações",
+    "PASS árvore contextual, sigla, edição, histórico, membros, estado e pesquisa sem chamadas externas",
   );
   w.close();
 }
