@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { CheckCircle2, ChevronLeft, ChevronRight, MoreHorizontal, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { AdminProfile, ProfilePicture, roleNames, contextLabel, type PersonalProfile } from "./Profile";
+import { profileApi } from "./profileApi";
+import { orgActive, orgLabel, type Org } from "./Structure";
+
+type User = {subject:string;name:string;login:string;active:boolean;provisional:boolean};
+type Link = {subject:string;id:string;role:string;sec:string;unit:string};
+export type AccountDirectory = {sections:Org[];departments:Org[];units:Org[];users:User[];roles:Link[];pending:{login:string;name:string}[]};
+type Run = (op:string,body:Record<string,string>)=>Promise<boolean>;
+type Status = "all"|"active"|"pending"|"inactive";
+const states:Record<Status,string>={all:"Total de usuários",active:"Ativos",pending:"Primeiro acesso pendente",inactive:"Inativos"};
+const userState=(u:User):Exclude<Status,"all">=>!u.active?"inactive":u.provisional?"pending":"active";
+const badge=(u:User)=>userState(u)==="active"?"Ativa":userState(u)==="pending"?"Primeiro acesso":"Inativa";
+const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const isGlobal=(r:string)=>r==="admin"||r==="prefeito";
+const roleInfo:Record<string,string>={servidor:"Atividades gerais autorizadas.",operacional:"Atividades operacionais atribuídas.",secretario:"Responsabilidade institucional na secretaria.",prefeito:"Informações estratégicas autorizadas, sem administrar contas.",admin:"Administra contas, estrutura e compartilhamento do mapa."};
+function location(dir:AccountDirectory,r:Link){return [dir.sections.find(s=>s.code===r.sec)?.name||"Prefeitura",dir.units.find(s=>s.id===r.unit)?.name].filter(Boolean).join(" · ")}
+function locationFields(dir:AccountDirectory,role:string,sec:string,unit:string,setSec:(s:string)=>void,setUnit:(u:string)=>void){
+ return isGlobal(role)?<p className="org-context">Este papel tem âmbito municipal, sem lotação obrigatória.</p>:<>
+  <label>Secretaria<select name="sec" required value={sec} onChange={e=>{setSec(e.target.value);setUnit("")}}><option value="">Escolha a secretaria</option>{dir.sections.filter(orgActive).map(s=><option value={s.code} key={s.code}>{orgLabel(s)}</option>)}</select></label>
+  <label>Unidade<select name="unit" value={unit} onChange={e=>setUnit(e.target.value)} disabled={!sec}><option value="">Somente secretaria</option>{dir.units.filter(u=>u.sec===sec&&orgActive(u)).map(u=><option value={u.id} key={u.id}>{[dir.departments.find(d=>d.sec===sec&&d.code===u.dept)?.name,orgLabel(u)].filter(Boolean).join(" · ")}</option>)}</select></label>
+  <p className="org-muted">Lotações adicionais por departamento podem ser definidas na ficha do servidor.</p>
+ </>;
+}
+function Drawer({title,close,children,busy=false}:{title:string;close:()=>void;children:ReactNode;busy?:boolean}){
+ const panel=useRef<HTMLElement>(null),button=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{const previous=document.activeElement as HTMLElement|null;button.current?.focus();return()=>{if(previous?.isConnected)previous.focus()}},[]);
+ return <div className="org-drawer-overlay"><section className="org-drawer account-drawer" ref={panel} role="dialog" aria-modal="true" aria-labelledby="account-drawer-title" onKeyDown={e=>{
+  if(e.key==="Escape"&&!busy){e.stopPropagation();close()}
+  if(e.key==="Tab"){const nodes=Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')??[]).filter(n=>!n.closest('[hidden]'));if(!nodes.length)return;if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1)?.focus()}else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus()}}
+ }}><header><div><span className="eyebrow">Governança · Usuários</span><h2 id="account-drawer-title">{title}</h2></div><button className="org-icon-button" ref={button} disabled={busy} onClick={close} aria-label="Fechar ficha de usuário"><X/></button></header><div className="org-drawer-content">{children}</div></section></div>;
+}
+function CreateAccount({dir,run,close,done,preview}:{dir:AccountDirectory;run:Run;close:()=>void;done:(login:string)=>void;preview:boolean}){
+ const [step,setStep]=useState(0),[name,setName]=useState(""),[role,setRole]=useState("servidor"),[sec,setSec]=useState(""),[unit,setUnit]=useState(""),[login,setLogin]=useState(""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const intent=useRef<string>(""),sending=useRef(false);
+ const steps=["Identificação","Responsabilidade","Lotação","Credenciais"];
+ async function next(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(sending.current)return;setError("");
+  if(step===0){if(name.trim().length<2){setError("Informe o nome completo.");return}if(!login)setLogin(fold(name.trim()).replace(/[^a-z0-9]+/g,"_").replace(/^[^a-z]+|_+$/g,"").slice(0,48));setStep(1);return}
+  if(step===1){setStep(2);return}
+  if(step===2){if(!isGlobal(role)&&!dir.sections.some(s=>s.code===sec&&orgActive(s))){setError("Escolha uma secretaria ativa.");return}setStep(3);return}
+  if(preview)return;
+  if(dir.users.some(u=>u.login===login)||dir.pending.some(u=>u.login===login)){setError("Este login já consta nos cadastros. Confira a lista antes de continuar.");return}
+  if(role==="admin"&&!confirm("Confirmar administrador geral da prefeitura?"))return;
+  if(!intent.current)intent.current=crypto.randomUUID();
+  const body={name:name.trim(),login,password,role,sec:isGlobal(role)?"":sec,unit:isGlobal(role)?"":unit,intent:intent.current};
+  setPassword("");setShow(false);sending.current=true;setBusy(true);
+  try{if(await run("create",body))done(login);else setError("Não foi possível confirmar o cadastro. Confira os cadastros a conferir antes de repetir.")}
+  finally{sending.current=false;setBusy(false)}
+ }
+ function generate(){const bytes=crypto.getRandomValues(new Uint8Array(18));setPassword(Array.from(bytes,b=>"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b&63]).join(""));setShow(true)}
+ return <Drawer title="Novo usuário" busy={busy} close={close}><ol className="account-steps" aria-label="Etapas do cadastro">{steps.map((s,i)=><li key={s} aria-current={step===i?"step":undefined} className={i===step?"current":i<step?"done":""}><span>{i<step?"✓":i+1}</span><small>{s}</small></li>)}</ol>
+  <form onSubmit={next} className="account-wizard"><h3>{steps[step]} <span className="org-muted">· {step+1} de 4</span></h3>
+   {step===0&&<><p>Vamos cadastrar um novo servidor. Qual é o nome dele?</p><label>Nome completo<input name="name" required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome completo do servidor"/></label><p className="org-muted">Cargo e dados complementares podem ser definidos na ficha após a criação.</p></>}
+   {step===1&&<><p>Qual será a responsabilidade dessa pessoa?</p><div className="account-roles">{Object.entries(roleNames).map(([id,label])=><label key={id} className={role===id?"selected":""}><input type="radio" name="role" value={id} checked={role===id} onChange={()=>{setRole(id);if(isGlobal(id)){setSec("");setUnit("")}}}/><span><strong>{label}</strong><small>{roleInfo[id]}</small></span></label>)}</div></>}
+   {step===2&&<><p>Onde essa pessoa trabalha?</p>{locationFields(dir,role,sec,unit,setSec,setUnit)}</>}
+   {step===3&&<><p>Confira os dados antes de criar o acesso.</p><dl className="org-detail-grid"><dt>Nome</dt><dd>{name}</dd><dt>Papel</dt><dd>{roleNames[role]}</dd><dt>Lotação</dt><dd>{isGlobal(role)?"Prefeitura":location(dir,{subject:"",id:"",role,sec,unit})}</dd></dl><label>Login<input name="login" required pattern="[a-z][a-z0-9_]{2,47}" maxLength={48} autoComplete="off" value={login} onChange={e=>setLogin(e.target.value.toLowerCase())}/></label><label>Senha provisória<input name="password" type={show?"text":"password"} autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} disabled={preview}/></label>{!preview&&<div className="account-credential-actions"><button type="button" onClick={generate}>Gerar senha segura</button><button type="button" onClick={()=>setShow(v=>!v)}>{show?"Ocultar":"Mostrar"} senha</button></div>}<p className="org-muted">Compartilhe a senha provisória com segurança. A troca é obrigatória no primeiro acesso. Nenhum convite por e-mail será enviado.</p></>}
+   {error&&<p role="alert">{error}</p>}
+   <div className="org-drawer-footer">{step>0?<button type="button" disabled={busy} onClick={()=>{setStep(n=>n-1);setError("");setPassword("");setShow(false)}}><ChevronLeft size={16}/>Voltar</button>:<button type="button" onClick={close}>Cancelar</button>}{step<3?<button className="primary">Continuar <ChevronRight size={16}/></button>:preview?<p>Prévia sem gravação.</p>:<button className="primary" disabled={busy}>{busy?"Criando conta…":"Criar conta"}</button>}</div>
+  </form>
+ </Drawer>
+}
+function AccountDetail({dir,user,run,close,initial,preview}:{dir:AccountDirectory;user:User;run:Run;close:()=>void;initial:"profile"|"links"|"access";preview:boolean}){
+ const [tab,setTab]=useState(initial),[profile,setProfile]=useState<PersonalProfile|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[role,setRole]=useState("servidor"),[sec,setSec]=useState(""),[unit,setUnit]=useState(""),[busy,setBusy]=useState(false);
+ const links=dir.roles.filter(r=>r.subject===user.subject);
+ useEffect(()=>{if(preview||tab!=="profile")return;let current=true;setLoading(true);setError("");setProfile(null);profileApi(user.subject).then(p=>{if(current)setProfile(p)}).catch(()=>{if(current)setError("Não foi possível consultar a identidade funcional.")}).finally(()=>{if(current)setLoading(false)});return()=>{current=false}},[user.subject,tab,preview]);
+ async function add(e:FormEvent){e.preventDefault();if(busy||preview)return;if(role==="admin"&&!confirm("Confirmar administrador geral da prefeitura?"))return;setBusy(true);setError("");try{if(await run("place",{subject:user.subject,role,sec:isGlobal(role)?"":sec,unit:isGlobal(role)?"":unit})){setSec("");setUnit("")}else setError("Não foi possível confirmar o vínculo.")}finally{setBusy(false)}}
+ async function remove(r:Link){if(busy||preview||!confirm("Retirar somente este vínculo de "+user.name+"?"))return;setBusy(true);setError("");try{if(!await run("remove",{id:r.id}))setError("Não foi possível confirmar a retirada.")}finally{setBusy(false)}}
+ return <Drawer title={user.name} close={close} busy={busy}><div className="account-detail-head"><div className="account-avatar"><ProfilePicture name={user.name} photo={profile?.photo}/></div><div><strong>{user.login}</strong><br/><span className={"account-state "+userState(user)}>{badge(user)}</span></div></div>
+ <nav className="account-detail-tabs" aria-label="Ficha do servidor">{(["profile","links","access"] as const).map((t,i)=><button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);setError("")}}>{["Perfil","Vínculos","Acessos"][i]}</button>)}</nav>
+ {tab==="profile"&&<><dl className="org-detail-grid"><dt>Nome completo</dt><dd>{user.name}</dd><dt>Login</dt><dd>{user.login}</dd>{profile&&<><dt>Nome de preferência</dt><dd>{profile.preferred||"Não cadastrado"}</dd><dt>Cargo</dt><dd>{profile.job||"Não cadastrado"}</dd><dt>Telefone</dt><dd>{profile.phone||"Não cadastrado"}</dd></>}</dl>{loading&&<p role="status">Consultando identidade funcional…</p>}{preview&&<p>Ficha de exemplo, sem consulta de dados pessoais.</p>}</>}
+ {tab==="links"&&<>{links.length?links.map(r=><div key={r.id} className="org-detail-row"><strong>{location(dir,r)}</strong><span>{roleNames[r.role]||r.role}</span>{!preview&&<button disabled={busy} onClick={()=>void remove(r)}>Retirar vínculo</button>}</div>):<p>Nenhum vínculo cadastrado.</p>}{!preview&&<AdminProfile key={user.subject+":"+links.map(r=>r.id).join(",")} subject={user.subject} departments={dir.departments.filter(orgActive)}/>}</>}
+ {tab==="access"&&<><h3>Papéis institucionais</h3>{links.length?links.map(r=><div key={r.id} className="org-detail-row"><strong>{roleNames[r.role]||r.role}</strong><span>{location(dir,r)}</span></div>):<p>Nenhum papel cadastrado.</p>}
+ {!preview&&user.active&&<form onSubmit={add}><h3>Adicionar vínculo e papel</h3><label>Papel<select name="role" value={role} onChange={e=>{setRole(e.target.value);setSec("");setUnit("")}}>{Object.entries(roleNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><p className="org-muted">{roleInfo[role]}</p>{locationFields(dir,role,sec,unit,setSec,setUnit)}<button className="primary" disabled={busy}>Adicionar vínculo</button></form>}<p className="org-muted">O papel não concede automaticamente jornadas ou acesso a dados de outros setores.</p></>}
+ {error&&<p role="alert">{error}</p>}
+ </Drawer>
+}
+export function Accounts({dir,run,preview=false}:{dir:AccountDirectory;run:Run;preview?:boolean}){
+ const [query,setQuery]=useState(""),[status,setStatus]=useState<Status>("all"),[role,setRole]=useState(""),[sec,setSec]=useState(""),[unit,setUnit]=useState(""),[filter,setFilter]=useState(false),[menu,setMenu]=useState(""),[drawer,setDrawer]=useState<{mode:"create"}|{mode:"detail";subject:string;tab:"profile"|"links"|"access"}>(),[created,setCreated]=useState("");
+ const filtered=dir.users.filter(u=>fold(u.name+" "+u.login).includes(fold(query.trim()))&&(status==="all"||status===userState(u))&&(!role&&!sec&&!unit||dir.roles.some(r=>r.subject===u.subject&&(!role||r.role===role)&&(!sec||r.sec===sec)&&(!unit||r.unit===unit))));
+ const selected=drawer?.mode==="detail"?dir.users.find(u=>u.subject===drawer.subject):undefined;
+ const open=(u:User,tab:"profile"|"links"|"access"="profile")=>{setMenu("");setDrawer({mode:"detail",subject:u.subject,tab})};
+ const clear=()=>{setRole("");setSec("");setUnit("");setStatus("all");setQuery("")};
+ const filters=[status!=="all"?{text:states[status],reset:()=>setStatus("all")}:null,role?{text:roleNames[role],reset:()=>setRole("")}:null,sec?{text:dir.sections.find(s=>s.code===sec)?.name||"Secretaria",reset:()=>{setSec("");setUnit("")}}:null,unit?{text:dir.units.find(u=>u.id===unit)?.name||"Unidade",reset:()=>setUnit("")}:null].filter(Boolean);
+ return <section className="org-surface accounts-surface"><div className="accounts-summary">{(Object.keys(states) as Status[]).map(s=><button key={s} className={"account-metric "+s} aria-pressed={status===s} onClick={()=>setStatus(s)}><span>{states[s]}</span><strong>{s==="all"?dir.users.length:dir.users.filter(u=>userState(u)===s).length}</strong></button>)}</div>
+ <div className="org-toolbar"><div className="org-search"><Search size={20}/><input aria-label="Buscar usuário" placeholder="Pesquisar por nome ou login" value={query} onChange={e=>setQuery(e.target.value)}/></div><button type="button" className="account-filter-button" aria-expanded={filter} onClick={()=>setFilter(f=>!f)}><SlidersHorizontal size={18}/>Filtros</button><button className="org-new" onClick={()=>{setMenu("");setDrawer({mode:"create"})}}><Plus size={20}/>Novo usuário</button></div>
+ {filter&&<div className="account-filters"><label>Secretaria<select value={sec} onChange={e=>{setSec(e.target.value);setUnit("")}}><option value="">Todas</option>{dir.sections.map(s=><option key={s.code} value={s.code}>{s.name}</option>)}</select></label><label>Unidade<select value={unit} onChange={e=>setUnit(e.target.value)}><option value="">Todas</option>{dir.units.filter(u=>!sec||u.sec===sec).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>Papel<select value={role} onChange={e=>setRole(e.target.value)}><option value="">Todos</option>{Object.entries(roleNames).map(([id,text])=><option key={id} value={id}>{text}</option>)}</select></label><label>Situação<select value={status} onChange={e=>setStatus(e.target.value as Status)}>{(Object.keys(states) as Status[]).map(s=><option key={s} value={s}>{s==="all"?"Todas":states[s]}</option>)}</select></label></div>}
+ {filters.length>0&&<div className="account-filter-chips">{filters.map(f=>f&&<button key={f.text} onClick={f.reset} aria-label={"Remover filtro "+f.text}>{f.text} <X size={14}/></button>)}<button onClick={clear}>Limpar filtros</button></div>}
+ <div className="account-table-heading"><h2>Usuários da prefeitura</h2><span>{filtered.length} de {dir.users.length} contas</span></div>
+ <div className="account-table" role="table" aria-label="Usuários da prefeitura"><div className="account-table-row account-table-labels" role="row"><span role="columnheader">Servidor</span><span role="columnheader">Lotação</span><span role="columnheader">Papel</span><span role="columnheader">Situação</span><span role="columnheader" aria-label="Ações"/></div>
+ {filtered.map(u=>{const links=dir.roles.filter(r=>r.subject===u.subject);return <div className="account-table-row" role="row" key={u.subject}><div role="cell"><button className="account-person" onClick={()=>open(u)}><div className="account-avatar"><ProfilePicture name={u.name}/></div><span><strong>{u.name}</strong><small>{u.login}</small></span></button></div><div role="cell"><span className="account-mobile-label">Lotação</span>{[...new Set(links.map(r=>location(dir,r)))].join("; ")||"Sem lotação"}</div><div role="cell"><span className="account-mobile-label">Papel</span>{[...new Set(links.map(r=>roleNames[r.role]||r.role))].join("; ")||"Sem papel"}</div><div role="cell"><span className={"account-state "+userState(u)}>{badge(u)}</span></div><div role="cell" className="org-more-wrap"><button className="org-icon-button" aria-label={"Opções de "+u.name} aria-expanded={menu===u.subject} onClick={()=>setMenu(menu===u.subject?"":u.subject)}><MoreHorizontal size={22}/></button>{menu===u.subject&&<div className="org-more-menu"><button onClick={()=>open(u)}>Visualizar perfil</button><button onClick={()=>open(u,"links")}>Gerenciar vínculos</button><button onClick={()=>open(u,"access")}>Gerenciar acessos</button></div>}</div></div>})}
+ </div>{!filtered.length&&<div className="org-empty"><Users size={30}/><p>{dir.users.length?"Nenhum usuário encontrado.":"Nenhuma conta cadastrada."}</p>{dir.users.length>0&&<button onClick={clear}>Limpar filtros</button>}</div>}
+ {dir.pending.length>0&&<aside className="account-pending"><h3>Cadastros a conferir · {dir.pending.length}</h3>{dir.pending.map(p=><p key={p.login}>{p.name} · {p.login}</p>)}<p>Confira o resultado com a administração antes de repetir. Estes cadastros não são contados como contas criadas.</p></aside>}
+ {drawer?.mode==="create"&&<CreateAccount dir={dir} run={run} close={()=>setDrawer(undefined)} preview={preview} done={login=>{setDrawer(undefined);setCreated(login);setStatus("all");setRole("");setSec("");setUnit("");setQuery("")}}/>}
+ {selected&&drawer?.mode==="detail"&&<AccountDetail key={selected.subject+drawer.tab} user={selected} dir={dir} run={run} preview={preview} initial={drawer.tab} close={()=>setDrawer(undefined)}/>}
+ {created&&<Drawer title="Conta criada com sucesso!" close={()=>setCreated("")}><div className="account-success"><CheckCircle2 size={48}/><h3>O cadastro foi confirmado.</h3><p>O servidor deve usar o login <strong>{created}</strong> e trocar a senha provisória no primeiro acesso.</p><button className="primary" onClick={()=>setCreated("")}>Concluir</button><button onClick={()=>{setCreated("");setDrawer({mode:"create"})}}>Cadastrar outro servidor</button>{dir.users.some(u=>u.login===created)&&<button onClick={()=>{const u=dir.users.find(u=>u.login===created)!;setCreated("");open(u)}}>Visualizar perfil</button>}</div></Drawer>}
+ </section>
+}

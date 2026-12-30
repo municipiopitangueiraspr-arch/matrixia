@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Desk, deskActions } from "./Desk";
+import { Accounts, type AccountDirectory } from "./Accounts";
 import { Structure } from "./Structure";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
@@ -9,10 +10,16 @@ import {
   Layers,
 } from "lucide-react";
 const sample:PersonalProfile={name:"Pessoa de exemplo",preferred:"Equipe de exemplo",job:"Cargo de exemplo",phone:null,photo:null,contexts:[{id:"demo-admin",role:"admin",sec:null,section:null,dept:"",department:null,unit:null,journeys:[],configured:false},{id:"demo-saude",role:"operacional",sec:"saude",section:"Saúde",dept:"ubs",department:"Atenção básica",unit:"Unidade Modelo",journeys:[],configured:true}]};
+const exampleAccounts:AccountDirectory={
+ sections:[{code:"saude",name:"Saúde",id:"",sec:"",dept:""},{code:"adm",name:"Administração e Finanças",id:"",sec:"",dept:""}],
+ departments:[{code:"ab",name:"Atenção básica",id:"",sec:"saude",dept:""}],
+ units:[{code:"ubs",id:"ubs",name:"Unidade Modelo",sec:"saude",dept:"ab"}],
+ users:[{subject:"lia",name:"Lia Campos",login:"lia_exemplo",active:true,provisional:false},{subject:"caio",name:"Caio Luz",login:"caio_exemplo",active:true,provisional:true},{subject:"maria",name:"Maria Oliveira",login:"maria_exemplo",active:false,provisional:false}],
+ roles:[{id:"1",subject:"lia",role:"secretario",sec:"saude",unit:""},{id:"2",subject:"caio",role:"operacional",sec:"saude",unit:"ubs"},{id:"3",subject:"maria",role:"servidor",sec:"adm",unit:""}],pending:[]
+};
 export function Tour({ close }: { close: () => void }) {
   const [tab, set] = useState(0);
   const [current,pickContext]=useState(sample.contexts[0]);
-  const [role, roleSet] = useState("Servidor comum");
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
@@ -42,72 +49,7 @@ export function Tour({ close }: { close: () => void }) {
               })}
             </nav>
             {tab === 1 ? (
-              <div className="grid">
-                <section className="card">
-                  <h2>Contas da prefeitura</h2>
-                  <p>Exemplos de apresentação</p>
-                  <div className="line">
-                    <span>
-                      Lia Campos<em>Secretária · Saúde</em>
-                    </span>
-                  </div>
-                  <div className="line">
-                    <span>
-                      Caio Luz<em>Servidor operacional · Unidade Modelo</em>
-                    </span>
-                  </div>
-                </section>
-                <section className="card">
-                  <h2>Cadastrar usuário</h2>
-                  <label>
-                    Nome completo
-                    <input value="Pessoa de exemplo" disabled />
-                  </label>
-                  <label>
-                    Login
-                    <input value="exemplo" disabled />
-                  </label>
-                  <label>
-                    Papel
-                    <select
-                      value={role}
-                      onChange={(e) => roleSet(e.target.value)}
-                    >
-                      {[
-                        "Servidor comum",
-                        "Servidor operacional",
-                        "Secretário",
-                        "Prefeito",
-                        "Administrador do sistema",
-                      ].map((t) => (
-                        <option key={t}>{t}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {role === "Administrador do sistema" ? (
-                    <p>
-                      Administra contas, estrutura e compartilhamento do mapa.
-                    </p>
-                  ) : role === "Prefeito" ? (
-                    <p>Perfil geral, sem administração de contas.</p>
-                  ) : (
-                    <>
-                      <label>
-                        Secretaria
-                        <input value="Saúde" disabled />
-                      </label>
-                      <label>
-                        Unidade
-                        <input value="Unidade Modelo" disabled />
-                      </label>
-                    </>
-                  )}
-                  <p>
-                    No primeiro acesso, a pessoa precisa trocar a senha
-                    provisória.
-                  </p>
-                </section>
-              </div>
+              <Accounts dir={exampleAccounts} preview run={async()=>false}/>
             ) : tab === 2 ? (
               <Structure preview run={async()=>false} dir={{
                 sections:[{name:"Administração e Finanças",code:"adm",id:"",sec:"",dept:"",acronym:"ADM",active:true},{name:"Saúde",code:"saude",id:"",sec:"",dept:"",acronym:"SMS",active:true}],

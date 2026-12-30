@@ -1,0 +1,9 @@
+# Governança — gestão de usuários
+
+Interface incremental, vinculada à Prefeitura Única. Nenhuma migration, Edge Function, política, autenticação ou operação de criação foi alterada. Os indicadores são mutuamente exclusivos: ativos com senha definitiva, ativos aguardando primeiro acesso e inativos; cadastros reservados pendentes são separados. A lista usa o diretório existente; pesquisa nome/login, filtros oficiais por secretaria, unidade, papel e estado. A ficha consulta a identidade funcional existente quando aberta, incluindo foto, cargo, nome preferido e telefone; não carrega fotografias ou dados pessoais em massa. A criação mantém o contrato real de login, senha provisória, papel e lotação para papéis locais. O usuário define cargo e departamentos após a criação, pela ficha e serviço existente.
+
+Cadastro sem envio de e-mail. Senha permanece somente em memória; é limpa ao enviar e ao voltar da etapa de credenciais. O sucesso depende do retorno do serviço e atualização confirmada. A criação com papel administrador exige confirmação explícita, como antes.
+
+Não implementados nesta etapa: conta sem papel, busca por cargo, filtro exato por departamento independente de unidade, matrícula, e-mail institucional, último acesso, histórico de usuário, redefinição de senha de terceiros, desativação de conta, gestão delegada a secretários e atribuição de jornadas. Não há controles de escrita fictícios. A visita guiada usa três contas fictícias e não acessa nem grava no backend.
+
+Validação local: npm test (TypeScript, Vite, UI, primeiro acesso, visita guiada e perfil administrativo), incluindo filtros, etapas, segurança de senha na interface, confirmação de cadastro simulada, regressão de estrutura e perfis. Testes de UI são fixtures locais, não comprovação de escrita autenticada no Supabase. A homologação real fica com a equipe.

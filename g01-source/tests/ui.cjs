@@ -6,7 +6,7 @@ const bundle = require("esbuild").buildSync({
     contents: `
  import {createRoot} from 'react-dom/client'
  import {Accounts,Structure,Maps} from './web/main'
- const dir={users:[],pending:[],roles:[],sections:[{code:'saude',name:'Saúde'},{code:'outra',name:'Outra'}],departments:[{code:'ubs',name:'Equipe',sec:'saude'}],units:[{id:'u1',name:'Norte',sec:'saude',dept:'ubs'},{id:'u2',name:'Sul',sec:'outra'}]}
+ const dir={users:[{subject:'a',name:'Ana Silva',login:'ana',active:true,provisional:false},{subject:'b',name:'Bruno Souza',login:'bruno',active:true,provisional:true},{subject:'c',name:'Clara Lima',login:'clara',active:false,provisional:false}],pending:[{name:'Cadastro reservado',login:'reservado'}],roles:[{subject:'a',id:'a1',role:'servidor',sec:'saude',unit:'u1'},{subject:'b',id:'b1',role:'operacional',sec:'outra',unit:'u2'}],sections:[{code:'saude',name:'Saúde'},{code:'outra',name:'Outra'}],departments:[{code:'ubs',name:'Equipe',sec:'saude'}],units:[{id:'u1',name:'Norte',sec:'saude',dept:'ubs'},{id:'u2',name:'Sul',sec:'outra'}]}
  const detail=async()=>({members:[{name:'Servidor de exemplo',role:'servidor',active:true}],history:[{happened:'2026-12-30T10:00:00Z',action:'org.edit',actor:'Admin exemplo',name:'Equipe'}]});
  const run=async(op,data)=>{window.requests.push([op,data]);return window.accept===true}
  createRoot(document.getElementById('parts')).render(<><Accounts dir={dir} run={run}/><Structure dir={dir} run={run} detail={detail}/><Maps dir={null} layers={[]} run={run}/></>)
@@ -58,21 +58,29 @@ async function runTests() {
   console.log(
     "PASS entrada sem sessão apresenta somente login. Login não submetido.",
   );
-  const role = "select[name=role]";
-  assert.equal(d.querySelector(role).options.length, 5);
-  await select("#accountCard [name=sec]", "saude");
-  assert(d.querySelector("[name=unit]").textContent.includes("Norte"));
-  assert(!d.querySelector("[name=unit]").textContent.includes("Sul"));
-  await select(role, "prefeito");
-  assert(!d.querySelector("#accountCard [name=unit]"));
-  await select(role, "admin");
-  assert(d.querySelector("#accountCard .warn"));
-  await select(role, "secretario");
-  assert(d.querySelector("#accountCard [name=sec]").required);
-  console.log(
-    "PASS cinco papéis, unidade por secretaria e diferenças de perfis nos formulários isolados",
-  );
-  const structure=d.querySelector(".org-surface");assert(structure);assert(!structure.querySelector("form"));assert(!structure.querySelector('[name=code]'));
+  const accounts=d.querySelector(".accounts-surface");assert(accounts);assert(!accounts.querySelector("form"));
+  const clickAccount=async el=>{assert(el);el.click();await tick()};
+  const accountButton=(t,root=accounts)=>[...root.querySelectorAll("button")].find(x=>x.textContent.trim()===t);
+  const setValue=async (el,value)=>{assert(el);Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new w.Event("input",{bubbles:true}));await tick()};
+  const rows=()=>accounts.querySelectorAll(".account-table-row:not(.account-table-labels)");
+  assert.equal(rows().length,3);
+  assert.deepEqual([...accounts.querySelectorAll('.account-metric strong')].map(n=>n.textContent),['3','1','1','1']);
+  await clickAccount(accounts.querySelector('.account-metric.pending'));assert.equal(rows().length,1);assert.match(rows()[0].textContent,/Bruno Souza/);
+  await clickAccount(accounts.querySelector('.account-metric.all'));await setValue(accounts.querySelector('[aria-label="Buscar usuário"]'),'ana');assert.equal(rows().length,1);await setValue(accounts.querySelector('[aria-label="Buscar usuário"]'),'');
+  await clickAccount(accountButton('Filtros'));const selects=accounts.querySelectorAll('.account-filters select');assert.equal(selects.length,4);await select('.account-filters select','saude');assert.equal(rows().length,1);await clickAccount(accountButton('Limpar filtros'));assert.equal(rows().length,3);
+  await clickAccount(accounts.querySelector('[aria-label="Opções de Ana Silva"]'));await clickAccount(accountButton('Gerenciar acessos'));let accountDrawer=accounts.querySelector('.account-drawer');assert.match(accountDrawer.textContent,/Servidor comum/);await select('.account-drawer select[name=role]','prefeito');assert(!accountDrawer.querySelector('[name=sec]'));await select('.account-drawer select[name=role]','secretario');assert(accountDrawer.querySelector('[name=sec]').required);await select('.account-drawer [name=sec]','saude');assert.match(accountDrawer.querySelector('[name=unit]').textContent,/Norte/);assert(!accountDrawer.querySelector('[name=unit]').textContent.includes('Sul'));await clickAccount(accounts.querySelector('[aria-label="Fechar ficha de usuário"]'));
+  await clickAccount(accountButton('Novo usuário'));accountDrawer=accounts.querySelector('.account-drawer');
+  await setValue(accountDrawer.querySelector('[name=name]'),'Joana Exemplo');
+  accountDrawer.querySelector('form').requestSubmit();await tick();
+  assert.equal(accountDrawer.querySelectorAll('[name=role]').length,5);await clickAccount(accountDrawer.querySelector('[name=role][value=operacional]'));
+  accountDrawer.querySelector('form').requestSubmit();await tick();await select('.account-drawer [name=sec]','saude');await select('.account-drawer [name=unit]','u1');
+  accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(accountDrawer.querySelector('[name=login]').value,'joana_exemplo');
+  await clickAccount(accountButton('Gerar senha segura',accountDrawer));assert.equal(accountDrawer.querySelector('[name=password]').value.length,18);w.accept=false;
+  accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(w.requests.length,1);assert.equal(w.requests[0][0],'create');assert.equal(w.requests[0][1].role,'operacional');assert.equal(w.requests[0][1].unit,'u1');assert.equal(accountDrawer.querySelector('[name=password]').value,'');assert(accountDrawer.querySelector('[role=alert]'));
+  await setValue(accountDrawer.querySelector('[name=password]'),'ExamplePass1234');w.accept=true;accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(w.requests[1][1].intent,w.requests[0][1].intent);assert.match(accounts.querySelector('.account-drawer').textContent,/O cadastro foi confirmado/);
+  await clickAccount(accountButton('Concluir'));assert(!accounts.querySelector('.account-drawer'));w.requests.length=0;w.accept=false;
+  console.log("PASS lista, métricas exclusivas, filtros, ficha, cinco papéis, lotação, quatro etapas, confirmação e erro sem falso sucesso");
+  const structure=d.querySelector(".org-surface:not(.accounts-surface)");assert(structure);assert(!structure.querySelector("form"));assert(!structure.querySelector('[name=code]'));
   const click=async el=>{assert(el);el.click();await tick()}
   const menuButton=t=>[...structure.querySelectorAll(".org-more-menu button")].find(x=>x.textContent.trim()===t)
   await click(structure.querySelector('[aria-label="Adicionar departamento em Saúde"]'));
@@ -103,7 +111,7 @@ async function runTests() {
   w.close();
 }
 runTests().catch((e) => {
-  console.error(e.message, errors);
+  console.error(e.stack, errors);
   process.exitCode = 1;
   w.close();
 });
