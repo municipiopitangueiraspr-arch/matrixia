@@ -1,0 +1,161 @@
+.mia-space-header .mini,
+.portrait img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.mia-space-header .mia-account-menu button.choice {
+  background: white;
+  border: 0;
+  color: #30207c;
+  margin-bottom: 5px;
+  justify-content: flex-start;
+}
+.mia-space-header .mia-account-menu button.choice:hover {
+  background: #f2f1ff;
+}
+.context,
+.context select {
+  max-width: min(31vw, 325px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font:
+    600 14px "DM Sans",
+    sans-serif;
+  color: #493499;
+}
+.context select {
+  background: #f5f3ff;
+  border: 0;
+  border-radius: 30px;
+  padding: 10px;
+  margin: 0;
+}
+.identity,
+.welcome {
+  font-family: "DM Sans", sans-serif;
+  overflow-wrap: anywhere;
+}
+.identity {
+  max-width: 880px;
+  margin: auto;
+}
+.identity-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.17fr;
+  gap: 24px;
+  align-items: start;
+}
+.identity .card,
+.welcome .today {
+  border-radius: 26px;
+  border: 1px solid #e4e6f6;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 18px 50px #19236e0c;
+  padding: clamp(20px, 3vw, 32px);
+  min-width: 0;
+}
+.identity form {
+  text-align: center;
+}
+.identity label {
+  text-align: left;
+}
+.identity h2,
+.welcome .today h2 {
+  margin: 10px 0;
+  font-size: 22px;
+}
+.identity p,
+.welcome p {
+  color: #536182;
+  margin: 7px 0 16px;
+}
+.portrait {
+  margin: auto;
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(140deg, #d6f6fd, #e9e3ff);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  color: #4326a4;
+}
+.identity .take {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #482cc5;
+  margin: 8px;
+  overflow: hidden;
+}
+.take input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.take:focus-within {
+  outline: 2px solid #4937d1;
+}
+.identity article,
+.assign form {
+  border-top: 1px solid #e6e8f4;
+  padding: 16px 0;
+}
+.identity article small,
+.desk.welcome strong {
+  color: #5030c4;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.identity h3 {
+  margin: 6px 0;
+}
+.identity .primary,
+.assign textarea {
+  width: 100%;
+}
+.assign textarea {
+  font: inherit;
+  border-radius: 12px;
+  border: 1px solid #ccd2e8;
+  padding: 10px;
+}
+.desk.welcome .today {
+  margin: 26px auto;
+  max-width: 460px;
+  text-align: left;
+}
+.desk.welcome .today button {
+  margin: 8px 0 0;
+  border: 0;
+  background: #f3f1ff;
+  color: #4328bb;
+}
+@media (max-width: 720px) {
+  .identity-grid {
+    grid-template-columns: 1fr;
+  }
+  .mia-space-header:has(.context) {
+    flex-wrap: wrap;
+    padding-bottom: 48px;
+    position: relative;
+  }
+  .mia-space-header .context {
+    position: absolute;
+    bottom: 4px;
+    left: 12px;
+    max-width: 92vw;
+  }
+  .mia-space-header .context select {
+    max-width: 92vw;
+  }
+  .mia-space-header .mia-account-menu {
+    z-index: 10;
+  }
+}

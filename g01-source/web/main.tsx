@@ -1,3 +1,11 @@
+import {
+  Assignments,
+  Identity,
+  profile,
+  type Profile,
+  keyOf,
+  caption,
+} from "./Profile";
 import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { MiaAvatar } from "./MiaAvatar";
@@ -13,10 +21,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { api, client } from "./api";
-import {
-  parseDxf,
-  type Feature,
-} from "./dxf";
+import { parseDxf, type Feature } from "./dxf";
 import "./style.css";
 type Context = { state: string; name: string; admin: boolean; secs: string[] };
 type Org = {
@@ -236,6 +241,7 @@ export function Accounts({ dir, run }: { dir: Dir; run: Run }) {
                   </button>
                 </div>
               ))}
+            <Assignments key={person} id={person} depts={dir.departments} />
             <h3>Adicionar vínculo</h3>
           </>
         )}
@@ -632,6 +638,11 @@ function App() {
     [msg, say] = useState(""),
     [busy, wait] = useState(false),
     [signed, mark] = useState(false);
+  const [me, identify] = useState<Profile>(),
+    [selected, select] = useState("");
+  const current =
+    me?.contexts.find((c) => keyOf(c) === selected) || me?.contexts[0];
+  const display = me?.preferred || ctx?.name || "";
   const lock = useRef(false);
   async function refresh() {
     const c: Context = await api("context");
@@ -641,14 +652,18 @@ function App() {
       maps([]);
       return;
     }
-    const [d, l] = await Promise.all([
+    const [d, l, user] = await Promise.all([
       c.admin ? api("directory") : null,
       api("layers"),
+      profile(),
     ]);
+    identify(user);
     data(d);
     maps(l);
   }
   function clear() {
+    identify(undefined);
+    select("");
     set(undefined);
     data(null);
     maps([]);
@@ -723,9 +738,65 @@ function App() {
   return (
     <div className="app">
       <MatrixHeader
-        name={signed && ready ? ctx.name : undefined}
-        home={signed && ready ? () => { go("mesa"); say(""); } : undefined}
-        manage={signed && ready && ctx.admin ? () => void work(async () => { await refresh(); go("gov"); }) : undefined}
+        name={signed && ready ? display : undefined}
+        photo={me?.photo}
+        personal={
+          signed && ready
+            ? () => {
+                say("");
+                go("profile");
+              }
+            : undefined
+        }
+        context={
+          signed &&
+          ready &&
+          me &&
+          current && (
+            <div className="context">
+              {me.contexts.length > 1 ? (
+                <select
+                  aria-label="Alternar contexto"
+                  disabled={busy}
+                  value={keyOf(current)}
+                  onChange={(e) => {
+                    select(e.target.value);
+                    say("");
+                    go("mesa");
+                  }}
+                >
+                  {me.contexts.map((c) => (
+                    <option key={keyOf(c)} value={keyOf(c)}>
+                      {caption(c)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                caption(current)
+              )}
+            </div>
+          )
+        }
+        home={
+          signed && ready
+            ? () => {
+                go("mesa");
+                say("");
+                void work(refresh);
+              }
+            : undefined
+        }
+        manage={
+          signed && ready && ctx.admin
+            ? () =>
+                void work(async () => {
+                  await refresh();
+                  const admin = me?.contexts.find((c) => c.role === "admin");
+                  if (admin) select(keyOf(admin));
+                  go("gov");
+                })
+            : undefined
+        }
         exit={signed ? () => void work(exit) : undefined}
         busy={busy}
       />
@@ -752,13 +823,25 @@ function App() {
                   }
                 }}
               >
-                <div className="success-icon"><CheckCircle2 aria-hidden="true" /></div>
+                <div className="success-icon">
+                  <CheckCircle2 aria-hidden="true" />
+                </div>
                 <h1 id="password-success-title">Senha alterada com sucesso!</h1>
-                <p id="password-success-description">Sua nova senha foi confirmada. Entre novamente com ela para acessar a MatrixIA.</p>
-                <button className="primary" type="button" autoFocus onClick={() => {
-                  returnToLogin.current = true;
-                  confirmPassword(false);
-                }}>OK</button>
+                <p id="password-success-description">
+                  Sua nova senha foi confirmada. Entre novamente com ela para
+                  acessar a MatrixIA.
+                </p>
+                <button
+                  className="primary"
+                  type="button"
+                  autoFocus
+                  onClick={() => {
+                    returnToLogin.current = true;
+                    confirmPassword(false);
+                  }}
+                >
+                  OK
+                </button>
               </section>
             </div>
           ) : !signed ? (
@@ -878,39 +961,60 @@ function App() {
               </p>
               <button onClick={() => void work(refresh)}>Atualizar</button>
             </section>
-          ) : page === "mesa" ? (
-            <section className="desk">
+          ) : page === "profile" && me ? (
+            <Identity
+              changed={() =>
+                void work(async () => {
+                  await exit();
+                  confirmPassword(true);
+                })
+              }
+              p={me}
+              saved={identify}
+              back={() => {
+                go("mesa");
+                say("");
+              }}
+            />
+          ) : page === "shared" ? (
+            <>
+              <button onClick={() => go("mesa")}>Voltar ao Espaço MIA</button>
+              <Maps dir={null} run={run} layers={layers} />
+            </>
+          ) : page === "mesa" || !ctx.admin ? (
+            <section className="desk welcome">
               <MiaAvatar caption={false} />
-              <strong>MIA</strong>
-              <h1>Olá, {ctx.name.split(" ")[0]}!</h1>
-              <p>Seu espaço de trabalho</p>
-              {ctx.admin || layers.length > 0 ? (
-                <button
-                  className="card gate"
-                  onClick={() =>
-                    void work(async () => {
-                      await refresh();
-                      go("gov");
-                    })
-                  }
-                >
-                  <ShieldCheck />
-                  Governança
-                  <ArrowRight />
+              <strong>ESPAÇO MIA</strong>
+              <h1>Olá, {display.split(" ")[0]}!</h1>
+              {current && <p>{caption(current)}</p>}
+              <div className="card today">
+                <h2>Minhas jornadas</h2>
+                {current?.journeys.length ? (
+                  current.journeys.map((j) => <p key={j}>{j}</p>)
+                ) : (
+                  <p>Você ainda não tem jornadas neste contexto.</p>
+                )}
+                {current?.role === "admin" && ctx.admin && (
+                  <p>
+                    Abra a Governança em Configurações para gerenciar a equipe.
+                  </p>
+                )}
+                {!ctx.admin && layers.length > 0 && (
+                  <button onClick={() => go("shared")}>
+                    Mapa compartilhado
+                  </button>
+                )}
+                <button onClick={() => go("profile")}>
+                  Ver meu perfil <ArrowRight size={17} />
                 </button>
-              ) : (
-                <p>Ainda não há opções disponíveis para sua conta.</p>
-              )}
-              <h2>Jornadas</h2>
-              <p>Nenhuma jornada disponível.</p>
-              <button onClick={() => void work(refresh)}>Atualizar mesa</button>
+              </div>
             </section>
           ) : (
             <>
               <button
                 onClick={() => {
                   go("mesa");
-                  say("");
+                  void work(refresh);
                 }}
               >
                 <ChevronLeft />
