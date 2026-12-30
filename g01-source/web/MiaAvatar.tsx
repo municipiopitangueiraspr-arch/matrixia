@@ -5,6 +5,7 @@ import avatar from "./mia.webp";
 export function MiaAvatar({caption=true,inline=false}:{caption?:boolean;inline?:boolean}){
   const id=useId(),head=id+"head",body=id+"body",left=id+"left",right=id+"right",orbit=id+"orbit",skin=id+"skin",Tag=inline?"span":"div";
   return <Tag className="mia-art" aria-hidden="true">
+      <span className="mia-hop"><span className="mia-spin">
       <svg viewBox="120 90 1030 1090" className="mia-float">
         <defs>
           <clipPath id={head}>
@@ -18,7 +19,6 @@ export function MiaAvatar({caption=true,inline=false}:{caption?:boolean;inline?:
           <linearGradient id={orbit}><stop stopColor="#54ebe6"/><stop offset=".46" stopColor="#b49aff"/><stop offset="1" stopColor="#67f6f6"/></linearGradient>
           <image id={skin} href={avatar} width="1254" height="1254"/>
         </defs>
-        <g className="mia-spin">
         <g transform="rotate(-19 655 890)" fill="none" stroke={`url(#${orbit})`} strokeWidth="12">
           <ellipse cx="655" cy="890" rx="481" ry="128"/>
         </g>
@@ -30,8 +30,8 @@ export function MiaAvatar({caption=true,inline=false}:{caption?:boolean;inline?:
         </g>
         <g className="mia-left"><use href={`#${skin}`} clipPath={`url(#${left})`}/></g>
         <g className="mia-right"><use href={`#${skin}`} clipPath={`url(#${right})`}/></g>
-        </g>
       </svg>
+      </span></span>
       {caption&&<strong>Olá, eu sou a MIA.</strong>}
     </Tag>;
 }

@@ -428,26 +428,42 @@ input[type="file"] {
   transform-origin: 650px 510px;
   animation: miaHeadLook 17s ease-in-out infinite;
 }
-.desk .mia-spin {
-  transform-box: view-box;
-  transform-origin: center;
-  animation: miaOccasionalSpin 48s ease-in-out infinite;
+.mia-hop, .mia-spin { display:grid; place-items:center; }
+.desk .mia-hop {
+  transform-origin:center bottom;
+  animation:miaBalletHop 48s ease-in-out infinite;
 }
+.desk .mia-spin {
+  transform-origin:center;
+  animation:miaOccasionalSpin 48s linear infinite;
+}
+.desk .mia-art::after { animation:miaSoftLandingShadow 48s ease-in-out infinite; }
 @keyframes miaHeadLook {
   0%, 7%, 24%, 48%, 67%, 100% { transform: none; }
   14%, 18% { transform: translateX(-19px) rotate(-5deg) scaleX(.96); }
   55%, 61% { transform: translateX(19px) rotate(5deg) scaleX(.96); }
 }
+/* Salto, pirueta no eixo vertical e pouso. O personagem permanece em pé.
+   A rotação é separada do arco para não parar a cada quarto de volta. */
+@keyframes miaBalletHop {
+  0%, 29%, 36.5%, 100% { transform:translateY(0px) scaleY(1); }
+  29.7% { transform:translateY(2px) scaleY(.98); }
+  32.5% { transform:translateY(-21px) scaleY(1); }
+  35% { transform:translateY(0px) scaleY(1); }
+  35.6% { transform:translateY(2px) scaleY(.985); }
+}
 @keyframes miaOccasionalSpin {
-  0%, 29% { transform: rotate(0deg) scale(1); }
-  30% { transform: rotate(-8deg) scale(.97); }
-  32% { transform: rotate(175deg) scale(.87); }
-  34.5% { transform: rotate(360deg) scale(1); }
-  100% { transform: rotate(360deg) scale(1); }
+  0%, 30% { transform:perspective(650px) rotateY(0deg); }
+  35%, 100% { transform:perspective(650px) rotateY(360deg); }
+}
+@keyframes miaSoftLandingShadow {
+  0%, 29%, 36.5%, 100% { transform:scaleX(1); opacity:1; }
+  29.7%, 35.6% { transform:scaleX(1.12); opacity:1; }
+  32.5% { transform:scaleX(.78); opacity:.48; }
 }
 /* Enquanto a pessoa escreve a senha, o movimento de olhar fica neutro. */
 .entry--access:has(input[type=password]:focus) .mia-head { animation: none; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   :is(.entry--access, .desk) .mia-head,
-  .desk .mia-spin { animation: none !important; transform: none !important; }
+  .desk .mia-spin, .desk .mia-hop, .desk .mia-art::after { animation: none !important; transform: none !important; }
 }
