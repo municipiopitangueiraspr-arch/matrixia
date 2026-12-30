@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Bell, ChevronDown, LogOut, Settings2, UserRound, ShieldCheck } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Settings2, UserRound, ShieldCheck, KeyRound, RefreshCw } from "lucide-react";
 
 import { ProfilePicture, contextKey, contextLabel, type WorkContext } from "./Profile";
 
@@ -15,8 +15,8 @@ function MatrixLogo() {
   </span>;
 }
 
-export function MatrixHeader({ name, home, manage, exit, openProfile, photo, contexts = [], current, choose, busy = false, preview = false }: {
-  name?: string; home?: () => void; manage?: () => void; exit?: () => void;
+export function MatrixHeader({ name, fullName, job, home, manage, exit, openProfile, changePassword, refresh, photo, contexts = [], current, choose, busy = false, preview = false }: {
+  name?: string; fullName?:string; job?:string|null; changePassword?:()=>void; refresh?:()=>void; home?: () => void; manage?: () => void; exit?: () => void;
   busy?: boolean; preview?: boolean; openProfile?:()=>void; photo?:string|null; contexts?:WorkContext[]; current?:WorkContext; choose?:(key:string)=>void;
 }) {
   const [open, toggle] = useState(false);
@@ -30,20 +30,23 @@ export function MatrixHeader({ name, home, manage, exit, openProfile, photo, con
       : <div className="mia-brand-button"><MatrixLogo/></div>}
     <div className="mia-space-tools">
       {name && <>
-        <button type="button" className="mia-icon-button" aria-label="Comunicados institucionais" title="Comunicados institucionais ainda não disponíveis nesta etapa" disabled><Bell size={21}/></button>
+        <button type="button" className="mia-icon-button" aria-label="Comunicados institucionais" title="Comunicados institucionais ainda não disponíveis nesta etapa" disabled><Bell size={23}/></button>
         {current && <span className="mia-current-context" title={contextLabel(current)}>{contextLabel(current)}</span>}
         {(manage || contexts.length > 1) && <div className="mia-account-wrap" onKeyDown={e=>{if(e.key==="Escape")setSettings(false)}}>
-          <button type="button" className="mia-icon-button" aria-label="Administração" title="Contexto e administração" aria-expanded={settings} disabled={busy} onClick={()=>{toggle(false);setSettings(!settings)}}><Settings2 size={21}/></button>
+          <button type="button" className="mia-icon-button" aria-label="Administração" title="Contexto e administração" aria-expanded={settings} disabled={busy} onClick={()=>{toggle(false);setSettings(!settings)}}><Settings2 size={23}/></button>
           {settings&&<div className="mia-account-menu mia-settings-menu">
             {contexts.length>1&&<><strong>Trocar contexto</strong>{contexts.map(c=><button type="button" className="context-choice" key={contextKey(c)} aria-pressed={current&&contextKey(current)===contextKey(c)} onClick={()=>{choose?.(contextKey(c));setSettings(false)}}>{contextLabel(c)}</button>)}</>}
             {manage&&<button type="button" className="context-choice" onClick={()=>{setSettings(false);manage()}}><ShieldCheck size={18}/> Governança</button>}
           </div>}
         </div>}
         <div className="mia-account-wrap" onKeyDown={e => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); } }}>
-          <button ref={account} type="button" className="mia-account-button" aria-label="Minha conta" aria-expanded={open} aria-controls={menuId} disabled={busy} onClick={() => {setSettings(false);toggle(!open)}}><ProfilePicture name={name} photo={photo}/><ChevronDown size={15} aria-hidden="true"/></button>
+          <button ref={account} type="button" className="mia-account-button" aria-label="Minha conta" aria-expanded={open} aria-controls={menuId} disabled={busy} onClick={() => {setSettings(false);toggle(!open)}}><ProfilePicture name={name} photo={photo}/><span className="mia-account-copy"><strong>{name}</strong><small>{job||"Cargo não informado"}</small></span><ChevronDown size={17} aria-hidden="true"/></button>
           {open && <div className="mia-account-menu" id={menuId}>
-            <strong>{name}</strong>
+            <div className="mia-menu-identity"><div className="mia-menu-portrait"><ProfilePicture name={fullName||name} photo={photo}/></div><div><strong>{fullName||name}</strong><small>{job||"Cargo não informado"}</small></div></div>
+            {current&&<dl className="mia-menu-context"><div><dt>Secretaria</dt><dd>{current.section||"Prefeitura"}</dd></div>{current.department&&<div><dt>Departamento</dt><dd>{current.department}</dd></div>}<div><dt>Unidade de lotação</dt><dd>{current.unit||"Não informada"}</dd></div></dl>}
             {openProfile && <button type="button" className="context-choice" disabled={busy} onClick={()=>{toggle(false);openProfile()}}><UserRound size={17}/>Meu Perfil</button>}
+            {changePassword && <button type="button" className="context-choice" disabled={busy} onClick={()=>{toggle(false);changePassword()}}><KeyRound size={17}/>Alterar senha</button>}
+            {refresh && <button type="button" className="context-choice" disabled={busy} onClick={()=>{toggle(false);refresh()}}><RefreshCw size={17}/>Atualizar ambiente</button>}
             {exit && <button type="button" disabled={busy} onClick={() => { toggle(false); exit(); }}><LogOut size={17}/>{preview ? "Voltar ao login" : "Sair da conta"}</button>}
           </div>}
         </div>

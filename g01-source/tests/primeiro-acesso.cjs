@@ -7,11 +7,11 @@ build.onResolve({filter:/^\.\/api$/},()=>({namespace:'local',path:'isolado'}))
 build.onLoad({filter:/.*/,namespace:'local'},()=>({contents:`
 const user={id:'exemplo',is_anonymous:false}
 const sample={name:'Pessoa Fictícia',job:'Servidor de teste',preferred:null,phone:null,photo:null,contexts:[{id:'p1',role:'operacional',sec:'saude',section:'Saúde',dept:'ubs',department:'Atenção básica',unit:'UBS modelo',journeys:[],configured:true}]}
-export const client={rpc:async(name,args)=>{window.profileCalls.push([name,args]);if(args.p_edit){if(window.rejectProfile)return {data:null,error:{code:'42501'}};Object.assign(sample,args.p_edit)}return {data:{...sample},error:null}},auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),signOut:async()=>{window.calls.push('signOut');return {error:null}}}}
+export const client={rpc:async(name,args)=>{window.profileCalls.push([name,args]);if(args.p_edit){if(window.rejectProfile)return {data:null,error:{code:'42501'}};Object.assign(sample,args.p_edit)}return {data:{...sample},error:null}},auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),updateUser:async(args)=>{window.passwordCalls.push(args);return window.rejectRegular?{error:{code:'wrong_password'},data:{user:null}}:{error:null,data:{user}}},signOut:async()=>{window.calls.push('signOut');return {error:null}}}}
 export const api=async (op)=>{window.calls.push(op);if(op==='context')return {state:window.changed?'ready':'change',name:'Pessoa Fictícia',admin:false,secs:[]};if(op==='change'){if(window.rejectChange)throw Error('Alteração não confirmada em teste');window.changed=true;return {}; }if(op==='layers')return [];throw Error('Operação inesperada')}`}))
 }}],define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
 const w=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',url:'https://example.invalid'}).window
-w.fetch=()=>{throw Error('Rede proibida')};w.calls=[];w.profileCalls=[]
+w.fetch=()=>{throw Error('Rede proibida')};w.calls=[];w.profileCalls=[];w.passwordCalls=[]
 w.eval(js)
 const wait=()=>new Promise(r=>setTimeout(r,60))
 await wait()
@@ -53,7 +53,7 @@ d.querySelector('form').requestSubmit();await wait()
 assert(d.querySelector('.desk .mia-art svg clipPath'))
 assert(!d.querySelector('.desk .bot'))
 assert(d.querySelector('.mia-space-header .mia-logo svg'))
-assert.equal(d.querySelector('.mia-account-button').textContent.trim(),'PF')
+assert.equal(d.querySelector('.mia-account-button .profile-initials').textContent.trim(),'PF');assert.match(d.querySelector('.mia-account-copy').textContent,/Pessoa Fictícia/)
 assert(!d.querySelector('[aria-label="Administração"]'))
 assert(d.querySelector('[aria-label="Comunicados institucionais"]').disabled)
 d.querySelector('.mia-account-button').click();await wait()
@@ -81,12 +81,22 @@ byText('Sair da conta').click();await wait()
 assert(d.querySelector('[name=login]'))
 assert.equal(w.calls.at(-1),'signOut')
 
+// Normal password change is handled by Supabase Auth, not by the provisional operation.
+d.querySelector('[name=login]').value='pessoa-ficticia';d.querySelector('[name=password]').value=crypto.randomUUID();d.querySelector('form').requestSubmit();await wait()
+assert.match(d.querySelector('.intelligent-desk h1').textContent,/^(Bom dia|Boa tarde|Boa noite), Nome!$/)
+d.querySelector('.mia-account-button').click();await wait();byText('Alterar senha').click();await wait()
+assert.equal(d.querySelector('h1').textContent,'Alterar senha')
+const ordinaryChange=async()=>{const current=crypto.randomUUID(),next=crypto.randomUUID();d.querySelector('[name=current]').value=current;d.querySelector('[name=next]').value=next;d.querySelector('[name=repeat]').value=next;d.querySelector('form').requestSubmit();await wait();return {current,next}}
+w.rejectRegular=true;await ordinaryChange();assert(!d.querySelector('[role=dialog]'));assert.equal(d.querySelector('h1').textContent,'Alterar senha')
+w.rejectRegular=false;const changed=await ordinaryChange();assert.equal(w.passwordCalls.length,2);assert.equal(w.passwordCalls.at(-1).current_password,changed.current);assert.equal(w.passwordCalls.at(-1).password,changed.next)
+assert(d.querySelector('[role=dialog]'));assert.equal(w.calls.at(-1),'signOut')
+console.log('PASS troca voluntária confirma senha no provedor simulado, erros não exibem sucesso e o fluxo termina no login.')
 console.log('PASS mesa da MIA utiliza o recorte SVG original.')
 w.close()
 
 // Resposta de falha: nunca apresentar a confirmação.
 const e=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',url:'https://example.invalid'}).window
-e.fetch=()=>{throw Error('Rede proibida')};e.calls=[];e.profileCalls=[];e.rejectChange=true;e.eval(js);await wait()
+e.fetch=()=>{throw Error('Rede proibida')};e.calls=[];e.profileCalls=[];e.passwordCalls=[];e.rejectChange=true;e.eval(js);await wait()
 const ed=e.document;
 ed.querySelector('[name=login]').value='pessoa-ficticia';ed.querySelector('[name=password]').value=crypto.randomUUID()
 ed.querySelector('form').requestSubmit();await wait()

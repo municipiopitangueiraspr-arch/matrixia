@@ -1,7 +1,8 @@
 import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
-import { ProfileView, AdminProfile, contextKey, contextLabel, type PersonalProfile } from "./Profile";
+import { ProfileView, AdminProfile, contextKey, type PersonalProfile } from "./Profile";
 import { profileApi } from "./profileApi";
+import { Desk, deskActions, type Destination } from "./Desk";
 import { MiaAvatar } from "./MiaAvatar";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -636,6 +637,8 @@ function App() {
     [busy, wait] = useState(false),
     [signed, mark] = useState(false);
   const lock = useRef(false);
+  const lastRefresh=useRef(0);
+  const [silent,setSilent]=useState(false);
   const [profile, setProfile] = useState<PersonalProfile|null>(null);
   const [profileError, setProfileError] = useState("");
   const [selection, selectContext] = useState("");
@@ -659,6 +662,7 @@ function App() {
     data(d);
     maps(l);
     await refreshProfile();
+    lastRefresh.current=Date.now();
   }
   function clear() {
     set(undefined);
@@ -667,10 +671,11 @@ function App() {
     setProfile(null); selectContext(""); setProfileError("");
     go("mesa");
   }
-  async function work(fn: () => Promise<void>) {
+  async function work(fn: () => Promise<void>, quiet=false) {
     if (lock.current) return false;
     lock.current = true;
     wait(true);
+    setSilent(quiet);
     say("");
     try {
       await fn();
@@ -685,6 +690,7 @@ function App() {
       return false;
     } finally {
       wait(false);
+      setSilent(false);
       lock.current = false;
     }
   }
@@ -736,6 +742,36 @@ function App() {
   const displayName = profile?.preferred || ctx?.name || "";
   const governanceAllowed = !!ctx?.admin && (!profile || current?.role==="admin");
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
+  function openDestination(id:Destination){
+    if(id==="profile"){openMyProfile();return;}
+    if(id==="shared-map"&&layers.length>0&&!ctx?.admin){go("shared-map");say("");return;}
+    if(governanceAllowed&&["gov","users","org","map"].includes(id))void work(async()=>{await refresh();go(id)});
+  }
+  // Check permissions in the background only at the home surface.
+  // Do not refresh over a user actively filling another screen.
+  useEffect(()=>{
+    if(!signed||!ready||page!=="mesa")return;
+    const check=()=>{if(document.visibilityState==="visible"&&document.activeElement?.getAttribute("role")!=="combobox"&&!lock.current&&Date.now()-lastRefresh.current>60000)void work(refresh,true)};
+    const timer=window.setInterval(check,60000);
+    window.addEventListener("focus",check);document.addEventListener("visibilitychange",check);
+    return()=>{window.clearInterval(timer);window.removeEventListener("focus",check);document.removeEventListener("visibilitychange",check);};
+  },[signed,ready,page]);
+  async function changeOwnPassword(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(!ready||!client||lock.current)return;
+    const b=read(e.currentTarget);e.currentTarget.reset();
+    if(b.next!==b.repeat||b.next===b.current||b.next.trim().length<12||b.next.length>128){say("Confira a confirmação e escolha outra senha de pelo menos 12 caracteres.");return;}
+    lock.current=true;wait(true);say("");
+    try{
+      const before=await client.auth.getUser();
+      const id=before.data.user?.id;
+      if(before.error||!id||before.data.user?.is_anonymous!==false)throw Error("Entre novamente para confirmar sua identidade.");
+      const result=await client.auth.updateUser({password:b.next,current_password:b.current});
+      if(result.error||result.data.user?.id!==id)throw Error("Não foi possível alterar a senha. Confira a senha atual e os requisitos, ou entre novamente.");
+      await exit();confirmPassword(true);
+    }catch(e){say(e instanceof Error?e.message:"Não foi possível confirmar a alteração.");}
+    finally{wait(false);lock.current=false;}
+  }
   function openMyProfile(){go("profile");say("");}
   function chooseContext(key:string){if(profile?.contexts.some(c=>contextKey(c)===key)){selectContext(key);go("mesa");say("");}}
   if (!signed && tour) return <Tour close={() => preview(false)} />;
@@ -743,6 +779,10 @@ function App() {
     <div className="app">
       <MatrixHeader
         name={signed && ready ? displayName : undefined}
+        fullName={signed && ready ? ctx.name : undefined}
+        job={signed && ready ? profile?.job : undefined}
+        changePassword={signed && ready ? ()=>{go("password");say("");} : undefined}
+        refresh={signed && ready && page==="mesa" ? ()=>void work(refresh) : undefined}
         photo={signed && ready ? profile?.photo : undefined}
         contexts={signed && ready ? profile?.contexts : undefined}
         current={signed && ready ? current : undefined}
@@ -760,7 +800,7 @@ function App() {
               {msg}
             </p>
           )}
-          {busy && <p role="status">Consultando o serviço…</p>}
+          {busy && !silent && <p role="status">Consultando o serviço…</p>}
           {!signed && passwordConfirmed ? (
             <div className="success-overlay">
               <section
@@ -905,19 +945,21 @@ function App() {
           ) : page === "profile" ? (
             profile ? <ProfileView profile={profile} back={()=>go("mesa")} save={async edit=>{if(lock.current)throw Error("Aguarde a operação atual.");lock.current=true;wait(true);try{const p=await profileApi(undefined,edit);setProfile(p);return p;}finally{wait(false);lock.current=false;}}}/> :
             <section className="card entry"><h1>Meu Perfil</h1><p role="alert">{profileError||"Perfil indisponível."}</p><button onClick={()=>void work(refreshProfile)}>Tentar novamente</button><button onClick={()=>go("mesa")}>Voltar ao Espaço MIA</button></section>
-          ) : page === "mesa" ? (
-            <section className="desk">
-              <MiaAvatar caption={false} />
-              <strong>MIA</strong>
-              <h1>Olá, {displayName.split(" ")[0]}!</h1>
-              <p>O que vamos fazer hoje?</p>
-              {current&&<p className="desk-context">{contextLabel(current)}</p>}
-              {profileError&&<p role="status">Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.</p>}
-              {layers.length>0&&!ctx.admin&&<button className="card gate" onClick={()=>go("shared-map")}><Layers/>Mapa compartilhado<ArrowRight/></button>}
-              <h2>Minhas jornadas</h2>
-              {current?.journeys.length ? <p>Consulte as jornadas atribuídas em Meu Perfil. As atividades serão liberadas conforme os módulos forem integrados.</p> : <p>Nenhuma jornada disponível.</p>}
-              <button onClick={() => void work(refresh)}>Atualizar mesa</button>
+          ) : page === "password" ? (
+            <section className="entry card entry--access entry--password">
+              <MiaAvatar caption={false}/>
+              <h1>Alterar senha</h1>
+              <p>Informe sua senha atual e escolha uma nova. Você entrará novamente ao concluir.</p>
+              <form onSubmit={changeOwnPassword}>
+                <label>Senha atual<input type="password" name="current" autoComplete="current-password" required/></label>
+                <label>Nova senha · mínimo de 12 caracteres<input type="password" name="next" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+                <label>Confirme a nova senha<input type="password" name="repeat" autoComplete="new-password" required/></label>
+                <button className="primary">Alterar senha</button>
+                <button type="button" className="quiet-back" onClick={()=>{go("mesa");say("");}}>Voltar ao Espaço MIA</button>
+              </form>
             </section>
+          ) : page === "mesa" ? (
+            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (

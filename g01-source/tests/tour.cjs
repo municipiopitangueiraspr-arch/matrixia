@@ -1,4 +1,15 @@
 const fs=require('fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom')
+// Unit checks for municipal local-time greeting and conventional authorized search.
+const unitBundle=require('esbuild').buildSync({entryPoints:['web/Desk.tsx'],bundle:true,format:'cjs',platform:'node',write:false,loader:{'.webp':'dataurl'},jsx:'automatic'}).outputFiles[0].text
+const unitModule={exports:{}};new Function('module','exports','require',unitBundle)(unitModule,unitModule.exports,require)
+const {greetingAt,deskActions,searchActions}=unitModule.exports
+assert.equal(greetingAt(new Date('2026-12-30T12:00:00Z')),'Bom dia')
+assert.equal(greetingAt(new Date('2026-12-30T17:00:00Z')),'Boa tarde')
+assert.equal(greetingAt(new Date('2026-12-30T22:00:00Z')),'Boa noite')
+assert.equal(searchActions(deskActions(true,false),'cadastrar usuário')[0].id,'users')
+assert.equal(searchActions(deskActions(false,false),'cadastrar usuário').length,0)
+assert.equal(searchActions(deskActions(false,true),'mapa')[0].id,'shared-map')
+console.log('PASS horários civis municipais, pesquisa por acentos e opções reais')
 const w=new JSDOM('<div id="root"></div>',{url:'https://municipiopitangueiraspr-arch.github.io/MIA/',runScripts:'outside-only'}).window
 let requests=0;w.fetch=()=>{requests++;throw Error('rede')};w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder
 const file=fs.readdirSync('docs/assets').find(n=>n.endsWith('js'))
@@ -10,7 +21,7 @@ assert(w.document.querySelector('.mia-space-header .mia-logo svg'), 'Logo origin
 const button=label=>[...w.document.querySelectorAll('button')].find(x=>x.textContent.trim()===label)
 const click=async el=>{assert(el);el.click();await wait()}
 await click(button('Conhecer as telas sem entrar'))
-assert(w.document.querySelector('.desk .mia-head .mia-blink'));assert(!w.document.querySelector('.desk .mia-spin'))
+assert(w.document.querySelector('.desk .mia-head .mia-blink'));assert.match(w.document.querySelector('.desk h1').textContent,/^(Bom dia|Boa tarde|Boa noite), Equipe!$/);assert.match(w.document.querySelector('.desk-journeys').textContent,/Suas jornadas aparecerão/);assert(!button('Atualizar mesa'));assert(!w.document.querySelector('.desk .mia-spin'))
 await click(w.document.querySelector('.mia-account-button'));await click(button('Meu Perfil'))
 assert.equal(w.document.querySelector('h1').textContent,'Meu Perfil')
 assert(w.document.querySelector('[name=preferred]').disabled)
@@ -19,8 +30,11 @@ await click(w.document.querySelector('[aria-label="Voltar ao Espaço MIA"]'))
 await click(w.document.querySelector('[aria-label="Administração"]'));await click(button('Governança'))
 assert.equal(w.document.querySelector('h1').textContent,'Governança')
 await click(button('Estrutura'));await click(button('Mapa compartilhado'));await click(w.document.querySelector('[aria-label="Voltar ao Espaço MIA"]'))
+const search=async q=>{let input=w.document.querySelector('[role=combobox]');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(input,q);input.dispatchEvent(new w.Event('input',{bubbles:true}));await wait();return input}
+let input=await search('cadastrar usuário');assert.match(w.document.querySelector('.desk-results').textContent,/Gerenciar usuários/);assert(!w.document.querySelector('.desk-results').textContent.includes('Mapa compartilhado'));input.closest('form').requestSubmit();await wait();assert.equal(w.document.querySelector('h1').textContent,'Governança')
+await click(w.document.querySelector('[aria-label="Voltar ao Espaço MIA"]'))
 await click(w.document.querySelector('[aria-label="Administração"]'));await click([...w.document.querySelectorAll('.context-choice')].find(x=>x.textContent.includes('Servidor operacional')))
-assert.match(w.document.querySelector('.desk-context').textContent,/Saúde/)
+assert.match(w.document.querySelector('.mia-current-context').textContent,/Saúde/);await search('governança');assert.match(w.document.querySelector('.desk-results').textContent,/Nenhuma atividade disponível/);assert(!w.document.querySelector('.desk-results [role=option]'));await search('Meu Perfil');assert.match(w.document.querySelector('.desk-results').textContent,/Meu Perfil/)
 await click(w.document.querySelector('[aria-label="Administração"]'));assert(!button('Governança'))
 await click(w.document.querySelector('[aria-label="Administração"]'))
 await click(w.document.querySelector('.mia-account-button'));await click(button('Voltar ao login'))

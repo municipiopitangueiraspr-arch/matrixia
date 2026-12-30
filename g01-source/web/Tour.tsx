@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { MiaAvatar } from "./MiaAvatar";
+import { Desk, deskActions } from "./Desk";
 import { MatrixHeader } from "./MatrixHeader";
-import { ProfileView, contextKey, contextLabel, type PersonalProfile } from "./Profile";
+import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
 import {
   Users,
   Building2,
@@ -16,21 +16,13 @@ export function Tour({ close }: { close: () => void }) {
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
-      <MatrixHeader name="Equipe de exemplo" home={() => set(0)} manage={current.role==="admin"?()=>set(1):undefined} openProfile={()=>set(4)} contexts={sample.contexts} current={current} choose={key=>{const next=sample.contexts.find(c=>contextKey(c)===key);if(next){pickContext(next);set(0)}}} exit={close} preview />
+      <MatrixHeader name="Equipe de exemplo" fullName={sample.name} job={sample.job} home={() => set(0)} manage={current.role==="admin"?()=>set(1):undefined} openProfile={()=>set(4)} contexts={sample.contexts} current={current} choose={key=>{const next=sample.contexts.find(c=>contextKey(c)===key);if(next){pickContext(next);set(0)}}} exit={close} preview />
       <main>
         <p className="notice">
           Visita guiada · Dados fictícios, sem acesso às contas e sem gravação.
         </p>
         {tab === 0 ? (
-          <section className="desk">
-            <MiaAvatar caption={false} />
-            <strong>MIA</strong>
-            <h1>Olá, equipe!</h1>
-            <p>O que vamos fazer hoje?</p>
-            <p className="desk-context">{contextLabel(current)}</p>
-            <h2>Minhas jornadas</h2>
-            <p>Nenhuma jornada disponível.</p>
-          </section>
+          <Desk name="Equipe" actions={deskActions(current.role==="admin",false)} open={id=>set(id==="profile"?4:id==="org"?2:id==="map"?3:1)}/>
         ) : tab===4 ? <ProfileView profile={sample} readonly back={()=>set(0)}/> : (
           <div className="governance-space">
             <button className="quiet-back" onClick={() => set(0)}>← Mesa da MIA</button>

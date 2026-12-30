@@ -35,7 +35,7 @@ async function test(){
  assert.equal(w.profileCalls.at(-1).p_target,'target');assert.equal(w.profileCalls.at(-1).p_edit.dept,'odonto');assert.equal(w.profileCalls.at(-1).p_edit.journeys.length,0)
  assert.match(d.querySelector('.profile-admin').textContent,/Odontologia/)
  await click(d.querySelector('[aria-label="Voltar ao Espaço MIA"]'));await click(d.querySelector('[aria-label="Administração"]'));await click([...d.querySelectorAll('.context-choice')].find(x=>x.textContent.includes('Servidor operacional')))
- assert.match(d.querySelector('.desk-context').textContent,/Saúde/)
+ assert.match(d.querySelector('.mia-current-context').textContent,/Saúde/)
  await click(d.querySelector('[aria-label="Administração"]'));assert(!button('Governança'))
  console.log('PASS foto de perfil no cabeçalho, menu e contexto, cargo e lotações na Governança; fixture sem rede.')
  w.close()

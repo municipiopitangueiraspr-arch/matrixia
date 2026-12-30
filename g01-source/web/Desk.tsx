@@ -1,0 +1,64 @@
+import { useId, useMemo, useState } from "react";
+import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
+import { MiaAvatar } from "./MiaAvatar";
+
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map";
+type Icon = "profile"|"gov"|"users"|"org"|"map";
+export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
+const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
+export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
+ const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
+ const actions:DeskAction[]=[own];
+ if(admin)actions.push(
+ {id:"gov",label:"Governança",description:"Administrar a estrutura e os acessos",keywords:"administracao permissoes perfis papéis",icon:"gov"},
+ {id:"users",label:"Gerenciar usuários",description:"Cadastrar contas, atribuir papéis e lotações",keywords:"criar cadastrar cadastro usuario usuarios servidor conta senha provisoria cargo departamento",icon:"users"},
+ {id:"org",label:"Estrutura municipal",description:"Cadastrar secretarias, departamentos e unidades",keywords:"criar cadastrar cadastro secretaria secretarias departamento unidade estrutura municipal",icon:"org"},
+ {id:"map",label:"Mapa compartilhado",description:"Importar e compartilhar camadas do mapa",keywords:"mapa dxf lote cartografia importar compartilhar",icon:"map"});
+ else if(sharedMap)actions.push({id:"shared-map",label:"Mapa compartilhado",description:"Consultar as camadas liberadas à sua conta",keywords:"mapa territorio cartografia lotes",icon:"map"});
+ return actions;
+}
+export function greetingAt(now=new Date()):string{
+ const hour=Number(new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",hourCycle:"h23"}).format(now));
+ return hour>=5&&hour<12?"Bom dia":hour>=12&&hour<18?"Boa tarde":"Boa noite";
+}
+const normalize=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+export function searchActions(actions:DeskAction[],query:string):DeskAction[]{
+ const ignore=new Set(["eu","quero","preciso","gostaria","de","do","da","um","uma","o","a","os","as","como","onde"]);
+ const terms=normalize(query).split(/\s+/).filter(t=>t&&!ignore.has(t));
+ if(!terms.length)return [];
+ return actions.filter(a=>terms.every(t=>normalize([a.label,a.description,a.keywords].join(" ")).includes(t)));
+}
+export function Desk({name,actions,open,warning}:{name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
+ const [query,set]=useState(""),[index,highlight]=useState(0),[show,visible]=useState(false);
+ const listId=useId(),searchId=useId();
+ const items=useMemo(()=>searchActions(actions,query),[actions,query]);
+ const active=items.length?Math.min(index,items.length-1):0;
+ const expanded=show&&query.trim().length>0;
+ const select=(action:DeskAction)=>{visible(false);set("");highlight(0);open(action.id)};
+ const first=name.trim().split(/\s+/)[0]||"servidor";
+ const journeys=actions.filter(a=>a.journey);
+ return <section className="desk intelligent-desk">
+  <div className="desk-mascot"><MiaAvatar caption={false}/></div>
+  <h1>{greetingAt()}, {first}!</h1>
+  <p className="desk-question">O que vamos fazer hoje?</p>
+  {warning&&<p className="desk-warning" role="status">{warning}</p>}
+  <div className="desk-search-area">
+   <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(items[active])select(items[active]);else visible(true)}}>
+    <Search aria-hidden="true" size={24}/>
+    <input id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);visible(true)}} aria-expanded={expanded} aria-controls={expanded?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
+      if(e.key==="Escape"){visible(false);return}
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();visible(true);if(items.length)highlight((active+(e.key==="ArrowDown"?1:items.length-1))%items.length)}
+    }}/>
+    <button type="submit" aria-label="Abrir atividade selecionada" disabled={!items.length}><ArrowRight size={20}/></button>
+   </form>
+   {expanded&&<div className="desk-results" id={listId} role="listbox" aria-label="Atividades disponíveis">
+    {items.length?items.map((a,i)=>{const Icon=icons[a.icon];return <button key={a.id} id={listId+"-"+i} role="option" aria-selected={i===active} className="desk-result" type="button" tabIndex={-1} onMouseEnter={()=>highlight(i)} onClick={()=>select(a)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={20}/></span><span><strong>{a.label}</strong><small>{a.description}</small></span><ArrowRight size={16}/></button>}):<p role="status">Nenhuma atividade disponível para essa pesquisa. Tente outro termo.</p>}
+   </div>}
+   <p className="desk-search-help">Encontre uma atividade disponível para você. Ex.: {actions.some(a=>a.id==="users")?"Gerenciar usuários":"Meu Perfil"}.</p>
+  </div>
+  <section className="desk-journeys" aria-labelledby="journeys-title">
+   <h2 id="journeys-title">Minhas jornadas</h2>
+   {journeys.length?<div className="desk-journey-grid">{journeys.map(a=>{const Icon=icons[a.icon];return <button key={a.id} type="button" className="desk-journey" onClick={()=>open(a.id)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={22}/></span><strong>{a.label}</strong><small>{a.description}</small></button>})}</div>:<p>Suas jornadas aparecerão aqui assim que forem disponibilizadas.</p>}
+  </section>
+ </section>
+}
