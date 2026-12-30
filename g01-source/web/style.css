@@ -282,12 +282,12 @@ input[type="file"] {
 }
 
 /* Identidade visual original MatrixIA: refinamento apenas das telas de acesso. */
-.app:has(.entry--access) {
+.app:has(.entry--access), .app:has(.desk), .app:has(.success-overlay) {
   isolation: isolate;
   position: relative;
   background: radial-gradient(ellipse 70% 52% at 50% 22%, #d6f7ff 0%, #eeebff 48%, transparent 85%), #f9faff;
 }
-.app:has(.entry--access)::before {
+.app:has(.entry--access)::before, .app:has(.desk)::before, .app:has(.success-overlay)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -307,14 +307,14 @@ input[type="file"] {
 }
 .entry--access h1 { font-size: clamp(24px, 4vw, 32px); color: #101943; }
 .entry--access p { margin: 8px 0 20px; }
-.entry--access .mia-art { display: grid; justify-items: center; }
-.entry--access .mia-float {
+.entry--access .mia-art, .desk .mia-art { display: grid; justify-items: center; }
+:is(.entry--access, .desk) .mia-float {
   width: clamp(106px, 24vw, 168px);
   overflow: visible;
   animation: miaAccessHover 5s ease-in-out infinite;
   transition: rotate .4s ease;
 }
-.entry--access .mia-art::after {
+.entry--access .mia-art::after, .desk .mia-art::after {
   content: "";
   display: block;
   width: 65px;
@@ -330,7 +330,7 @@ input[type="file"] {
 .entry--access:has(input[type=password]:focus) .mia-left { transform: translate(285px,-326px); }
 .entry--access:has(input[type=password]:focus) .mia-right { transform: translate(-89px,-426px) scale(1.16); }
 .entry--access:has(input[name=login]:focus) .mia-float { rotate: 7deg; }
-.entry--access .mia-blink { opacity: 0; animation: miaAccessBlink 6s infinite; }
+.entry--access .mia-blink, .desk .mia-blink { opacity: 0; animation: miaAccessBlink 6s infinite; }
 .entry--access input { min-height: 50px; border-radius: 10px; }
 .entry--access input:focus { border-color: #4740c7; box-shadow: 0 0 0 3px #6748ff16; }
 .entry--access button.primary {
@@ -344,18 +344,50 @@ input[type="file"] {
 @keyframes miaAccessBlink { 0%, 67%, 70%, 100% { opacity: 0; } 68%, 69% { opacity: 1; } }
 @media (max-width: 600px) {
   .app:has(.entry--access) main { width: min(92%, 460px); padding: 12px 0 80px; }
-  .app:has(.entry--access)::before { width: 100%; }
+  .app:has(.entry--access)::before, .app:has(.desk)::before, .app:has(.success-overlay)::before { width: 100%; }
   .entry--access { margin-top: 0; padding: 18px; }
-  .entry--access .mia-float { width: min(30vw, 122px); }
+  .entry--access .mia-float, .desk .mia-float { width: min(30vw, 122px); }
   .entry--password .mia-float { width: min(22vw, 96px); }
   .entry--access h1 { margin: 8px 0; }
   .entry--access label { margin: 12px 0; }
   .entry--access .primary { margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .entry--access *, .entry--access *::before, .entry--access *::after {
+  :is(.entry--access, .desk, .success-dialog) *, :is(.entry--access, .desk, .success-dialog) *::before, :is(.entry--access, .desk, .success-dialog) *::after {
     animation: none !important;
     transition: none !important;
     rotate: none !important;
   }
 }
+
+/* A confirmação bloqueia o formulário até o usuário entender e clicar em OK. */
+.success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 20px;
+  background: #10194359;
+  backdrop-filter: blur(3px);
+}
+.success-dialog {
+  width: min(100%, 400px);
+  text-align: center;
+  padding: clamp(22px, 4vw, 32px);
+}
+.success-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  color: #147847;
+  background: #e5f8ed;
+}
+.success-icon svg { width: 40px; height: 40px; }
+.success-dialog h1 { font-size: clamp(23px, 4vw, 28px); margin: 12px 0; color: #101943; }
+.success-dialog p { margin: 0; }
+.success-dialog .primary { min-height: 48px; }

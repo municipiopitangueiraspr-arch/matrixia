@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
   ShieldCheck,
+  CheckCircle2,
   Building2,
   Users,
   Layers,
@@ -615,6 +616,15 @@ export function Maps({
 }
 function App() {
   const [tour, preview] = useState(false);
+  const [passwordConfirmed, confirmPassword] = useState(false);
+  const loginInput = useRef<HTMLInputElement>(null);
+  const returnToLogin = useRef(false);
+  useEffect(() => {
+    if (!passwordConfirmed && returnToLogin.current) {
+      returnToLogin.current = false;
+      loginInput.current?.focus();
+    }
+  }, [passwordConfirmed]);
   const [ctx, set] = useState<Context>(),
     [dir, data] = useState<Dir | null>(null),
     [layers, maps] = useState<Layer[]>([]);
@@ -732,7 +742,31 @@ function App() {
             </p>
           )}
           {busy && <p role="status">Consultando o serviço…</p>}
-          {!signed ? (
+          {!signed && passwordConfirmed ? (
+            <div className="success-overlay">
+              <section
+                className="card success-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="password-success-title"
+                aria-describedby="password-success-description"
+                onKeyDown={(e) => {
+                  if (e.key === "Tab") {
+                    e.preventDefault();
+                    e.currentTarget.querySelector("button")?.focus();
+                  }
+                }}
+              >
+                <div className="success-icon"><CheckCircle2 aria-hidden="true" /></div>
+                <h1 id="password-success-title">Senha alterada com sucesso!</h1>
+                <p id="password-success-description">Sua nova senha foi confirmada. Entre novamente com ela para acessar a MatrixIA.</p>
+                <button className="primary" type="button" autoFocus onClick={() => {
+                  returnToLogin.current = true;
+                  confirmPassword(false);
+                }}>OK</button>
+              </section>
+            </div>
+          ) : !signed ? (
             <section className="entry card entry--access entry--login">
               <MiaAvatar caption={false} />
               <h1>Entre na MatrixIA</h1>
@@ -743,6 +777,7 @@ function App() {
                     Login
                     <input
                       name="login"
+                      ref={loginInput}
                       autoComplete="username"
                       autoCapitalize="none"
                       required
@@ -800,7 +835,7 @@ function App() {
                   void work(async () => {
                     await api("change", { current: b.current, next: b.next });
                     await exit();
-                    say("Senha alterada. Entre com a nova senha.");
+                    confirmPassword(true);
                   });
                 }}
               >
@@ -850,7 +885,7 @@ function App() {
             </section>
           ) : page === "mesa" ? (
             <section className="desk">
-              <div className="bot" />
+              <MiaAvatar caption={false} />
               <strong>MIA</strong>
               <h1>Olá, {ctx.name.split(" ")[0]}!</h1>
               <p>Seu espaço de trabalho</p>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MiaAvatar } from "./MiaAvatar";
 import {
   ArrowRight,
   ShieldCheck,
@@ -26,7 +27,7 @@ export function Tour({ close }: { close: () => void }) {
         </p>
         {tab === 0 ? (
           <section className="desk">
-            <div className="bot" />
+            <MiaAvatar caption={false} />
             <strong>MIA</strong>
             <h1>Olá, equipe!</h1>
             <p>Seu espaço de trabalho</p>
