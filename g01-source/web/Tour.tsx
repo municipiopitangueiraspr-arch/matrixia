@@ -1,0 +1,233 @@
+import { useState } from "react";
+import {
+  ArrowRight,
+  ShieldCheck,
+  Users,
+  Building2,
+  Layers,
+} from "lucide-react";
+export function Tour({ close }: { close: () => void }) {
+  const [tab, set] = useState(0);
+  const [role, roleSet] = useState("Servidor comum");
+  const [kind, kindSet] = useState("Unidade");
+  const [layer, pick] = useState("Lotes");
+  return (
+    <div className="app">
+      <header>
+        <strong>
+          Matrix<span>IA</span>
+        </strong>
+        <span>Prévia G01</span>
+        <button onClick={close}>Voltar ao login</button>
+      </header>
+      <main>
+        <p className="notice">
+          Visita guiada · Dados fictícios, sem acesso às contas e sem gravação.
+        </p>
+        {tab === 0 ? (
+          <section className="desk">
+            <div className="bot" />
+            <strong>MIA</strong>
+            <h1>Olá, equipe!</h1>
+            <p>Seu espaço de trabalho</p>
+            <button className="card gate" onClick={() => set(1)}>
+              <ShieldCheck />
+              Governança
+              <ArrowRight />
+            </button>
+            <h2>Jornadas</h2>
+            <p>Nenhuma jornada disponível.</p>
+          </section>
+        ) : (
+          <>
+            <button onClick={() => set(0)}>← Mesa da MIA</button>
+            <h1>Governança</h1>
+            <nav>
+              {["Usuários", "Estrutura", "Mapa compartilhado"].map((t, i) => {
+                const Icon = [Users, Building2, Layers][i];
+                return (
+                  <button
+                    aria-pressed={tab === i + 1}
+                    key={t}
+                    onClick={() => set(i + 1)}
+                  >
+                    <Icon />
+                    {t}
+                  </button>
+                );
+              })}
+            </nav>
+            {tab === 1 ? (
+              <div className="grid">
+                <section className="card">
+                  <h2>Contas da prefeitura</h2>
+                  <p>Exemplos de apresentação</p>
+                  <div className="line">
+                    <span>
+                      Lia Campos<em>Secretária · Saúde</em>
+                    </span>
+                  </div>
+                  <div className="line">
+                    <span>
+                      Caio Luz<em>Servidor operacional · Unidade Modelo</em>
+                    </span>
+                  </div>
+                </section>
+                <section className="card">
+                  <h2>Cadastrar usuário</h2>
+                  <label>
+                    Nome completo
+                    <input value="Pessoa de exemplo" disabled />
+                  </label>
+                  <label>
+                    Login
+                    <input value="exemplo" disabled />
+                  </label>
+                  <label>
+                    Papel
+                    <select
+                      value={role}
+                      onChange={(e) => roleSet(e.target.value)}
+                    >
+                      {[
+                        "Servidor comum",
+                        "Servidor operacional",
+                        "Secretário",
+                        "Prefeito",
+                        "Administrador do sistema",
+                      ].map((t) => (
+                        <option key={t}>{t}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {role === "Administrador do sistema" ? (
+                    <p>
+                      Administra contas, estrutura e compartilhamento do mapa.
+                    </p>
+                  ) : role === "Prefeito" ? (
+                    <p>Perfil geral, sem administração de contas.</p>
+                  ) : (
+                    <>
+                      <label>
+                        Secretaria
+                        <input value="Saúde" disabled />
+                      </label>
+                      <label>
+                        Unidade
+                        <input value="Unidade Modelo" disabled />
+                      </label>
+                    </>
+                  )}
+                  <p>
+                    No primeiro acesso, a pessoa precisa trocar a senha
+                    provisória.
+                  </p>
+                </section>
+              </div>
+            ) : tab === 2 ? (
+              <div className="grid">
+                <section className="card">
+                  <h2>Estrutura municipal</h2>
+                  <details open>
+                    <summary>Saúde</summary>
+                    <p>Departamento · Atenção básica</p>
+                    <p>Unidade · Unidade Modelo</p>
+                  </details>
+                </section>
+                <section className="card">
+                  <h2>Novo cadastro</h2>
+                  <label>
+                    O que deseja cadastrar?
+                    <select
+                      value={kind}
+                      onChange={(e) => kindSet(e.target.value)}
+                    >
+                      {["Secretaria", "Departamento", "Unidade"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {kind !== "Secretaria" && (
+                    <label>
+                      Secretaria
+                      <input disabled value="Saúde" />
+                    </label>
+                  )}
+                  {kind === "Unidade" && (
+                    <label>
+                      Departamento
+                      <input disabled value="Atenção básica" />
+                    </label>
+                  )}
+                  <label>
+                    Nome
+                    <input disabled value={kind + " de exemplo"} />
+                  </label>
+                </section>
+              </div>
+            ) : (
+              <div className="grid">
+                <section className="card">
+                  <h2>Mapa compartilhado</h2>
+                  <p>
+                    O administrador importa a planta DXF uma vez e seleciona as
+                    camadas de cada secretaria.
+                  </p>
+                  <label>
+                    Camada de exemplo
+                    <select
+                      value={layer}
+                      onChange={(e) => pick(e.target.value)}
+                    >
+                      <option>Lotes</option>
+                      <option>Edificações</option>
+                    </select>
+                  </label>
+                </section>
+                <section className="card">
+                  <h2>{layer}</h2>
+                  <svg
+                    viewBox="0 0 330 210"
+                    width="100%"
+                    aria-label="Desenho fictício"
+                  >
+                    <rect width="330" height="210" fill="#edf3ff" />
+                    {Array.from({ length: 12 }, (_, i) => (
+                      <g
+                        key={i}
+                        transform={
+                          "translate(" +
+                          (10 + (i % 6) * 53) +
+                          " " +
+                          (10 + Math.floor(i / 6) * 104) +
+                          ")"
+                        }
+                      >
+                        <rect
+                          width="48"
+                          height="80"
+                          stroke={layer === "Lotes" ? "#2858ac" : "#b9c6dc"}
+                          fill="#ffffff"
+                        />
+                        {layer !== "Lotes" && i % 4 !== 1 && (
+                          <rect
+                            x="7"
+                            y={8 + (i % 3) * 6}
+                            width="30"
+                            height="41"
+                            fill="#547de2"
+                          />
+                        )}
+                      </g>
+                    ))}
+                  </svg>
+                  <em>Planta ilustrativa, sem dados municipais.</em>
+                </section>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

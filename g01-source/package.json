@@ -1,0 +1,23 @@
+{
+  "name": "mia-prefeitura-unica",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build web --base ./ --outDir ../docs --emptyOutDir && touch docs/.nojekyll",
+    "test": "npm run build && node tests/ui.cjs && node tests/primeiro-acesso.cjs && node tests/tour.cjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "lucide-react": "0.453.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/react": "19.2.1",
+    "@types/react-dom": "19.2.1",
+    "esbuild": "0.25.10",
+    "vite": "7.3.7",
+    "jsdom": "25.0.1"
+  }
+}

@@ -35,7 +35,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Run tests
-        run: pnpm test
+        # Tests are local: don't let the historic client fallback reach a live database.
+        run: |
+          sudo -n unshare --net -- runuser -u "$(id -un)" -- \
+            env "PATH=$PATH" "HOME=$HOME" CI=true \
+                VITE_SUPABASE_URL=http://127.0.0.1:54321 \
+                VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_CI_LOCAL_ONLY \
+                "$(command -v pnpm)" test
+      - name: Run G01 local tests
+        run: |
+          sudo -n unshare --net -- runuser -u "$(id -un)" -- \
+            env "PATH=$PATH" "HOME=$HOME" CI=true \
+                VITE_PU_PUBLISHABLE_KEY=sb_publishable_CI_LOCAL_ONLY \
+                "$(command -v npm)" --prefix g01-source test
       - name: TypeScript check
         run: pnpm check
       - name: Build
