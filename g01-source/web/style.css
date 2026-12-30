@@ -420,3 +420,34 @@ input[type="file"] {
 @media(max-width:840px) { .mia-space-header {min-height:66px;padding-inline:clamp(12px,3vw,22px)} }
 @media(max-width:600px) { .mia-space-header {min-height:61px;padding:7px 12px;padding-top:max(7px,env(safe-area-inset-top));gap:4px} .mia-space-header .mia-logo {font-size:24px} .mia-space-header .mia-space-tools {gap:2px} }
 @media(max-width:360px) { .mia-space-header .mia-icon-button {width:36px} .mia-space-header .mia-account-button>span {width:34px;height:34px} }
+
+/* Movimentos de repouso do mascote: breves, com longas pausas.
+   Inclinação e perspectiva da cabeça preservam os recortes do rosto. */
+:is(.entry--access, .desk) .mia-head {
+  transform-box: view-box;
+  transform-origin: 650px 510px;
+  animation: miaHeadLook 17s ease-in-out infinite;
+}
+.desk .mia-spin {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: miaOccasionalSpin 48s ease-in-out infinite;
+}
+@keyframes miaHeadLook {
+  0%, 7%, 24%, 48%, 67%, 100% { transform: none; }
+  14%, 18% { transform: translateX(-19px) rotate(-5deg) scaleX(.96); }
+  55%, 61% { transform: translateX(19px) rotate(5deg) scaleX(.96); }
+}
+@keyframes miaOccasionalSpin {
+  0%, 29% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-8deg) scale(.97); }
+  32% { transform: rotate(175deg) scale(.87); }
+  34.5% { transform: rotate(360deg) scale(1); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+/* Enquanto a pessoa escreve a senha, o movimento de olhar fica neutro. */
+.entry--access:has(input[type=password]:focus) .mia-head { animation: none; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.entry--access, .desk) .mia-head,
+  .desk .mia-spin { animation: none !important; transform: none !important; }
+}

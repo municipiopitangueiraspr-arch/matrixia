@@ -19,6 +19,7 @@ d.querySelector('[name=login]').value='pessoa-ficticia';d.querySelector('[name=p
 d.querySelector('form').requestSubmit();await wait()
 assert.match(d.querySelector('h1').textContent,/Troque sua senha provisória/)
 assert(d.querySelector('.entry--password .mia-art[aria-hidden=true] svg clipPath'))
+assert(d.querySelector('.entry--password .mia-head .mia-blink'))
 assert.equal(d.querySelectorAll('input[type=password]').length,3)
 assert(!d.querySelector('nav'));assert.deepEqual(w.calls,['context'])
 console.log('PASS contexto provisional em teste de componente leva à troca, sem consultar diretório ou mapa.')
