@@ -24,6 +24,7 @@ import "./style.css";
 type Context = { state: string; name: string; admin: boolean; secs: string[] };
 type Org = {
   name: string;
+  acronym?: string | null;
   code: string;
   id: string;
   sec: string;
@@ -71,6 +72,7 @@ const titles: Fields = {
   unit: "Unidade",
   department: "Departamento",
 };
+const orgLabel = (o: Org) => o.acronym ? `${o.acronym} · ${o.name}` : o.name;
 const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Fields;
 function Role({ dir }: { dir: Dir }) {
@@ -295,17 +297,17 @@ export function Structure({ dir, run }: { dir: Dir; run: Run }) {
         <h2>Estrutura municipal</h2>
         {dir.sections.map((s) => (
           <details key={s.code}>
-            <summary>{s.name}</summary>
+            <summary>{orgLabel(s)}</summary>
             {dir.departments
               .filter((d) => d.sec === s.code)
               .map((d) => (
-                <p key={d.code}>Departamento · {d.name}</p>
+                <p key={d.code}>Departamento · {orgLabel(d)}</p>
               ))}
             {dir.units
               .filter((u) => u.sec === s.code)
               .map((u) => (
                 <p key={u.id}>
-                  Unidade · {u.name}{" "}
+                  Unidade · {orgLabel(u)}{" "}
                   {
                     dir.departments.find(
                       (d) => d.sec === s.code && d.code === u.dept,
@@ -361,7 +363,7 @@ export function Structure({ dir, run }: { dir: Dir; run: Run }) {
                 <option value="">Escolha a pasta</option>
                 {dir.sections.map((s) => (
                   <option key={s.code} value={s.code}>
-                    {s.name}
+                    {orgLabel(s)}
                   </option>
                 ))}
               </select>
@@ -376,7 +378,7 @@ export function Structure({ dir, run }: { dir: Dir; run: Run }) {
                   .filter((d) => d.sec === sec)
                   .map((d) => (
                     <option key={d.code} value={d.code}>
-                      {d.name}
+                      {orgLabel(d)}
                     </option>
                   ))}
               </select>
@@ -387,14 +389,19 @@ export function Structure({ dir, run }: { dir: Dir; run: Run }) {
             <input name="name" minLength={2} maxLength={120} required />
           </label>
           <label>
-            Código interno
+            Sigla
             <input
-              name="code"
+              name="acronym"
               required
-              pattern="[a-z][a-z0-9_]{1,59}"
-              placeholder="Ex.: ubs_central"
+              minLength={2}
+              maxLength={16}
+              autoCapitalize="characters"
+              pattern="[A-Za-z][A-Za-z0-9\-]{1,15}"
+              placeholder={type==="section"?"Ex.: SMS":type==="department"?"Ex.: TI, GAB":"Ex.: UBS"}
+              onInput={e=>{e.currentTarget.value=e.currentTarget.value.toUpperCase()}}
             />
           </label>
+          <p className="muted">Use uma sigla curta para identificar na tela. O código interno é gerado automaticamente pelo banco.</p>
           <button className="primary">
             Cadastrar {titles[type].toLowerCase()}
           </button>

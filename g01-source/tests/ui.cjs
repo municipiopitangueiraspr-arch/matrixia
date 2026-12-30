@@ -77,6 +77,16 @@ async function runTests() {
   await select("#parts .grid:nth-child(2) [name=sec]", "outra");
   assert(!d.querySelector("[name=dept]").textContent.includes("Equipe"));
   assert(!d.querySelector("[type=file]"));
+  const structure=d.querySelector("#parts .grid:nth-child(2)");
+  assert(!structure.querySelector('[name=code]'));
+  assert(structure.querySelector('[name=acronym]').required);
+  await select("#parts .grid:nth-child(2) select","department");
+  await select("#parts .grid:nth-child(2) [name=sec]","saude");
+  const form=structure.querySelector("form");form.querySelector('[name=name]').value="Tecnologia";
+  const sigla=form.querySelector('[name=acronym]');sigla.value="ti";sigla.dispatchEvent(new w.Event("input",{bubbles:true}));
+  assert.equal(sigla.value,"TI");
+  form.requestSubmit();await tick();
+  assert.equal(w.requests.length,1);assert.equal(w.requests[0][0],"department");assert(w.requests[0][1].includes("acronym"));assert(!w.requests[0][1].includes("code"));w.requests.length=0;
   assert.deepEqual(errors, []);
   assert.equal(w.requests.length, 0);
   console.log(

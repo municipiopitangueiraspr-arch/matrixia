@@ -148,6 +148,8 @@ export function Tour({ close }: { close: () => void }) {
                     Nome
                     <input disabled value={kind + " de exemplo"} />
                   </label>
+                  <label>Sigla<input disabled value={kind==="Secretaria"?"SMS":kind==="Departamento"?"TI":"UBS"}/></label>
+                  <p>O código interno é gerado automaticamente pelo banco.</p>
                 </section>
               </div>
             ) : (
