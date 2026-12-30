@@ -1,4 +1,5 @@
 import { Tour } from "./Tour";
+import { MatrixHeader } from "./MatrixHeader";
 import { MiaAvatar } from "./MiaAvatar";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +10,6 @@ import {
   Building2,
   Users,
   Layers,
-  LogOut,
   ChevronLeft,
 } from "lucide-react";
 import { api, client } from "./api";
@@ -722,18 +722,13 @@ function App() {
   if (!signed && tour) return <Tour close={() => preview(false)} />;
   return (
     <div className="app">
-      <header>
-        <strong>
-          Matrix<span>IA</span>
-        </strong>
-        <span>Prefeitura Única</span>
-        {signed && (
-          <button disabled={busy} onClick={() => void work(exit)}>
-            <LogOut />
-            Sair
-          </button>
-        )}
-      </header>
+      <MatrixHeader
+        name={signed && ready ? ctx.name : undefined}
+        home={signed && ready ? () => { go("mesa"); say(""); } : undefined}
+        manage={signed && ready && ctx.admin ? () => void work(async () => { await refresh(); go("gov"); }) : undefined}
+        exit={signed ? () => void work(exit) : undefined}
+        busy={busy}
+      />
       <main>
         <fieldset disabled={busy}>
           {msg && (

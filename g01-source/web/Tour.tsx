@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MiaAvatar } from "./MiaAvatar";
+import { MatrixHeader } from "./MatrixHeader";
 import {
   ArrowRight,
   ShieldCheck,
@@ -14,13 +15,7 @@ export function Tour({ close }: { close: () => void }) {
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
-      <header>
-        <strong>
-          Matrix<span>IA</span>
-        </strong>
-        <span>Prévia G01</span>
-        <button onClick={close}>Voltar ao login</button>
-      </header>
+      <MatrixHeader name="Equipe de exemplo" home={() => set(0)} manage={() => set(1)} exit={close} preview />
       <main>
         <p className="notice">
           Visita guiada · Dados fictícios, sem acesso às contas e sem gravação.

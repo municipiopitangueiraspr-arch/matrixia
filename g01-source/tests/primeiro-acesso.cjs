@@ -50,6 +50,16 @@ d.querySelector('[name=login]').value='pessoa-ficticia';d.querySelector('[name=p
 d.querySelector('form').requestSubmit();await wait()
 assert(d.querySelector('.desk .mia-art svg clipPath'))
 assert(!d.querySelector('.desk .bot'))
+assert(d.querySelector('.mia-space-header .mia-logo svg'))
+assert.equal(d.querySelector('.mia-account-button').textContent.trim(),'PF')
+assert(!d.querySelector('[aria-label="Administração"]'))
+assert(d.querySelector('[aria-label="Comunicados institucionais"]').disabled)
+d.querySelector('.mia-account-button').click();await wait()
+assert.match(d.querySelector('.mia-account-menu').textContent,/Pessoa Fictícia/)
+d.querySelector('.mia-account-menu button').click();await wait()
+assert(d.querySelector('[name=login]'))
+assert.equal(w.calls.at(-1),'signOut')
+
 console.log('PASS mesa da MIA utiliza o recorte SVG original.')
 w.close()
 
