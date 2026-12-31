@@ -1,3 +1,4 @@
+import type { JourneyId } from "./AdminJourneys";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Building2, ChevronDown, ChevronRight, FolderTree, Hospital, MoreHorizontal, Plus, Search, X } from "lucide-react";
 import { roleNames } from "./Profile";
@@ -77,8 +78,8 @@ function Drawer({request,run,detail,close,saved,preview}:{request:Request;run:Ru
  </div>
 }
 
-export function Structure({dir,run,detail,preview=false}:{dir:StructureDirectory;run:Run;detail?:(body:Record<string,string>)=>Promise<Detail>;preview?:boolean}){
- const [query,search]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[menu,setMenu]=useState(""),[drawer,setDrawer]=useState<Request>(),[highlight,setHighlight]=useState("");
+export function Structure({dir,run,detail,preview=false,journey}:{dir:StructureDirectory;run:Run;detail?:(body:Record<string,string>)=>Promise<Detail>;preview?:boolean;journey?:JourneyId}){
+ const [query,search]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[menu,setMenu]=useState(""),[drawer,setDrawer]=useState<Request|undefined>(journey==="create-section"&&!preview?{mode:"create",kind:"section"}:undefined),[highlight,setHighlight]=useState("");
  useEffect(()=>{if(!highlight)return;const t=window.setTimeout(()=>setHighlight(""),3600);return()=>window.clearTimeout(t)},[highlight]);
  const q=normalize(query.trim()),match=(o:Org)=>!q||normalize(orgLabel(o)).includes(q);
  const open=(r:Request)=>{setMenu("");setDrawer(r)};
@@ -87,11 +88,17 @@ export function Structure({dir,run,detail,preview=false}:{dir:StructureDirectory
  const row=(kind:Kind,o:Org,sec?:Org,dept?:Org,children?:ReactNode)=>{
   const k=keyOf(kind,o),Icon=icon[kind],active=orgActive(o),expanded=!!q||!collapsed.has(k);
   const req=(mode:Request["mode"])=>open({mode,kind,target:o,sec,dept});
+  const selectJourney=()=>{
+   if(journey==="create-department"){if(kind==="section"&&active)open({mode:"create",kind:"department",sec:o});return}
+   if(journey==="create-unit"){if(kind==="section"&&active)open({mode:"create",kind:"unit",sec:o});else if(kind==="department"&&active)open({mode:"create",kind:"unit",sec,dept:o});return}
+   req(journey==="edit-structure"?"edit":journey==="structure-status"?"status":journey==="structure-history"?"history":journey==="structure-members"?"members":"details");
+  };
+  const selectable=journey==="create-department"?kind==="section"&&active:journey==="create-unit"?kind!=="unit"&&active:true;
   return <div key={k} className={`org-branch org-${kind}`}>
    <div className={`org-row ${active?"":"is-inactive"} ${hilite(kind,o)?"org-highlight":""}`}>
     {kind!=="unit"?<button className="org-fold" type="button" aria-label={(expanded?"Recolher ":"Expandir ")+o.name} aria-expanded={expanded} onClick={()=>toggle(k)}>{expanded?<ChevronDown size={18}/>:<ChevronRight size={18}/>}</button>:<span className="org-fold-spacer"/>}
     <span className={"org-node-icon "+kind}><Icon size={21}/></span>
-    <button className="org-row-name" type="button" onClick={()=>req("details")}><strong>{o.name}</strong>{o.acronym&&<span className="org-acronym">{o.acronym}</span>}{!active&&<span className="org-inactive">Inativa</span>}</button>
+    <button className="org-row-name" type="button" disabled={!selectable} onClick={selectJourney}><strong>{o.name}</strong>{o.acronym&&<span className="org-acronym">{o.acronym}</span>}{!active&&<span className="org-inactive">Inativa</span>}</button>
     {kind!=="unit"&&active&&<button type="button" className="org-icon-button" aria-label={kind==="section"?"Adicionar departamento em "+o.name:"Adicionar unidade em "+o.name} onClick={()=>open(kind==="section"?{mode:"create",kind:"department",sec:o}:{mode:"create",kind:"unit",sec,dept:o})}><Plus size={21}/></button>}
     <div className="org-more-wrap" onKeyDown={e=>{if(e.key==="Escape")setMenu("")}}>
      <button className="org-icon-button" type="button" aria-label={"Opções de "+o.name} aria-expanded={menu===k} onClick={()=>setMenu(menu===k?"":k)}><MoreHorizontal size={22}/></button>
@@ -111,6 +118,7 @@ export function Structure({dir,run,detail,preview=false}:{dir:StructureDirectory
  };
  const sections=dir.sections.filter(s=>match(s)||dir.departments.some(d=>d.sec===s.code&&match(d))||dir.units.some(u=>u.sec===s.code&&match(u)));
  return <section className="org-surface">
+  {journey==="create-department"?<p>Selecione a secretaria ativa em que o departamento será criado.</p>:journey==="create-unit"?<p>Selecione a secretaria ou departamento ativo que receberá a unidade.</p>:journey&&journey!=="create-section"?<p>Selecione a estrutura que deseja consultar ou alterar.</p>:null}
   <div className="org-toolbar"><div className="org-search"><Search size={20}/><input aria-label="Pesquisar secretaria, departamento ou unidade" placeholder="Pesquisar secretaria, departamento ou unidade" value={query} onChange={e=>{search(e.target.value);setMenu("")}}/></div>
    <button className="org-new" onClick={()=>open({mode:"create",kind:"section"})}><Plus size={20}/>Nova secretaria</button>
   </div>

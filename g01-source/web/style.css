@@ -657,3 +657,8 @@ input[type="file"] {
 .g03-management button{margin:.45rem .3rem .45rem 0}
 .g03-row{border-bottom:1px solid #e4eaf1;padding:.35rem}
 .g03-consent input{margin-right:.5rem}
+
+.admin-journey-group{border-top:1px solid var(--border,#e2e8f0);margin-top:1rem;padding-top:.75rem}
+.admin-journey-group summary{display:flex;align-items:center;gap:.65rem;cursor:pointer;padding:.65rem 0}
+.admin-journey-group summary span{margin-inline-start:auto;font-size:.8rem;color:#64748b}
+.admin-journey-group .governance-options{margin-top:.5rem}

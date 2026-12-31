@@ -32,6 +32,38 @@ try{
  await db.exec(fs.readFileSync(new URL("../pending/02_g01_password_reset.sql",import.meta.url),"utf8"));
  await db.exec(fs.readFileSync(new URL("../pending/04_g01_origin_history.sql",import.meta.url),"utf8"));
  await db.exec(fs.readFileSync(new URL("../pending/05_g01_pending_review_actor.sql",import.meta.url),"utf8"));
+ // Administrative capability discovery uses the same server-resolved actor.
+ const adminContext=await tx(q=>execute(q,admin,"context",{}));
+ const builtin=adminContext.admin_journeys;
+ assert.equal(builtin.length,19);
+ assert.equal(new Set(builtin.map(x=>x.id)).size,19);
+ assert(builtin.every(x=>x.label&&x.description&&["users","org","map"].includes(x.group)));
+ for(const role of ["secretario","prefeito","operacional","servidor"]){
+   const fixture=id();
+   await q("insert into auth.users(id) values($1)",[fixture]);
+   await q("insert into pu_entry.account(subject,name,login,provisional) values($1,'Perfil sintetico',$2,false)",[fixture,"test_"+role]);
+   await q("insert into pu_entry.placement(subject,role,sec) values($1,$2,$3)",[fixture,role,role==="prefeito"?null:"saude"]);
+   const other=await tx(q=>execute(q,fixture,"context",{}));
+   assert.equal(other.admin,false);assert.equal(other.admin_journeys,undefined);
+ }
+ await q("update pu_entry.account set provisional=true where subject=$1",[admin]);
+ assert.equal((await tx(q=>execute(q,admin,"context",{}))).admin_journeys,undefined);
+ await q("update pu_entry.account set provisional=false,active=false where subject=$1",[admin]);
+ assert.equal((await tx(q=>execute(q,admin,"context",{}))).admin_journeys,undefined);
+ await q("update pu_entry.account set active=true where subject=$1",[admin]);
+ assert.equal((await tx(q=>execute(q,admin,"context",{}))).admin_journeys.length,19);
+ const handlerBundle=(await build({entryPoints:["backend/functions/pu-governanca/handler.ts"],bundle:true,format:"cjs",platform:"node",write:false})).outputFiles[0].text;
+ const handlerMod={exports:{}};new Function("module","exports",handlerBundle)(handlerMod,handlerMod.exports);
+ // Synthetic Auth adapter, actual HTTP handler, actual database and transaction.
+ const origin="https://fixture.invalid";
+ const identities=new Map([["synthetic-admin",{id:admin,role:"authenticated",is_anonymous:false}],["synthetic-staff",{id:staff,role:"authenticated",is_anonymous:false}]]);
+ const handler=handlerMod.exports.createGovernanceHandler({origin,normal:()=>({auth:{getUser:async token=>({data:{user:identities.get(token)||null},error:null})}}),adminProvider:()=>{throw Error("Not required for context")},transaction:tx});
+ const contextRequest=async token=>handler(new Request(origin+"/context",{method:"POST",headers:{origin,authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({op:"context"})}));
+ const adminHTTP=await contextRequest("synthetic-admin");assert.equal(adminHTTP.status,200);assert.equal((await adminHTTP.json()).admin_journeys.length,19);
+ const staffHTTP=await contextRequest("synthetic-staff");assert.equal(staffHTTP.status,200);assert.equal((await staffHTTP.json()).admin_journeys,undefined);
+ assert.equal((await contextRequest("synthetic-invalid")).status,401);
+ console.log("PASS D02 HTTP: catálogo e decisão de competência no handler real usando identidade fictícia e banco local.");
+ console.log("PASS D02: 19 jornadas administrativas retornadas apenas para administrador ativo, não provisório; secretário, prefeito, operacional e servidor não recebem o catálogo.");
  assert.equal((await tx(q=>execute(q,staff,"context",{}))).origin.status,"pending_review");
  assert.equal((await tx(q=>execute(q,admin,"context",{}))).origin.status,"global_only");
  const b={login:"ana_teste",name:"Ana Exemplo",intent:id(),role:"servidor",sec:"saude",unit:"",password:"FixtureOnly123456"};
@@ -212,6 +244,23 @@ try{
  await tx(q=>execute(q,admin2,"account_status",{subject:admin,active:"yes",expected_active:"no",expected_links:adminLinks,expected_origin:"",expected_activation_revision:beforeAdminReactivate,reason:"Revisão sintética da competência"}));
  await assert.rejects(tx(q=>resume(q,admin,{intent:pendingBody.intent})),/sem comprovação/);
  assert.equal((await q("select count(*)::int n from pu_entry.account where login=$1",[pendingBody.login]))[0].n,1);
+ await db.exec(`create table public.territory_map_versions(id uuid primary key default gen_random_uuid(),version_label text not null,source_label text not null,source_sha256 text not null,registered_at timestamptz default now());
+ create table pu_entry.drawing(version_id uuid primary key references public.territory_map_versions,digest text not null,original bytea not null);
+ create table pu_entry.layer(id uuid primary key default gen_random_uuid(),version_id uuid references public.territory_map_versions,label text,features jsonb,total int);
+ create table pu_entry.visibility(layer_id uuid references pu_entry.layer,sec text references public.municipal_secretariats,primary key(layer_id,sec));`);
+ const drawing=new TextEncoder().encode(["0","SECTION","2","ENTITIES","0","LINE","8","fixture","10","0","20","0","11","4","21","5","0","ENDSEC","0","EOF",""].join("\n"));
+ const imported=await tx(q=>execute(q,admin,"import",{version:"Mapa sintético D02",filename:"fixture.dxf"},drawing));
+ assert.equal(imported.points,2);
+ const [stored]=await q("select digest,original from pu_entry.drawing");
+ assert.equal(stored.digest,imported.sha);assert.deepEqual(Buffer.from(stored.original),Buffer.from(drawing));
+ const mapRows=await tx(q=>execute(q,admin,"layers",{}));assert.equal(mapRows.length,1);assert.equal(mapRows[0].total,1);
+ assert.equal((await tx(q=>execute(q,staff,"layers",{}))).length,0);
+ await tx(q=>execute(q,admin,"share",{layer:mapRows[0].id,sec:"saude"}));
+ assert.equal((await tx(q=>execute(q,staff,"layers",{}))).length,1);
+ await tx(q=>execute(q,admin,"unshare",{layer:mapRows[0].id,sec:"saude"}));
+ assert.equal((await tx(q=>execute(q,staff,"layers",{}))).length,0);
+ assert.equal((await q("select count(*)::int n from pu_entry.drawing"))[0].n,1);
+ console.log("PASS D02 Mapa: importação de DXF exclusivamente sintético, bytes originais preservados, compartilhamento/revogação e acesso funcional.");
  console.log("PASS A05: revisão de reserva e redefinição por outro admin só após perda de competência comprovada, autoria e identidade preservadas, reserva legada não assumida, conclusão sem duplicação.");
  console.log("PASS A01–A03: origem explícita sem inferir legado; exceção global, rejeição de vínculo de outra conta e global como origem, histórico não excluível, retirada de função preserva competência global e bloqueia atuação funcional.");
  console.log("PASS E2: redefine somente outra conta pelo admin, bloqueia conta enquanto provedor não confirma, preserva tentativa, recibo único, primeiro acesso obrigatório, segredo ausente dos dados e eventos.");

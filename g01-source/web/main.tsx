@@ -1,4 +1,5 @@
 import { PrivateG03Desk } from "./PrivateG03Desk";
+import { adminJourneys, administrativeActions, AdminJourneysPanel, type JourneyId } from "./AdminJourneys";
 import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
@@ -26,7 +27,7 @@ import {
   type Feature,
 } from "./dxf";
 import "./style.css";
-type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string };
+type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown };
 type User = {
   subject: string;
   name: string;
@@ -109,10 +110,12 @@ export function Maps({
   dir,
   layers,
   run,
+  journey,
 }: {
   dir: Dir | null;
   layers: Layer[];
   run: Run;
+  journey?: JourneyId;
 }) {
   const [file, set] = useState<File>(),
     [draft, preview] = useState<ReturnType<typeof parseDxf>>(),
@@ -122,7 +125,7 @@ export function Maps({
   const seq = useRef(0);
   return (
     <div className="grid">
-      {dir && (
+      {dir && journey!=="share-map" && (
         <section className="card">
           <h2>Importar mapa DXF</h2>
           <p>
@@ -215,7 +218,7 @@ export function Maps({
           </form>
         </section>
       )}
-      <section className="card">
+      {journey!=="import-map"&&<section className="card">
         <h2>Camadas disponíveis</h2>
         {!layers.length && <p>Nenhuma camada disponível.</p>}
         {shown && (
@@ -279,7 +282,7 @@ export function Maps({
           </details>
         ))}
         {msg && <p role="alert">{msg}</p>}
-      </section>
+      </section>}
     </div>
   );
 }
@@ -300,10 +303,13 @@ function App() {
     [dir, data] = useState<Dir | null>(null),
     [layers, maps] = useState<Layer[]>([]);
   const [mapError, setMapError] = useState(false);
-  const [page, go] = useState("mesa"),
+  const [route, go] = useState("mesa"),
     [msg, say] = useState(""),
     [busy, wait] = useState(false),
     [signed, mark] = useState(false);
+  const catalogue=ctx?.admin&&ctx.state==="ready"?adminJourneys(ctx.admin_journeys):[];
+  const selectedAdmin=route.startsWith("admin:")?catalogue.find(j=>"admin:"+j.id===route):undefined;
+  const page=selectedAdmin?.group??route;
   const lock = useRef(false);
   const [toast,setToast]=useState<{kind:"success"|"info"|"error"|"warning";text:string;id:number}|null>(null);
   const notify=(kind:"success"|"info"|"error"|"warning",text:string)=>setToast({kind,text,id:Date.now()});
@@ -324,7 +330,7 @@ function App() {
       data(null);
       maps([]);
       setProfile(null); selectContext(""); setProfileError("");
-      return;
+      return c;
     }
     const [d, l] = await Promise.all([
       c.admin ? api("directory") : null,
@@ -334,6 +340,7 @@ function App() {
     setMapError(l===null); maps(l??[]);
     await refreshProfile();
     lastRefresh.current=Date.now();
+    return c;
   }
   function clear() {
     set(undefined);
@@ -342,7 +349,7 @@ function App() {
     setProfile(null); selectContext(""); setProfileError("");
     go("mesa");
   }
-  async function work(fn: () => Promise<void>, quiet=false) {
+  async function work(fn: () => Promise<unknown>, quiet=false) {
     if (lock.current) return false;
     lock.current = true;
     wait(true);
@@ -457,7 +464,13 @@ function App() {
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
     if(id==="shared-map"&&layers.length>0&&!ctx?.admin){go("shared-map");say("");return;}
-    if(governanceAllowed&&["gov","users","org","map"].includes(id))void work(async()=>{await refresh();go(id)});
+    if(!governanceAllowed)return;
+    if(id.startsWith("admin:")){void work(async()=>{
+      const c=await refresh();
+      if(c.admin&&c.state==="ready"&&adminJourneys(c.admin_journeys).some(j=>"admin:"+j.id===id))go(id);
+      else notify("warning","Esta atividade não está disponível neste momento.");
+    });return;}
+    if(["gov","users","org","map"].includes(id))void work(async()=>{await refresh();go(id)});
   }
   // Check permissions in the background only at the home surface.
   // Do not refresh over a user actively filling another screen.
@@ -672,7 +685,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
+            <PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,layers.length>0&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (
@@ -680,6 +693,7 @@ function App() {
               <div className="governance-heading">
                 <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":page==="journeys"?"Jornadas":"Mapa compartilhado"}</span></>}</div>
                 <h1>Governança</h1>
+                {selectedAdmin&&<><h2>{selectedAdmin.label}</h2><p>{selectedAdmin.description}</p><button className="quiet-back" onClick={()=>go("gov")}>Voltar às jornadas administrativas</button></>}
               </div>
               <nav className="governance-nav">
                 {ctx.admin && dir && (
@@ -719,7 +733,7 @@ function App() {
                 </button>
               </nav>
               {page === "gov" ? (
-                <section className="card governance-start">
+                <><section className="card governance-start">
                   <h2>Por onde começar?</h2>
                   <p>Escolha a área que deseja organizar.</p>
                   <div className="governance-options">
@@ -728,15 +742,15 @@ function App() {
                     <button onClick={()=>go("journeys")}><ShieldCheck/><span>Jornadas<small>Catálogo, disponibilização e histórico</small></span><ArrowRight/></button>
                     <button onClick={()=>go("map")}><Layers/><span>Mapa compartilhado<small>{mapError?"Consulta indisponível":layers.length+" camadas disponíveis"}</small></span><ArrowRight/></button>
                   </div>
-                </section>
+                </section><AdminJourneysPanel catalog={catalogue} open={openDestination}/></>
               ) : page === "org" && dir ? (
-                <Structure dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
+                <Structure key={route} journey={selectedAdmin?.id} dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
               ) : page === "users" && dir ? (
-                <Accounts dir={dir} run={runAccount} />
+                <Accounts key={route} journey={selectedAdmin?.id} dir={dir} run={runAccount} />
               ) : page === "journeys" ? (
-                <PrivateG03Desk key={verifiedActor+":"+selection+":gov-journeys"} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[]} open={openDestination} surface="governance"/>
+                <><AdminJourneysPanel catalog={catalogue} open={openDestination}/><PrivateG03Desk key={verifiedActor+":"+selection+":gov-journeys"} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[]} open={openDestination} surface="governance"/></>
               ) : page === "map" ? (
-                mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps dir={dir} run={run} layers={layers} />
+                mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps key={route} journey={selectedAdmin?.id} dir={dir} run={run} layers={layers} />
               ) : (
                 <p>Opção indisponível.</p>
               )}

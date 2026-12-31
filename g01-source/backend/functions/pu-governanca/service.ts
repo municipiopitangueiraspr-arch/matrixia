@@ -1,4 +1,5 @@
 import { parseDxf } from "./dxf.ts";
+import { ADMIN_JOURNEYS } from "./admin-journeys.ts";
 export type DB = (sql: string, args?: unknown[]) => Promise<any[]>;
 type Input = Record<string, unknown>;
 export class PublicError extends Error {}
@@ -202,7 +203,7 @@ export async function execute(
   file?: Uint8Array,
 ) {
   const ctx = await actor(q, id);
-  if (op === "context") return ctx;
+  if (op === "context") return ctx.admin && ctx.state === "ready" ? { ...ctx, admin_journeys: ADMIN_JOURNEYS } : ctx;
   requireValue(ctx.state === "ready");
   if (op === "layers")
     return q(
