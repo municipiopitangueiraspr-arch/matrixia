@@ -500,6 +500,7 @@ function App() {
   function openMyProfile(){go("profile");say("");}
   function chooseContext(key:string){if(profile?.contexts.some(c=>contextKey(c)===key)){selectContext(key);go("mesa");say("");}}
   if (!signed && tour) return <Tour close={() => preview(false)} />;
+  const compactGovernance=!!(signed&&ready&&governanceAllowed&&(page==="users"||page==="org"));
   return (
     <div className="app">
       <MatrixHeader
@@ -519,7 +520,7 @@ function App() {
         busy={busy}
       />
       {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
-      <main>
+      <main className={compactGovernance?"governance-compact-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (
             <p className="notice" role="status">
@@ -689,11 +690,11 @@ function App() {
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (
-            <div className="governance-space">
+            <div className={compactGovernance?"governance-space governance-compact":"governance-space"}>
               <div className="governance-heading">
-                <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":page==="journeys"?"Jornadas":"Mapa compartilhado"}</span></>}</div>
-                <h1>Governança</h1>
-                {selectedAdmin&&<><h2>{selectedAdmin.label}</h2><p>{selectedAdmin.description}</p><button className="quiet-back" onClick={()=>go("gov")}>Voltar às jornadas administrativas</button></>}
+                <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{!compactGovernance&&page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":page==="journeys"?"Jornadas":"Mapa compartilhado"}</span></>}</div>
+                <h1>{compactGovernance?(page==="users"?"Usuários":"Estrutura municipal"):"Governança"}</h1>
+                {selectedAdmin&&(compactGovernance?<div className="governance-journey-context"><div><h2>{selectedAdmin.label}</h2><p>{selectedAdmin.description}</p></div><button className="quiet-back" onClick={()=>go("gov")}>Voltar às jornadas administrativas</button></div>:<><h2>{selectedAdmin.label}</h2><p>{selectedAdmin.description}</p><button className="quiet-back" onClick={()=>go("gov")}>Voltar às jornadas administrativas</button></>)}
               </div>
               <nav className="governance-nav">
                 {ctx.admin && dir && (

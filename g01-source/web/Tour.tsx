@@ -24,15 +24,15 @@ export function Tour({ close }: { close: () => void }) {
   return (
     <div className="app">
       <MatrixHeader name="Equipe de exemplo" fullName={sample.name} job={sample.job} home={() => set(0)} manage={current.role==="admin"?()=>set(1):undefined} openProfile={()=>set(4)} contexts={sample.contexts} current={current} choose={key=>{const next=sample.contexts.find(c=>contextKey(c)===key);if(next){pickContext(next);set(0)}}} exit={close} preview />
-      <main>
+      <main className={tab===1||tab===2?"governance-compact-main":undefined}>
         <p className="notice">
           Visita guiada · Dados fictícios, sem acesso às contas e sem gravação.
         </p>
         {tab === 0 ? (
           <Desk name="Equipe" actions={deskActions(current.role==="admin",false)} open={id=>set(id==="profile"?4:id==="org"?2:id==="map"?3:1)}/>
         ) : tab===4 ? <ProfileView profile={sample} readonly back={()=>set(0)}/> : (
-          <div className="governance-space">
-            <div className="governance-heading"><div className="governance-breadcrumb"><button onClick={()=>set(0)}>Espaço MIA</button><span>›</span><span>Governança</span><span>›</span><span>{tab===1?"Usuários":tab===2?"Estrutura":"Mapa compartilhado"}</span></div><h1>Governança</h1></div>
+          <div className={tab===1||tab===2?"governance-space governance-compact":"governance-space"}>
+            <div className="governance-heading"><div className="governance-breadcrumb"><button onClick={()=>set(0)}>Espaço MIA</button><span>›</span><span>Governança</span>{tab===3&&<><span>›</span><span>Mapa compartilhado</span></>}</div><h1>{tab===1?"Usuários":tab===2?"Estrutura municipal":"Governança"}</h1></div>
             <nav className="governance-nav">
               {["Usuários", "Estrutura", "Mapa compartilhado"].map((t, i) => {
                 const Icon = [Users, Building2, Layers][i];

@@ -662,3 +662,105 @@ input[type="file"] {
 .admin-journey-group summary{display:flex;align-items:center;gap:.65rem;cursor:pointer;padding:.65rem 0}
 .admin-journey-group summary span{margin-inline-start:auto;font-size:.8rem;color:#64748b}
 .admin-journey-group .governance-options{margin-top:.5rem}
+
+/* D03: compact administration only (accounts and institutional structure).
+   Shared map, Space MIA and primary header keep their existing layout. */
+.governance-compact-main{width:min(1280px,94%);padding:14px 0 72px}
+.governance-compact{max-width:1280px}
+.governance-compact .governance-heading{margin:0 0 4px}
+.governance-compact .governance-breadcrumb{gap:6px;font-size:12px}
+.governance-compact .governance-breadcrumb button{min-height:24px}
+.governance-compact .governance-heading h1{font-size:clamp(24px,2.8vw,30px);letter-spacing:-.035em;margin:4px 0 6px}
+.governance-compact .governance-nav{margin-bottom:12px;gap:12px}
+.governance-compact .governance-nav button{min-height:42px;padding:8px 10px 10px}
+.governance-compact .governance-journey-context{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:4px 0 8px;flex-wrap:wrap}
+.governance-compact .governance-journey-context h2{font-size:17px;margin:0 0 3px}
+.governance-compact .governance-journey-context p{font-size:13px;margin:0}
+.governance-compact .governance-journey-context .quiet-back{min-height:36px;font-size:13px;padding:4px 0}
+.accounts-surface,.structure-surface{padding:14px;border-radius:13px;box-shadow:0 4px 15px #25336308}
+.accounts-surface .org-toolbar,.structure-surface .org-toolbar{justify-content:flex-start;gap:8px;margin-bottom:10px}
+.accounts-surface .org-search,.structure-surface .org-search{max-width:none;min-height:44px;border-radius:9px}
+.accounts-surface .org-search input,.structure-surface .org-search input{padding:8px 0;min-height:42px}
+.accounts-surface .org-new,.structure-surface .org-new{border-radius:9px;min-height:44px;padding:7px 13px;white-space:nowrap}
+.accounts-surface .account-filter-button,.structure-surface .org-expand-all{margin:0;border-radius:9px;padding:7px 12px;min-height:44px;font-size:13px}
+.accounts-surface .accounts-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.accounts-surface .accounts-summary .account-metric{display:inline-flex;align-items:center;flex-direction:row;gap:7px;min-height:34px;padding:6px 10px;border-radius:8px;white-space:nowrap;background:#fff}
+.accounts-surface .account-metric span{font-size:12px}
+.accounts-surface .account-metric strong{font-size:13px;min-width:18px;text-align:center}
+.accounts-surface .account-metric[aria-pressed=true]{background:#f1eeff;border-color:#b5a8ec;box-shadow:none;color:#4b2bc9}
+.account-result-count{margin-left:auto;font-size:12px;color:#526171;white-space:nowrap}
+.accounts-surface .account-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:4px 0 10px}
+.accounts-surface .account-filters select{min-height:40px;padding:7px 9px;border-radius:8px}
+.accounts-surface .account-filter-chips{margin:7px 0}
+.accounts-surface .account-table-row{grid-template-columns:minmax(160px,1.35fr) minmax(140px,1.15fr) minmax(110px,.8fr) minmax(110px,.65fr) 38px;gap:10px;padding:8px 10px;min-height:58px}
+.accounts-surface .account-table-labels{padding:8px 10px;min-height:34px;border-radius:7px;letter-spacing:.015em}
+.accounts-surface .account-person{justify-content:flex-start;padding:4px;min-height:44px;border-radius:8px}
+.accounts-surface .account-avatar{height:36px;width:36px;flex-basis:36px}
+.accounts-surface .account-person small{font-size:12px}
+.account-location-copy{display:grid;gap:3px;min-width:0}
+.account-location-copy small{display:block;color:#5b6882;line-height:1.35;font-size:12px}
+.accounts-surface .account-pending{margin-top:12px;padding:10px 12px;border-radius:9px}
+.account-pending summary{cursor:pointer;font-weight:650;min-height:34px;display:flex;align-items:center;gap:8px}
+.account-pending summary:before{content:"›";font-size:20px}.account-pending[open] summary:before{transform:rotate(90deg)}
+.account-pending summary strong{background:#ffedcd;border-radius:6px;padding:2px 7px}
+.account-pending>div{border-top:1px solid #efd8a9;padding:9px 0}
+.structure-surface .org-tree{gap:4px}
+.structure-surface .org-row{gap:7px;background:#fff;border-color:transparent;border-bottom-color:#e9edf3;border-radius:6px;padding:3px 5px;min-height:44px}
+.structure-surface .org-section>.org-row{background:#f6f8fc;border:1px solid #e3e8f0}
+.structure-surface .org-department>.org-row,.structure-surface .org-unit>.org-row{background:#fff;border-bottom-color:#e9edf3}
+.structure-surface .org-row.is-inactive{background:#f4f5f7;border-color:#e4e6eb}
+.structure-surface .org-row-name{min-height:44px;gap:6px;padding:4px 0}
+.structure-surface .org-row-name strong{font-weight:650;font-size:14px}
+.structure-surface .org-node-icon{width:30px;height:30px;border-radius:7px}
+.structure-surface .org-node-icon svg{width:18px;height:18px}
+.structure-surface .org-fold,.structure-surface .org-icon-button{width:36px;height:44px;min-height:44px}
+.structure-surface .org-fold-spacer{width:36px}
+.structure-surface .org-children{margin:3px 0 4px 23px;padding-left:11px;gap:3px;border-color:#e0e5ed}
+.structure-surface .org-acronym{background:#eef0f7;color:#505d76;font-size:11px;font-weight:650;letter-spacing:0}
+.structure-surface .org-child-count{font-size:12px;color:#5b6882;font-weight:400;flex-basis:100%;line-height:1.2}
+.accounts-surface .org-drawer,.structure-surface .org-drawer{animation-duration:.16s}
+.accounts-surface .org-drawer>header,.structure-surface .org-drawer>header{padding:16px 22px}
+.accounts-surface .org-drawer-content,.structure-surface .org-drawer-content{padding:16px 22px 24px}
+.accounts-surface .org-drawer-footer,.structure-surface .org-drawer-footer{margin-top:18px}
+.accounts-surface .org-empty,.structure-surface .org-empty{padding:24px 10px;text-align:center}
+@media(max-width:850px){
+ .accounts-surface .account-table-row{grid-template-columns:minmax(130px,1.3fr) minmax(100px,1fr) minmax(90px,.8fr) minmax(92px,.65fr) 34px;gap:7px;padding:7px 6px}
+ .accounts-surface .account-table-labels{min-height:34px}
+}
+@media(max-width:680px){
+ .governance-compact-main{width:calc(100% - 20px);padding:10px 0 64px}
+ .governance-compact .governance-nav{gap:3px}
+ .governance-compact .governance-nav button{min-height:44px;font-size:12px;padding:8px 7px}
+ .accounts-surface,.structure-surface{padding:10px}
+ .accounts-surface .org-toolbar,.structure-surface .org-toolbar{flex-wrap:wrap;gap:8px}
+ .accounts-surface .org-search,.structure-surface .org-search{flex-basis:100%}
+ .accounts-surface .org-new,.structure-surface .org-new{margin-left:auto}
+ .accounts-surface .account-result-count{margin-left:0;flex-basis:100%;font-size:12px}
+ .accounts-surface .accounts-summary .account-metric{min-height:40px}
+ .accounts-surface .account-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .accounts-surface .account-table-labels{display:none}
+ .accounts-surface .account-table-row:not(.account-table-labels){grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:10px 8px;margin:8px 0;border:1px solid #e4e8f1;border-radius:10px;min-height:0}
+ .accounts-surface .account-table-row>div:nth-child(1){grid-column:1;grid-row:1}
+ .accounts-surface .account-table-row>div:nth-child(2),.accounts-surface .account-table-row>div:nth-child(3){grid-column:1/-1}
+ .accounts-surface .account-table-row>div:nth-child(4){grid-column:1/-1}
+ .accounts-surface .account-table-row>div:nth-child(5){grid-column:2;grid-row:1}
+ .accounts-surface .account-mobile-label{display:inline-block;margin-right:6px}
+ .accounts-surface .account-mobile-label:after{content:":"}
+ .accounts-surface .account-location{display:flex;align-items:start;gap:5px}
+ .structure-surface .org-children{margin-left:9px;padding-left:7px}
+ .structure-surface .org-row{gap:4px;padding:2px}
+ .structure-surface .org-fold,.structure-surface .org-icon-button,.structure-surface .org-fold-spacer{width:29px}
+ .structure-surface .org-row-name strong{font-size:13px}
+ .structure-surface .org-child-count{font-size:11px}
+ .structure-surface .org-node-icon{width:25px;height:25px}
+ .structure-surface .org-node-icon svg{width:16px;height:16px}
+ .accounts-surface .org-drawer,.structure-surface .org-drawer{width:100%;max-width:100vw}
+ .accounts-surface .org-drawer>header,.structure-surface .org-drawer>header,.accounts-surface .org-drawer-content,.structure-surface .org-drawer-content{padding:14px}
+}
+@media(max-width:360px){.accounts-surface .account-filters{grid-template-columns:1fr}.accounts-surface .account-metric span{font-size:11px}.structure-surface .org-children{margin-left:5px;padding-left:5px}}
+.accounts-surface .account-pending{margin:8px 0 10px}
+.accounts-surface .account-detail-head .account-avatar{width:56px;height:56px;flex-basis:56px}
+@media(max-width:480px){
+ .governance-compact .governance-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;gap:0}
+ .governance-compact .governance-nav button{width:100%;justify-content:flex-start;white-space:normal}
+}

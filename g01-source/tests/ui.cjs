@@ -64,10 +64,15 @@ async function runTests() {
   const setValue=async (el,value)=>{assert(el);Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,"value").set.call(el,value);el.dispatchEvent(new w.Event("input",{bubbles:true}));await tick()};
   const rows=()=>accounts.querySelectorAll(".account-table-row:not(.account-table-labels)");
   assert.equal(rows().length,3);
+  assert.equal(accounts.querySelector('.accounts-summary').getAttribute('role'),'group');
+  assert(!accounts.querySelector('.account-table-heading'));
+  assert(accounts.querySelector('.account-location-copy strong'));
+  assert(accounts.querySelector('details.account-pending'));
+  assert.equal(accounts.querySelector('details.account-pending').open,false);
   assert.deepEqual([...accounts.querySelectorAll('.account-metric strong')].map(n=>n.textContent),['3','1','1','1']);
   await clickAccount(accounts.querySelector('.account-metric.pending'));assert.equal(rows().length,1);assert.match(rows()[0].textContent,/Bruno Souza/);
   await clickAccount(accounts.querySelector('.account-metric.all'));await setValue(accounts.querySelector('[aria-label="Buscar usuário"]'),'ana');assert.equal(rows().length,1);await setValue(accounts.querySelector('[aria-label="Buscar usuário"]'),'');
-  await clickAccount(accountButton('Filtros'));const selects=accounts.querySelectorAll('.account-filters select');assert.equal(selects.length,4);await select('.account-filters select','saude');assert.equal(rows().length,1);await clickAccount(accountButton('Limpar filtros'));assert.equal(rows().length,3);
+  await clickAccount(accountButton('Filtros'));const selects=accounts.querySelectorAll('.account-filters select');assert.equal(selects.length,3);await select('.account-filters select','saude');assert.equal(rows().length,1);await clickAccount(accountButton('Limpar filtros'));assert.equal(rows().length,3);
   await clickAccount(accounts.querySelector('[aria-label="Opções de Ana Silva"]'));await clickAccount(accountButton('Gerenciar acessos'));let accountDrawer=accounts.querySelector('.account-drawer');assert.match(accountDrawer.textContent,/Servidor comum/);await select('.account-drawer select[name=role]','prefeito');assert(!accountDrawer.querySelector('[name=sec]'));await select('.account-drawer select[name=role]','secretario');assert(accountDrawer.querySelector('[name=sec]').required);await select('.account-drawer [name=sec]','saude');assert.match(accountDrawer.querySelector('[name=unit]').textContent,/Norte/);assert(!accountDrawer.querySelector('[name=unit]').textContent.includes('Sul'));await clickAccount(accounts.querySelector('[aria-label="Fechar ficha de usuário"]'));
   await clickAccount(accountButton('Novo usuário'));accountDrawer=accounts.querySelector('.account-drawer');
   await setValue(accountDrawer.querySelector('[name=name]'),'Joana Exemplo');
@@ -86,6 +91,10 @@ async function runTests() {
   const structure=d.querySelector(".org-surface:not(.accounts-surface)");assert(structure);assert(!structure.querySelector("form"));assert(!structure.querySelector('[name=code]'));
   const click=async el=>{assert(el);el.click();await tick()}
   const menuButton=t=>[...structure.querySelectorAll(".org-more-menu button")].find(x=>x.textContent.trim()===t)
+  assert(!structure.querySelector('[aria-label="Adicionar unidade em Equipe"]'));
+  assert.equal(structure.querySelector('[aria-label="Expandir Saúde"]').getAttribute("aria-expanded"),"false");
+  await click(structure.querySelector('[aria-label="Expandir Saúde"]'));
+  assert(structure.querySelector('[aria-label="Adicionar unidade em Equipe"]'));
   await click(structure.querySelector('[aria-label="Adicionar departamento em Saúde"]'));
   let dialog=d.querySelector('.org-drawer');assert(dialog);assert.match(dialog.textContent,/Vinculado a Saúde/);assert(!dialog.querySelector('[name=sec]'));assert(!dialog.querySelector('[name=code]'));
   let form=dialog.querySelector("form");form.querySelector('[name=name]').value="Tecnologia";
@@ -106,6 +115,13 @@ async function runTests() {
   const search=structure.querySelector('.org-search input');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(search,'Norte');search.dispatchEvent(new w.Event('input',{bubbles:true}));await tick();
   assert.match(structure.querySelector('.org-tree').textContent,/Saúde/);assert.match(structure.querySelector('.org-tree').textContent,/Equipe/);assert.match(structure.querySelector('.org-tree').textContent,/Norte/);assert(!structure.querySelector('.org-tree').textContent.includes('Sul'));
   assert(!d.querySelector('[type=file]'));w.requests.length=0;
+  // A text search opens a path automatically and clearing preserves the user's tree state.
+  await setValue(search,'');assert(structure.querySelector('[aria-label="Recolher Saúde"]'));
+  await click([...structure.querySelectorAll('button')].find(b=>b.textContent==='Expandir todas'));
+  assert(structure.querySelector('[aria-label="Recolher Outra"]'));
+  await click([...structure.querySelectorAll('button')].find(b=>b.textContent==='Recolher todas'));
+  assert(!structure.querySelector('[aria-label="Adicionar unidade em Equipe"]'));
+  console.log("PASS D03 compactação, filtros, pendências recolhíveis, árvore recolhida e expansão reversível.");
   assert.deepEqual(errors, []);
   assert.equal(w.requests.length, 0);
   console.log(

@@ -56,7 +56,7 @@ function Drawer({request,run,detail,close,saved,preview}:{request:Request;run:Ru
     {(mode==="create"||mode==="edit")&&<form onSubmit={submit}>
       <label>Qual é o nome {kind==="section"?"da secretaria":kind==="department"?"do departamento":"da unidade"}?<input ref={first} name="name" required minLength={2} maxLength={120} defaultValue={target?.name||""} placeholder={kind==="department"?"Tecnologia da Informação":kind==="unit"?"Unidade Básica de Saúde":"Secretaria de Saúde"} disabled={busy||preview}/></label>
       <label>Qual é a sigla?<input name="acronym" required minLength={2} maxLength={16} pattern="[A-Za-z][A-Za-z0-9\-]{1,15}" autoCapitalize="characters" defaultValue={target?.acronym||""} placeholder={kind==="department"?"TI":"SMS"} onInput={e=>{e.currentTarget.value=e.currentTarget.value.toUpperCase()}} disabled={busy||preview}/></label>
-      <p className="org-muted">O identificador interno é gerenciado pelo banco de dados.</p>
+      
       {error&&<p role="alert">{error}</p>}
       {preview?<p>Prévia sem gravação. Entre na sua conta para administrar a estrutura.</p>:<div className="org-drawer-footer"><button type="button" disabled={busy} onClick={close}>Cancelar</button><button className="primary" disabled={busy}>{busy?"Aguarde…":mode==="edit"?"Salvar alterações":"Cadastrar "+names[kind]}</button></div>}
     </form>}
@@ -79,14 +79,19 @@ function Drawer({request,run,detail,close,saved,preview}:{request:Request;run:Ru
 }
 
 export function Structure({dir,run,detail,preview=false,journey}:{dir:StructureDirectory;run:Run;detail?:(body:Record<string,string>)=>Promise<Detail>;preview?:boolean;journey?:JourneyId}){
- const [query,search]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(new Set()),[menu,setMenu]=useState(""),[drawer,setDrawer]=useState<Request|undefined>(journey==="create-section"&&!preview?{mode:"create",kind:"section"}:undefined),[highlight,setHighlight]=useState("");
+ const [query,search]=useState(""),[collapsed,setCollapsed]=useState<Set<string>>(()=>new Set(dir.sections.map(s=>keyOf("section",s)))),[menu,setMenu]=useState(""),[drawer,setDrawer]=useState<Request|undefined>(journey==="create-section"&&!preview?{mode:"create",kind:"section"}:undefined),[highlight,setHighlight]=useState("");
  useEffect(()=>{if(!highlight)return;const t=window.setTimeout(()=>setHighlight(""),3600);return()=>window.clearTimeout(t)},[highlight]);
  const q=normalize(query.trim()),match=(o:Org)=>!q||normalize(orgLabel(o)).includes(q);
  const open=(r:Request)=>{setMenu("");setDrawer(r)};
  const toggle=(k:string)=>setCollapsed(prev=>{const n=new Set(prev);n.has(k)?n.delete(k):n.add(k);return n});
+ const allExpanded=dir.sections.every(s=>!collapsed.has(keyOf("section",s)))&&dir.departments.every(d=>!collapsed.has(keyOf("department",d)));
+ const toggleAll=()=>setCollapsed(allExpanded?new Set(dir.sections.map(s=>keyOf("section",s))):new Set());
  const hilite=(kind:Kind,o:Org)=>keyOf(kind,o)===highlight||highlight===`new:${kind}:${kind==="section"?"":o.sec}:${kind==="unit"?o.dept||"":""}:${o.acronym||""}`;
  const row=(kind:Kind,o:Org,sec?:Org,dept?:Org,children?:ReactNode)=>{
   const k=keyOf(kind,o),Icon=icon[kind],active=orgActive(o),expanded=!!q||!collapsed.has(k);
+  const departments=kind==="section"?dir.departments.filter(d=>d.sec===o.code).length:0;
+  const units=kind==="section"?dir.units.filter(u=>u.sec===o.code).length:kind==="department"?dir.units.filter(u=>u.sec===o.sec&&u.dept===o.code).length:0;
+  const childLabel=kind==="section"?`${departments} ${departments===1?"departamento":"departamentos"} · ${units} ${units===1?"unidade":"unidades"}`:kind==="department"?`${units} ${units===1?"unidade":"unidades"}`:"";
   const req=(mode:Request["mode"])=>open({mode,kind,target:o,sec,dept});
   const selectJourney=()=>{
    if(journey==="create-department"){if(kind==="section"&&active)open({mode:"create",kind:"department",sec:o});return}
@@ -98,10 +103,10 @@ export function Structure({dir,run,detail,preview=false,journey}:{dir:StructureD
    <div className={`org-row ${active?"":"is-inactive"} ${hilite(kind,o)?"org-highlight":""}`}>
     {kind!=="unit"?<button className="org-fold" type="button" aria-label={(expanded?"Recolher ":"Expandir ")+o.name} aria-expanded={expanded} onClick={()=>toggle(k)}>{expanded?<ChevronDown size={18}/>:<ChevronRight size={18}/>}</button>:<span className="org-fold-spacer"/>}
     <span className={"org-node-icon "+kind}><Icon size={21}/></span>
-    <button className="org-row-name" type="button" disabled={!selectable} onClick={selectJourney}><strong>{o.name}</strong>{o.acronym&&<span className="org-acronym">{o.acronym}</span>}{!active&&<span className="org-inactive">Inativa</span>}</button>
-    {kind!=="unit"&&active&&<button type="button" className="org-icon-button" aria-label={kind==="section"?"Adicionar departamento em "+o.name:"Adicionar unidade em "+o.name} onClick={()=>open(kind==="section"?{mode:"create",kind:"department",sec:o}:{mode:"create",kind:"unit",sec,dept:o})}><Plus size={21}/></button>}
+    <button className="org-row-name" type="button" disabled={!selectable} onClick={selectJourney}><strong>{o.name}</strong>{o.acronym&&<span className="org-acronym">{o.acronym}</span>}{!active&&<span className="org-inactive">Inativa</span>}{!expanded&&childLabel&&<small className="org-child-count">{childLabel}</small>}</button>
+    {kind!=="unit"&&active&&<button type="button" className="org-icon-button" aria-label={kind==="section"?"Adicionar departamento em "+o.name:"Adicionar unidade em "+o.name} title={kind==="section"?"Adicionar departamento":"Adicionar unidade"} onClick={()=>open(kind==="section"?{mode:"create",kind:"department",sec:o}:{mode:"create",kind:"unit",sec,dept:o})}><Plus size={21}/></button>}
     <div className="org-more-wrap" onKeyDown={e=>{if(e.key==="Escape")setMenu("")}}>
-     <button className="org-icon-button" type="button" aria-label={"Opções de "+o.name} aria-expanded={menu===k} onClick={()=>setMenu(menu===k?"":k)}><MoreHorizontal size={22}/></button>
+     <button className="org-icon-button" type="button" aria-label={"Opções de "+o.name} title="Mais opções" aria-expanded={menu===k} onClick={()=>setMenu(menu===k?"":k)}><MoreHorizontal size={22}/></button>
      {menu===k&&<div className="org-more-menu">
       <button onClick={()=>req("details")}>Visualizar detalhes</button>
       <button onClick={()=>req("edit")}>Editar</button>
@@ -117,9 +122,10 @@ export function Structure({dir,run,detail,preview=false,journey}:{dir:StructureD
   </div>
  };
  const sections=dir.sections.filter(s=>match(s)||dir.departments.some(d=>d.sec===s.code&&match(d))||dir.units.some(u=>u.sec===s.code&&match(u)));
- return <section className="org-surface">
+ return <section className="org-surface structure-surface">
   {journey==="create-department"?<p>Selecione a secretaria ativa em que o departamento será criado.</p>:journey==="create-unit"?<p>Selecione a secretaria ou departamento ativo que receberá a unidade.</p>:journey&&journey!=="create-section"?<p>Selecione a estrutura que deseja consultar ou alterar.</p>:null}
   <div className="org-toolbar"><div className="org-search"><Search size={20}/><input aria-label="Pesquisar secretaria, departamento ou unidade" placeholder="Pesquisar secretaria, departamento ou unidade" value={query} onChange={e=>{search(e.target.value);setMenu("")}}/></div>
+   {dir.sections.length>0&&<button type="button" className="org-expand-all" disabled={!!q} onClick={toggleAll}>{allExpanded?"Recolher todas":"Expandir todas"}</button>}
    <button className="org-new" onClick={()=>open({mode:"create",kind:"section"})}><Plus size={20}/>Nova secretaria</button>
   </div>
   <div className="org-tree" aria-label="Estrutura municipal">
@@ -132,7 +138,7 @@ export function Structure({dir,run,detail,preview=false,journey}:{dir:StructureD
    })}
   </div>
   {drawer&&<Drawer key={drawer.mode+"-"+drawer.kind+"-"+(drawer.target?.code||drawer.sec?.code||"")} request={drawer} run={run} detail={detail} preview={preview} close={()=>setDrawer(undefined)} saved={(r,a)=>{
-    search("");setCollapsed(new Set());setHighlight(r.target?keyOf(r.kind,r.target):`new:${r.kind}:${r.sec?.code||""}:${r.dept?.code||""}:${a.trim().toUpperCase()}`)
+    search("");setCollapsed(old=>{const next=new Set(old);if(r.sec)next.delete(keyOf("section",r.sec));if(r.dept)next.delete(keyOf("department",r.dept));return next});setHighlight(r.target?keyOf(r.kind,r.target):`new:${r.kind}:${r.sec?.code||""}:${r.dept?.code||""}:${a.trim().toUpperCase()}`)
   }}/>}
  </section>
 }
