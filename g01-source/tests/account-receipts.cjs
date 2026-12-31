@@ -9,6 +9,7 @@ async function test(){
  const op={id:'p1',role:'operacional',sec:'saude',section:'Saúde',dept:'ubs',department:'Atenção básica',unit:'UBS',journeys:[],configured:true};
  let target={name:'Servidor exemplo',job:null,preferred:'Nome pessoal de teste',photo:window.samplePhoto,phone:'Telefone pessoal de teste',contexts:[op]};
  const own={name:'Admin exemplo',job:'TI',preferred:null,photo:window.samplePhoto,phone:null,contexts:[admin,op]};
+export const privateJourneyApi=async(op)=>op==="desk"?{state:"ready",actions:[]}:{admin:false,secretariats:[]}, privateHistory=async()=>{throw Error("fixture")},privateRecipientLookup=privateHistory;
  export const client={auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),signOut:async()=>({error:null})},rpc:async(fn,a)=>{window.profileCalls.push({fn,...a});if(a.p_target){if(a.p_edit?.job!==undefined)target={...target,job:a.p_edit.job};if(a.p_edit?.dept==='odonto')target={...target,contexts:[...target.contexts,{...op,dept:'odonto',department:'Odontologia',unit:null}]};return {data:target,error:null}}return {data:own,error:null}}};
  export const api=async(op)=>{if(op==='context')return {state:'ready',name:'Admin exemplo',admin:true,secs:['saude']};if(op==='directory'&&window.failRead)throw Error("fixture leitura indisponível");if(op==='directory')return {sections:[{code:'saude',name:'Saúde'},{code:'outro',name:'Outro'}],departments:[{code:'ubs',name:'Atenção básica',sec:'saude'},{code:'odonto',name:'Odontologia',sec:'saude'},{code:'externo',name:'Outro departamento',sec:'outro'}],units:[],users:[{subject:'target',name:'Servidor exemplo',login:'servidor',active:true,provisional:false}],roles:[{subject:'target',id:'p1',role:'operacional',sec:'saude',unit:''}],pending:[{name:"Reserva de teste",login:"reserva",intent:"intent-fixture",recoverable:true},{name:"Reserva antiga",login:"antiga",recoverable:false}]};if(op==='layers')return [];if(["place","resume_enrollment"].includes(op)){window.mutations.push(op);if(op==="resume_enrollment")return {needsPassword:true,login:"reserva"};if(window.mode==="unknown")throw Error("fixture resposta perdida");window.failRead=true;return {ok:true}}throw Error('Operação inesperada')};
  `}))
@@ -39,3 +40,4 @@ async function test(){
  w.close()
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
+

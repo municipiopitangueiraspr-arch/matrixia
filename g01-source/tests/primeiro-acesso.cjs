@@ -7,6 +7,7 @@ build.onResolve({filter:/^\.\/api$/},()=>({namespace:'local',path:'isolado'}))
 build.onLoad({filter:/.*/,namespace:'local'},()=>({contents:`
 const user={id:'exemplo',is_anonymous:false}
 const sample={name:'Pessoa Fictícia',job:'Servidor de teste',preferred:null,phone:null,photo:null,contexts:[{id:'p1',role:'operacional',sec:'saude',section:'Saúde',dept:'ubs',department:'Atenção básica',unit:'UBS modelo',journeys:[],configured:true}]}
+export const privateJourneyApi=async(op)=>op==="desk"?{state:"ready",actions:[]}:{admin:false,secretariats:[]}, privateHistory=async()=>{throw Error("fixture")},privateRecipientLookup=privateHistory;
 export const client={rpc:async(name,args)=>{window.profileCalls.push([name,args]);if(args.p_edit){if(window.rejectProfile)return {data:null,error:{code:'42501'}};Object.assign(sample,args.p_edit)}return {data:{...sample},error:null}},auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),updateUser:async(args)=>{window.passwordCalls.push(args);return window.rejectRegular?{error:{code:'wrong_password'},data:{user:null}}:{error:null,data:{user}}},signOut:async()=>{window.calls.push('signOut');return {error:null}}}}
 export const api=async (op)=>{window.calls.push(op);if(op==='context')return {state:window.changed?'ready':'change',name:'Pessoa Fictícia',admin:false,secs:[]};if(op==='change'){if(window.rejectChange)throw Error('Alteração não confirmada em teste');window.changed=true;return {}; }if(op==='layers')return [];throw Error('Operação inesperada')}`}))
 }}],define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
@@ -111,3 +112,4 @@ console.log('PASS falha do serviço não gera confirmação de sucesso.')
 e.close()
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1})
+

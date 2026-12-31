@@ -643,3 +643,17 @@ input[type="file"] {
 .account-credential-actions{display:flex;flex-wrap:wrap;gap:8px}.account-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}.account-detail-head .account-avatar{width:64px;height:64px;flex-basis:64px;font-size:22px}.account-detail-tabs{display:flex;gap:5px;border-bottom:1px solid #e0e5f0;margin-bottom:18px}.account-detail-tabs button{border:0;border-radius:0;background:none;flex:1;min-width:0;color:#65708a}.account-detail-tabs [aria-pressed=true]{border-bottom:2px solid #563ad1;color:#4933b0;font-weight:700}.account-drawer .profile-admin{padding:12px;margin-top:16px;box-shadow:none}.account-drawer .org-detail-row button{align-self:flex-start;margin:8px 0 0}.account-success{text-align:center;margin:20px 0}.account-success>svg{color:#198450}.account-success button{width:100%;margin:5px 0}
 @media(max-width:800px){.account-table-row{grid-template-columns:minmax(130px,1.3fr) minmax(90px,1fr) minmax(88px,.8fr) minmax(86px,.6fr) 32px;gap:8px}.accounts-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.account-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.accounts-summary{gap:7px;margin-bottom:12px}.accounts-summary .account-metric{min-height:70px;padding:10px}.account-table-labels{display:none}.account-table-row{grid-template-columns:1fr auto;gap:9px;padding:12px;margin:8px 0;border:1px solid #e4e8f1;border-radius:12px;background:#fff}.account-table-row>div:nth-child(1){grid-column:1;grid-row:1}.account-table-row>div:nth-child(2),.account-table-row>div:nth-child(3){grid-column:1/-1}.account-table-row>div:nth-child(4){grid-column:1/-1}.account-table-row>div:nth-child(5){grid-column:2;grid-row:1}.account-mobile-label{display:inline;font-weight:700;color:#65708a;padding-right:7px}.account-mobile-label:after{content:":"}.account-table-heading{padding:12px 2px 5px}.account-table-heading h2{font-size:16px}.account-filter-button{min-height:42px}.account-steps{gap:3px}.account-steps li small{font-size:9px}}
+/* G03 is a laboratory-only addition, preserving the approved R3 design. */
+.g03-lab-notice{max-width:760px;margin:0 auto 1rem;text-align:center;color:#496079;padding:0 .8rem}
+.g03-lab-notice button{margin:.4rem auto;font-size:.85rem}
+.g03-run{width:min(600px,calc(100vw - 2rem));margin:1rem auto;padding:1.5rem}
+.g03-run textarea{width:100%;min-height:100px;margin:.5rem 0;resize:vertical;font:inherit;padding:.75rem;border:1px solid #c6d0e0;border-radius:12px}
+.g03-run button{margin:.35rem;max-width:100%}
+.g03-management{width:min(980px,calc(100vw - 2rem));margin:1rem auto;padding:1.25rem}
+.g03-management header,.g03-row,.g03-fields{display:flex;align-items:center;gap:1rem;justify-content:space-between;flex-wrap:wrap}
+.g03-management section{border-top:1px solid #dbe4ee;padding:1.1rem 0}
+.g03-management label{display:block;margin:.5rem 0}
+.g03-management select,.g03-management input:not([type=checkbox]){display:block;min-width:min(260px,100%);max-width:100%;padding:.65rem}
+.g03-management button{margin:.45rem .3rem .45rem 0}
+.g03-row{border-bottom:1px solid #e4eaf1;padding:.35rem}
+.g03-consent input{margin-right:.5rem}

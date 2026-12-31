@@ -1,3 +1,4 @@
+import { PrivateG03Desk } from "./PrivateG03Desk";
 import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
@@ -285,6 +286,8 @@ export function Maps({
 function App() {
   const [tour, preview] = useState(false);
   const [passwordConfirmed, confirmPassword] = useState(false);
+  const [verifiedActor,setVerifiedActor]=useState("");
+  const [deskEpoch,setDeskEpoch]=useState(0);
   const loginInput = useRef<HTMLInputElement>(null);
   const returnToLogin = useRef(false);
   useEffect(() => {
@@ -411,7 +414,7 @@ function App() {
   async function exit() {
     clear();
     setToast(null);
-    mark(false);
+    setVerifiedActor("");mark(false);
     if (client) await client.auth.signOut({ scope: "local" });
   }
   const login = (e: FormEvent<HTMLFormElement>) => {
@@ -442,7 +445,7 @@ function App() {
         await exit();
         throw Error("A identidade não foi confirmada.");
       }
-      mark(true);
+      setVerifiedActor(v.data.user.id);mark(true);
       await refresh();
     });
   };
@@ -497,7 +500,7 @@ function App() {
         current={signed && ready ? current : undefined}
         choose={signed && ready ? chooseContext : undefined}
         openProfile={signed && ready ? openMyProfile : undefined}
-        home={signed && ready ? () => { go("mesa"); say(""); } : undefined}
+        home={signed && ready ? () => { setDeskEpoch(n=>n+1);go("mesa"); say(""); } : undefined}
         manage={signed && ready && governanceAllowed ? openGovernance : undefined}
         exit={signed ? () => void work(exit) : undefined}
         busy={busy}
@@ -669,7 +672,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
+            <PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (

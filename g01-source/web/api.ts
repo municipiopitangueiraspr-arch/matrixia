@@ -10,38 +10,90 @@ export const client = key?.startsWith("sb_publishable_")
       },
     })
   : null;
-export async function api(
-  op: string,
-  fields: Record<string, unknown> = {},
+async function request(
+  path: string,
+  body: unknown,
   file?: File,
+  expectedActor?: string,
 ) {
   const session = (await client?.auth.getSession())?.data.session;
+  if (expectedActor && session?.user.id !== expectedActor)
+    throw Error("A sessão mudou. Entre novamente.");
   const token = session?.access_token;
   if (!token) throw Error("Entre novamente.");
   const headers: Record<string, string> = {
     Authorization: "Bearer " + token,
     apikey: key,
   };
-  let body: string | FormData;
+  let payload: string | FormData;
   if (file) {
-    body = new FormData();
-    body.set("version", String(fields.version));
-    body.set("file", file);
+    payload = new FormData();
+    payload.set("version", String((body as { version?: unknown }).version));
+    payload.set("file", file);
   } else {
     headers["Content-Type"] = "application/json";
-    body = JSON.stringify({ ...fields, op });
+    payload = JSON.stringify(body);
   }
-  const response = await fetch(url + "/functions/v1/pu-governanca", {
+  const response = await fetch(url + path, {
     method: "POST",
     headers,
-    body,
+    body: payload,
     cache: "no-store",
     redirect: "error",
   });
   const result = await response.json();
-  if ((await client?.auth.getSession())?.data.session?.user.id !== session.user.id) throw Error("A sessão mudou. Entre novamente.");
   if (!response.ok)
-    throw Error(result.error || "Serviço municipal indisponível.");
+    throw Object.assign(Error(result.error || "Serviço indisponível."), {
+      status: response.status,
+    });
+  const current = (await client?.auth.getSession())?.data.session;
+  if (!current || current.user.id !== session.user.id)
+    throw Error("A sessão mudou. Entre novamente.");
   return result;
 }
-
+export async function api(
+  op: string,
+  fields: Record<string, unknown> = {},
+  file?: File,
+) {
+  return request("/functions/v1/pu-governanca", { ...fields, op }, file);
+}
+export async function privateJourneyApi(
+  op: string,
+  input: Record<string, unknown> = {},
+  expectedActor?: string,
+) {
+  return request(
+    "/functions/v1/pu-jornadas-private",
+    { op, input },
+    undefined,
+    expectedActor,
+  );
+}
+export async function privateRecipientLookup(
+  input: {
+    offer_id: string;
+    resource_id: string;
+    login: string;
+    purpose?: "history";
+  },
+  expectedActor?: string,
+) {
+  return request(
+    "/functions/v1/pu-jornadas-lookup",
+    input,
+    undefined,
+    expectedActor,
+  );
+}
+export async function privateHistory(
+  input: { scope: "admin" | "secretary"; before: string | null; limit: number },
+  expectedActor?: string,
+) {
+  return request(
+    "/functions/v1/pu-jornadas-history",
+    input,
+    undefined,
+    expectedActor,
+  );
+}
