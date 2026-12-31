@@ -34,7 +34,7 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
   const active=state.current_id;
   const getLayers=async(version:unknown):Promise<Layer[]>=>version?await q("select id,label,total,features from pu_entry.layer where version_id=$1 order by label",[version]) as Layer[]:[];
   async function summaries(version:unknown){
-    return version?await q(`select l.id,l.label,l.total,v.version_label version,
+    return version?await q(`select l.id,l.label,l.total,l.version_id,v.version_label version,
       array(select x.sec from pu_entry.visibility x join public.municipal_secretariats s on s.code=x.sec and s.active where x.layer_id=l.id and ($2 or x.sec in(select jsonb_array_elements_text($3::text::jsonb))) order by x.sec) scopes
       from pu_entry.layer l join public.territory_map_versions v on v.id=l.version_id
       where l.version_id=$1 and ($2 or exists(select 1 from pu_entry.visibility x where x.layer_id=l.id and x.sec in(select jsonb_array_elements_text($3::text::jsonb)))) order by l.label`,[version,ctx.admin,JSON.stringify(scopes)]):[];
@@ -47,7 +47,7 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
     must(version&&await versionAllowed(version));
     const list=await summaries(version);must(list.some(l=>l.id===b.layer));
     const result=await one("select features from pu_entry.layer where id=$1 and version_id=$2",[b.layer,version]);
-    return {features:result.features.map(({fingerprint,...f}:Item)=>f)};
+    return {version_id:version,features:result.features.map(({fingerprint,...f}:Item)=>f)};
   }
   if(op==="map_notices"){
     if(ctx.admin)return [];
@@ -78,9 +78,15 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
       await q("insert into public.territory_lot_microareas(lot_id,microarea_id,valid_from) values($1,$2,now())",[b.lot,b.microarea]);
       await audit(q,id,"map.assign",{lot:b.lot,microarea:b.microarea,version_id:active});return {ok:true};
     }
-    return {revision:state.revision,microareas:await q("select id,display_name from public.territory_microareas order by display_name"),
-      lots:await q(`select s.lot_id,l.registry_code,s.source_reference from public.territory_lot_sources s join public.territory_lots l on l.id=s.lot_id
-      where s.map_version_id=$1 and not exists(select 1 from public.territory_lot_microareas m where m.lot_id=s.lot_id and m.valid_until is null) order by s.source_reference`,[active])};
+    // Same authorized scope as the original pending list. No person/household data.
+    const lot_statuses=await q(`select s.lot_id,l.registry_code,s.source_reference,
+      m.microarea_id,ma.display_name microarea_name
+      from public.territory_lot_sources s join public.territory_lots l on l.id=s.lot_id
+      left join public.territory_lot_microareas m on m.lot_id=s.lot_id and m.valid_until is null
+      left join public.territory_microareas ma on ma.id=m.microarea_id
+      where s.map_version_id=$1 order by s.source_reference`,[active]);
+    return {version_id:active,revision:state.revision,microareas:await q("select id,display_name from public.territory_microareas order by display_name"),
+      lots:lot_statuses.filter(x=>x.microarea_id==null).map(({lot_id,registry_code,source_reference})=>({lot_id,registry_code,source_reference})),lot_statuses};
   }
   must(ctx.admin);
   const comparison=async(target:unknown)=>{
@@ -103,7 +109,11 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
     const selected=b.version_id??active??versions[0]?.id;
     must(!selected||await versionAllowed(selected));
     const plan=selected&&selected!==active?await comparison(selected):[];
-    return {current:active,revision:state.revision,selected,versions,layers:await summaries(selected),comparison:plan.map(x=>({label:x.label,...x.summary}))};
+    const catalogue=selected?await q(`select 'Lotes_Urbanos' label,s.source_reference,l.registry_code
+      from public.territory_lot_sources s join public.territory_lots l on l.id=s.lot_id where s.map_version_id=$1
+      union all select 'Edificacoes',s.source_reference,b.registry_code
+      from public.territory_building_sources s join public.territory_buildings b on b.id=s.building_id where s.map_version_id=$1 order by label,source_reference`,[selected]):[];
+    return {current:active,revision:state.revision,selected,versions,layers:await summaries(selected),comparison:plan.map(x=>({label:x.label,...x.summary})),catalogue};
   }
   if(op==="import"){
     must(file&&typeof b.version==="string"&&b.version.trim().length>=2&&b.version.length<=120&&typeof b.filename==="string"&&b.filename.length<=200&&/\.dxf$/i.test(b.filename),"Confira o arquivo e o nome da versão.");

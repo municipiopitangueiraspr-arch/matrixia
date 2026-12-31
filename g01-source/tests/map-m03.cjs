@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),{buildSync}=require('esbuild');
+const js=buildSync({entryPoints:['web/MapSearch.tsx'],bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic'}).outputFiles[0].text;
+const mod={exports:{}};new Function('module','exports',js)(mod,mod.exports);
+const {searchFeatures,featureKey,elementNumber}=mod.exports;
+const f=(source,text)=>({kind:'LWPOLYLINE',xy:[0,0,2,0,2,2],closed:true,source,text});
+const lots={label:'Lotes_Urbanos',color:'#00f',features:[f('Lotes_Urbanos:0'),f('Lotes_Urbanos:5')]};
+const roads={label:'Sistema_Viario',color:'#555',features:[f('Sistema_Viario:0','Avenida São João')]};
+const records=new Map([[featureKey('Lotes_Urbanos','Lotes_Urbanos:5'),{label:'Lotes_Urbanos',source_reference:'Lotes_Urbanos:5',registry_code:'LOT-FICTICIO-6',microarea_name:'Microárea Centro'}]]);
+assert.equal(elementNumber(lots.features[1],1),6);
+assert.equal(searchFeatures([lots,roads],'6',records)[0].feature.source,'Lotes_Urbanos:5');
+assert.equal(searchFeatures([lots,roads],'sao joao',records)[0].label,'Sistema_Viario');
+assert.equal(searchFeatures([lots,roads],'LOT-FICTICIO-6',records).length,1);
+assert.equal(searchFeatures([lots,roads],'microarea centro',records).length,1);
+assert.equal(searchFeatures([lots,roads],'6',records,new Set(['Lotes_Urbanos:0'])).length,0);
+assert.equal(searchFeatures([roads],'6',records).length,0);
+assert.equal(searchFeatures([lots,roads],'',records).length,0);
+console.log('PASS M03: busca por elemento nativo, registro, texto sem acentos, microárea e recorte apenas de camadas visíveis/pendências.');

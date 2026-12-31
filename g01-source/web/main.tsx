@@ -303,7 +303,7 @@ function App() {
         busy={busy}
       />
       {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
-      <main className={compactGovernance?"governance-compact-main":undefined}>
+      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (
             <p className="notice" role="status">

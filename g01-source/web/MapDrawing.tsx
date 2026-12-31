@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature } from "./dxf";
-export type Sheet = { label: string; features: Feature[]; color: string };
+export type MapFeature=Feature&{source?:string;valid?:boolean};
+export type Sheet = { label: string; features: MapFeature[]; color: string };
+export type MapFocus={label:string;source?:string;index:number;nonce:number};
 export function layout(sheets: Sheet[]) {
   let x = Infinity,
     y = Infinity,
@@ -30,7 +32,10 @@ export function layout(sheets: Sheet[]) {
   );
   return shape;
 }
-export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:string,feature:Feature&{source?:string;valid?:boolean})=>void }) {
+export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPending=false }: {
+ sheets: Sheet[]; onPick?:(label:string,feature:MapFeature,index:number)=>void;workspace?:boolean;
+ focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned">;onlyPending?:boolean;
+}) {
   const objects = useMemo(() => layout(sheets), [sheets]);
   const [view, set] = useState({ x: 0, y: 0, z: 1 }),
     [picked, pick] = useState<number | null>(null);
@@ -45,6 +50,17 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
     reset();
     points.current.clear();
   }, [objects]);
+  // Focus the selected element from the search without changing native coordinates.
+  useEffect(()=>{
+    if(!focus)return;
+    const i=objects.findIndex(o=>o.label===focus.label&&(focus.source?o.f.source===focus.source:o.index===focus.index));
+    if(i<0)return;
+    const o=objects[i];pick(i);
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(let j=0;j<o.xy.length;j+=2){left=Math.min(left,o.xy[j]);right=Math.max(right,o.xy[j]);top=Math.min(top,o.xy[j+1]);bottom=Math.max(bottom,o.xy[j+1]);}
+    const z=Math.min(60,Math.max(1,Math.min(680/Math.max(1,right-left),450/Math.max(1,bottom-top))));
+    set({x:500-(left+right)/2*z,y:340-(top+bottom)/2*z,z});
+  },[focus,objects]);
+  useEffect(()=>{pick(null)},[onlyPending]);
   function zoom(f: number, x = 500, y = 340, dx = 0, dy = 0) {
     set((old) => {
       const z = Math.min(150, Math.max(0.5, old.z * f));
@@ -76,14 +92,17 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
   const chosen = picked == null ? null : objects[picked];
   const drawing = useMemo(
     () =>
-      objects.map(({ f, xy, color }, i) => {
+      objects.map(({ f, xy, color,label,index }, i) => {
+        const tone=label==="Lotes_Urbanos"&&f.source?tones?.get(f.source):undefined;
+        if(onlyPending&&label==="Lotes_Urbanos"&&tone!=="pending")return null;
+        const display=tone==="pending"?"#c67815":tone==="assigned"?"#28805f":color;
         const attrs = {
           key: i,
-          stroke: (f as Feature&{valid?:boolean}).valid===false?"#9b5e26":color,
+          stroke: f.valid===false?"#9b5e26":display,
           strokeWidth: 1.7,
           vectorEffect: "non-scaling-stroke",
           onClick: () => {
-            if (!moved.current) {pick(i);onPick?.(objects[i].label,objects[i].f);}
+            if (!moved.current) {pick(i);onPick?.(label,f,index);}
           },
         };
         return xy.length === 2 ? (
@@ -93,22 +112,22 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
             cx={xy[0]}
             cy={xy[1]}
             r={2.5}
-            fill={color}
+            fill={display}
           />
         ) : (
           <path
             {...attrs}
             key={i}
             d={"M" + xy.join(" ") + (f.closed ? "Z" : "")}
-            fill={f.closed ? color : "none"}
-            fillOpacity={0.09}
+            fill={f.closed ? display : "none"}
+            fillOpacity={tone==="pending"?0.32:tone==="assigned"?0.23:0.09}
           />
         );
       }),
-    [objects,onPick],
+    [objects,onPick,tones,onlyPending],
   );
   return (
-    <section className="m01-view">
+    <section className={"m01-view"+(workspace?" m03-drawing":"")}>
       <div className="m01-tools">
         <button type="button" aria-label="Aproximar" onClick={() => zoom(1.5)}>
           ＋
@@ -160,6 +179,9 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
       >
         <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
           {drawing}
+          {chosen && chosen.xy.length>2 && (
+            <path d={"M"+chosen.xy.join(" ")+(chosen.f.closed?"Z":"")} stroke="#253f9a" strokeWidth={3} vectorEffect="non-scaling-stroke" fill={chosen.f.closed?"#ffe09a":"none"} fillOpacity={0.23} pointerEvents="none"/>
+          )}
           {chosen && (
             <circle
               cx={chosen.xy[0]}
@@ -173,7 +195,7 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
           )}
         </g>
       </svg>
-      <label>
+      {!workspace&&<label>
         Consultar elemento pelo número (1–{objects.length})
         <input
           type="number"
@@ -182,11 +204,11 @@ export function MapDrawing({ sheets,onPick }: { sheets: Sheet[]; onPick?:(label:
           value={picked === null ? "" : picked + 1}
           onChange={(e) => {
             const i = e.currentTarget.valueAsNumber;
-            if(Number.isInteger(i)&&i>0&&i<=objects.length){pick(i-1);onPick?.(objects[i-1].label,objects[i-1].f);}else pick(null);
+            if(Number.isInteger(i)&&i>0&&i<=objects.length){pick(i-1);onPick?.(objects[i-1].label,objects[i-1].f,objects[i-1].index);}else pick(null);
           }}
         />
-      </label>
-      {chosen && (
+      </label>}
+      {!workspace&&chosen && (
         <p role="status">
           {chosen.label} · elemento local {chosen.index + 1} · {chosen.f.kind} ·{" "}
           {chosen.f.closed
