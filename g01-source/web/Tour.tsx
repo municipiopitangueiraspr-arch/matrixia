@@ -14,7 +14,7 @@ const exampleAccounts:AccountDirectory={
  sections:[{code:"saude",name:"Saúde",id:"",sec:"",dept:""},{code:"adm",name:"Administração e Finanças",id:"",sec:"",dept:""}],
  departments:[{code:"ab",name:"Atenção básica",id:"",sec:"saude",dept:""}],
  units:[{code:"ubs",id:"ubs",name:"Unidade Modelo",sec:"saude",dept:"ab"}],
- users:[{subject:"lia",name:"Lia Campos",login:"lia_exemplo",active:true,provisional:false},{subject:"caio",name:"Caio Luz",login:"caio_exemplo",active:true,provisional:true},{subject:"maria",name:"Maria Oliveira",login:"maria_exemplo",active:false,provisional:false}],
+ users:[{subject:"lia",name:"Lia Campos",login:"lia_exemplo",active:true,provisional:false,origin_id:"o1",origin_placement:"1",origin_sec:"saude",origin_status:"verified"},{subject:"caio",name:"Caio Luz",login:"caio_exemplo",active:true,provisional:true,origin_status:"pending_review"},{subject:"maria",name:"Maria Oliveira",login:"maria_exemplo",active:false,provisional:false,origin_id:"o3",origin_placement:"3",origin_sec:"adm",origin_status:"verified"}],
  roles:[{id:"1",subject:"lia",role:"secretario",sec:"saude",unit:""},{id:"2",subject:"caio",role:"operacional",sec:"saude",unit:"ubs"},{id:"3",subject:"maria",role:"servidor",sec:"adm",unit:""}],pending:[]
 };
 export function Tour({ close }: { close: () => void }) {
@@ -49,7 +49,7 @@ export function Tour({ close }: { close: () => void }) {
               })}
             </nav>
             {tab === 1 ? (
-              <Accounts dir={exampleAccounts} preview run={async()=>false}/>
+              <Accounts dir={exampleAccounts} preview run={async()=>({status:"unknown"})}/>
             ) : tab === 2 ? (
               <Structure preview run={async()=>false} dir={{
                 sections:[{name:"Administração e Finanças",code:"adm",id:"",sec:"",dept:"",acronym:"ADM",active:true},{name:"Saúde",code:"saude",id:"",sec:"",dept:"",acronym:"SMS",active:true}],

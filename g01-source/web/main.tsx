@@ -5,7 +5,7 @@ import { profileApi } from "./profileApi";
 import { Desk, deskActions, type Destination } from "./Desk";
 import { Structure, orgActive, type Org } from "./Structure";
 export { Structure } from "./Structure";
-import { Accounts } from "./Accounts";
+import { Accounts, type AccountRun } from "./Accounts";
 export { Accounts } from "./Accounts";
 import { MiaAvatar } from "./MiaAvatar";
 import { useState, useEffect, useRef, type FormEvent } from "react";
@@ -25,13 +25,21 @@ import {
   type Feature,
 } from "./dxf";
 import "./style.css";
-type Context = { state: string; name: string; admin: boolean; secs: string[] };
+type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string };
 type User = {
   subject: string;
   name: string;
   login: string;
   active: boolean;
   provisional: boolean;
+  reset_pending?: boolean;
+  reset_intent?: string|null;
+  reset_claim_intent?: string|null;
+  origin_id?:string|null;
+  origin_placement?:string|null;
+  origin_sec?:string|null;
+  origin_status?:"verified"|"pending_review"|"global_only"|"unlinked";
+  activation_revision?:string;
 };
 type Link = {
   subject: string;
@@ -359,6 +367,29 @@ function App() {
       await refresh();
       notify("success","Alteração confirmada pelo servidor.");
     });
+  const runAccount:AccountRun=async(op,b)=>{
+    if(lock.current)return {status:"unknown"};
+    lock.current=true;wait(true);say("");setToast(null);
+    try{
+      let receipt;
+      try{receipt=await api(op,b)}
+      catch(e){
+        // An error can occur after provider creation or after municipal commit.
+        // Re-read once. Never resend the mutation automatically.
+        try{await refresh()}catch{clear()}
+        const explanation=e instanceof Error&&e.message!=="Failed to fetch"?e.message.slice(0,240):"";
+        notify("warning","Não foi possível confirmar a operação."+(explanation?" "+explanation:"")+" Confira a lista antes de repetir.");
+        return {status:"unknown"};
+      }
+      if(receipt?.needsPassword===true&&op==="resume_enrollment")return {status:"password_required",login:receipt.login};
+      const create=op==="create"||op==="resume_enrollment";
+      const valid=create?typeof receipt?.login==="string"&&receipt.login.length>0&&typeof receipt?.subject==="string":receipt?.ok===true;
+      if(!valid){try{await refresh()}catch{clear()}notify("warning","O servidor não retornou um comprovante válido. Confira a lista.");return {status:"unknown"}}
+      const result={login:create?receipt.login:undefined,providerCreated:create?receipt.providerCreated===true:undefined,alreadyConfirmed:receipt.alreadyConfirmed===true};
+      try{await refresh();notify("success",op==="account_password_reset"&&result.alreadyConfirmed?"Redefinição já confirmada anteriormente. Nenhuma nova senha foi aplicada.":"Alteração confirmada pelo servidor.");return {status:"confirmed",...result}}
+      catch{clear();notify("warning","Alteração confirmada, mas a lista não atualizou. Consulte novamente; não repita a gravação.");return {status:"confirmed_stale",...result}}
+    }finally{wait(false);lock.current=false}
+  };
   const runStructure:Run=async(op,b)=>{
     if(lock.current)return false;
     lock.current=true;wait(true);say("");setToast(null);
@@ -613,7 +644,7 @@ function App() {
               <h1>
                 {ctx.state === "inactive"
                   ? "Conta suspensa"
-                  : "Vínculo pendente"}
+                  : ctx.state==="reset_pending"?"Redefinição de senha em conferência":"Vínculo pendente"}
               </h1>
               <p>
                 Procure a administração da prefeitura para verificar o cadastro.
@@ -637,7 +668,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":undefined}/>
+            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (
@@ -695,7 +726,7 @@ function App() {
               ) : page === "org" && dir ? (
                 <Structure dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
               ) : page === "users" && dir ? (
-                <Accounts dir={dir} run={run} />
+                <Accounts dir={dir} run={runAccount} />
               ) : page === "map" ? (
                 <Maps dir={dir} run={run} layers={layers} />
               ) : (

@@ -17,7 +17,7 @@ try{
  create table pu_entry.event(id bigint generated always as identity,happened timestamptz default now(),actor uuid,action text,info jsonb);
  create table pu_entry.mia_scope(placement uuid,dept text,journeys text[]);
  create table pu_entry.visibility(sec text);
- create table pu_entry.enrollment(login text,name text,created_at timestamptz);
+ create table pu_entry.enrollment(login text primary key,name text,intent uuid unique,actor uuid,created_at timestamptz);
  create table public.municipal_secretariats(code text primary key check(code~'^[a-z][a-z0-9_]*$'),display_name text unique not null);
  create table public.municipal_departments(secretariat_code text references municipal_secretariats(code),code text check(code~'^[a-z][a-z0-9_]*$'),display_name text not null,primary key(secretariat_code,code),unique(secretariat_code,display_name));
  create table public.municipal_service_units(id uuid primary key default gen_random_uuid(),secretariat_code text references municipal_secretariats(code),department_code text,code text check(code~'^[a-z][a-z0-9_]*$'),display_name text not null,unique(secretariat_code,code),foreign key(secretariat_code,department_code) references municipal_departments(secretariat_code,code));
@@ -42,6 +42,10 @@ try{
  const migration=fs.readFileSync(new URL("../migrations/20261230202946_g01_estrutura_siglas.sql",import.meta.url),"utf8");
  await db.exec(migration);
  await db.exec(fs.readFileSync(new URL("../migrations/20261230204802_g01_estrutura_gestao.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/01_g01_enrollment_recovery.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/02_g01_password_reset.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/04_g01_origin_history.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/05_g01_pending_review_actor.sql",import.meta.url),"utf8"));
  assert.equal((await q("select code,acronym from municipal_secretariats where code='saude'"))[0].acronym,null);
  assert.equal((await q("select department_code from municipal_service_units where code='old_ubs'"))[0].department_code,"old_dept");
  await execute(q,actor,"section",{name:"Administração de teste",acronym:"adm"});
@@ -71,9 +75,24 @@ try{
  await assert.rejects(execute(q,actor,"structure_status",{kind:"department",sec:s.code,code:d.code,active:"no"}),/registros dependentes/);
  await assert.rejects(execute(q,actor,"structure_status",{kind:"section",code:s.code,active:"no"}),/registros dependentes/);
  const target="00000000-0000-4000-8000-000000000009";
- await q("insert into pu_entry.account values($1,'Servidor exemplo',true,false,'example')",[target]);
+ await q("insert into pu_entry.account(subject,name,active,provisional,login) values($1,'Servidor exemplo',true,false,'example')",[target]);
  await q("insert into pu_entry.placement values('00000000-0000-4000-8000-000000000010',$1,'servidor',$2,$3)",[target,s.code,unitId]);
  detail=await execute(q,actor,"structure_detail",key);assert(detail.members.some(r=>r.name==="Servidor exemplo"&&r.role==="servidor"));
+ // Two distinct subjects can share an identical display name and role. The same
+ // subject can have more than one placement in the same section without being counted twice.
+ const homonym="00000000-0000-4000-8000-000000000011";
+ await q("insert into pu_entry.account(subject,name,active,provisional,login) values($1,'Servidor exemplo',true,false,'example2')",[homonym]);
+ await q("insert into pu_entry.placement values('00000000-0000-4000-8000-000000000012',$1,'servidor',$2,$3)",[homonym,s.code,unitId]);
+ await q("insert into pu_entry.placement values('00000000-0000-4000-8000-000000000013',$1,'servidor',$2,null)",[target,s.code]);
+ for(const body of [key,{kind:"department",sec:s.code,code:d.code},{kind:"section",code:s.code}]){
+  const result=await execute(q,actor,"structure_detail",body);
+  assert.equal(result.members.length,2);
+  assert.deepEqual(result.members.map(r=>r.login).sort(),["example","example2"]);
+  assert(result.members.every(r=>r.name==="Servidor exemplo"&&r.role==="servidor"));
+  assert(result.members.every(r=>!Object.hasOwn(r,"subject")));
+  await assert.rejects(execute(q,target,"structure_detail",body),/Operação não permitida/);
+ }
+ console.log("PASS D5: homônimos distintos, mesmo servidor deduplicado por papel, login mínimo e consulta exclusiva de administrador.");
  assert(detail.history.some(r=>r.action==="org.status"&&r.active===false));
  const fresh=(await q("select code from municipal_departments where secretariat_code='saude' and acronym='TI'"))[0].code;
  await execute(q,actor,"structure_status",{kind:"department",sec:"saude",code:fresh,active:"no"});

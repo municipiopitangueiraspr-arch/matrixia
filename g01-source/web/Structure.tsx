@@ -5,7 +5,7 @@ import { roleNames } from "./Profile";
 export type Org={name:string;code:string;id:string;sec:string;dept:string;acronym?:string|null;active?:boolean};
 export type StructureDirectory={sections:Org[];departments:Org[];units:Org[]};
 export type Kind="section"|"department"|"unit";
-type Detail={members:{name:string;role:string;active:boolean}[];history:{happened:string;action:string;actor:string;name?:string;acronym?:string;active?:boolean;before?:{name?:string;acronym?:string;active?:boolean}}[]};
+type Detail={members:{name:string;login?:string;role:string;active:boolean}[];history:{happened:string;action:string;actor:string;name?:string;acronym?:string;active?:boolean;before?:{name?:string;acronym?:string;active?:boolean}}[]};
 type Run=(op:string,body:Record<string,string>)=>Promise<boolean>;
 type Request={mode:"create"|"edit"|"details"|"members"|"history"|"status";kind:Kind;target?:Org;sec?:Org;dept?:Org};
 const names={section:"secretaria",department:"departamento",unit:"unidade"};
@@ -68,9 +68,9 @@ function Drawer({request,run,detail,close,saved,preview}:{request:Request;run:Ru
       {busy&&<p role="status">Consultando no servidor…</p>}
       {error&&<p role="alert">{error}</p>}
       {mode==="details"&&<dl className="org-detail-grid"><dt>Tipo</dt><dd>{names[kind]}</dd><dt>Nome</dt><dd>{target?.name}</dd><dt>Sigla</dt><dd>{target?.acronym||"Não cadastrada"}</dd><dt>Situação</dt><dd>{target&&orgActive(target)?"Ativa":"Inativa"}</dd>{sec&&<><dt>Secretaria</dt><dd>{sec.name}</dd></>}{dept&&<><dt>Departamento</dt><dd>{dept.name}</dd></>}</dl>}
-      {detailData&&mode==="members"&&<>{detailData.members.length?detailData.members.map((m,i)=><div className="org-detail-row" key={i}><strong>{m.name}</strong><span>{roleNames[m.role]||m.role} · {m.active?"Ativo":"Inativo"}</span></div>):<p>Nenhum servidor vinculado.</p>}</>}
+      {detailData&&mode==="members"&&<>{detailData.members.length?detailData.members.map((m,i)=><div className="org-detail-row" key={m.login?m.login+":"+m.role:i}><strong>{m.name}</strong>{m.login&&<span>Login: {m.login}</span>}<span>{roleNames[m.role]||m.role} · {m.active?"Ativo":"Inativo"}</span></div>):<p>Nenhum servidor vinculado.</p>}</>}
       {detailData&&mode==="history"&&<>{detailData.history.length?detailData.history.map((h,i)=><div className="org-detail-row" key={i}><strong>{eventNames[h.action]||"Alteração registrada"}</strong><span>{civilDate(h.happened)} · {h.actor}</span>{h.before?.name&&<span>Nome anterior: {h.before.name}</span>}{h.name&&<span>Nome: {h.name}</span>}{h.acronym&&<span>Sigla: {h.acronym}</span>}{typeof h.active==="boolean"&&<span>{h.active?"Ativada":"Desativada"}</span>}</div>):<p>Nenhum histórico registrado para esse cadastro.</p>}</>}
-      {detailData&&mode==="details"&&<p>{detailData.members.length} vínculo(s) de servidor · {detailData.history.length} registro(s) recentes no histórico.</p>}
+      {detailData&&mode==="details"&&<p>{detailData.members.every(m=>m.login)?new Set(detailData.members.map(m=>m.login)).size:detailData.members.length} servidor(es) vinculado(s) · {detailData.history.length} registro(s) recentes no histórico.</p>}
     </>}
    </div>
   </section>

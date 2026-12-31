@@ -1,0 +1,18 @@
+import {useEffect,useRef,useState} from "react";
+import { api } from "./api";
+import { roleNames } from "./Profile";
+type Event={happened:string;action:string;actor:string;actor_login?:string;before_name?:string;after_name?:string;role?:string;section?:string;unit?:string;field?:string;removed?:string;before_active?:boolean;after_active?:boolean;reason?:string;before_role?:string;before_section?:string;before_unit?:string};
+type Page={events:Event[];next:string|null};
+const labels:Record<string,string>={create:"Conta criada",place:"Vínculo adicionado",remove:"Vínculo retirado","mia.assignment":"Identidade funcional alterada","account.edit":"Nome cadastral alterado","account.status":"Situação alterada",transfer:"Vínculo transferido","account.password_reset":"Senha provisória redefinida","account.origin_defined":"Origem funcional confirmada","account.origin_closed":"Origem funcional encerrada","account.reset_reviewer":"Revisão de redefinição assumida"};
+const civil=(v:string)=>{const d=new Date(v);return Number.isNaN(d.getTime())?"Data indisponível":new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(d)};
+export function AccountHistory({subject,preview=false}:{subject:string;preview?:boolean}){
+ const [events,setEvents]=useState<Event[]>([]),[next,setNext]=useState<string|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState("");const version=useRef(0);
+ async function load(before?:string){const n=++version.current;setLoading(true);setError("");try{const result:Page=await api("account_history",{subject,...(before?{before}:{})});if(n!==version.current)return;if(!Array.isArray(result?.events))throw Error("Histórico indisponível.");setEvents(old=>before?[...old,...result.events]:result.events);setNext(result.next)}catch{if(n===version.current)setError("Não foi possível consultar o histórico. Tente novamente.")}finally{if(n===version.current)setLoading(false)}}
+ useEffect(()=>{setEvents([]);setNext(null);if(!preview)void load();return()=>{version.current++}},[subject,preview]);
+ if(preview)return <p>O histórico administrativo estará disponível na sessão autorizada.</p>;
+ return <section aria-label="Histórico individual"><h3>Alterações administrativas registradas</h3><p className="org-muted">Exibe os eventos disponíveis, não reconstrói alterações antigas sem registro.</p>
+ {events.map((e,i)=><div className="org-detail-row" key={i}><strong>{labels[e.action]||"Alteração administrativa"}</strong><span>{civil(e.happened)} · {e.actor}{e.actor_login?" ("+e.actor_login+")":""}</span><span>Resultado: confirmado</span>{e.before_name&&<span>Nome anterior: {e.before_name}</span>}{e.after_name&&<span>Novo nome: {e.after_name}</span>}{e.role&&<span>{roleNames[e.role]||e.role} · {e.section||"Prefeitura"}{e.unit?" · "+e.unit:""}</span>}{e.before_role&&<span>Origem: {roleNames[e.before_role]||e.before_role} · {e.before_section||"Prefeitura"}{e.before_unit?" · "+e.before_unit:""}</span>}{typeof e.after_active==="boolean"&&<span>{e.before_active?"Ativa":"Inativa"} → {e.after_active?"Ativa":"Inativa"}</span>}{e.reason&&<span>Motivo: {e.reason}</span>}{e.field&&<span>{e.field}{e.removed==="yes"?" · retirada":""}</span>}</div>)}
+ {loading&&<p role="status">Consultando histórico…</p>}{error&&<p role="alert">{error}</p>}{!loading&&!error&&!events.length&&<p>Nenhuma alteração administrativa registrada.</p>}
+ {error?<button disabled={loading} onClick={()=>void load(events.length?next??undefined:undefined)}>Tentar novamente</button>:next&&<button disabled={loading} onClick={()=>void load(next)}>Carregar mais registros</button>}
+ </section>
+}

@@ -7,10 +7,10 @@ async function test(){
  const user={id:'actor',is_anonymous:false}
  const admin={id:'p0',role:'admin',sec:null,section:null,dept:'',department:null,unit:null,journeys:[],configured:false};
  const op={id:'p1',role:'operacional',sec:'saude',section:'Saúde',dept:'ubs',department:'Atenção básica',unit:'UBS',journeys:[],configured:true};
- let target={name:'Servidor exemplo',job:null,preferred:null,photo:null,phone:null,contexts:[op]};
+ let target={name:'Servidor exemplo',job:null,preferred:'Nome pessoal de teste',photo:window.samplePhoto,phone:'Telefone pessoal de teste',contexts:[op]};
  const own={name:'Admin exemplo',job:'TI',preferred:null,photo:window.samplePhoto,phone:null,contexts:[admin,op]};
  export const client={auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),signOut:async()=>({error:null})},rpc:async(fn,a)=>{window.profileCalls.push({fn,...a});if(a.p_target){if(a.p_edit?.job!==undefined)target={...target,job:a.p_edit.job};if(a.p_edit?.dept==='odonto')target={...target,contexts:[...target.contexts,{...op,dept:'odonto',department:'Odontologia',unit:null}]};return {data:target,error:null}}return {data:own,error:null}}};
- export const api=async(op)=>{if(op==='context')return {state:'ready',name:'Admin exemplo',admin:true,secs:['saude']};if(op==='directory')return {sections:[{code:'saude',name:'Saúde'},{code:'outro',name:'Outro'}],departments:[{code:'ubs',name:'Atenção básica',sec:'saude'},{code:'odonto',name:'Odontologia',sec:'saude'},{code:'externo',name:'Outro departamento',sec:'outro'}],units:[],users:[{subject:'target',name:'Servidor exemplo',login:'servidor',active:true,provisional:false}],roles:[{subject:'target',id:'p1',role:'operacional',sec:'saude',unit:''}],pending:[]};if(op==='layers')return [];throw Error('Operação inesperada')};
+ export const api=async(op,body)=>{if(op==='context')return {state:'ready',name:'Admin exemplo',admin:true,secs:['saude']};if(op==='directory')return {sections:[{code:'saude',name:'Saúde'},{code:'outro',name:'Outro'}],departments:[{code:'ubs',name:'Atenção básica',sec:'saude'},{code:'odonto',name:'Odontologia',sec:'saude'},{code:'externo',name:'Outro departamento',sec:'outro'}],units:[],users:[{subject:'target',name:target.name,login:'servidor',active:true,provisional:false}],roles:[{subject:'target',id:'p1',role:'operacional',sec:'saude',unit:''}],pending:[]};if(op==='layers')return [];if(op==='account_edit'){window.accountEdit=body;target={...target,name:body.name};return {ok:true}}if(op==='account_history')return {events:[{action:'account.edit',happened:'2026-12-30T10:00:00Z',actor:'Admin exemplo',actor_login:'admin_fixture',before_name:'Servidor exemplo',after_name:target.name}],next:null};throw Error('Operação inesperada')};
  `}))
  }}],define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text
  const w=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',url:'https://example.invalid/'}).window
@@ -24,7 +24,7 @@ async function test(){
  assert(!button('Governança'))
  await click(d.querySelector('[aria-label="Administração"]'));await click(button('Governança'))
  assert.equal(d.querySelector('h1').textContent,'Governança')
- await click(button('Usuários'));await click([...d.querySelectorAll('.account-person')].find(x=>x.textContent.includes('Servidor exemplo')));assert.match(d.querySelector('.account-drawer').textContent,/Cargo/);await click(button('Vínculos'))
+ await click(button('Usuários'));await click([...d.querySelectorAll('.account-person')].find(x=>x.textContent.includes('Servidor exemplo')));assert.match(d.querySelector('.account-drawer').textContent,/Cargo/);assert.doesNotMatch(d.querySelector('.account-drawer').textContent,/Nome de preferência|Telefone|Nome pessoal de teste|Telefone pessoal de teste/);assert(!d.querySelector('.account-drawer .account-avatar img'));await click(button('Vínculos'))
  assert.match(d.querySelector('.profile-admin').textContent,/Identidade funcional/)
  const form=d.querySelector('.profile-admin form');await change(form.querySelector('input'),'Cargo de teste');form.requestSubmit();await wait()
  assert.equal(w.profileCalls.at(-1).p_target,'target');assert.equal(w.profileCalls.at(-1).p_edit.job,'Cargo de teste')
@@ -34,6 +34,8 @@ async function test(){
  await change(lot.querySelectorAll('select')[1],'odonto');lot.requestSubmit();await wait()
  assert.equal(w.profileCalls.at(-1).p_target,'target');assert.equal(w.profileCalls.at(-1).p_edit.dept,'odonto');assert.equal(w.profileCalls.at(-1).p_edit.journeys.length,0)
  assert.match(d.querySelector('.profile-admin').textContent,/Odontologia/)
+ await click(button('Perfil'));await change(d.querySelector('[name=official_name]'),'Servidor revisado');d.querySelector('[name=official_name]').closest('form').requestSubmit();await wait();assert.equal(w.accountEdit.expected_name,'Servidor exemplo');assert.equal(w.accountEdit.name,'Servidor revisado');assert.match(d.querySelector('.account-drawer').textContent,/Servidor revisado/);
+ await click(button('Histórico'));assert.match(d.querySelector('.account-drawer').textContent,/Nome cadastral alterado/);assert.match(d.querySelector('.account-drawer').textContent,/admin_fixture/);assert.match(d.querySelector('.account-drawer').textContent,/Nome anterior: Servidor exemplo/);
  await click(d.querySelector('[aria-label="Fechar ficha de usuário"]'));await click(d.querySelector('[aria-label="Voltar ao Espaço MIA"]'));await click(d.querySelector('[aria-label="Administração"]'));await click([...d.querySelectorAll('.context-choice')].find(x=>x.textContent.includes('Servidor operacional')))
  assert.match(d.querySelector('.mia-current-context').textContent,/Saúde/)
  await click(d.querySelector('[aria-label="Administração"]'));assert(!button('Governança'))

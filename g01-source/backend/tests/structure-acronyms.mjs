@@ -8,16 +8,29 @@ const js=(await build({entryPoints:["backend/functions/pu-governanca/service.ts"
 const m={exports:{}};new Function("module","exports",js)(m,m.exports);
 const {execute}=m.exports;
 const db=new PGlite(),q=async(sql,parameters=[]) => (await db.query(sql,parameters)).rows;
+// I01: fixture uses identical cumulative setup as structure-gestao; original assertions preserved.
 const actor="00000000-0000-4000-8000-000000000001";
 try{
  await db.exec(`create schema pu_entry;
  create table pu_entry.account(subject uuid primary key,name text,active boolean,provisional boolean,login text);
  create table pu_entry.placement(id uuid primary key,subject uuid,role text,sec text,unit_id uuid);
- create table pu_entry.event(actor uuid,action text,info jsonb);
- create table pu_entry.enrollment(login text,name text,created_at timestamptz);
+ create role anon; create role authenticated;
+ create table pu_entry.event(id bigint generated always as identity,happened timestamptz default now(),actor uuid,action text,info jsonb);
+ create table pu_entry.mia_scope(placement uuid,dept text,journeys text[]);
+ create table pu_entry.visibility(sec text);
+ create table pu_entry.enrollment(login text primary key,name text,intent uuid unique,actor uuid,created_at timestamptz);
  create table public.municipal_secretariats(code text primary key check(code~'^[a-z][a-z0-9_]*$'),display_name text unique not null);
  create table public.municipal_departments(secretariat_code text references municipal_secretariats(code),code text check(code~'^[a-z][a-z0-9_]*$'),display_name text not null,primary key(secretariat_code,code),unique(secretariat_code,display_name));
  create table public.municipal_service_units(id uuid primary key default gen_random_uuid(),secretariat_code text references municipal_secretariats(code),department_code text,code text check(code~'^[a-z][a-z0-9_]*$'),display_name text not null,unique(secretariat_code,code),foreign key(secretariat_code,department_code) references municipal_departments(secretariat_code,code));
+ create table public.health_demand_fallbacks(secretariat_code text,department_code text);
+ create table public.health_demands(secretariat_code text,routed_department_code text);
+ create table public.health_services(secretariat_code text,responsible_department_code text);
+ create table public.municipal_administration_operations(secretariat_code text,department_code text);
+ create table public.health_units(secretariat_code text,unit_id uuid);
+ create table public.inventory_warehouses(unit_id uuid);
+ create table public.library_copies(unit_id uuid);
+ create table public.procurement_minutes(unit_id uuid);
+ create table public.procurement_orders(requesting_unit_id uuid);
  alter table municipal_secretariats enable row level security;
  alter table municipal_departments enable row level security;
  alter table municipal_service_units enable row level security;
@@ -29,6 +42,11 @@ try{
  `);
  const migration=fs.readFileSync(new URL("../migrations/20261230202946_g01_estrutura_siglas.sql",import.meta.url),"utf8");
  await db.exec(migration);
+ await db.exec(fs.readFileSync(new URL("../migrations/20261230204802_g01_estrutura_gestao.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/01_g01_enrollment_recovery.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/02_g01_password_reset.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/04_g01_origin_history.sql",import.meta.url),"utf8"));
+ await db.exec(fs.readFileSync(new URL("../pending/05_g01_pending_review_actor.sql",import.meta.url),"utf8"));
  assert.equal((await q("select code,acronym from municipal_secretariats where code='saude'"))[0].acronym,null);
  assert.equal((await q("select department_code from municipal_service_units where code='old_ubs'"))[0].department_code,"old_dept");
  await execute(q,actor,"section",{name:"Administração de teste",acronym:"adm"});

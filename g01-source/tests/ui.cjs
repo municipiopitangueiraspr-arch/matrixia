@@ -7,9 +7,9 @@ const bundle = require("esbuild").buildSync({
  import {createRoot} from 'react-dom/client'
  import {Accounts,Structure,Maps} from './web/main'
  const dir={users:[{subject:'a',name:'Ana Silva',login:'ana',active:true,provisional:false},{subject:'b',name:'Bruno Souza',login:'bruno',active:true,provisional:true},{subject:'c',name:'Clara Lima',login:'clara',active:false,provisional:false}],pending:[{name:'Cadastro reservado',login:'reservado'}],roles:[{subject:'a',id:'a1',role:'servidor',sec:'saude',unit:'u1'},{subject:'b',id:'b1',role:'operacional',sec:'outra',unit:'u2'}],sections:[{code:'saude',name:'Saúde'},{code:'outra',name:'Outra'}],departments:[{code:'ubs',name:'Equipe',sec:'saude'}],units:[{id:'u1',name:'Norte',sec:'saude',dept:'ubs'},{id:'u2',name:'Sul',sec:'outra'}]}
- const detail=async()=>({members:[{name:'Servidor de exemplo',role:'servidor',active:true}],history:[{happened:'2026-12-30T10:00:00Z',action:'org.edit',actor:'Admin exemplo',name:'Equipe'}]});
- const run=async(op,data)=>{window.requests.push([op,data]);return window.accept===true}
- createRoot(document.getElementById('parts')).render(<><Accounts dir={dir} run={run}/><Structure dir={dir} run={run} detail={detail}/><Maps dir={null} layers={[]} run={run}/></>)
+ const detail=async()=>({members:[{name:'Servidor de exemplo',login:'homonimo_um',role:'servidor',active:true},{name:'Servidor de exemplo',login:'homonimo_dois',role:'servidor',active:true}],history:[{happened:'2026-12-30T10:00:00Z',action:'org.edit',actor:'Admin exemplo',name:'Equipe'}]});
+ const run=async(op,data)=>{window.requests.push([op,data]);return window.accept===true};const accountRun=async(op,data)=>{window.requests.push([op,data]);return window.accept?{status:'confirmed',login:data.login,providerCreated:true}:{status:'unknown'}}
+ createRoot(document.getElementById('parts')).render(<><Accounts dir={dir} run={accountRun}/><Structure dir={dir} run={run} detail={detail}/><Maps dir={null} layers={[]} run={run}/></>)
  `,
     loader: "tsx",
     resolveDir: process.cwd(),
@@ -77,7 +77,10 @@ async function runTests() {
   accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(accountDrawer.querySelector('[name=login]').value,'joana_exemplo');
   await clickAccount(accountButton('Gerar senha segura',accountDrawer));assert.equal(accountDrawer.querySelector('[name=password]').value.length,18);w.accept=false;
   accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(w.requests.length,1);assert.equal(w.requests[0][0],'create');assert.equal(w.requests[0][1].role,'operacional');assert.equal(w.requests[0][1].unit,'u1');assert.equal(accountDrawer.querySelector('[name=password]').value,'');assert(accountDrawer.querySelector('[role=alert]'));
-  await setValue(accountDrawer.querySelector('[name=password]'),'ExamplePass1234');w.accept=true;accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(w.requests[1][1].intent,w.requests[0][1].intent);assert.match(accounts.querySelector('.account-drawer').textContent,/O cadastro foi confirmado/);
+  assert(accountButton('Criar conta',accountDrawer).disabled);accountDrawer.querySelector('form').requestSubmit();await tick();assert.equal(w.requests.length,1);
+  await clickAccount(accounts.querySelector('[aria-label="Fechar ficha de usuário"]'));
+  await clickAccount(accountButton('Novo usuário'));accountDrawer=accounts.querySelector('.account-drawer');await setValue(accountDrawer.querySelector('[name=name]'),'Joana Exemplo Dois');accountDrawer.querySelector('form').requestSubmit();await tick();await clickAccount(accountDrawer.querySelector('[name=role][value=operacional]'));accountDrawer.querySelector('form').requestSubmit();await tick();await select('.account-drawer [name=sec]','saude');await select('.account-drawer [name=unit]','u1');accountDrawer.querySelector('form').requestSubmit();await tick();
+  await setValue(accountDrawer.querySelector('[name=password]'),'ExamplePass1234');w.accept=true;accountDrawer.querySelector('form').requestSubmit();await tick();assert.match(accounts.querySelector('.account-drawer').textContent,/O cadastro foi confirmado/);
   await clickAccount(accountButton('Concluir'));assert(!accounts.querySelector('.account-drawer'));w.requests.length=0;w.accept=false;
   console.log("PASS lista, métricas exclusivas, filtros, ficha, cinco papéis, lotação, quatro etapas, confirmação e erro sem falso sucesso");
   const structure=d.querySelector(".org-surface:not(.accounts-surface)");assert(structure);assert(!structure.querySelector("form"));assert(!structure.querySelector('[name=code]'));
@@ -97,7 +100,7 @@ async function runTests() {
   await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Editar'));dialog=d.querySelector('.org-drawer');
   assert.equal(dialog.querySelector('[name=name]').value,'Equipe');dialog.querySelector('[name=acronym]').value='EQ';dialog.querySelector('form').requestSubmit();await tick();
   assert.equal(w.requests[2][0],'structure_edit');assert.equal(w.requests[2][1].code,'ubs');assert.equal(w.requests[2][1].sec,'saude');assert(!d.querySelector('.org-drawer'));
-  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Servidores vinculados'));assert.match(d.querySelector('.org-drawer').textContent,/Servidor de exemplo/);await click(d.querySelector('[aria-label="Fechar painel"]'));
+  await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Servidores vinculados'));assert.match(d.querySelector('.org-drawer').textContent,/Servidor de exemplo/);assert.match(d.querySelector('.org-drawer').textContent,/homonimo_um/);assert.match(d.querySelector('.org-drawer').textContent,/homonimo_dois/);await click(d.querySelector('[aria-label="Fechar painel"]'));
   await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Histórico de alterações'));assert.match(d.querySelector('.org-drawer').textContent,/Dados alterados/);await click(d.querySelector('[aria-label="Fechar painel"]'));
   await click(structure.querySelector('[aria-label="Opções de Equipe"]'));await click(menuButton('Desativar'));assert.match(d.querySelector('.org-drawer').textContent,/não há dependências/);d.querySelector('.org-drawer form').requestSubmit();await tick();assert.equal(w.requests[3][0],'structure_status');assert.equal(w.requests[3][1].active,'no');
   const search=structure.querySelector('.org-search input');Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(search,'Norte');search.dispatchEvent(new w.Event('input',{bubbles:true}));await tick();
