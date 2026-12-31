@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -39,7 +39,11 @@ export const ubsActions:DeskAction[]=[
  {id:"ubs:pharmacy_dispense",label:"Dispensação na farmácia",description:"Conferir prescrições e registrar entregas por lote",keywords:"farmacia dispensacao receita medicamento entregar",icon:"users",journey:true},
  {id:"ubs:vaccination",label:"Sala de vacinação",description:"Chamar, registrar doses, transcrever caderneta e acompanhar retornos",keywords:"vacinacao vacina imunizacao caderneta dose aplicar retorno",icon:"users",journey:true},
  {id:"ubs:vaccination_manage",label:"Imunobiológicos e estoque",description:"Conferir catálogo e lotes de vacinação da unidade",keywords:"vacina catalogo imunobiologico lote validade estoque",icon:"org",journey:true},
- {id:"ubs:dental",label:"Saúde Bucal",description:"Conduzir atendimento odontológico, ficha, odontograma e retornos",keywords:"odontologia dentista dentes saude bucal odontograma consulta",icon:"profile",journey:true}
+ {id:"ubs:dental",label:"Saúde Bucal",description:"Conduzir atendimento odontológico, ficha, odontograma e retornos",keywords:"odontologia dentista dentes saude bucal odontograma consulta",icon:"profile",journey:true},
+ {id:"ubs:regulation_review",label:"Avaliação da regulação",description:"Revisar solicitações e registrar decisões do regulador",keywords:"regulacao autorizar avaliar prioridade encaminhamento",icon:"profile",journey:true},
+ {id:"ubs:regulation_ops",label:"Agenda e acompanhamento da regulação",description:"Registrar agendamentos, faltas e execução confirmada",keywords:"regulacao agenda consulta especialista exame encaminhamento",icon:"users",journey:true},
+ {id:"ubs:exam_collection",label:"Coleta de exames",description:"Registrar amostras dos exames agendados",keywords:"exame coleta amostra laboratorio",icon:"org",journey:true},
+ {id:"ubs:exam_result",label:"Resultados de exames",description:"Registrar e retificar resultados documentados",keywords:"exame resultado laudo laboratorio",icon:"profile",journey:true}
 ];
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
