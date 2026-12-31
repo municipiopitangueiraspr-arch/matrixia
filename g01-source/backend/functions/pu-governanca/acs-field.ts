@@ -8,8 +8,8 @@ const journey="saude.acs.territorio_visitas",contract=journey+".v1";
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const writes=new Set(["acs_visit","acs_return_reschedule","acs_return_cancel"]);
 export const ACS_OPS=new Set(["acs_context","acs_territory","acs_household","acs_agenda","acs_receipt","acs_close_intent",...writes]);
-export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"="visits"){
- const journeyCode=kind==="registry"?"saude.acs.cadastros":journey;
+export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"|"care"="visits"){
+ const journeyCode=kind==="registry"?"saude.acs.cadastros":kind==="care"?"saude.acs.acompanhamentos":journey;
  if(ctx.state!=="ready"||!ctx.functional_ready||ctx.origin?.sec!==HEALTH||!ctx.origin.id||!ctx.origin.placement_id)return [];
  return q(`select a.id assignment,p.id posting,p.unit_id,p.team_id,p.microarea_id,u.display_name unit_name,t.display_name team_name,m.display_name area_name
  from pu_journey_candidate.assignments a join pu_journey_candidate.offers o on o.id=a.offer_id
@@ -93,7 +93,10 @@ export async function acsField({q,id,op,b,ctx,audit,PublicError}:Args){
   must(!r||(r.lot_id===l.id&&r.household_id===(h?.id??null)&&r.person_id===(b.person??null)&&b.outcome==="REALIZADA"),"O retorno precisa corresponder à visita realizada.");
   const v=await one("insert into pu_entry.acs_visits(actor,posting_id,assignment_id,map_version,microarea_id,lot_id,household_id,person_id,visit_date,modality,outcome,purpose) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id",[id,scope.posting,scope.assignment,mv,scope.microarea_id,l.id,h?.id??null,b.person??null,b.visit_date,b.modality,b.outcome,b.purpose]);
   if(r)await q("update pu_entry.acs_returns set state='CONCLUIDO',closing_visit=$2,revision=revision+1 where id=$1",[r.id,v.id]);
-  if(due)await q("insert into pu_entry.acs_returns(visit_id,due_date) values($1,$2)",[v.id,due]);
+  await q("insert into public.acs_contacts(id,operation_key,posting_id,lot_id,household_id,occurred_at,modality,outcome,occurrence_precision,occurred_on) select $1,$1,$2,$3,$4,$5::date::timestamp at time zone civil_timezone,$6,$7,'date',$5::date from public.municipal_installation",[v.id,scope.posting,h?null:l.id,h?.id??null,b.visit_date,({PRESENCIAL:"in_person",TELEFONE:"phone",COMUNICADO:"notice"} as Record<string,string>)[String(b.modality)],({REALIZADA:"completed",AUSENTE:"absent",RECUSA:"refused",OUTRO:"other"} as Record<string,string>)[String(b.outcome)]]);
+  if(b.person)await q("insert into public.acs_contact_people(contact_id,person_id) values($1,$2)",[v.id,b.person]);
+  await q("insert into public.acs_contact_reasons(contact_id,reason_kind) values($1,$2)",[v.id,({CADASTRO:"registration",ACOMPANHAMENTO:"followup",BUSCA_ATIVA:"active_search",ORIENTACAO:"orientation"} as Record<string,string>)[String(b.purpose)]??"other"]);
+  if(due){const task=await one("insert into pu_entry.acs_returns(visit_id,due_date) values($1,$2) returning id",[v.id,due]);await q("insert into public.acs_return_tasks(id,contact_id) values($1,$2)",[task.id,v.id]);}
   result={ok:true,id:v.id};
  }else{
   const r=await pending(b.return_id);must(typeof b.reason==="string"&&b.reason.trim().length>=3&&b.reason.length<=200,"Informe o motivo.");

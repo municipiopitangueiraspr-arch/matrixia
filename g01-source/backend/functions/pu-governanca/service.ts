@@ -1,3 +1,4 @@
+import {ACS_CARE_OPS,acsCare} from "./acs-care.ts";
 import {ACS_REG_OPS,acsRegistry} from "./acs-registry.ts";
 import {ACS_OPS,acsField,acsScopes} from "./acs-field.ts";
 import { MAP_OPS,mapM02 } from "./map-m02.ts";
@@ -207,8 +208,9 @@ export async function execute(
   file?: Uint8Array,
 ) {
   const ctx = await actor(q, id);
-  if (op === "context") {const health_foundation=await canManageHealth(q,id,ctx);const acs_field=(await acsScopes(q,id,ctx)).length>0;const acs_registry=(await acsScopes(q,id,ctx,false,"registry")).length>0;return ctx.admin && ctx.state === "ready" ? { ...ctx, health_foundation,acs_field,acs_registry,admin_journeys: ADMIN_JOURNEYS } : {...ctx,health_foundation,acs_field,acs_registry};}
+  if (op === "context") {const health_foundation=await canManageHealth(q,id,ctx);const acs_field=(await acsScopes(q,id,ctx)).length>0;const acs_registry=(await acsScopes(q,id,ctx,false,"registry")).length>0;const acs_care=(await acsScopes(q,id,ctx,false,"care")).length>0;return ctx.admin && ctx.state === "ready" ? { ...ctx, health_foundation,acs_field,acs_registry,acs_care,admin_journeys: ADMIN_JOURNEYS } : {...ctx,health_foundation,acs_field,acs_registry,acs_care};}
   requireValue(ctx.state === "ready");
+  if(ACS_CARE_OPS.has(op))return acsCare({q,id,op,b,ctx,audit,PublicError});
   if(ACS_REG_OPS.has(op))return acsRegistry({q,id,op,b,ctx,audit,PublicError});
   if(ACS_OPS.has(op))return acsField({q,id,op,b,ctx,audit,PublicError});
   if(REGISTRY_OPS.has(op))return healthRegistry({q,id,op,b,ctx,audit,PublicError});

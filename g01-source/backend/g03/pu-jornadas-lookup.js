@@ -16,12 +16,14 @@ async function actorRead(q, subject) {
 var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
-var has = (code, v) => [unitCode,acsCode,acsRegistryCode].includes(code) && v === 1;
+var acsCareCode = "saude.acs.acompanhamentos";
+var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
     { code: unitCode, version: 1, label: "Consultar minha unidade de atua\xE7\xE3o" },
     { code: acsCode, version: 1, label: "ACS: meu território e visitas" },
-    { code: acsRegistryCode, version: 1, label: "ACS: cadastros da microárea" }
+    { code: acsRegistryCode, version: 1, label: "ACS: cadastros da microárea" },
+    { code: acsCareCode, version: 1, label: "ACS: acompanhamentos e busca ativa" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,

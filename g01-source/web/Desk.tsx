@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -24,6 +24,12 @@ export const acsFieldActions:DeskAction[]=[
 ];
 export const acsRegistryAction:DeskAction={id:"acs:registry",label:"Cadastros da minha microárea",description:"Classificar lotes e cadastrar domicílios, famílias e moradores",keywords:"acs cadastro cadastrar domicilio familia cidadao morador atualizar territorio",icon:"users",journey:true};
 export const acsReviewAction:DeskAction={id:"acs:reviews",label:"Revisões cadastrais do ACS",description:"Conferir identidades e vínculos encaminhados pelos agentes",keywords:"saude revisao cadastro identidade duplicidade transferencia acs",icon:"users",journey:true};
+export const acsCareActions:DeskAction[]=[
+ {id:"acs:care",label:"Acompanhar pessoas",description:"Registrar relatos, barreiras e organizar retornos da microárea",keywords:"acs acompanhamento gestante crianca idoso hipertensao diabetes barreira retorno",icon:"users",journey:true},
+ {id:"acs:search",label:"Busca ativa do ACS",description:"Registrar tentativas, reprogramar e concluir atividades",keywords:"acs busca ativa ausente recusa faltas agenda",icon:"profile",journey:true},
+ {id:"acs:demands",label:"Minhas solicitações de Saúde",description:"Acompanhar os pedidos encaminhados ao setor responsável",keywords:"acs demanda solicitacao servico consulta exame encaminhar",icon:"org",journey:true}
+];
+export const healthCatalogAction:DeskAction={id:"acs:catalog",label:"Catálogo de serviços da Saúde",description:"Organizar serviços e departamento de recepção de referência",keywords:"saude catalogo servico recepcao demanda secretaria configurar",icon:"org",journey:true};
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
  const actions:DeskAction[]=[own];
