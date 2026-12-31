@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -30,6 +30,12 @@ export const acsCareActions:DeskAction[]=[
  {id:"acs:demands",label:"Minhas solicitações de Saúde",description:"Acompanhar os pedidos encaminhados ao setor responsável",keywords:"acs demanda solicitacao servico consulta exame encaminhar",icon:"org",journey:true}
 ];
 export const healthCatalogAction:DeskAction={id:"acs:catalog",label:"Catálogo de serviços da Saúde",description:"Organizar serviços e departamento de recepção de referência",keywords:"saude catalogo servico recepcao demanda secretaria configurar",icon:"org",journey:true};
+export const epiActions:DeskAction[]=[
+ {id:"epi:catalog",label:"Vigilância: catálogo de agravos",description:"Referências documentais, periodicidade e unidade responsável",keywords:"vigilancia epidemiologia agravo cadastro catalogo notificação",icon:"org",journey:true},
+ {id:"epi:indicators",label:"Indicadores epidemiológicos",description:"Acompanhar notificações, classificação e pendências do município",keywords:"vigilancia epidemiologia indicadores casos notificações relatorio",icon:"gov",journey:true},
+ {id:"epi:epi_notify",label:"Notificar agravo à Vigilância",description:"Vincular cidadão, atendimento e informação inicial",keywords:"vigilancia epidemiologia notificar agravo suspeita sinan",icon:"profile",journey:true},
+ {id:"epi:epi_investigate",label:"Investigação epidemiológica",description:"Receber, investigar, revisar e acompanhar casos",keywords:"vigilancia epidemiologia investigação casos classificação retorno encerramento",icon:"users",journey:true}
+];
 export const aceActions:DeskAction[]=[
  {id:"ace:field",label:"ACE: meu território de endemias",description:"Mapa, inspeções, retornos e monitoramento por ovitrampas",keywords:"ace endemias vigilancia dengue lote mapa inspeção ovitrampa",icon:"map",journey:true},
  {id:"ace:entomology",label:"Vigilância: análise entomológica",description:"Conferir amostras recebidas, contagens e retificações",keywords:"vigilancia entomologia laboratorio amostra ovitrampa ovos",icon:"profile",journey:true}

@@ -17,7 +17,7 @@ var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
 var acsCareCode = "saude.acs.acompanhamentos";
-var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista","saude.psicologia.atendimento","saude.fisioterapia.atendimento","saude.nutricao.atendimento","saude.ace.territorio_vigilancia","saude.vigilancia.entomologia"];
+var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista","saude.psicologia.atendimento","saude.fisioterapia.atendimento","saude.nutricao.atendimento","saude.ace.territorio_vigilancia","saude.vigilancia.entomologia","saude.vigilancia.notificacao","saude.vigilancia.investigacao"];
 var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode,...ubsCodes].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
@@ -44,7 +44,9 @@ var unitRegistry = Object.freeze({
     { code: ubsCodes[16], version: 1, label: "Fisioterapia: atendimentos" },
     { code: ubsCodes[17], version: 1, label: "Nutrição: atendimentos" },
     { code: ubsCodes[18], version: 1, label: "ACE: território e vigilância de endemias" },
-    { code: ubsCodes[19], version: 1, label: "Vigilância: análise entomológica" }
+    { code: ubsCodes[19], version: 1, label: "Vigilância: análise entomológica" },
+    { code: ubsCodes[20], version: 1, label: "Vigilância: notificação de agravo" },
+    { code: ubsCodes[21], version: 1, label: "Vigilância: investigação epidemiológica" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,
