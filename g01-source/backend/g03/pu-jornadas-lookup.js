@@ -14,14 +14,16 @@ async function actorRead(q, subject) {
 
 // src/unit-registry.mjs
 var unitCode = "governanca.unidade";
-var has = (code, v) => code === unitCode && v === 1;
+var acsCode = "saude.acs.territorio_visitas";
+var has = (code, v) => (code === unitCode || code === acsCode) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
-    { code: unitCode, version: 1, label: "Consultar minha unidade de atua\xE7\xE3o" }
+    { code: unitCode, version: 1, label: "Consultar minha unidade de atua\xE7\xE3o" },
+    { code: acsCode, version: 1, label: "ACS: meu território e visitas" }
   ],
   has,
-  contract: (code, v) => has(code, v) ? "governanca.unidade.v1" : null,
-  authorize: ({ code, version, resource, destination }) => has(code, version) && typeof resource === "string" && !!destination
+  contract: (code, v) => has(code, v) ? code + ".v1" : null,
+  authorize: ({ code, version, resource, destination }) => has(code, version) && typeof resource === "string" && !!destination && (code !== acsCode || destination === "saude_vigilancia_sanitaria")
 });
 
 // edge/pu-jornadas-lookup/deploy.ts
@@ -41,6 +43,12 @@ function connect() {
   });
 }
 var pool;
+try {
+ const db = pool ??= connect();
+ const [check] = await db.unsafe("select current_user as identity, pu_journey_candidate.pu_ready() as ready");
+ console.info("G03_SELFTEST_lookup:"+(check.identity==="g03_edge_lookup" && check.ready===false?"OK":"CONFIG"));
+} catch(e){console.error("G03_SELFTEST_lookup:"+String(e.code||e.name).replace(/[^a-zA-Z_0-9]/g,"").slice(0,45))}
+
 var uid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 Deno.serve(async (req) => {
   if (req.headers.get("origin") !== origin)

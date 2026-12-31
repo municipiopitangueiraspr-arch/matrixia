@@ -55,8 +55,9 @@ export async function api(
   op: string,
   fields: Record<string, unknown> = {},
   file?: File,
+  expectedActor?: string,
 ) {
-  return request("/functions/v1/pu-governanca", { ...fields, op }, file);
+  return request("/functions/v1/pu-governanca", { ...fields, op }, file, expectedActor);
 }
 export async function privateJourneyApi(
   op: string,

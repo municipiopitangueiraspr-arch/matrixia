@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`acs:${"territory"|"agenda"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -17,6 +17,10 @@ export const healthRegistryActions:DeskAction[]=[
  {id:"registry:households",label:"Cadastrar domicílios",description:"Vincular moradia ao lote e à edificação do mapa",keywords:"saude domicilio casa residencia endereco imovel lote cadastro",icon:"org",journey:true},
  {id:"registry:families",label:"Organizar famílias",description:"Cadastrar família, integrantes, responsável e mudança de residência",keywords:"saude familia membro pessoa parentesco responsavel cadastrar transferir",icon:"users",journey:true},
  {id:"registry:professionals",label:"Cadastrar profissionais de saúde",description:"Associar a pessoa e a conta institucional à lotação profissional",keywords:"profissional saude equipe cbo cns conta lotacao acs cadastrar",icon:"users",journey:true},
+];
+export const acsFieldActions:DeskAction[]=[
+ {id:"acs:territory",label:"Meu território e visitas",description:"Consultar sua microárea e registrar visitas",keywords:"acs mapa territorio lote visita domiciliar cadastro reconhecimento",icon:"map",journey:true},
+ {id:"acs:agenda",label:"Meus retornos do ACS",description:"Acompanhar, reprogramar e realizar retornos",keywords:"acs agenda retorno reprogramar visita pendencia",icon:"users",journey:true},
 ];
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
