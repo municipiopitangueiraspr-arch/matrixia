@@ -1,3 +1,4 @@
+import {PHARMACY_READS,PHARMACY_WRITES,pharmacyAllowed,pharmacyS06} from "./pharmacy-s06.ts";
 import {CLINICAL_WRITES,CLINICAL_READS,clinicalS05} from "./clinical-s05.ts";
 import type {DB} from "./service.ts";
 import type {Context} from "./acs-field.ts";
@@ -5,11 +6,11 @@ import {HEALTH} from "./health-foundation.ts";
 import {normalizedDocument,stableJson,validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Args={q:DB;id:string;op:string;b:Input;ctx:Context;audit:(q:DB,id:string,op:string,data:Input)=>Promise<void>;PublicError:new(s:string)=>Error};
-const codes={reception:"saude.ubs.recepcao",triage:"saude.ubs.triagem",consultation:"saude.ubs.consultorio",panel:"saude.ubs.painel"} as const;
+const codes={reception:"saude.ubs.recepcao",triage:"saude.ubs.triagem",consultation:"saude.ubs.consultorio",panel:"saude.ubs.painel",pharmacy_manage:"saude.farmacia.gestao",pharmacy_dispense:"saude.farmacia.dispensacao"} as const;
 type Role=keyof typeof codes;
 const nursing=["223505","223565"],doctors=["225125","225130","225142","225170"];
-const writes=new Set([...CLINICAL_WRITES,"ubs_demand_create","ubs_demand_decide","ubs_schedule","ubs_checkin","ubs_call","ubs_recall","ubs_triage_record","ubs_encounter_start","ubs_encounter_end","ubs_episode_close"]);
-export const UBS_OPS=new Set([...writes,...CLINICAL_READS,"ubs_context","ubs_people","ubs_reception","ubs_demand_detail","ubs_queue","ubs_episode_detail","ubs_panel","ubs_receipt","ubs_close_intent"]);
+const writes=new Set([...CLINICAL_WRITES,...PHARMACY_WRITES,"ubs_demand_create","ubs_demand_decide","ubs_schedule","ubs_checkin","ubs_call","ubs_recall","ubs_triage_record","ubs_encounter_start","ubs_encounter_end","ubs_episode_close"]);
+export const UBS_OPS=new Set([...writes,...CLINICAL_READS,...PHARMACY_READS,"ubs_context","ubs_people","ubs_reception","ubs_demand_detail","ubs_queue","ubs_episode_detail","ubs_panel","ubs_receipt","ubs_close_intent"]);
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,"0")).join("");
 export async function ubsScopes(q:DB,id:string,ctx:Context,lock=false){
@@ -31,7 +32,7 @@ export async function ubsScopes(q:DB,id:string,ctx:Context,lock=false){
  order by o.code,a.id${lock?" for share of a,o,c,v,ao,pl,ph,u,d,s,hu":""}`,[id,ctx.origin.id,ctx.origin.placement_id,ctx.activation_revision,HEALTH,JSON.stringify(Object.values(codes))]);
  const out=[];
  for(const x of base){const role=(Object.keys(codes) as Role[]).find(r=>codes[r]===x.code);if(!role)continue;if(role==="panel"){if(x.institution_role==="operacional")out.push({...x,role,posting:null});continue}if(role==="reception"){out.push({...x,role,posting:null});continue}
-  const ps=await q(`select p.id posting,p.cbo_code from pu_entry.health_professional_accounts l join public.health_professional_postings p on p.professional_id=l.person_id and p.valid_from<=now() and p.valid_until is null where l.subject=$1 and l.valid_from<=now() and l.valid_until is null and p.unit_id=$2 and p.cbo_code in(select jsonb_array_elements_text($3::text::jsonb)) order by p.id${lock?" for share of p,l":""}`,[id,x.unit_id,JSON.stringify(role==="triage"?nursing:doctors)]);
+  const ps=await q(`select p.id posting,p.cbo_code from pu_entry.health_professional_accounts l join public.health_professional_postings p on p.professional_id=l.person_id and p.valid_from<=now() and p.valid_until is null where l.subject=$1 and l.valid_from<=now() and l.valid_until is null and p.unit_id=$2 and p.cbo_code in(select jsonb_array_elements_text($3::text::jsonb)) order by p.id${lock?" for share of p,l":""}`,[id,x.unit_id,JSON.stringify(role==="triage"?nursing:role==="consultation"?doctors:["223405","223445"])]);
   for(const p of ps)out.push({...x,...p,role});
  }
  return out;
@@ -91,6 +92,7 @@ export async function ubsFlow({q,id,op,b,ctx,audit,PublicError}:Args){
  async function episode(v:unknown){must(clinical&&uid(v));const e=await one(episodeSql+" and ep.id=$3",[u,today,v]);must(e&&eligible(e));return e}
  const unitFields=(await one("select display_name from public.municipal_service_units where id=$1",[u]))?.display_name;
  async function queue(){const all=await q(episodeSql+" order by ep.arrived_at,ep.id",[u,today]);return all.filter(eligible)}
+ if(PHARMACY_READS.has(op))return pharmacyS06({q,id,op,b,scope,today,must});
  if(CLINICAL_READS.has(op))return clinicalS05({q,id,op,b,scope,services,must});
  if(op==="ubs_people"){must(reception);let pSql=`select p.id,p.full_name,p.preferred_name,p.birth_date::text,(select coalesce(jsonb_agg(jsonb_build_object('kind',di.kind,'masked','••••'||right(di.normalized_value,4))),'[]'::jsonb) from public.person_identifiers di where di.person_id=p.id) documents from public.person_master p where `;if(b.kind==="CPF"||b.kind==="CNS"){let v;try{v=normalizedDocument(b.kind,b.query)}catch(e){throw new PublicError((e as Error).message)}must(v,"Informe o documento.");return q(pSql+"exists(select 1 from public.person_identifiers d where d.person_id=p.id and d.kind=$1 and d.normalized_value=$2)",[b.kind,v])}const term=need(b.query,120);return q(pSql+"(p.full_name ilike $1 or p.preferred_name ilike $1) order by p.full_name,p.id limit 30",["%"+term.replace(/[\\%_]/g,"\\$&")+"%"])}
  if(op==="ubs_reception"){must(reception);const day=typeof b.day==="string"?b.day:today;must(validCivilDate(day,"9999-12-31"),"Data inválida.");const list=await q(demandSql+" and coalesce(e.event_kind,'requested') in ('requested','returned','resubmitted','accepted','scheduled','rescheduled','absent') order by d.requested_at desc limit 200",[u,scope.department]);const appointments=await q(demandSql+" and ap.id is not null and (ap.scheduled_for at time zone 'America/Sao_Paulo')::date=$3::date order by ap.scheduled_for,ap.id limit 200",[u,scope.department,day]);const waiting=await q(`select ep.id,p.full_name,p.preferred_name,s.display_name service,coalesce(f.result_stage,'waiting_triage') stage,${civil("ep.arrived_at")} arrived_label from public.health_episodes ep join public.health_demands d on d.id=ep.demand_id join public.person_master p on p.id=d.person_id join public.health_services s on s.id=d.service_id left join lateral(select result_stage from public.health_ubs_flow_operations where episode_id=ep.id order by sequence_no desc limit 1) f on true where ep.unit_id=$1 and ep.civil_day<=$2::date and ep.closed_at is null order by ep.arrived_at`,[u,today]);return {today,day,unit_name:unitFields,demands:list,appointments,waiting,services:await services(),doctors:await doctorsList()}}
@@ -109,10 +111,11 @@ export async function ubsFlow({q,id,op,b,ctx,audit,PublicError}:Args){
  must(uid(b.intent),"Solicitação sem identificação.");const prior=await one("select operation,request_digest,result from pu_entry.registry_receipts where actor=$1 and intent=$2",[id,b.intent]);
  if(op==="ubs_receipt")return prior&&writes.has(prior.operation)&&permitted(prior.operation)?{operation:prior.operation,result:prior.result}:{pending:true};
  must((writes.has(op)||op==="ubs_close_intent")&&b.confirmed===true,"Confirme a operação.");
- function permitted(op:string){return CLINICAL_WRITES.has(op)?role==="consultation":op==="ubs_call"||op==="ubs_recall"?clinical:op==="ubs_triage_record"?role==="triage":["ubs_encounter_start","ubs_encounter_end","ubs_episode_close"].includes(op)?role==="consultation":["ubs_demand_create","ubs_demand_decide","ubs_schedule","ubs_checkin"].includes(op)&&reception}
+ function permitted(op:string){return PHARMACY_WRITES.has(op)?pharmacyAllowed(op,role):CLINICAL_WRITES.has(op)?role==="consultation":op==="ubs_call"||op==="ubs_recall"?clinical:op==="ubs_triage_record"?role==="triage":["ubs_encounter_start","ubs_encounter_end","ubs_episode_close"].includes(op)?role==="consultation":["ubs_demand_create","ubs_demand_decide","ubs_schedule","ubs_checkin"].includes(op)&&reception}
  if(op==="ubs_close_intent"){must(typeof b.operation==="string"&&writes.has(b.operation)&&permitted(b.operation));if(prior){must(prior.operation===b.operation);return prior.result}const result={closed:true};await q("insert into pu_entry.registry_receipts(actor,intent,operation,request_digest,result) values($1,$2,$3,'closed',$4::text::jsonb)",[id,b.intent,b.operation,JSON.stringify(result)]);await audit(q,id,"ubs.intent_closed",{intent:b.intent,operation:b.operation});return result;}
  must(permitted(op));const digest=await sha(stableJson(b));if(prior){must(prior.operation===op&&prior.request_digest===digest,"Esta intenção já foi utilizada.");return prior.result}
  async function finish(result:Input,meta:Input){await q("insert into pu_entry.registry_receipts(actor,intent,operation,request_digest,result) values($1,$2,$3,$4,$5::text::jsonb)",[id,b.intent,op,digest,JSON.stringify(result)]);await audit(q,id,op,{...meta,unit:u,assignment:scope.assignment,posting:scope.posting,intent:b.intent});return result}
+ if(PHARMACY_WRITES.has(op))return pharmacyS06({q,id,op,b,scope,today,must,finish,digest});
  if(CLINICAL_WRITES.has(op))return clinicalS05({q,id,op,b,scope,services,must,finish,digest});
  async function claim(d:any){must(!d.receiving_unit_id||d.receiving_unit_id===u);if(!d.receiving_unit_id)await q("update public.health_demands set receiving_unit_id=$2 where id=$1 and receiving_unit_id is null",[d.id,u]);}
  async function demandEvent(d:any,kind:string,reason:string|null,when:any=null,key:unknown=b.intent){

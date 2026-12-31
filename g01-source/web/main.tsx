@@ -1,3 +1,4 @@
+import {PharmacyWorkspace} from "./PharmacyWorkspace";
 import { PrivateG03Desk } from "./PrivateG03Desk";
 import { adminJourneys, administrativeActions, AdminJourneysPanel, type JourneyId } from "./AdminJourneys";
 import { Tour } from "./Tour";
@@ -487,6 +488,8 @@ function App() {
             </section>
           ) : page === "mesa" ? (
             <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction]:[]),...(acsCareAllowed?acsCareActions:[]),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+          ) : (page==="ubs:pharmacy_manage"||page==="ubs:pharmacy_dispense") && ubsRoles.includes(page.slice(4)) ? (
+            <PharmacyWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page==="ubs:pharmacy_manage"?"pharmacy_manage":"pharmacy_dispense"} back={()=>{go("mesa");say("")}}/>
           ) : page==="ubs:panel" && ubsRoles.includes("panel") ? (
             <UbsPanel key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("ubs:") && ubsRoles.includes(page.slice(4)) ? (

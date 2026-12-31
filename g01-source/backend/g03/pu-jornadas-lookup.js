@@ -17,7 +17,7 @@ var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
 var acsCareCode = "saude.acs.acompanhamentos";
-var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel"];
+var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao"];
 var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode,...ubsCodes].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
@@ -28,7 +28,9 @@ var unitRegistry = Object.freeze({
     { code: ubsCodes[0], version: 1, label: "UBS: recepção e agenda" },
     { code: ubsCodes[1], version: 1, label: "UBS: triagem de enfermagem" },
     { code: ubsCodes[2], version: 1, label: "UBS: chamadas e consultas" },
-    { code: ubsCodes[3], version: 1, label: "UBS: painel de chamadas" }
+    { code: ubsCodes[3], version: 1, label: "UBS: painel de chamadas" },
+    { code: ubsCodes[4], version: 1, label: "Farmácia: gestão de medicamentos e estoque" },
+    { code: ubsCodes[5], version: 1, label: "Farmácia: dispensação" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,
