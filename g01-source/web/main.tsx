@@ -69,6 +69,7 @@ const read = (form: HTMLFormElement) =>
 type Run = (op: string, data: Fields, file?: File) => Promise<boolean>;
 import { Maps } from "./Maps";
 import {HealthFoundation,type HealthTab} from "./HealthFoundation";
+import {TransportWorkspace,type TransportRole} from "./TransportWorkspace";
 import {RegulationWorkspace,type RegRole} from "./RegulationWorkspace";
 import {UbsWorkspace,type UbsRole} from "./UbsWorkspace";
 import {UbsPanel} from "./UbsPanel";
@@ -496,6 +497,8 @@ function App() {
             <PharmacyWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page==="ubs:pharmacy_manage"?"pharmacy_manage":"pharmacy_dispense"} back={()=>{go("mesa");say("")}}/>
           ) : page==="ubs:panel" && ubsRoles.includes("panel") ? (
             <UbsPanel key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
+          ) : ["ubs:transport_manage","ubs:transport_driver"].includes(page) && ubsRoles.includes(page.slice(4)) ? (
+            <TransportWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as TransportRole} back={()=>{go("mesa");say("")}}/>
           ) : ["ubs:regulation_review","ubs:regulation_ops","ubs:exam_collection","ubs:exam_result"].includes(page) && ubsRoles.includes(page.slice(4)) ? (
             <RegulationWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as RegRole} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("ubs:") && ubsRoles.includes(page.slice(4)) ? (
