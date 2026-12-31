@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -36,7 +36,9 @@ export const ubsActions:DeskAction[]=[
  {id:"ubs:consultation",label:"Chamadas e consultas",description:"Conduzir a fila do consultório e registrar o início e fim do atendimento",keywords:"ubs medico consulta consultorio chamar atendimento",icon:"users",journey:true},
  {id:"ubs:panel",label:"Painel de chamadas da UBS",description:"Exibir nomes e destinos na televisão da sala de espera",keywords:"ubs painel tv chamada nome sala espera televisao",icon:"map",journey:true},
  {id:"ubs:pharmacy_manage",label:"Medicamentos e estoque",description:"Cadastrar farmácia, catálogo e receber lotes de compras existentes",keywords:"farmacia medicamentos estoque lote validade recebimento",icon:"org",journey:true},
- {id:"ubs:pharmacy_dispense",label:"Dispensação na farmácia",description:"Conferir prescrições e registrar entregas por lote",keywords:"farmacia dispensacao receita medicamento entregar",icon:"users",journey:true}
+ {id:"ubs:pharmacy_dispense",label:"Dispensação na farmácia",description:"Conferir prescrições e registrar entregas por lote",keywords:"farmacia dispensacao receita medicamento entregar",icon:"users",journey:true},
+ {id:"ubs:vaccination",label:"Sala de vacinação",description:"Chamar, registrar doses, transcrever caderneta e acompanhar retornos",keywords:"vacinacao vacina imunizacao caderneta dose aplicar retorno",icon:"users",journey:true},
+ {id:"ubs:vaccination_manage",label:"Imunobiológicos e estoque",description:"Conferir catálogo e lotes de vacinação da unidade",keywords:"vacina catalogo imunobiologico lote validade estoque",icon:"org",journey:true}
 ];
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
