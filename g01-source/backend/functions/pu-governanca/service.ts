@@ -1,3 +1,4 @@
+import {REPORT_OP,integratedHealthReport} from "./reports-s15.ts";
 import {VISA_OPS,sanitarySurveillance} from "./sanitary-s14.ts";
 import {EPI_OPS,epidemiology} from "./epidemiology-s13.ts";
 import {ACE_OPS,aceField} from "./ace-s12.ts";
@@ -214,6 +215,7 @@ export async function execute(
   const ctx = await actor(q, id);
   if (op === "context") {const health_foundation=await canManageHealth(q,id,ctx);const acs_field=(await acsScopes(q,id,ctx)).length>0;const acs_registry=(await acsScopes(q,id,ctx,false,"registry")).length>0;const acs_care=(await acsScopes(q,id,ctx,false,"care")).length>0;const ace_field=(await acsScopes(q,id,ctx,false,"ace")).length>0;const ubs_roles=[...new Set((await ubsScopes(q,id,ctx)).map(s=>s.role))];return ctx.admin && ctx.state === "ready" ? { ...ctx, health_foundation,acs_field,acs_registry,acs_care,ace_field,ubs_roles,admin_journeys: ADMIN_JOURNEYS } : {...ctx,health_foundation,acs_field,acs_registry,acs_care,ace_field,ubs_roles};}
   requireValue(ctx.state === "ready");
+  if(op===REPORT_OP)return integratedHealthReport(q,id,ctx,b,PublicError);
   if(VISA_OPS.has(op))return sanitarySurveillance({q,id,op,b,ctx,audit,PublicError});
   if(EPI_OPS.has(op))return epidemiology({q,id,op,b,ctx,audit,PublicError});
   if(ACE_OPS.has(op))return aceField({q,id,op,b,ctx,audit,PublicError});
