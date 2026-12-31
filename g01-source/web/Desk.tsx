@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`visa:${"management"|"sanitary_registry"|"sanitary_inspect"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -30,6 +30,11 @@ export const acsCareActions:DeskAction[]=[
  {id:"acs:demands",label:"Minhas solicitações de Saúde",description:"Acompanhar os pedidos encaminhados ao setor responsável",keywords:"acs demanda solicitacao servico consulta exame encaminhar",icon:"org",journey:true}
 ];
 export const healthCatalogAction:DeskAction={id:"acs:catalog",label:"Catálogo de serviços da Saúde",description:"Organizar serviços e departamento de recepção de referência",keywords:"saude catalogo servico recepcao demanda secretaria configurar",icon:"org",journey:true};
+export const visaActions:DeskAction[]=[
+ {id:"visa:management",label:"Gestão da Vigilância Sanitária",description:"Designações de autoridades e indicadores",keywords:"vigilancia sanitaria autoridade designação indicadores gestão",icon:"gov",journey:true},
+ {id:"visa:sanitary_registry",label:"Cadastro de estabelecimentos sanitários",description:"Atividade, CNPJ, localização e risco documentado",keywords:"vigilancia sanitaria estabelecimento cadastro comércio cnpj cnae",icon:"org",journey:true},
+ {id:"visa:sanitary_inspect",label:"Inspeções e retornos sanitários",description:"Registrar fiscalização, irregularidades e correções",keywords:"vigilancia sanitaria inspeção fiscalização irregularidade retorno",icon:"map",journey:true}
+];
 export const epiActions:DeskAction[]=[
  {id:"epi:catalog",label:"Vigilância: catálogo de agravos",description:"Referências documentais, periodicidade e unidade responsável",keywords:"vigilancia epidemiologia agravo cadastro catalogo notificação",icon:"org",journey:true},
  {id:"epi:indicators",label:"Indicadores epidemiológicos",description:"Acompanhar notificações, classificação e pendências do município",keywords:"vigilancia epidemiologia indicadores casos notificações relatorio",icon:"gov",journey:true},

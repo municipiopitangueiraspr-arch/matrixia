@@ -1,3 +1,5 @@
+import {SanitaryWorkspace,type VisaRole} from "./SanitaryWorkspace";
+import {visaActions} from "./Desk";
 import {EpiWorkspace,type EpiRole} from "./EpiWorkspace";
 import {epiActions} from "./Desk";
 import {AceWorkspace} from "./AceWorkspace";
@@ -267,6 +269,7 @@ function App() {
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
+    if(id.startsWith("visa:")){const role=id.slice(5),manager=role==="management";if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("epi:")){const role=id.slice(4),manager=["catalog","indicators"].includes(role);if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("ace:")){const field=id==="ace:field";if(field?aceAllowed:ubsRoles.includes("entomology"))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(field?c.ace_field:c.ubs_roles?.includes("entomology")))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("ubs:")){const role=id.slice(4);if(ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.ubs_roles?.includes(role))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
@@ -331,7 +334,7 @@ function App() {
         busy={busy}
       />
       {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
-      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":signed&&ready&&(page.startsWith("registry:")||page.startsWith("epi:")||page.startsWith("ace:")||page.startsWith("acs:")||page.startsWith("ubs:"))?"s02-main":undefined}>
+      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":signed&&ready&&(page.startsWith("registry:")||page.startsWith("visa:")||page.startsWith("epi:")||page.startsWith("ace:")||page.startsWith("acs:")||page.startsWith("ubs:"))?"s02-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (
             <p className="notice" role="status">
@@ -497,7 +500,9 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction]:[]),...(acsCareAllowed?acsCareActions:[]),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+          ) : page.startsWith("visa:")&&(page==="visa:management"?healthAllowed:ubsRoles.includes(page.slice(5))) ? (
+            <SanitaryWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(5) as VisaRole} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("epi:")&&(["epi:catalog","epi:indicators"].includes(page)?healthAllowed:ubsRoles.includes(page.slice(4))) ? (
             <EpiWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as EpiRole} back={()=>{go("mesa");say("")}}/>
           ) : (page==="ace:field"&&aceAllowed)||(page==="ace:entomology"&&ubsRoles.includes("entomology")) ? (
