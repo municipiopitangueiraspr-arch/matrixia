@@ -1,0 +1,22 @@
+# MatrixIA PU · S11 — Psicologia, Fisioterapia e Nutrição
+
+## Jornada operacional
+1. A Governança publica a jornada adequada, oferece à Saúde e o secretário atribui ao profissional vinculado à unidade, com habilitação documental e lotação vigentes. A gestão cadastra serviços e salas específicas da prática.
+2. ACS, recepção ou profissional de origem usam a mesma demanda canônica. A justificativa de um encaminhamento clínico permanece reservada. A recepção da unidade pode agendar diretamente quando o serviço opera por fluxo interno; quando a Regulação assume a demanda, somente ela autoriza/agenda. Nessa modalidade, o agendamento local seleciona a lotação profissional e duração, gera a mesma entidade de agenda da recepção, verifica conflito e mantém a trilha da Regulação.
+3. Após chegada na data agendada, o cidadão entra na fila da especialidade, sem triagem geral compulsória. O painel chama pelo nome de chamada e sala; não exibe justificativa, diagnóstico ou prontuário.
+4. O profissional abre o atendimento, registra evolução, condições observadas, procedimentos efetivamente realizados quando disponíveis no catálogo e encaminhamentos. Não há autorização para emissão de receitas medicamentosas ou pedidos de exame nessa rodada. A avaliação e a conduta são exclusivamente humanas.
+5. Plano de cuidado: objetivo factual, eventos revisado/ajustado/pausado/retomado/concluído/cancelado, revisão sequencial, autoria e histórico. Na Fisioterapia, medida funcional, unidade e método registrados pelo profissional. Na Nutrição, peso/altura aferidos e método; não há classificação nutricional automática. Na Psicologia, evolução e plano, sem automatizar avaliação, classificação ou produzir laudos.
+6. Retorno: data sugerida e orientação reservada; ao encerrar o atendimento, cria uma demanda de retorno vinculada à mesma pessoa, serviço e encontro, sem inventar uma vaga ou data confirmada. A recepção agenda. O profissional que registrou o plano, na mesma lotação, pode retomar o plano no encontro explicitamente vinculado. Outro profissional não obtém automaticamente o plano e as notas privadas.
+7. Encerramento exige evolução registrada e confirmação. Se houver Regulação local, a conclusão assistencial efetiva atualiza a mesma demanda e o caso regulado, sem operação duplicada. O ACS acompanha somente situação administrativa de demandas de sua área.
+
+## Contratos e integridade
+Códigos G03: `saude.psicologia.atendimento.v1`, `saude.fisioterapia.atendimento.v1`, `saude.nutricao.atendimento.v1`. Gate existente de autorização, matrícula, origem, jornada ativa, oferta, unidade, vínculo profissional e CBO específico (251510, 223605, 223710); sem concessão automática por CBO, cargo ou perfil de administrador. 
+Migração incremental incorpora novos valores nos fluxos, salas e chamadas; reutiliza health_demands, health_appointments, health_episodes, health_encounters, health_encounter_details, health_clinical_notes, health_care_plans, health_care_plan_events e health_rehab_observations. Duas entidades novas apenas para medidas nutricionais e vínculo do retorno com atendimento/demanda/plano, com FKs para o mesmo cidadão/episódio/prática. As tabelas privadas mantêm RLS. Ações confirmadas pelo backend e recibo para reconsulta. 
+Não há prontuário longitudinal irrestrito, compartilhamento automático de anotações psicológicas, exportação oficial, exercícios recomendados por IA, diagnóstico ou medicação automática. Encaminhamentos externos (S09) permanecem separados de reservas locais; transporte S10 continua para agendamentos de referência externos. Equipe eMulti compartilhada/coletiva, matriciamento, teleatendimento, credenciamento CNES e exportação oficial exigem contratos próprios. 
+
+## Referências para a estrutura da coleta
+- Ministério da Saúde — [Composição eMulti](https://www.gov.br/saude/pt-br/composicao/saps/acoes-interprofissionais/emulti/composicao/composicao).
+- Ministério da Saúde — [Categorias aptas no CNES](https://www.gov.br/saude/pt-br/composicao/saps/acoes-interprofissionais/emulti/faq/orientacoes-sobre-o-cadastro-de-emulti-no-scnes/quais-profissionais-podem-ser-cadastrados).
+- Ministério da Saúde — [Guia de preenchimento eMulti](https://sisaps.saude.gov.br/sistemas/esusaps/docs/guias-preenchimento/equipeemulti/).
+- Ministério da Saúde — [Ficha de Atendimento Individual](https://sisaps.saude.gov.br/sistemas/esusaps/docs/manual/CDS/CDS_03/).
+Esta versão prepara dados estruturados para a evolução futura; não equivale a certificação e-SUS, integração RNDS ou homologação de exportação.

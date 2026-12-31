@@ -17,7 +17,7 @@ var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
 var acsCareCode = "saude.acs.acompanhamentos";
-var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista"];
+var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista","saude.psicologia.atendimento","saude.fisioterapia.atendimento","saude.nutricao.atendimento"];
 var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode,...ubsCodes].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
@@ -39,7 +39,10 @@ var unitRegistry = Object.freeze({
     { code: ubsCodes[11], version: 1, label: "Exames: coleta" },
     { code: ubsCodes[12], version: 1, label: "Exames: resultados" },
     { code: ubsCodes[13], version: 1, label: "Transporte Sanitário: organização de viagens" },
-    { code: ubsCodes[14], version: 1, label: "Transporte Sanitário: motorista" }
+    { code: ubsCodes[14], version: 1, label: "Transporte Sanitário: motorista" },
+    { code: ubsCodes[15], version: 1, label: "Psicologia: atendimentos" },
+    { code: ubsCodes[16], version: 1, label: "Fisioterapia: atendimentos" },
+    { code: ubsCodes[17], version: 1, label: "Nutrição: atendimentos" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,
