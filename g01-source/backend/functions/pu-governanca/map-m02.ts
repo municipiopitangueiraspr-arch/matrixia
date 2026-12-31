@@ -121,24 +121,34 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
     const found=await one("select d.version_id from pu_entry.drawing d join pu_entry.map_inventory i on i.version_id=d.version_id where d.digest=$1",[digest]);
     if(found)return {version_id:found.version_id,existing:true};
     must(!await one("select 1 from public.territory_map_versions where lower(version_label)=lower($1)",[b.version.trim()]),"Já existe uma versão com esse nome.");
+    // Keep the original byte-for-byte; append bounded chunks inside the same
+    // transaction to avoid serializing the entire bytea in the Edge driver.
+    const v=await one("insert into public.territory_map_versions(version_label,source_label,source_sha256) values($1,$2,$3) returning id",[b.version.trim(),b.filename,digest]);
+    const chunk=256*1024;
+    await q("insert into pu_entry.drawing(version_id,digest,original) values($1,$2,$3)",[v.id,digest,file.subarray(0,chunk)]);
+    for(let offset=chunk;offset<file.length;offset+=chunk)
+      await q("update pu_entry.drawing set original=original||$2::bytea where version_id=$1",[v.id,file.subarray(offset,offset+chunk)]);
+    const verified=await one("select octet_length(original) size,encode(sha256(original),'hex') actual from pu_entry.drawing where version_id=$1",[v.id]);
+    must(verified?.size===file.length&&verified.actual===digest,"Não foi possível preservar integralmente o DXF original.");
     let parsed;try{parsed=parseDxf(file);}catch{throw new PublicError("Não foi possível interpretar o DXF. Confira o arquivo.");}
-    const items: {label:string;features:Item[]}[]=[];
     for(const [label,features] of parsed.layers){
       const result=features.map((f,i)=>({...f,source:label+":"+i,fingerprint:geometryKey(f)} as Item));
-      // Validate actual topology server-side, in native drawing coordinates (SRID 0).
-      const rings=result.filter(f=>f.closed).map(f=>{const xy=f.xy.slice();if(xy[0]!==xy.at(-2)||xy[1]!==xy.at(-1))xy.push(xy[0],xy[1]);const p=[];for(let i=0;i<xy.length;i+=2)p.push(xy[i]+" "+xy[i+1]);return {source:f.source,wkt:p.length>=4?"POLYGON(("+p.join(",")+"))":null};});
-      const valid=await q(`select source,case when wkt is null then false else extensions.st_isvalid(extensions.st_geomfromtext(wkt)) end valid
-        from jsonb_to_recordset($1::text::jsonb) as t(source text,wkt text)`,[JSON.stringify(rings)]);
-      const status=new Map(valid.map(x=>[x.source,x.valid]));
-      for(const f of result)if(f.closed)f.valid=status.get(f.source)===true;
-      items.push({label,features:result});
+      // Preserve exact topology, but bound the transient WKT/JSON payload.
+      const closed=result.filter(f=>f.closed);
+      for(let offset=0;offset<closed.length;offset+=128){
+        const group=closed.slice(offset,offset+128);
+        const rings=group.map(f=>{const xy=f.xy.slice();if(xy[0]!==xy.at(-2)||xy[1]!==xy.at(-1))xy.push(xy[0],xy[1]);const p=[];for(let i=0;i<xy.length;i+=2)p.push(xy[i]+" "+xy[i+1]);return {source:f.source,wkt:p.length>=4?"POLYGON(("+p.join(",")+"))":null};});
+        const valid=await q(`select source,case when wkt is null then false else extensions.st_isvalid(extensions.st_geomfromtext(wkt),0) end valid
+          from jsonb_to_recordset($1::text::jsonb) as t(source text,wkt text)`,[JSON.stringify(rings)]);
+        const status=new Map(valid.map(x=>[x.source,x.valid]));
+        for(const f of group)f.valid=status.get(f.source)===true;
+      }
+      await q("insert into pu_entry.layer(version_id,label,features,total) values($1,$2,$3::text::jsonb,$4)",[v.id,label,JSON.stringify(result),result.length]);
+      parsed.layers.delete(label);
     }
     const archival:Record<string,string>={};
     for(const [label,records] of parsed.archival)archival[label]=await hex(new TextEncoder().encode(JSON.stringify(records.sort())));
-    const v=await one("insert into public.territory_map_versions(version_label,source_label,source_sha256) values($1,$2,$3) returning id",[b.version.trim(),b.filename,digest]);
-    await q("insert into pu_entry.drawing(version_id,digest,original) values($1,$2,$3)",[v.id,digest,file]);
     await q("insert into pu_entry.map_inventory(version_id,inventory,omissions,created_by) values($1,$2::text::jsonb,$3::text::jsonb,$4)",[v.id,JSON.stringify(parsed.inventory),JSON.stringify({counts:parsed.omissions,archival}),id]);
-    for(const x of items)await q("insert into pu_entry.layer(version_id,label,features,total) values($1,$2,$3::text::jsonb,$4)",[v.id,x.label,JSON.stringify(x.features),x.features.length]);
     await audit(q,id,"map.stage",{version_id:v.id,digest,points:parsed.points});
     return {version_id:v.id,existing:false,points:parsed.points};
   }
@@ -199,8 +209,8 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
     const plan=await comparison(b.version_id);
     must(!active||!await one("select 1 from pu_entry.map_review where version_id=$1 and resolved_at is null limit 1",[active]),"Conclua a conferência dos contornos da versão atual antes de publicar outra.");
     // Verify the immutable payload before activation; never publish if original and metadata disagree.
-    const target=await one("select d.original,d.digest,v.source_sha256 from pu_entry.drawing d join public.territory_map_versions v on v.id=d.version_id where d.version_id=$1",[b.version_id]);
-    must(target?.original instanceof Uint8Array&&target.digest===target.source_sha256&&await hex(target.original)===target.digest,"Arquivo original não confirmado. Revise a importação.");
+    const target=await one("select encode(sha256(d.original),'hex') actual,d.digest,v.source_sha256 from pu_entry.drawing d join public.territory_map_versions v on v.id=d.version_id where d.version_id=$1",[b.version_id]);
+    must(target?.actual&&target.digest===target.source_sha256&&target.actual===target.digest,"Arquivo original não confirmado. Revise a importação.");
     const record=plan.map(x=>({label:x.label,...x.summary}));
     await q("insert into pu_entry.map_publication(version_id,previous_id,published_by,summary,reason) values($1,$2,$3,$4::text::jsonb,$5)",[b.version_id,active,id,JSON.stringify(record),b.reason.trim()]);
     // Source mapping for unambiguous identical contours only. Historical identities untouched.

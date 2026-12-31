@@ -11,14 +11,23 @@ export function parseDxf(bytes: Uint8Array) {
     text = new TextDecoder("windows-1252").decode(bytes);
   }
   if (text.includes("\0")) throw Error("DXF binário não suportado.");
-  const lines = text.split(/\r\n|\n|\r/),
-    layers = new Map<string, Feature[]>(),
-    skipped = new Map<string, number>();
+  // Scan pairs incrementally. A full split of the municipal drawing creates
+  // hundreds of thousands of transient strings and exhausts Edge memory.
+  function* pairs(): Generator<[string,string]> {
+    const newline=/\r\n|\n|\r/g;
+    let pos=0;
+    const line=()=>{if(pos>text.length)return undefined;const e=newline.exec(text);
+      const value=e?text.slice(pos,e.index):text.slice(pos);pos=e?newline.lastIndex:text.length+1;return value;};
+    while(true){const code=line(),value=line();if(code===undefined||value===undefined)return;yield [code.trim(),value.trim()];}
+  }
+  const layers = new Map<string, Feature[]>(), skipped = new Map<string, number>();
   const inventory = new Map<string,Record<string,number>>();
   const archival = new Map<string,string[]>();
   // Include declared empty layers in the inventory, without inventing geometry.
-  for(let i=0;i+1<lines.length;i+=2)if(lines[i].trim()==="0"&&lines[i+1].trim()==="LAYER"){
-    for(let j=i+2;j+1<lines.length&&lines[j].trim()!=="0";j+=2)if(lines[j].trim()==="2"){const name=lines[j+1].trim();if(name.length<=160&&layers.size<160){layers.set(name,[]);inventory.set(name,{})}break;}
+  let layerDeclaration=false;
+  for(const [code,value] of pairs()){
+    if(code==="0"){layerDeclaration=value==="LAYER";continue;}
+    if(layerDeclaration&&code==="2"){layerDeclaration=false;const name=value;if(name.length<=160&&layers.size<160){layers.set(name,[]);inventory.set(name,{})}}
   }
   let section = false,
     seen = false,
@@ -94,11 +103,12 @@ export function parseDxf(bytes: Uint8Array) {
       ...(type==="INSERT"?{block:field(2)}:{}),
     });
   }
-  for (let i = 0; i < lines.length - 1; i += 2) {
-    const code = Number(lines[i].trim()),
-      v = lines[i + 1].trim();
-    if (!lines[i].trim() || !Number.isInteger(code))
+  let pendingSection=false;
+  for (const [raw,v] of pairs()) {
+    const code = Number(raw);
+    if (!raw || !Number.isInteger(code))
       throw Error("Estrutura DXF inválida.");
+    if(pendingSection){pendingSection=false;section=code===2&&v==="ENTITIES";seen ||= section;}
     if (code === 0) {
       if (section) flush();
       type = "";
@@ -112,10 +122,7 @@ export function parseDxf(bytes: Uint8Array) {
         continue;
       }
       if (v === "SECTION") {
-        section =
-          lines[i + 2]?.trim() === "2" && lines[i + 3]?.trim() === "ENTITIES";
-        seen ||= section;
-        continue;
+        section=false;pendingSection=true;continue;
       }
       if (section) type = v;
     } else if (section && type) attrs.push([code, v]);
