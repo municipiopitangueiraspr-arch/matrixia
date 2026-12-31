@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`acs:${"territory"|"agenda"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -22,6 +22,8 @@ export const acsFieldActions:DeskAction[]=[
  {id:"acs:territory",label:"Meu território e visitas",description:"Consultar sua microárea e registrar visitas",keywords:"acs mapa territorio lote visita domiciliar cadastro reconhecimento",icon:"map",journey:true},
  {id:"acs:agenda",label:"Meus retornos do ACS",description:"Acompanhar, reprogramar e realizar retornos",keywords:"acs agenda retorno reprogramar visita pendencia",icon:"users",journey:true},
 ];
+export const acsRegistryAction:DeskAction={id:"acs:registry",label:"Cadastros da minha microárea",description:"Classificar lotes e cadastrar domicílios, famílias e moradores",keywords:"acs cadastro cadastrar domicilio familia cidadao morador atualizar territorio",icon:"users",journey:true};
+export const acsReviewAction:DeskAction={id:"acs:reviews",label:"Revisões cadastrais do ACS",description:"Conferir identidades e vínculos encaminhados pelos agentes",keywords:"saude revisao cadastro identidade duplicidade transferencia acs",icon:"users",journey:true};
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
  const actions:DeskAction[]=[own];

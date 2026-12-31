@@ -15,15 +15,17 @@ async function actorRead(q, subject) {
 // src/unit-registry.mjs
 var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
-var has = (code, v) => (code === unitCode || code === acsCode) && v === 1;
+var acsRegistryCode = "saude.acs.cadastros";
+var has = (code, v) => [unitCode,acsCode,acsRegistryCode].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
     { code: unitCode, version: 1, label: "Consultar minha unidade de atua\xE7\xE3o" },
-    { code: acsCode, version: 1, label: "ACS: meu território e visitas" }
+    { code: acsCode, version: 1, label: "ACS: meu território e visitas" },
+    { code: acsRegistryCode, version: 1, label: "ACS: cadastros da microárea" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,
-  authorize: ({ code, version, resource, destination }) => has(code, version) && typeof resource === "string" && !!destination && (code !== acsCode || destination === "saude_vigilancia_sanitaria")
+  authorize: ({ code, version, resource, destination }) => has(code, version) && typeof resource === "string" && !!destination && (code === unitCode || destination === "saude_vigilancia_sanitaria")
 });
 
 // edge/pu-jornadas-lookup/deploy.ts

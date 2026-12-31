@@ -2,13 +2,14 @@ import type {DB} from "./service.ts";
 import {HEALTH} from "./health-foundation.ts";
 import {stableJson,validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
-type Context={state:string;admin:boolean;functional_ready?:boolean;origin?:{id:string|null;placement_id:string|null;sec:string|null};activation_revision?:string};
+export type Context={state:string;admin:boolean;functional_ready?:boolean;origin?:{id:string|null;placement_id:string|null;sec:string|null};activation_revision?:string};
 type Args={q:DB;id:string;op:string;b:Input;ctx:Context;audit:(q:DB,id:string,op:string,data:Input)=>Promise<void>;PublicError:new(s:string)=>Error};
 const journey="saude.acs.territorio_visitas",contract=journey+".v1";
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const writes=new Set(["acs_visit","acs_return_reschedule","acs_return_cancel"]);
 export const ACS_OPS=new Set(["acs_context","acs_territory","acs_household","acs_agenda","acs_receipt","acs_close_intent",...writes]);
-export async function acsScopes(q:DB,id:string,ctx:Context,lock=false){
+export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"="visits"){
+ const journeyCode=kind==="registry"?"saude.acs.cadastros":journey;
  if(ctx.state!=="ready"||!ctx.functional_ready||ctx.origin?.sec!==HEALTH||!ctx.origin.id||!ctx.origin.placement_id)return [];
  return q(`select a.id assignment,p.id posting,p.unit_id,p.team_id,p.microarea_id,u.display_name unit_name,t.display_name team_name,m.display_name area_name
  from pu_journey_candidate.assignments a join pu_journey_candidate.offers o on o.id=a.offer_id
@@ -28,7 +29,7 @@ export async function acsScopes(q:DB,id:string,ctx:Context,lock=false){
  where a.recipient=$1 and a.origin_id=$2 and a.employment_id=$3 and a.activation_revision=$4::bigint and a.origin_destination_snapshot=$5 and o.destination=$5
  and o.code=$6 and o.version=1 and v.contract_key=$7 and c.state in ('published','updating') and not c.blocked and not v.blocked and o.review_generation=c.review_generation
  and a.revoked_at is null and o.withdrawn_at is null and a.starts_at<=now() and now()<a.ends_at and o.starts_at<=now() and now()<o.ends_at
- order by a.id,p.id${lock?" for share of a,o,c,v,ao,pl,ph,u,d,s,l,p,tm":""}`,[id,ctx.origin.id,ctx.origin.placement_id,ctx.activation_revision,HEALTH,journey,contract]);
+ order by a.id,p.id${lock?" for share of a,o,c,v,ao,pl,ph,u,d,s,l,p,tm":""}`,[id,ctx.origin.id,ctx.origin.placement_id,ctx.activation_revision,HEALTH,journeyCode,journeyCode+".v1"]);
 }
 export async function acsField({q,id,op,b,ctx,audit,PublicError}:Args){
  function must(x:unknown,m="Atividade indisponível na sua microárea."):asserts x{if(!x)throw new PublicError(m)}

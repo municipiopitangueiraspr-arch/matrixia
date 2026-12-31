@@ -1,0 +1,14 @@
+.s032-columns{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:14px;align-items:start}.s032-columns .acs-map{margin-top:8px}.s032-columns .acs-card{scroll-margin-top:85px}
+.s032-section-title,.s032-title{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin:12px 0}.s032-section-title h3{display:flex;align-items:center;gap:6px;margin:0}.s032-title small,.s032-member small{display:block;color:#657b95;font-size:.78rem;margin-top:3px}
+.s032-house{border:1px solid #dde6f1;border-radius:12px;padding:12px;margin:10px 0;background:#f8fafd}.s032-house .s032-title{margin-top:0}.s032-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.s032-actions button,.s032-title button{font-size:.76rem;padding:7px 9px;min-height:34px}
+.s032-family{margin:10px 0 0;border-top:1px solid #e2e8f1;padding:9px 0 0}.s032-family summary{display:flex;align-items:center;gap:6px;color:#395984;font-weight:700;cursor:pointer;font-size:.88rem}.s032-family summary small{color:#7185a0;margin-left:auto;font-size:.75rem;font-weight:500}
+.s032-member{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #e2e8f1;padding:8px 0;flex-wrap:wrap}.s032-member strong{display:flex;gap:5px;align-items:center;font-size:.83rem}.s032-review{align-items:flex-start}.s032-review p{overflow-wrap:anywhere;max-width:100%}
+.s032-form h3{font-size:1rem;margin:13px 0 6px}.s032-form details{padding:8px 10px;border:1px solid #e1e7f0;border-radius:9px;margin:10px 0}.s032-form summary{font-weight:600;color:#466083;cursor:pointer}.s032-form .acs-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:850px){.s032-columns{grid-template-columns:1fr}.s032-title button{min-height:40px}.s032-actions button{min-height:40px}.s032-member{display:block}.s032-actions{width:100%}}
+@media(max-width:480px){.s032-form .acs-form-grid{grid-template-columns:1fr}.s032-actions button{flex:1}.s032-member small{font-size:.76rem}}
+.s032-section-title .primary{width:auto;min-height:38px;padding:8px 12px;font-size:.83rem;margin:0}
+.s032-house-summary,.s032-family-summary{width:100%;text-align:left;justify-content:space-between!important;border:0;background:transparent!important;padding:4px 0!important;box-shadow:none!important;color:#2e4a72!important;font-size:.86rem;min-height:40px}
+.s032-house-summary span:first-child{min-width:0}.s032-house-summary span:last-child{flex-shrink:0;font-size:.73rem;font-weight:500;color:#62768e}.s032-house-summary small{display:block;color:#657b95;font-size:.78rem;margin-top:4px}
+.s032-family-summary{justify-content:flex-start!important;gap:6px}.s032-family-summary small{color:#7185a0;margin-left:auto;font-size:.75rem;font-weight:500;white-space:nowrap}
+.s032-house .s032-title{margin:6px 0}.s032-compact-empty{padding:8px 0;margin:0;text-align:left;font-size:.83rem}

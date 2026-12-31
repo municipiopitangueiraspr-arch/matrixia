@@ -1,0 +1,4 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+const js=esbuild.buildSync({entryPoints:['web/Desk.tsx'],bundle:true,write:false,platform:'node',format:'cjs',jsx:'automatic',loader:{'.webp':'dataurl'}}).outputFiles[0].text;const m={exports:{}};new Function('module','exports','require',js)(m,m.exports,require);const {acsRegistryAction,acsReviewAction,acsFieldActions,searchActions,deskActions}=m.exports;
+assert.equal(searchActions([acsRegistryAction],'cadastrar familia')[0].id,'acs:registry');assert.equal(searchActions([acsReviewAction],'revisao cadastro')[0].id,'acs:reviews');assert(!acsFieldActions.some(x=>x.id==='acs:registry'));assert(!deskActions(true,true).some(x=>x.id==='acs:registry'));
+console.log('PASS S03.2: jornadas de cadastro e revisão distintas da competência de visitas; busca MIA.');
