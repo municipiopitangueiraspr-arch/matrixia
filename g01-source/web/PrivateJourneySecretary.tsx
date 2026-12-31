@@ -47,7 +47,7 @@ export function PrivateJourneySecretary({load,lookup,request,onPendingChange}:{l
  const edit=()=>setConfirm(false);
  return <section className="card g03-management" aria-label="Gestão do secretário" aria-busy={busy}>
  <header><h2>Distribuir jornadas</h2><button disabled={busy||!!pending} onClick={()=>void refresh()}>Atualizar ofertas</button></header>
- <p>Laboratório com contas fictícias. Não habilita atividades municipais reais.</p><p role="status">{status}</p>
+ <p>Distribua somente jornadas disponibilizadas à sua secretaria, respeitando o escopo e a vigência.</p><p role="status">{status}</p>
  {pending&&<div role="alert"><p>Há uma gravação a conferir.</p><button disabled={busy} onClick={()=>void receipt()}>Conferir recibo</button><button disabled={busy||!retryable} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
  {summary&&<fieldset disabled={busy||!!pending}>
  {summary.secretary_offers?.length?<><label>Jornada disponibilizada<select aria-label="Jornada disponibilizada" value={offer} onChange={e=>selectOffer(e.target.value)}><option value="">Selecione</option>{summary.secretary_offers.map(x=><option key={x.id} value={x.id}>{x.label} · Versão {x.version} · {x.destination}{!x.available?" · Somente histórico":""}</option>)}</select></label>

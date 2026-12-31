@@ -18,7 +18,7 @@ export function PrivateJourneySummary({load,sectionName}:{load:()=>Promise<Priva
  useEffect(()=>{void refresh();return()=>{seq.current++}},[load]);
  return <section className="card g03-management" aria-label="Consulta de jornadas" aria-busy={busy}>
  <header><h2>Jornadas disponibilizadas</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>Atualizar consulta</button></header>
- <p>Consulta do contrato de laboratório. Nenhuma atividade real é habilitada aqui.</p>
+ <p>Consulte versões e ofertas. A disponibilidade não concede acesso automaticamente.</p>
  {status&&<p role="status">{status}</p>}
  {snapshot&&<>
  {snapshot.admin&&<section><h3>Catálogo e versões</h3>{snapshot.catalog.length?snapshot.catalog.map(c=><div className="g03-row" key={c.code+":"+c.version}><span>{c.label} · Versão {c.version}</span><span>{c.available?states[c.state]||"Em revisão":"Indisponível"}{c.current_version===c.version?" · Versão atual":""}</span></div>):<p>Nenhuma versão disponível para consulta.</p>}</section>}

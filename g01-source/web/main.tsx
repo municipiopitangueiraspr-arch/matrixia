@@ -678,7 +678,7 @@ function App() {
           ) : governanceAllowed && ctx.admin ? (
             <div className="governance-space">
               <div className="governance-heading">
-                <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":"Mapa compartilhado"}</span></>}</div>
+                <div className="governance-breadcrumb"><button onClick={()=>{go("mesa");say("");}}>Espaço MIA</button><span>›</span><button onClick={()=>go("gov")}>Governança</button>{page!=="gov"&&<><span>›</span><span>{page==="users"?"Usuários":page==="org"?"Estrutura":page==="journeys"?"Jornadas":"Mapa compartilhado"}</span></>}</div>
                 <h1>Governança</h1>
               </div>
               <nav className="governance-nav">
@@ -706,6 +706,7 @@ function App() {
                     </button>
                   </>
                 )}
+                <button type="button" aria-pressed={page === "journeys"} onClick={()=>{say("");go("journeys")}}><ShieldCheck/>Jornadas</button>
                 <button
                   aria-pressed={page === "map"}
                   onClick={() => {
@@ -724,6 +725,7 @@ function App() {
                   <div className="governance-options">
                     <button onClick={()=>go("users")}><Users/><span>Usuários<small>{dir ? dir.users.length+" contas cadastradas" : "Consultar contas"}{dir&&dir.pending.length>0?" · "+dir.pending.length+" cadastros a conferir":""}</small></span><ArrowRight/></button>
                     <button onClick={()=>go("org")}><Building2/><span>Estrutura<small>{dir?dir.sections.length+" secretarias cadastradas":"Consultar estrutura"}</small></span><ArrowRight/></button>
+                    <button onClick={()=>go("journeys")}><ShieldCheck/><span>Jornadas<small>Catálogo, disponibilização e histórico</small></span><ArrowRight/></button>
                     <button onClick={()=>go("map")}><Layers/><span>Mapa compartilhado<small>{mapError?"Consulta indisponível":layers.length+" camadas disponíveis"}</small></span><ArrowRight/></button>
                   </div>
                 </section>
@@ -731,6 +733,8 @@ function App() {
                 <Structure dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
               ) : page === "users" && dir ? (
                 <Accounts dir={dir} run={runAccount} />
+              ) : page === "journeys" ? (
+                <PrivateG03Desk key={verifiedActor+":"+selection+":gov-journeys"} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[]} open={openDestination} surface="governance"/>
               ) : page === "map" ? (
                 mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps dir={dir} run={run} layers={layers} />
               ) : (

@@ -55,7 +55,7 @@ export function PrivateJourneyAdmin({load,request,onPendingChange}:{load:()=>Pro
  const edit=()=>setConfirm(false);
  return <section className="card g03-management" aria-label="Administração privada de jornadas" aria-busy={busy}>
  <header><h2>Administração de jornadas</h2><button disabled={busy||!!pending} onClick={()=>void refresh()}>Atualizar administração</button></header>
- <p>Laboratório de implementação. Não disponibiliza jornadas municipais reais.</p>
+ <p>Prepare somente implementações revisadas. A publicação de uma versão não atribui acesso aos servidores.</p>
  <p role="status">{status}</p>
  {pending&&<div role="alert"><p>Há uma gravação a conferir antes de novas ações.</p><button disabled={busy} onClick={()=>void checkReceipt()}>Conferir recibo</button><button disabled={busy||!canRetry} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
  {data?.admin&&<fieldset disabled={busy||!!pending}>

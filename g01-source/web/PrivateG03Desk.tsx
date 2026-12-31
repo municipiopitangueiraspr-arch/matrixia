@@ -13,8 +13,8 @@ import {journeyMode} from "./journeyMode";
 import {receiptKey,readJournal,reserveJournal,finishJournal,isLocator,mutationOps,type ReceiptLocator,type Journal} from "./receiptJournal";
 function journalState(actor:string):Journal{try{return readJournal(window.sessionStorage,receiptKey(journeyMode,actor))}catch{return {status:"blocked"}}}
 type View="admin"|"secretary"|"admin-history"|"secretary-history"|"secretary-batch"|"secretary-suggestions";
-export function PrivateG03Desk({actor,name,actions,open,warning,allowAdmin}:{actor:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string;allowAdmin:boolean}){
- const [summary,setSummary]=useState<PrivateSummary|null>(null),[view,setView]=useState<View|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[pending,setPending]=useState(false);
+export function PrivateG03Desk({actor,name,actions,open,warning,allowAdmin,surface="mesa"}:{actor:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string;allowAdmin:boolean;surface?:"mesa"|"governance"}){
+ const [summary,setSummary]=useState<PrivateSummary|null>(null),[view,setView]=useState<View|null>(null),[notice,setNotice]=useState(""),[busy,setBusy]=useState(true),[pending,setPending]=useState(false);
  const seq=useRef(0),mounted=useRef(false),activeView=useRef<View|null>(null);
  const [journal,setJournal]=useState<Journal>(()=>journalState(actor)),[recovering,setRecovering]=useState(false),[recoveryMessage,setRecoveryMessage]=useState("");
  const recoveryLock=useRef(false);
@@ -67,13 +67,14 @@ export function PrivateG03Desk({actor,name,actions,open,warning,allowAdmin}:{act
   if(next)setBusy(true);
   try{
    const s=await load();if(!mounted.current||marker!==seq.current)return;
+   if(typeof s?.admin!=="boolean"||!Array.isArray(s.managed)||!Array.isArray(s.catalog))throw Error("Resumo indisponível");
    setSummary(s);setNotice("");
    if(activeView.current&&!authorized(s,activeView.current)){activeView.current=null;setView(null);setNotice("Sua competência foi atualizada. Confira as atividades disponíveis.")}
    if(next){if(authorized(s,next)){activeView.current=next;setView(next)}else{activeView.current=null;setView(null);setNotice("Atividade indisponível neste contexto.")}}
-  }catch(e){if(!mounted.current||marker!==seq.current)return;setSummary(null);if(activeView.current||next||(e as {status?:number})?.status!==403)setNotice("Não foi possível confirmar sua competência. Confira suas atividades disponíveis.");activeView.current=null;setView(null)}
+  }catch(e){if(!mounted.current||marker!==seq.current)return;setSummary(null);if(surface==="governance"||activeView.current||next||(e as {status?:number})?.status!==403)setNotice("Não foi possível confirmar sua competência. Confira suas atividades disponíveis.");activeView.current=null;setView(null)}
   finally{if(mounted.current&&marker===seq.current)setBusy(false)}
  }
- useEffect(()=>{mounted.current=true;void check();const focus=()=>{void check()};window.addEventListener("focus",focus);const timer=window.setInterval(focus,30000);return()=>{mounted.current=false;seq.current++;window.removeEventListener("focus",focus);window.clearInterval(timer)}},[allowAdmin]);
+ useEffect(()=>{mounted.current=true;void check();const focus=()=>{void check()};window.addEventListener("focus",focus);const timer=window.setInterval(focus,30000);return()=>{mounted.current=false;seq.current++;window.removeEventListener("focus",focus);window.clearInterval(timer)}},[allowAdmin,surface]);
  const exit=()=>{activeView.current=null;setView(null);setSummary(null);void check()};
  const choices:DeskAction[]=[];
  if(journal.status==="clear"&&summary?.admin&&allowAdmin)choices.push({id:"g03:private-admin",label:"Administrar jornadas",description:"Preparar versões e disponibilizar atividades por unidade",keywords:"gestão governança catálogo publicar disponibilizar jornadas",icon:"gov",journey:true});
@@ -92,8 +93,13 @@ export function PrivateG03Desk({actor,name,actions,open,warning,allowAdmin}:{act
   if(!id.startsWith("g03:"))open(id);
  }
  if(view&&summary&&authorized(summary,view))return <section className="governance-space">
- <button className="quiet-back" disabled={pending} onClick={exit}>Voltar ao Espaço MIA</button>
+ <button className="quiet-back" disabled={pending} onClick={exit}>{surface==="governance"?"Voltar às jornadas":"Voltar ao Espaço MIA"}</button>
  {view==="admin"?<PrivateJourneyAdmin load={load} request={request} onPendingChange={setPending}/> :view==="secretary"?<PrivateJourneySecretary load={load} request={request} lookup={lookup} onPendingChange={setPending}/>:view==="secretary-batch"?<PrivateJourneyBatch load={load} lookup={lookup} request={request} onPendingChange={setPending}/>:view==="secretary-suggestions"?<PrivateJourneySuggestions load={load} request={request} onPendingChange={setPending}/>:<PrivateJourneyHistory scope={view==="admin-history"?"admin":"secretary"} load={history}/>}
  </section>;
- return <>{journal.status!=="clear"&&<section className="card" aria-label="Conferência de gravação"><h2>Gravação a conferir</h2><p>{journal.status==="pending"?"Antes de iniciar outra gestão de jornadas, confirme a gravação anterior.":"Não foi possível garantir a continuidade da conferência nesta aba. Novas gravações de jornadas estão indisponíveis."}</p>{journal.status==="pending"&&<button type="button" disabled={recovering} onClick={()=>void recover()}>Conferir gravação anterior</button>}{journal.status==="pending"&&closable?.intent===journal.locator?.intent&&closable?.op===journal.locator?.op&&<button type="button" disabled={recovering} onClick={()=>void recover(true)}>Confirmar encerramento sem repetir</button>}</section>}{recoveryMessage&&<p role="status">{recoveryMessage}</p>}<UnitDesk actor={actor} name={name} actions={[...actions,...choices]} open={choose} warning={warning}/>{busy&&<p role="status">Confirmando competência…</p>}{notice&&<p role="status">{notice}</p>}</>;
+ return <>{journal.status!=="clear"&&<section className="card" aria-label="Conferência de gravação"><h2>Gravação a conferir</h2><p>{journal.status==="pending"?"Antes de iniciar outra gestão de jornadas, confirme a gravação anterior.":"Não foi possível garantir a continuidade da conferência nesta aba. Novas gravações de jornadas estão indisponíveis."}</p>{journal.status==="pending"&&<button type="button" disabled={recovering} onClick={()=>void recover()}>Conferir gravação anterior</button>}{journal.status==="pending"&&closable?.intent===journal.locator?.intent&&closable?.op===journal.locator?.op&&<button type="button" disabled={recovering} onClick={()=>void recover(true)}>Confirmar encerramento sem repetir</button>}</section>}{recoveryMessage&&<p role="status">{recoveryMessage}</p>}{surface==="governance"?<section className="card governance-start" aria-label="Gestão de jornadas" aria-busy={busy}>
+ <h2>Gestão de jornadas</h2><p>Organize o catálogo, a disponibilização e o histórico das atividades da prefeitura.</p>
+ {summary&&allowAdmin&&summary.admin&&<p>{summary.catalog.length===0?"Nenhuma versão cadastrada. Prepare a primeira implementação revisada.":summary.catalog.length+" versões cadastradas no catálogo."}</p>}
+ {summary&&journal.status==="clear"&&choices.length>0?<div className="governance-options">{choices.map(a=><button key={a.id} type="button" disabled={busy} aria-label={a.label} onClick={()=>choose(a.id)}><span>{a.label}<small>{a.description}</small></span></button>)}</div>:!busy&&journal.status==="clear"&&<p>Nenhuma ação de gestão confirmada para este contexto.</p>}
+ <button type="button" disabled={busy||recovering} onClick={()=>{setBusy(true);void check()}}>Atualizar jornadas</button>
+ </section>:<UnitDesk actor={actor} name={name} actions={[...actions,...choices]} open={choose} warning={warning}/>}{busy&&<p role="status">Confirmando competência…</p>}{notice&&<p role="status">{notice}</p>}</>;
 }
