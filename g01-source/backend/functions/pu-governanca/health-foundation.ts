@@ -26,6 +26,8 @@ export async function healthFoundation({q,id,op,b,ctx,audit,PublicError}:Args){
  must(await canManageHealth(q,id,ctx),"Somente o administrador geral ou o secretário de Saúde pode organizar esta estrutura.");
  const one=async(s:string,a:unknown[]=[])=> (await q(s,a))[0];
  const read=op==="health_foundation";
+ // Match M02/S02 lock order: map state before institutional row when both are used.
+ if(op==="health_microarea_create")must(await one("select 1 from pu_entry.map_state where singleton for update"),"Base territorial indisponível.");
  // Serialize the setup's changes on the institutional record (no role or grant mutation).
  must(await one("select 1 from public.municipal_secretariats where code=$1 and active for "+(read?"share":"update"),[HEALTH]),"A Secretaria de Saúde está indisponível.");
  function name(v:unknown,max=120){must(typeof v==="string"&&v.trim().length>=2&&v.trim().length<=max,"Informe um nome válido.");return v.trim();}

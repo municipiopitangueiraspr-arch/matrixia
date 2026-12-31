@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -11,6 +11,12 @@ export const healthFoundationActions:DeskAction[]=[
  {id:"health:teams",label:"Organizar equipes de saúde",description:"Cadastrar equipes e informar o INE",keywords:"saude equipe ine cadastrar organizar esf eap",icon:"users",journey:true},
  {id:"health:rooms",label:"Cadastrar salas de atendimento",description:"Organizar triagem, consultórios e vacinação",keywords:"saude sala consultorio cadastro triagem vacina painel",icon:"org",journey:true},
  {id:"health:territory",label:"Organizar microáreas da Saúde",description:"Definir equipes responsáveis e consultar territórios",keywords:"saude microarea territorio equipe acs mapa atribuir cadastrar",icon:"map",journey:true},
+];
+export const healthRegistryActions:DeskAction[]=[
+ {id:"registry:people",label:"Cadastrar cidadãos",description:"Consultar ou atualizar o cadastro único de pessoa",keywords:"saude cadastro cidadao pessoa cpf cns documento identidade",icon:"profile",journey:true},
+ {id:"registry:households",label:"Cadastrar domicílios",description:"Vincular moradia ao lote e à edificação do mapa",keywords:"saude domicilio casa residencia endereco imovel lote cadastro",icon:"org",journey:true},
+ {id:"registry:families",label:"Organizar famílias",description:"Cadastrar família, integrantes, responsável e mudança de residência",keywords:"saude familia membro pessoa parentesco responsavel cadastrar transferir",icon:"users",journey:true},
+ {id:"registry:professionals",label:"Cadastrar profissionais de saúde",description:"Associar a pessoa e a conta institucional à lotação profissional",keywords:"profissional saude equipe cbo cns conta lotacao acs cadastrar",icon:"users",journey:true},
 ];
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
