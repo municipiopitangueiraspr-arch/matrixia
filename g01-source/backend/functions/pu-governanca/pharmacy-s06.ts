@@ -1,3 +1,4 @@
+import {queuePage} from "./queue-pagination.ts";
 import type {DB} from "./service.ts";
 import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
@@ -75,7 +76,7 @@ export async function pharmacyS06({q,id,op,b,scope,today,must,finish,digest}:Arg
   await q("insert into public.pharmacy_operation_events(operation_key,operation_kind,request_digest,occurred_at,municipal_day,warehouse_id,receipt_line_id,actor_id,assignment_id) values($1,'allocate',$2,now(),$3,$4,$5,$6,$7)",[b.intent,digest,today,w.id,r.id,id,scope.assignment]);return finish!({ok:true,id:r.id,allocated:total},{warehouse:w.id,receipt:r.id,quantity:total})
  }
  const wh=await locations();if(write)must(uid(b.warehouse),"Selecione a farmácia antes da entrega.");const w=b.warehouse?await warehouse(b.warehouse):wh[0];
- if(op==="ubs_pharmacy_queue"){if(!w)return {today,locations:wh,warehouse:null,prescriptions:[]};return {today,locations:wh,warehouse:w.id,prescriptions:await q(rxSql+" and rx.target_warehouse_id=$1 and w.unit_id=$2 order by rx.issued_at desc,rx.id limit 200",[w.id,u,today])}}
+ if(op==="ubs_pharmacy_queue"){if(!w)return {today,locations:wh,warehouse:null,prescriptions:[],page:null};const section=b.section??"all";must(["queue","history","all"].includes(String(section)),"Confira a lista.");const page=await queuePage(q,rxSql+" and rx.target_warehouse_id=$1 and w.unit_id=$2",[w.id,u,today],b,must,{fields:["full_name","preferred_name","case status when 'pending' then 'Aguardando dispensação' when 'partial' then 'Dispensação parcial' when 'complete' then 'Entregue' when 'cancelled' then 'Cancelada' when 'expired' then 'Validade encerrada' else '' end"],order:"issued_at desc,id",where:section==="queue"?"status in ('pending','partial')":section==="history"?"status not in ('pending','partial')":"true"});return {today,locations:wh,warehouse:w.id,prescriptions:page.rows,page:page.meta}}
  must(w&&uid(b.prescription),"Selecione uma receita desta farmácia.");const rx=await one(rxSql+" and rx.target_warehouse_id=$1 and w.unit_id=$2 and rx.id=$4",[w.id,u,today,b.prescription]);must(rx,"Receita indisponível para esta farmácia.");
  const detail=await detailed(rx);const lots=await stock(w.id);
  if(op==="ubs_pharmacy_detail")return {prescription:detail,lots:lots.filter(x=>detail.lines.some((l:any)=>l.catalog_item_id===x.catalog_item_id))};

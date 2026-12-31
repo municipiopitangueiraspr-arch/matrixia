@@ -3,7 +3,7 @@ export const HEALTH="saude_vigilancia_sanitaria";
 type Context={state:string;admin:boolean;functional_ready?:boolean};
 type Input=Record<string,unknown>;
 type Args={q:DB;id:string;op:string;b:Input;ctx:Context;audit:(q:DB,id:string,op:string,data:Input)=>Promise<void>;PublicError:new(s:string)=>Error};
-export const HEALTH_FOUNDATION_OPS=new Set(["health_foundation","health_unit_configure","health_team_create","health_team_edit","health_room_create","health_room_edit","health_microarea_create","health_microarea_team"]);
+export const HEALTH_FOUNDATION_OPS=new Set(["health_setup","health_foundation","health_unit_configure","health_team_create","health_team_edit","health_room_create","health_room_edit","health_microarea_create","health_microarea_team"]);
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 export async function canManageHealth(q:DB,id:string,ctx:Context){
  if(ctx.state!=="ready")return false;
@@ -25,7 +25,7 @@ export async function healthFoundation({q,id,op,b,ctx,audit,PublicError}:Args){
  function must(x:unknown,message="Operação indisponível para este contexto."):asserts x{if(!x)throw new PublicError(message);}
  must(await canManageHealth(q,id,ctx),"Somente o administrador geral ou o secretário de Saúde pode organizar esta estrutura.");
  const one=async(s:string,a:unknown[]=[])=> (await q(s,a))[0];
- const read=op==="health_foundation";
+ const read=op==="health_foundation"||op==="health_setup";
  // Match M02/S02 lock order: map state before institutional row when both are used.
  if(op==="health_microarea_create")must(await one("select 1 from pu_entry.map_state where singleton for update"),"Base territorial indisponível.");
  // Serialize the setup's changes on the institutional record (no role or grant mutation).
@@ -38,6 +38,63 @@ export async function healthFoundation({q,id,op,b,ctx,audit,PublicError}:Args){
  where u.id=$1 and u.secretariat_code=$2 and u.active and (u.department_code is null or exists(select 1 from public.municipal_departments d where d.secretariat_code=u.secretariat_code and d.code=u.department_code and d.active))`,[v,HEALTH]);must(u&&(!configured||u.configured),"Selecione uma unidade ativa da Saúde, já configurada.");return u;}
  async function team(v:unknown){must(uid(v),"Selecione uma equipe.");const t=await one("select id,unit_id,display_name,ine_code from public.health_teams where id=$1",[v]);must(t,"Equipe não encontrada.");await unit(t.unit_id);return t;}
  const activePosting="p.valid_from<=now() and (p.valid_until is null or p.valid_until>now())";
+ if(op==="health_setup"){
+  // Read-only installation status: factual counts, never account/person identifiers.
+  must(await canManageHealth(q,id,ctx));
+  const [r]=await q(`with active_units as (
+    select u.id from public.municipal_service_units u join public.municipal_departments d
+      on d.secretariat_code=u.secretariat_code and d.code=u.department_code and d.active
+    where u.secretariat_code=$1 and u.active
+  ), configured as (
+    select h.unit_id,h.cnes_code from public.health_units h join active_units u on u.id=h.unit_id
+  ), map as (
+    select current_id from pu_entry.map_state where singleton
+  ), shared as (
+    select l.label from pu_entry.layer l join pu_entry.visibility v on v.layer_id=l.id
+    join map m on m.current_id=l.version_id where v.sec=$1
+  ), current_offers as (
+    select o.id from pu_journey_candidate.offers o
+    join pu_journey_candidate.catalog c on c.code=o.code
+    join pu_journey_candidate.versions v on v.code=o.code and v.version=o.version
+    where o.destination=$1 and o.code like 'saude.%' and o.withdrawn_at is null
+      and o.starts_at<=now() and o.ends_at>now() and c.state in ('published','updating')
+      and not c.blocked and not v.blocked and o.review_generation=c.review_generation
+      and exists(select 1 from pu_journey_candidate.offer_resources z join active_units u on u.id=z.resource_id where z.offer_id=o.id)
+  )
+  select
+    (select count(*)::int from public.municipal_departments where secretariat_code=$1 and active) departments,
+    (select count(*)::int from active_units) units,
+    (select count(*)::int from configured) configured_units,
+    (select count(*)::int from configured where cnes_code is not null) units_with_cnes,
+    (select count(*)::int from public.health_teams t join configured u on u.unit_id=t.unit_id) teams,
+    (select count(*)::int from public.health_teams t join configured u on u.unit_id=t.unit_id where t.ine_code is not null) teams_with_ine,
+    (select count(*)::int from public.health_rooms r join configured u on u.unit_id=r.unit_id) rooms,
+    (select count(*)::int from public.health_rooms r join configured u on u.unit_id=r.unit_id where r.kind='triage') triage_rooms,
+    (select count(*)::int from public.health_rooms r join configured u on u.unit_id=r.unit_id where r.kind='consultation') consultation_rooms,
+    (select count(*)::int from public.health_rooms r join configured u on u.unit_id=r.unit_id where r.kind='vaccination') vaccination_rooms,
+    exists(select 1 from map where current_id is not null) map_published,
+    exists(select 1 from shared where label='Lotes_Urbanos') lots_shared,
+    exists(select 1 from shared where label='Edificacoes') buildings_shared,
+    case when $2::boolean or exists(select 1 from shared where label='Lotes_Urbanos') then (select count(distinct s.lot_id)::int from public.territory_lot_sources s join map m on s.map_version_id=m.current_id) else null end lots,
+    case when $2::boolean or exists(select 1 from shared where label='Edificacoes') then (select count(distinct s.building_id)::int from public.territory_building_sources s join map m on s.map_version_id=m.current_id) else null end buildings,
+    (select count(distinct x.microarea_id)::int from public.health_team_microareas x join configured u on u.unit_id=x.unit_id where x.valid_from<=now() and (x.valid_until is null or x.valid_until>now())) microareas,
+    case when exists(select 1 from shared where label='Lotes_Urbanos') then (select count(distinct s.lot_id)::int from public.territory_lot_microareas s join public.territory_lot_sources ls on ls.lot_id=s.lot_id join map m on m.current_id=ls.map_version_id join public.health_team_microareas l on l.microarea_id=s.microarea_id and l.valid_until is null where s.valid_until is null) else null end assigned_lots,
+    (select count(*)::int from public.health_services s where s.active and s.secretariat_code=$1) services,
+    (select count(*)::int from public.health_services s where s.active and s.secretariat_code=$1 and s.care_flow='consultation') consultation_services,
+    (select count(*)::int from public.health_services s where s.active and s.secretariat_code=$1 and s.care_flow='vaccination') vaccination_services,
+    (select count(*)::int from public.health_procedure_catalog) procedures,
+    (select count(*)::int from public.health_exam_catalog) exams,
+    (select count(*)::int from public.health_immunobiologicals) immunobiologicals,
+    (select count(*)::int from public.health_epi_catalog where active) conditions,
+    (select count(*)::int from public.pharmacy_products) pharmacy_products,
+    (select count(*)::int from public.pharmacy_locations l join configured u on u.unit_id=l.unit_id) pharmacies,
+    (select count(distinct p.professional_id)::int from public.health_professional_postings p join configured u on u.unit_id=p.unit_id where p.valid_from<=now() and (p.valid_until is null or p.valid_until>now())) professionals,
+    (select count(*)::int from current_offers) journey_offers,
+    (select count(*)::int from pu_journey_candidate.assignments a join current_offers o on o.id=a.offer_id join active_units u on u.id=a.resource_id where a.revoked_at is null and a.starts_at<=now() and a.ends_at>now()) assignment_records
+  `,[HEALTH,ctx.admin]);
+  return {admin:ctx.admin,counts:r,scope:"institutional_setup",notice:"Contagens de configuração não confirmam habilitação clínica nem substituem homologação."};
+ }
+
  if(read){
   const units=await q(`select u.id,u.display_name,u.acronym,u.department_code,d.display_name department,
      h.unit_id is not null configured,h.cnes_code

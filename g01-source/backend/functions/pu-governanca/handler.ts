@@ -127,8 +127,13 @@ export function createGovernanceHandler({origin,normal,adminProvider,transaction
         error:
           "Já existe um registro ou uma reserva com esses dados. Atualize a lista.",
       });
+    const reference=crypto.randomUUID().slice(0,8).toUpperCase();
+    // Allow support to correlate an unexpected failure without logging payloads,
+    // names, identifiers, medical facts, secrets or raw exception text.
+    console.error(JSON.stringify({event:"governance.request_failure",reference}));
     return reply(503, {
-      error: "Não foi possível confirmar. Atualize a lista antes de repetir.",
+      error: "Não foi possível confirmar. Atualize a lista antes de repetir. (Referência: "+reference+")",
+      reference,
     });
   }
  };

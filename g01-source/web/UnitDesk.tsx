@@ -143,6 +143,7 @@ export function UnitDesk({
       <>
         <Desk
           name={name}
+          actor={actor}
           actions={[...actions, ...items]}
           warning={warning}
           emptyMessage={

@@ -1,3 +1,4 @@
+import {AcsDraftGate,useAcsDraftContinuity,useDraftField,confirmDiscard,requireDraft,definiteDraftError,sameDraftRow,resetDraftConfirmation,type DraftBag} from "./acs-draft";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,RefreshCw,Plus,Search,ClipboardCheck,MapPin,CalendarDays,ShieldCheck} from "lucide-react";
 import {api as governanceApi} from "./api";
@@ -23,13 +24,15 @@ const day=(s:string)=>s?s.slice(0,10).split("-").reverse().join("/"):"Não infor
 const isOpen=(x:Row)=>["pending","rescheduled"].includes(x.state);
 const storageKey=(actor:string,role:VisaRole)=>"matrixia-s14:"+actor+":"+role;
 function readLocator(actor:string,role:VisaRole):Locator|null{try{const x=JSON.parse(sessionStorage.getItem(storageKey(actor,role))||"null");return x&&typeof x.intent==="string"&&typeof x.operation==="string"&&(x.manager===true||typeof x.assignment==="string")?x:null}catch{return null}}
-export function SanitaryWorkspace({actor,role,back}:{actor:string;role:VisaRole;back:()=>void}){
+export function SanitaryWorkspace(props:{actor:string;role:VisaRole;back:()=>void}){return <SanitaryWorkspaceInner key={props.actor+":"+props.role} {...props}/> }
+function SanitaryWorkspaceInner({actor,role,back}:{actor:string;role:VisaRole;back:()=>void}){
  const manager=role==="management",registry=role==="sanitary_registry",inspector=role==="sanitary_inspect";
  const api=(op:string,b:Row={})=>governanceApi(op,b,undefined,actor);
  const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[query,setQuery]=useState(""),[tab,setTab]=useState("list"),[edit,setEdit]=useState<Editor|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[formError,setFormError]=useState(""),[pending,setPending]=useState<Locator|null>(()=>readLocator(actor,role)),[missing,setMissing]=useState(false),[stats,setStats]=useState<Row|null>(null),[period,setPeriod]=useState({from:"",to:""});
- const live=useRef(true),lock=useRef(false),seq=useRef(0),chosen=useRef<Scope|null>(null),selected=useRef<string|null>(null),searchTerm=useRef(""),editing=useRef(false),detailRef=useRef<HTMLElement>(null);editing.current=!!edit;
+ const live=useRef(true),lock=useRef(false),seq=useRef(0),chosen=useRef<Scope|null>(null),selected=useRef<string|null>(null),searchTerm=useRef(""),editing=useRef(false),detailRef=useRef<HTMLElement>(null);editing.current=!!edit;const draft=useRef<Record<string,unknown>>({});const protectedRef=useRef(false);
+ function close(){if(confirmDiscard(draft)){draft.current={};setEdit(null)}}
  const fields=(s=chosen.current):Row=>manager?{manager:true}:s?{assignment:s.assignment,posting:null}:{};
- function clear(){setData(null);setDetail(null);setEdit(null);setStats(null)}
+ function clear(){draft.current={};setData(null);setDetail(null);setEdit(null);setStats(null)}
  async function refresh(next?:Scope,quiet=false){const n=++seq.current;if(!quiet){setBusy(true);setData(null);setDetail(null)}setError("");
   try{const c=await api("visa_context");if(!live.current||n!==seq.current||document.hidden)return;
    if(manager&&!c.manager){clear();setError("Esta atividade exige competência de gestão da Saúde.");return}
@@ -39,22 +42,33 @@ export function SanitaryWorkspace({actor,role,back}:{actor:string;role:VisaRole;
    if(!manager&&selected.current){try{const v=await api("visa_detail",{...fields(current),establishment:selected.current});if(live.current&&n===seq.current&&!document.hidden)setDetail(v)}catch{if(n===seq.current){selected.current=null;setDetail(null)}}}
   }catch(e){if(live.current&&n===seq.current){clear();setError((e as Error).message)}}finally{if(live.current&&n===seq.current)setBusy(false)}
  }
- useEffect(()=>{live.current=true;void refresh();const focus=()=>{if(!document.hidden&&!lock.current&&!editing.current)void refresh(undefined,true)};const vis=()=>{if(document.hidden){++seq.current;clear()}else if(!lock.current)void refresh()};const t=window.setInterval(focus,15000);window.addEventListener("focus",focus);document.addEventListener("visibilitychange",vis);return()=>{live.current=false;++seq.current;clearInterval(t);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",vis)}},[actor,role]);
+ useEffect(()=>{live.current=true;void refresh();const t=window.setInterval(()=>{if(!document.hidden&&!protectedRef.current&&!lock.current&&!editing.current)void refresh(undefined,true)},15000);return()=>{live.current=false;++seq.current;draft.current={};window.clearInterval(t)}},[actor,role]);
+ const continuity=useAcsDraftContinuity({actor,busy,locked:lock,editing:!!edit,invalidate:()=>{++seq.current;if(!lock.current)setBusy(false)},clearDraft:()=>{draft.current={};setEdit(null)},focus:()=>void refresh(undefined,true),resume:async valid=>{
+  if(!edit){if(valid())await refresh();return}
+  try{
+   const c=await api("visa_context");const ss:Scope[]=c.scopes.filter((x:Scope)=>x.role===role);const next=ss.find(x=>scope&&x.assignment===scope.assignment)??null;requireDraft(manager?c.manager:next&&sameDraftRow(next,scope));const f=fields(next);const d=await api(manager?"visa_management":"visa_list",manager?f:{...f,search:searchTerm.current});requireDraft(sameDraftRow(d,data));
+   let v:Row|null=null;if(!manager&&selected.current){v=await api("visa_detail",{...f,establishment:selected.current});requireDraft(sameDraftRow(v,detail))}
+   const form=draft.current.form as Row|undefined;const lotId=form?form.lot:edit.row?.lot_id;if(lotId){const label=String(draft.current.lotText??edit.row?.lot_code??"");requireDraft(label);const lots=await api("visa_lots",{...f,query:label});requireDraft(lots.some((x:Row)=>x.id===lotId&&x.registry_code===label))}
+   if(!valid())return;resetDraftConfirmation(draft);setScopes(ss);setScope(next);chosen.current=next;setData(d);setDetail(v);setStats(null);setError("");setFormError("");setNotice("Rascunho retomado. Revise antes de confirmar.");
+  }catch(e){if(!valid())return;if(!definiteDraftError(e))throw e;clear();setScope(null);setScopes([]);chosen.current=null;selected.current=null;searchTerm.current="";setQuery("");setNotice("");setError("Seu vínculo ou registro mudou. O rascunho foi descartado.")}
+ }});protectedRef.current=continuity.paused;
+
  async function open(id:string){if(!chosen.current||lock.current)return;const n=++seq.current;selected.current=id;setBusy(true);setDetail(null);setError("");try{const v=await api("visa_detail",{...fields(),establishment:id});if(live.current&&n===seq.current&&!document.hidden)setDetail(v)}catch(e){if(n===seq.current){selected.current=null;setError((e as Error).message)}}finally{if(n===seq.current)setBusy(false)}}
  useEffect(()=>{if(detail&&window.matchMedia("(max-width:850px)").matches)detailRef.current?.scrollIntoView({block:"start"})},[detail]);
  const forget=()=>{try{sessionStorage.removeItem(storageKey(actor,role))}catch{}setPending(null);setMissing(false)};
  async function save(op:string,b:Row){if((!manager&&!chosen.current)||pending||lock.current)return;const loc={...fields(),intent:crypto.randomUUID(),operation:op};
   try{sessionStorage.setItem(storageKey(actor,role),JSON.stringify(loc))}catch{setFormError("Não foi possível guardar a referência da gravação.");return}
   setPending(loc);setMissing(false);lock.current=true;setBusy(true);setNotice("");setError("");setFormError("");
-  try{const r=await api(op,{...b,...loc,confirmed:true});if(!live.current)return;if(!r?.ok)throw Error("Gravação não confirmada.");forget();setEdit(null);setStats(null);if(op==="visa_establishment_create")selected.current=r.id;setNotice("Registro confirmado pelo servidor.");await refresh(chosen.current??undefined)}
-  catch(e){if(live.current){const status=(e as {status?:number}).status;if(status===400||status===403){forget();try{const c=await api("visa_context");if(manager?c.manager:c.scopes.some((s:Scope)=>s.assignment===chosen.current?.assignment)){setFormError((e as Error).message)}else{clear();setError("Sua competência mudou. Atualize a atividade.")}}catch{clear();setError("Não foi possível conferir sua competência.")}}else{setEdit(null);setError("Confira a gravação anterior antes de repetir.")}}}
+  try{const r=await api(op,{...b,...loc,confirmed:true});if(!live.current)return;if(!r?.ok)throw Error("Gravação não confirmada.");forget();draft.current={};setEdit(null);setStats(null);if(op==="visa_establishment_create")selected.current=r.id;setNotice("Registro confirmado pelo servidor.");await refresh(chosen.current??undefined)}
+  catch(e){if(live.current){const status=(e as {status?:number}).status;if(status===400||status===403){forget();try{const c=await api("visa_context");if(manager?c.manager:c.scopes.some((s:Scope)=>s.assignment===chosen.current?.assignment)){setFormError((e as Error).message)}else{clear();setError("Sua competência mudou. Atualize a atividade.")}}catch{clear();setError("Não foi possível conferir sua competência.")}}else{draft.current={};setEdit(null);setError("Confira a gravação anterior antes de repetir.")}}}
   finally{lock.current=false;if(live.current)setBusy(false)}
  }
- async function recover(close=false){if(!pending||lock.current)return;lock.current=true;setBusy(true);try{const r=await api(close?"visa_close_intent":"visa_receipt",{...pending,confirmed:close});if(!live.current)return;const v=close?r:r.result;if(v?.ok||v?.closed){forget();setEdit(null);setNotice(v.closed?"Intenção encerrada sem nova gravação.":"Registro anterior confirmado.");await refresh()}else setMissing(true)}catch(e){if(live.current)setError((e as Error).message)}finally{lock.current=false;if(live.current)setBusy(false)}}
+ async function recover(close=false){if(!pending||lock.current)return;lock.current=true;setBusy(true);try{const r=await api(close?"visa_close_intent":"visa_receipt",{...pending,confirmed:close});if(!live.current)return;const v=close?r:r.result;if(v?.ok||v?.closed){forget();draft.current={};setEdit(null);setNotice(v.closed?"Intenção encerrada sem nova gravação.":"Registro anterior confirmado.");await refresh()}else setMissing(true)}catch(e){if(live.current)setError((e as Error).message)}finally{lock.current=false;if(live.current)setBusy(false)}}
  async function indicators(){if(lock.current||busy)return;setBusy(true);setStats(null);const n=++seq.current;try{const r=await api("visa_indicators",{manager:true,...period});if(live.current&&n===seq.current&&!document.hidden)setStats(r)}catch(e){if(live.current&&n===seq.current)setError((e as Error).message)}finally{if(live.current&&n===seq.current)setBusy(false)}}
- const disabled=busy||!!pending,launch=(e:Editor)=>{setFormError("");setEdit(e)};
+ const disabled=busy||!!pending,launch=(e:Editor)=>{draft.current={};setFormError("");setEdit(e)};
  const rows=data?.rows??[];
  const e=detail?.item;
+ if(continuity.paused)return <AcsDraftGate {...continuity}/>;
  return <section className="acs-workspace s14-workspace">
  <button className="quiet-back" disabled={lock.current} onClick={back}><ArrowLeft size={18}/> Espaço MIA</button>
  <header className="acs-heading"><div><span className="acs-eyebrow">Saúde · Vigilância Sanitária</span><h1>{titles[role]}</h1><p>{manager?"Designações e acompanhamento operacional":registry?"Cadastros, atividade econômica e localização":"Registre os fatos da fiscalização e acompanhe as correções."}</p></div><button type="button" aria-label="Atualizar atividade" disabled={disabled} onClick={()=>void refresh()}><RefreshCw size={18}/></button></header>
@@ -81,13 +95,13 @@ export function SanitaryWorkspace({actor,role,back}:{actor:string;role:VisaRole;
  {detail.events.filter((x:Row)=>x.pending_id===p.id).map((x:Row)=><small key={x.sequence_no}>{states[x.event_kind]} · {x.note}</small>)}</div>{isOpen(p)&&<div className="s14-actions">{["rescheduled","resolved","cancelled"].map(k=><button key={k} disabled={disabled||k==="resolved"&&!detail.inspections.some((i:Row)=>i.id!==p.inspection_id&&i.outcome==="inspected"&&i.purpose==="return")} onClick={()=>launch({kind:k,row:p})}>{k==="rescheduled"?"Reprogramar":k==="resolved"?"Resolver":"Cancelar"}</button>)}</div>}</div>)}
  <h3>Histórico das inspeções</h3>{!detail.inspections.length&&<p className="acs-note">Nenhuma inspeção registrada.</p>}{detail.inspections.map((i:Row)=><div key={i.id} className="s14-record"><div><strong>{outcomes[i.outcome]} · {day(i.occurred_on)}</strong><small>{purposes[i.purpose]} · Revisão cadastral {i.establishment_revision}</small><p>{i.note}</p>{i.source_reference&&<small>{i.source_reference}</small>}</div></div>)}</>}</>}
  </section></div></>}
- {edit&&data&&<MapModal title={labels[edit.kind]} busy={busy} close={()=>setEdit(null)}><VisaForm key={edit.kind+":"+(edit.row?.id??"")} editor={edit} data={data} detail={detail} error={formError} disabled={disabled} read={(o,b)=>api(o,{...fields(),...b})} save={save}/></MapModal>}
+ {edit&&data&&<MapModal title={labels[edit.kind]} busy={busy} close={close}><VisaForm draft={draft} key={edit.kind+":"+(edit.row?.id??"")} editor={edit} data={data} detail={detail} error={formError} disabled={disabled} read={(o,b)=>api(o,{...fields(),...b})} save={save}/></MapModal>}
  </section>
 }
-function VisaForm({editor,data,detail,error,disabled,read,save}:{editor:Editor;data:Row;detail:Row|null;error:string;disabled:boolean;read:(op:string,b:Row)=>Promise<any>;save:(op:string,b:Row)=>Promise<void>}){
+function VisaForm({editor,data,detail,error,disabled,read,save,draft}:{draft:DraftBag;editor:Editor;data:Row;detail:Row|null;error:string;disabled:boolean;read:(op:string,b:Row)=>Promise<any>;save:(op:string,b:Row)=>Promise<void>}){
  const k=editor.kind,r=editor.row??{},today=data.today;
- const [f,setF]=useState<Row>(()=>k==="create"||k==="edit"?{name:r.name??"",legal_name:r.legal_name??"",document:r.document??"",no_document_reason:r.no_document_reason??"",activity:r.activity??"",cnae:r.cnae??"",address:r.address??"",risk:r.risk??"unverified",risk_reference:r.risk_reference??"",lot:r.lot_id??"",active:r.active??true,reason:""}:k==="authority"?{eligible:"",reference:"",starts_on:today,ends_on:today}:k==="inspection"?{purpose:"routine",occurred_on:today,outcome:"inspected",note:"",source_reference:"",return_due:"",findings:[]}:k==="rescheduled"?{due_on:r.due_on,note:""}:{note:"",inspection:""});
- const [checked,setChecked]=useState(false),[lotQuery,setLotQuery]=useState(""),[lots,setLots]=useState<Row[]>([]),[lotText,setLotText]=useState(r.lot_code??""),[lotErr,setLotErr]=useState("");
+ const [f,setF]=useDraftField<Row>(draft,"form",()=>k==="create"||k==="edit"?{name:r.name??"",legal_name:r.legal_name??"",document:r.document??"",no_document_reason:r.no_document_reason??"",activity:r.activity??"",cnae:r.cnae??"",address:r.address??"",risk:r.risk??"unverified",risk_reference:r.risk_reference??"",lot:r.lot_id??"",active:r.active??true,reason:""}:k==="authority"?{eligible:"",reference:"",starts_on:today,ends_on:today}:k==="inspection"?{purpose:"routine",occurred_on:today,outcome:"inspected",note:"",source_reference:"",return_due:"",findings:[]}:k==="rescheduled"?{due_on:r.due_on,note:""}:{note:"",inspection:""});
+ const [checked,setChecked]=useDraftField(draft,"confirmed",false),[lotQuery,setLotQuery]=useDraftField(draft,"lotQuery",""),[lots,setLots]=useState<Row[]>([]),[lotText,setLotText]=useDraftField(draft,"lotText",r.lot_code??""),[lotErr,setLotErr]=useState("");
  const set=(key:string,v:any)=>{setChecked(false);setF(x=>({...x,[key]:key==="active"?v==="true":v,...key==="outcome"&&v!=="inspected"?{findings:[]}: {}}))};
  const input=(key:string,label:string,opts:Row={})=><label>{label}<input aria-label={label} value={f[key]??""} onChange={x=>set(key,x.target.value)} required {...opts}/></label>;
  const area=(key:string,label:string,required=true)=><label>{label}<textarea aria-label={label} value={f[key]??""} maxLength={2000} required={required} onChange={x=>set(key,x.target.value)}/></label>;

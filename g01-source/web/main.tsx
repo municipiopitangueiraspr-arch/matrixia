@@ -1,13 +1,10 @@
-import {HealthReportWorkspace} from "./HealthReportWorkspace";
+import {healthSetupAction} from "./Desk";
 import {healthReportAction} from "./Desk";
-import {SanitaryWorkspace,type VisaRole} from "./SanitaryWorkspace";
+import type {VisaRole} from "./SanitaryWorkspace";
 import {visaActions} from "./Desk";
-import {EpiWorkspace,type EpiRole} from "./EpiWorkspace";
+import type {EpiRole} from "./EpiWorkspace";
 import {epiActions} from "./Desk";
-import {AceWorkspace} from "./AceWorkspace";
 import {aceActions} from "./Desk";
-import {VaccinationCatalogWorkspace} from "./VaccinationCatalogWorkspace";
-import {PharmacyWorkspace} from "./PharmacyWorkspace";
 import { PrivateG03Desk } from "./PrivateG03Desk";
 import { adminJourneys, administrativeActions, AdminJourneysPanel, type JourneyId } from "./AdminJourneys";
 import { Tour } from "./Tour";
@@ -20,7 +17,7 @@ export { Structure } from "./Structure";
 import { Accounts, type AccountRun } from "./Accounts";
 export { Accounts } from "./Accounts";
 import { MiaAvatar } from "./MiaAvatar";
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, Component, type ReactNode, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -33,6 +30,28 @@ import {
 } from "lucide-react";
 import { api, client } from "./api";
 import "./style.css";
+
+const HealthSetupWorkspace=lazy(()=>import("./HealthSetupWorkspace").then(m=>({default:m.HealthSetupWorkspace})));
+const HealthReportWorkspace=lazy(()=>import("./HealthReportWorkspace").then(m=>({default:m.HealthReportWorkspace})));
+const SanitaryWorkspace=lazy(()=>import("./SanitaryWorkspace").then(m=>({default:m.SanitaryWorkspace})));
+const EpiWorkspace=lazy(()=>import("./EpiWorkspace").then(m=>({default:m.EpiWorkspace})));
+const AceWorkspace=lazy(()=>import("./AceWorkspace").then(m=>({default:m.AceWorkspace})));
+const VaccinationCatalogWorkspace=lazy(()=>import("./VaccinationCatalogWorkspace").then(m=>({default:m.VaccinationCatalogWorkspace})));
+const PharmacyWorkspace=lazy(()=>import("./PharmacyWorkspace").then(m=>({default:m.PharmacyWorkspace})));
+const HealthFoundation=lazy(()=>import("./HealthFoundation").then(m=>({default:m.HealthFoundation})));
+const TransportWorkspace=lazy(()=>import("./TransportWorkspace").then(m=>({default:m.TransportWorkspace})));
+const RegulationWorkspace=lazy(()=>import("./RegulationWorkspace").then(m=>({default:m.RegulationWorkspace})));
+const UbsWorkspace=lazy(()=>import("./UbsWorkspace").then(m=>({default:m.UbsWorkspace})));
+const UbsPanel=lazy(()=>import("./UbsPanel").then(m=>({default:m.UbsPanel})));
+const AcsCareWorkspace=lazy(()=>import("./AcsCareWorkspace").then(m=>({default:m.AcsCareWorkspace})));
+const AcsRegistryWorkspace=lazy(()=>import("./AcsRegistryWorkspace").then(m=>({default:m.AcsRegistryWorkspace})));
+const AcsWorkspace=lazy(()=>import("./AcsWorkspace").then(m=>({default:m.AcsWorkspace})));
+const RegistryWorkspace=lazy(()=>import("./RegistryWorkspace").then(m=>({default:m.RegistryWorkspace})));
+class JourneyRenderBoundary extends Component<{children:ReactNode;back:()=>void},{failed:boolean}>{
+ state={failed:false};
+ static getDerivedStateFromError(){return {failed:true}}
+ render(){if(this.state.failed)return <section className="card" role="alert"><h1>Não foi possível carregar esta atividade.</h1><p>Volte ao Espaço MIA e tente novamente. Se persistir, atualize a página.</p><button type="button" onClick={this.props.back}>Voltar ao Espaço MIA</button></section>;return this.props.children;}
+}
 type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown;health_foundation?:boolean;acs_field?:boolean;ace_field?:boolean;acs_registry?:boolean;acs_care?:boolean;ubs_roles?:string[] };
 type User = {
   subject: string;
@@ -76,15 +95,11 @@ const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Fields;
 type Run = (op: string, data: Fields, file?: File) => Promise<boolean>;
 import { Maps } from "./Maps";
-import {HealthFoundation,type HealthTab} from "./HealthFoundation";
-import {TransportWorkspace,type TransportRole} from "./TransportWorkspace";
-import {RegulationWorkspace,type RegRole} from "./RegulationWorkspace";
-import {UbsWorkspace,type UbsRole} from "./UbsWorkspace";
-import {UbsPanel} from "./UbsPanel";
-import {AcsCareWorkspace} from "./AcsCareWorkspace";
-import {AcsRegistryWorkspace} from "./AcsRegistryWorkspace";
-import {AcsWorkspace} from "./AcsWorkspace";
-import {RegistryWorkspace,type RegistryTab} from "./RegistryWorkspace";
+import type {HealthTab} from "./HealthFoundation";
+import type {TransportRole} from "./TransportWorkspace";
+import type {RegRole} from "./RegulationWorkspace";
+import type {UbsRole} from "./UbsWorkspace";
+import type {RegistryTab} from "./RegistryWorkspace";
 export { Maps } from "./Maps";
 function App() {
   const [tour, preview] = useState(false);
@@ -345,6 +360,7 @@ function App() {
             </p>
           )}
           {busy && !silent && <p role="status">Consultando o serviço…</p>}
+          <JourneyRenderBoundary key={verifiedActor+":"+selection+":"+page} back={()=>{go("mesa");say("")}}><Suspense fallback={<section className="card" role="status">Carregando a atividade…</section>}>
           {!signed && passwordConfirmed ? (
             <div className="success-overlay">
               <section
@@ -503,7 +519,9 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[healthSetupAction,...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+          ) : page==="health:setup"&&healthAllowed ? (
+            <HealthSetupWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}} open={openDestination}/>
           ) : page==="report:health"&&healthAllowed ? (
             <HealthReportWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("visa:")&&(page==="visa:management"?healthAllowed:ubsRoles.includes(page.slice(5))) ? (
@@ -604,6 +622,7 @@ function App() {
               )}
             </div>
           ) : <section className="card"><h1>Área indisponível neste contexto</h1><button onClick={()=>go("mesa")}>Voltar ao Espaço MIA</button></section>}
+          </Suspense></JourneyRenderBoundary>
         </fieldset>
       </main>
     </div>

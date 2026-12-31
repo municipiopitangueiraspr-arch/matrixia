@@ -1,3 +1,4 @@
+import {queuePage} from "./queue-pagination.ts";
 import type {DB} from "./service.ts";
 import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
@@ -43,8 +44,21 @@ export async function transportS10({q,id,op,b,scope,today,must,finish}:Args){
  where a.active and not a.provisional and a.pending_reset is null and g.resource_id=$1 and pl.sec='saude_vigilancia_sanitaria' and g.origin_destination_snapshot=pl.sec and o.review_generation=c.review_generation and g.revoked_at is null and o.withdrawn_at is null and g.starts_at<=now() and now()<g.ends_at and o.starts_at<=now() and now()<o.ends_at order by a.name,a.subject`,[u,scope.department])}
  const vehicles=()=>q("select id,plate,display_name,passenger_capacity,active from public.municipal_fleet_vehicles where unit_id=$1 order by active desc,display_name,plate",[u]);
  const drivers=()=>q("select d.id,d.subject,d.license_category,d.valid_until::text,d.active,a.name from public.health_transport_drivers d join pu_entry.account a on a.subject=d.subject where d.unit_id=$1 order by d.active desc,a.name",[u]);
- if(op==="ubs_transport_list")return {today,trips:await q(tripSql+" order by t.planned_departure_at desc limit 200",tripArgs),requests:manager?await q(reqSql+" where r.target_unit_id=$1 order by r.scheduled_for,r.id limit 200",[u]):[],vehicles:manager?await vehicles():[],drivers:manager?await drivers():[],driver_options:manager?await driverOptions():[]};
- if(op==="ubs_transport_trip_detail"){const t=await trip(b.trip);return {trip:t,passengers:await passengers(t.id),history:await q("select sequence_no,event_kind,occurred_at,reason from public.health_transport_events where trip_id=$1 order by sequence_no desc limit 100",[t.id])}}
+ if(op==="ubs_transport_list"){
+ const section=b.section??"trips",state=b.filter??"all";must(["requests","trips"].includes(String(section))&&["active","all"].includes(String(state)),"Confira os filtros.");
+ const params=(name:string)=>section===name?b:{page:1,page_size:b.page_size??200};
+ const trips=await queuePage(q,tripSql,tripArgs,params("trips"),must,{fields:["destination_label","origin_label","vehicle_label_snapshot","driver_name_snapshot"],order:"planned_departure_at desc,id",where:section==="trips"&&state==="active"?"stage not in ('closed','cancelled')":"true"});
+ const requests=manager?await queuePage(q,reqSql+" where r.target_unit_id=$1",[u],params("requests"),must,{fields:["full_name","preferred_name","destination_label","pickup_label"],order:"scheduled_for,id",where:section==="requests"&&state==="active"?"cancelled_at is null and not (return_done or not needs_return and outbound_done)":"true"}):null;
+ return {today,trips:trips.rows,requests:requests?.rows??[],pages:{trips:trips.meta,requests:requests?.meta??null},vehicles:manager?await vehicles():[],drivers:manager?await drivers():[],driver_options:manager?await driverOptions():[]}
+ }
+ if(op==="ubs_transport_trip_detail"){const t=await trip(b.trip);
+ const candidateBase=t.leg==="return"?
+  "select * from ("+reqSql+" where r.target_unit_id=$1) x where x.cancelled_at is null and x.needs_return and x.outbound_trip_id=$2::uuid and x.return_count=0":
+  "select * from ("+reqSql+" where r.target_unit_id=$1) x where x.cancelled_at is null and not x.stale and x.outbound_count=0 and lower(trim(x.destination_label))=lower(trim($2::text)) and ($3::boolean or not x.needs_return)";
+ const candidates=manager&&t.stage==="planned"?await queuePage(q,candidateBase,t.leg==="return"?[u,t.outbound_trip_id]:[u,t.destination_label,t.leg==="outbound"],{page:b.candidate_page??1,page_size:b.candidate_page_size??40,query:b.candidate_query??""},must,{fields:["full_name","preferred_name","destination_label","pickup_label"],order:"scheduled_for,id"}):null;
+ // Candidate rows are always restricted to the current unit and filtered by the same eligibility rules as assignment.
+ return {trip:t,passengers:await passengers(t.id),history:await q("select sequence_no,event_kind,occurred_at,reason from public.health_transport_events where trip_id=$1 order by sequence_no desc limit 100",[t.id]),candidate_rows:candidates?.rows??[],candidate_page:candidates?.meta??null}
+ }
  async function finishRecord(object:string,record:string,extra:Input={}){return finish!({ok:true,id:record,...extra},{object,record,...extra})}
  if(op==="ubs_transport_request"){
   must(reg&&uid(b.demand)&&uid(b.target_unit));const d=await one(`select d.id,d.person_id,c.id case_id,e.sequence_no,e.schedule_event_id,e.scheduled_for,e.destination_label from public.health_demands d join public.health_regulation_cases c on c.demand_id=d.id join lateral(select * from public.health_regulation_events where case_id=c.id order by sequence_no desc limit 1)e on true where d.id=$1 and d.receiving_unit_id=$2 and d.routed_department_code=$3 and e.event_kind='booked' and e.scheduled_for>=date_trunc('minute',now())`,[b.demand,u,scope.department]);must(d&&b.revision===String(d.sequence_no),"Escolha o agendamento regulado vigente.");

@@ -12,9 +12,13 @@ assert.equal(searchActions(deskActions(false,true),'mapa')[0].id,'shared-map')
 console.log('PASS horários civis municipais, pesquisa por acentos e opções reais')
 const w=new JSDOM('<div id="root"></div>',{url:'https://municipiopitangueiraspr-arch.github.io/MIA/',runScripts:'outside-only'}).window
 let requests=0;w.fetch=()=>{requests++;throw Error('rede')};w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder
-const file=fs.readdirSync('docs/assets').find(n=>n.endsWith('js'))
+// Use the actual entry named in Vite's HTML. With lazy journeys there are multiple
+// ESM chunks; rebundle the built entry for JSDOM's script-only evaluator.
+const html=fs.readFileSync('docs/index.html','utf8');
+const file=html.match(/src="\.\/assets\/([^"]+\.js)"/)?.[1];assert(file,'Entrada compilada ausente');
 const assetURL=new URL('assets/'+file, w.location.href).href
-w.eval(fs.readFileSync('docs/assets/'+file,'utf8').replaceAll('import.meta.url',JSON.stringify(assetURL)))
+const built=require('esbuild').buildSync({entryPoints:['docs/assets/'+file],bundle:true,format:'iife',platform:'browser',write:false,define:{'import.meta.url':JSON.stringify(assetURL)},loader:{'.css':'empty'}}).outputFiles[0].text
+w.eval(built)
 const wait=()=>new Promise(r=>setTimeout(r,45))
 async function check(){await wait()
 assert(w.document.querySelector('.mia-space-header .mia-logo svg'), 'Logo original ausente');
@@ -39,7 +43,7 @@ assert.match(w.document.querySelector('.mia-current-context').textContent,/Saúd
 await click(w.document.querySelector('[aria-label="Administração"]'));assert(!button('Governança'))
 await click(w.document.querySelector('[aria-label="Administração"]'))
 await click(w.document.querySelector('.mia-account-button'));await click(button('Voltar ao login'))
- const css=fs.readFileSync('docs/assets/'+fs.readdirSync('docs/assets').find(n=>n.endsWith('.css')),'utf8')
+ const css=fs.readFileSync('docs/assets/'+html.match(/href="\.\/assets\/([^"]+\.css)"/)?.[1],'utf8')
 assert.match(css,/miaHeadLook/);assert.doesNotMatch(css,/miaOccasionalSpin|miaBalletHop|miaSoftLandingShadow/);assert.match(css,/prefers-reduced-motion/)
 assert.equal(requests,0);assert(w.document.querySelector('[type=password]'));console.log('PASS');w.close()}
 check().catch(e=>{console.log(e.message);w.close();process.exitCode=1})

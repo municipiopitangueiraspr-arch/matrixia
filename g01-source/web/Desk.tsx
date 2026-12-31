@@ -1,8 +1,9 @@
 import { useId, useMemo, useState } from "react";
-import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
+import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
+import { rankActions, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction } from "./desk-discovery";
 
-export type Destination = "report:health"| "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`visa:${"management"|"sanitary_registry"|"sanitary_inspect"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "health:setup"|"report:health"| "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`visa:${"management"|"sanitary_registry"|"sanitary_inspect"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -30,6 +31,7 @@ export const acsCareActions:DeskAction[]=[
  {id:"acs:demands",label:"Minhas solicitações de Saúde",description:"Acompanhar os pedidos encaminhados ao setor responsável",keywords:"acs demanda solicitacao servico consulta exame encaminhar",icon:"org",journey:true}
 ];
 export const healthCatalogAction:DeskAction={id:"acs:catalog",label:"Catálogo de serviços da Saúde",description:"Organizar serviços e departamento de recepção de referência",keywords:"saude catalogo servico recepcao demanda secretaria configurar",icon:"org",journey:true};
+export const healthSetupAction:DeskAction={id:"health:setup",label:"Preparar a Secretaria de Saúde",description:"Conferir e organizar a estrutura, mapa, equipes, serviços e atribuições",keywords:"saude configuração preparar implantação configurar unidade mapa equipes serviços",icon:"gov",journey:true};
 export const healthReportAction:DeskAction={id:"report:health",label:"Relatórios e indicadores da Saúde",description:"Consultar produção, pendências e estrutura de toda a rede",keywords:"saude relatorio indicadores produtividade estatistica gestão produção pendencias saúde relatório",icon:"gov",journey:true};
 export const visaActions:DeskAction[]=[
  {id:"visa:management",label:"Gestão da Vigilância Sanitária",description:"Designações de autoridades e indicadores",keywords:"vigilancia sanitaria autoridade designação indicadores gestão",icon:"gov",journey:true},
@@ -81,49 +83,50 @@ export function greetingAt(now=new Date()):string{
  const hour=Number(new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",hourCycle:"h23"}).format(now));
  return hour>=5&&hour<12?"Bom dia":hour>=12&&hour<18?"Boa tarde":"Boa noite";
 }
-const normalize=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-export function searchActions(actions:DeskAction[],query:string):DeskAction[]{
- const ignore=new Set(["eu","quero","preciso","gostaria","de","do","da","um","uma","o","a","os","as","como","onde"]);
- const terms=normalize(query).split(/\s+/).filter(t=>t&&!ignore.has(t));
- if(!terms.length)return [];
- return actions.filter(a=>terms.every(t=>normalize([a.label,a.description,a.keywords].join(" ")).includes(t)));
-}
-export function Desk({name,actions,open,warning,emptyMessage}:{emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
+export function searchActions(actions:DeskAction[],query:string):DeskAction[]{return rankActions(actions,query);}
+export function Desk({name,actions,open,warning,emptyMessage,actor}:{actor?:string;emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
  const [query,set]=useState(""),[index,highlight]=useState(0),[show,visible]=useState(false),[explicit,setExplicit]=useState<Destination|null>(null);
  const listId=useId(),searchId=useId();
+ const [,refreshPreferences]=useState(0);
  const items=useMemo(()=>searchActions(actions,query),[actions,query]);
  const active=items.length?Math.min(index,items.length-1):0;
  const expanded=show&&query.trim().length>0;
- const select=(action:DeskAction)=>{visible(false);set("");highlight(0);setExplicit(null);open(action.id)};
+ const preferences=preferencesFor(actor,actions);
+ const openEffective=(id:Destination)=>{if(!actions.some(a=>a.id===id))return;rememberAction(actor,actions,id,"recent");refreshPreferences(n=>n+1);open(id)};
+ const select=(action:DeskAction)=>{visible(false);set("");highlight(0);setExplicit(null);openEffective(action.id)};
+ const suggestions=useMemo(()=>items.length?[]:suggestedActions(actions,query),[actions,query,items.length]);
  const first=name.trim().split(/\s+/)[0]||"servidor";
- const journeys=actions.filter(a=>a.journey);
+ const groups=groupJourneys(actions);
+ const shortcuts=(ids:Destination[])=>ids.map(id=>actions.find(a=>a.id===id)).filter((a):a is DeskAction=>!!a);
+ const favoriteCards=shortcuts(preferences.favorites),recentCards=shortcuts(preferences.recent.filter(id=>!preferences.favorites.includes(id)));
+ const card=(a:DeskAction)=>{const Icon=icons[a.icon];const favorite=preferences.favorites.includes(a.id);return <article key={a.id} className="desk-journey-card"><button type="button" className="desk-journey" onClick={()=>openEffective(a.id)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={22}/></span><strong>{a.label}</strong><small>{a.description}</small></button>{actor&&pinnable(a.id)&&<button type="button" className="desk-favorite-toggle" aria-pressed={favorite} aria-label={(favorite?"Remover dos favoritos: ":"Favoritar: ")+a.label} title={favorite?"Remover dos favoritos":"Favoritar"} onClick={()=>{rememberAction(actor,actions,a.id,"favorite");refreshPreferences(n=>n+1)}}><Star size={18} fill={favorite?"currentColor":"none"}/></button>}</article>};
  return <section className="desk intelligent-desk">
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
   {warning&&<p className="desk-warning" role="status">{warning}</p>}
   <div className="desk-search-area">
-   <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(items.length===1&&explicit===null||explicit!==null&&explicit===items[active]?.id)select(items[active]);else {setExplicit(null);highlight(0);visible(true)}}}>
+   <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(items.length&&(items.length===1&&explicit===null||explicit!==null&&explicit===items[active]?.id))select(items[active]);else {setExplicit(null);highlight(0);visible(true)}}}>
     <Search aria-hidden="true" size={24}/>
-    <input id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
+    <input id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
       if(e.key==="Escape"){
         setExplicit(null);
         highlight(0);
         visible(false);
         return;
       }
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();visible(true);if(items.length){const next=(active+(e.key==="ArrowDown"?1:items.length-1))%items.length;setExplicit(items[next].id);highlight(next)} }
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();visible(true);if(items.length){const next=explicit===null?(e.key==="ArrowDown"?0:items.length-1):(active+(e.key==="ArrowDown"?1:items.length-1))%items.length;setExplicit(items[next].id);highlight(next)} }
     }}/>
     <button type="submit" aria-label="Abrir atividade selecionada" disabled={!items.length}><ArrowRight size={20}/></button>
    </form>
-   {expanded&&<div className="desk-results" id={listId} role="listbox" aria-label="Atividades disponíveis">
-    {items.length?items.map((a,i)=>{const Icon=icons[a.icon];return <button key={a.id} id={listId+"-"+i} role="option" aria-selected={i===active} className="desk-result" type="button" tabIndex={-1} onMouseEnter={()=>highlight(i)} onClick={()=>select(a)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={20}/></span><span><strong>{a.label}</strong><small>{a.description}</small></span><ArrowRight size={16}/></button>}):<p role="status">Nenhuma atividade disponível para essa pesquisa. Tente outro termo.</p>}
+   {expanded&&<div className="desk-results" id={listId} role={items.length?"listbox":undefined} aria-label="Atividades disponíveis">
+    {items.length?items.map((a,i)=>{const Icon=icons[a.icon];return <button key={a.id} id={listId+"-"+i} role="option" aria-selected={i===active} className="desk-result" type="button" tabIndex={-1} onMouseEnter={()=>{highlight(i);setExplicit(a.id)}} onClick={()=>select(a)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={20}/></span><span><strong>{a.label}</strong><small>{a.description}</small></span><ArrowRight size={16}/></button>}):<><p role="status">Nenhuma atividade disponível para essa pesquisa. Tente outro termo.</p>{suggestions.length>0&&<div className="desk-suggestions" aria-label="Talvez você queira"><p>Talvez você queira:</p>{suggestions.map(a=><button key={a.id} type="button" onClick={()=>select(a)}>{a.label}<ArrowRight size={16}/></button>)}</div>}</>}
    </div>}
-   <p className="desk-search-help">Encontre uma atividade disponível para você. Ex.: {actions.some(a=>a.id==="users")?"Gerenciar usuários":"Meu Perfil"}.</p>
+   <p className="desk-search-help">Encontre uma atividade disponível para você. Ex.: {actions.some(a=>a.id==="users")?"Gerenciar usuários":groups[0]?.actions[0]?.label??"Meu Perfil"}.</p>
   </div>
   <section className="desk-journeys" aria-labelledby="journeys-title">
    <h2 id="journeys-title">Minhas jornadas</h2>
-   {journeys.length?<div className="desk-journey-grid">{journeys.map(a=>{const Icon=icons[a.icon];return <button key={a.id} type="button" className="desk-journey" onClick={()=>open(a.id)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={22}/></span><strong>{a.label}</strong><small>{a.description}</small></button>})}</div>:<p>{emptyMessage??"Suas jornadas aparecerão aqui assim que forem disponibilizadas."}</p>}
+   {groups.length?<>{actor&&(favoriteCards.length>0||recentCards.length>0)&&<section className="desk-shortcuts" aria-label="Acessos rápidos">{favoriteCards.length>0&&<div><h3>Favoritos</h3><div className="desk-quick-list">{favoriteCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}><Star size={16} fill="currentColor"/>{a.label}</button>)}</div></div>}{recentCards.length>0&&<div><h3>Recentes</h3><div className="desk-quick-list">{recentCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}>{a.label}</button>)}</div></div>}<small>Acessos rápidos desta sessão, conforme suas atividades disponíveis.</small></section>}{groups.map((group,index)=><details className="desk-journey-group" key={group.label} open={groups.length<=3||index===0}><summary><span>{group.label}</span><small>{group.actions.length} {group.actions.length===1?"atividade":"atividades"}</small></summary><div className="desk-journey-grid">{group.actions.map(card)}</div></details>)}</>:<p>{emptyMessage??"Suas jornadas aparecerão aqui assim que forem disponibilizadas."}</p>}
   </section>
  </section>
 }
