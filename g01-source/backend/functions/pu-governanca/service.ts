@@ -1,4 +1,4 @@
-import { parseDxf } from "./dxf.ts";
+import { MAP_OPS,mapM02 } from "./map-m02.ts";
 import { ADMIN_JOURNEYS } from "./admin-journeys.ts";
 export type DB = (sql: string, args?: unknown[]) => Promise<any[]>;
 type Input = Record<string, unknown>;
@@ -205,23 +205,7 @@ export async function execute(
   const ctx = await actor(q, id);
   if (op === "context") return ctx.admin && ctx.state === "ready" ? { ...ctx, admin_journeys: ADMIN_JOURNEYS } : ctx;
   requireValue(ctx.state === "ready");
-  if (op === "layers")
-    return q(
-      `select l.id,l.label,l.total,v.version_label as version,
- array(select sec from pu_entry.visibility x where x.layer_id=l.id and ($1 or x.sec=any(array(select jsonb_array_elements_text($2::text::jsonb))))) as scopes
- from pu_entry.layer l join public.territory_map_versions v on v.id=l.version_id
- where $1 or exists(select 1 from pu_entry.visibility x where x.layer_id=l.id and x.sec=any(array(select jsonb_array_elements_text($2::text::jsonb))))
- order by v.registered_at desc,l.label`,
-      [ctx.admin, JSON.stringify(ctx.secs)],
-    );
-  if (op === "geometry") {
-    const [r] = await q(
-      "select features from pu_entry.layer l where id=$1 and ($2 or exists(select 1 from pu_entry.visibility x where x.layer_id=l.id and x.sec=any(array(select jsonb_array_elements_text($3::text::jsonb)))))",
-      [uuid(b.layer), ctx.admin, JSON.stringify(ctx.secs)],
-    );
-    requireValue(r);
-    return r;
-  }
+  if(MAP_OPS.has(op))return mapM02({q,id,op,b,file,ctx,audit,PublicError});
   requireValue(ctx.admin);
   if(op==="account_edit"){
     const target=uuid(b.subject),name=string(b.name),expected=string(b.expected_name);
@@ -441,58 +425,6 @@ export async function execute(
     requireValue(removed.length===1);
     await audit(q,id,op,{...old,departments:scopes.map(x=>x.dept),reason});
     return {ok:true,placement:source};
-  } else if (op === "import") {
-    requireValue(file);
-    const version = string(b.version),
-      name = string(b.filename, 200);
-    requireValue(/\.dxf$/i.test(name), "Escolha um arquivo DXF.");
-    let map;
-    try {
-      map = parseDxf(file);
-    } catch {
-      throw new PublicError(
-        "Não foi possível interpretar o DXF. Confira a prévia.",
-      );
-    }
-    const sha = Array.from(
-      new Uint8Array(
-        await crypto.subtle.digest("SHA-256", new Uint8Array(file)),
-      ),
-    )
-      .map((n) => n.toString(16).padStart(2, "0"))
-      .join("");
-    const [v] = await q(
-      "insert into public.territory_map_versions(version_label,source_label,source_sha256) values($1,$2,$3) returning id",
-      [version, name, sha],
-    );
-    await q(
-      "insert into pu_entry.drawing(version_id,digest,original) values($1,$2,$3)",
-      [v.id, sha, file],
-    );
-    for (const [label, features] of map.layers)
-      if (features.length)
-        await q(
-          "insert into pu_entry.layer(version_id,label,features,total) values($1,$2,$3::text::jsonb,$4)",
-          [v.id, label, JSON.stringify(features), features.length],
-        );
-    await audit(q, id, op, {
-      version,
-      sha,
-      skipped: map.skipped,
-      points: map.points,
-    });
-    return { version, sha, points: map.points };
-  } else if (op === "share" || op === "unshare") {
-    const layer = uuid(b.layer),
-      sec = code(b.sec);
-    const rows = await q(
-      op === "share"
-        ? "insert into pu_entry.visibility(layer_id,sec) values($1,$2) returning sec"
-        : "delete from pu_entry.visibility where layer_id=$1 and sec=$2 returning sec",
-      [layer, sec],
-    );
-    requireValue(rows.length, "A relação foi alterada. Atualize a lista.");
-    await audit(q, id, op, { layer, sec });
   } else throw new PublicError("Operação desconhecida.");
   return { ok: true };
 }

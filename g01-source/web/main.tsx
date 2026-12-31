@@ -22,10 +22,6 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { api, client } from "./api";
-import {
-  parseDxf,
-  type Feature,
-} from "./dxf";
 import "./style.css";
 type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown };
 type User = {
@@ -69,223 +65,8 @@ type Fields = Record<string, string>;
 const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Fields;
 type Run = (op: string, data: Fields, file?: File) => Promise<boolean>;
-function Drawing({ items }: { items: Feature[] }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current!,
-      g = c.getContext("2d")!;
-    g.clearRect(0, 0, c.width, c.height);
-    let x = Infinity,
-      y = Infinity,
-      X = -Infinity,
-      Y = -Infinity;
-    for (const f of items)
-      for (let i = 0; i < f.xy.length; i += 2) {
-        x = Math.min(x, f.xy[i]);
-        X = Math.max(X, f.xy[i]);
-        y = Math.min(y, f.xy[i + 1]);
-        Y = Math.max(Y, f.xy[i + 1]);
-      }
-    const scale = Math.min(960 / (X - x || 1), 600 / (Y - y || 1));
-    g.strokeStyle = "#2858ac";
-    g.fillStyle = "#057976";
-    for (const f of items) {
-      g.beginPath();
-      for (let i = 0; i < f.xy.length; i += 2) {
-        const a = 20 + (f.xy[i] - x) * scale,
-          b = 620 - (f.xy[i + 1] - y) * scale;
-        if (f.xy.length === 2) g.fillRect(a - 2, b - 2, 4, 4);
-        else if (i === 0) g.moveTo(a, b);
-        else g.lineTo(a, b);
-      }
-      if (f.closed) g.closePath();
-      g.stroke();
-    }
-  }, [items]);
-  return (
-    <canvas aria-label="Prévia da camada" ref={ref} width={1000} height={640} />
-  );
-}
-export function Maps({
-  dir,
-  layers,
-  run,
-  journey,
-}: {
-  dir: Dir | null;
-  layers: Layer[];
-  run: Run;
-  journey?: JourneyId;
-}) {
-  const [file, set] = useState<File>(),
-    [draft, preview] = useState<ReturnType<typeof parseDxf>>(),
-    [label, choose] = useState(""),
-    [msg, say] = useState(""),
-    [shown, show] = useState<{ label: string; features: Feature[] }>();
-  const seq = useRef(0);
-  return (
-    <div className="grid">
-      {dir && journey!=="share-map" && (
-        <section className="card">
-          <h2>Importar mapa DXF</h2>
-          <p>
-            Arquivo original preservado. Compartilhe cada camada depois de
-            conferir. Blocos e textos aparecem como pontos de referência.
-          </p>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              if (
-                file &&
-                draft &&
-                (await run(
-                  "import",
-                  { version: String(new FormData(form).get("version")) },
-                  file,
-                ))
-              ) {
-                form.reset();
-                set(undefined);
-                preview(undefined);
-              }
-            }}
-          >
-            <label>
-              Arquivo DXF · até 10 MiB
-              <input
-                type="file"
-                accept=".dxf"
-                required
-                onChange={async (e) => {
-                  const f = e.target.files?.[0],
-                    s = ++seq.current;
-                  set(undefined);
-                  preview(undefined);
-                  say("");
-                  if (!f) return;
-                  try {
-                    if (f.size > 10485760) throw Error("Limite de 10 MiB.");
-                    const m = parseDxf(new Uint8Array(await f.arrayBuffer()));
-                    if (s !== seq.current) return;
-                    set(f);
-                    preview(m);
-                    choose([...m.layers].find(([, v]) => v.length)![0]);
-                  } catch (err) {
-                    if (seq.current === s) say((err as Error).message);
-                  }
-                }}
-              />
-            </label>
-            {msg && <p role="alert">{msg}</p>}
-            {draft && (
-              <>
-                <label>
-                  Prévia
-                  <select
-                    value={label}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    {[...draft.layers]
-                      .filter(([, v]) => v.length)
-                      .map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {k} · {v.length}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <Drawing items={draft.layers.get(label)!} />
-                <p>
-                  {draft.points} pontos. Elementos não desenhados:{" "}
-                  {Object.entries(draft.skipped)
-                    .map(([k, v]) => k + " (" + v + ")")
-                    .join(", ") || "nenhum"}
-                  .
-                </p>
-                <label>
-                  Nome desta versão
-                  <input
-                    required
-                    name="version"
-                    minLength={2}
-                    maxLength={120}
-                  />
-                </label>
-                <button className="primary">Importar versão</button>
-              </>
-            )}
-          </form>
-        </section>
-      )}
-      {journey!=="import-map"&&<section className="card">
-        <h2>Camadas disponíveis</h2>
-        {!layers.length && <p>Nenhuma camada disponível.</p>}
-        {shown && (
-          <>
-            <h3>{shown.label}</h3>
-            <Drawing items={shown.features} />
-          </>
-        )}
-        {layers.map((l) => (
-          <details key={l.id}>
-            <summary>
-              {l.version} · {l.label} ({l.total})
-            </summary>
-            <button
-              type="button"
-              onClick={async () => {
-                const s = ++seq.current;
-                show(undefined);
-                try {
-                  const data = await api("geometry", { layer: l.id });
-                  if (seq.current === s) {
-                    show({ ...data, label: l.label });
-                    say("");
-                  }
-                } catch {
-                  if (seq.current === s)
-                    say("Não foi possível consultar a camada.");
-                }
-              }}
-            >
-              Ver no mapa
-            </button>
-            {dir &&
-              dir.sections.filter(orgActive).map((s) => {
-                const yes = l.scopes.includes(s.code);
-                return (
-                  <div className="line" key={s.code}>
-                    {s.name}
-                    <button
-                      onClick={() => {
-                        if (
-                          confirm(
-                            (yes ? "Retirar de " : "Compartilhar com ") +
-                              s.name +
-                              " a camada " +
-                              l.label +
-                              "?",
-                          )
-                        )
-                          void run(yes ? "unshare" : "share", {
-                            layer: l.id,
-                            sec: s.code,
-                          });
-                      }}
-                    >
-                      {yes ? "Retirar" : "Compartilhar"}
-                    </button>
-                  </div>
-                );
-              })}
-          </details>
-        ))}
-        {msg && <p role="alert">{msg}</p>}
-      </section>}
-    </div>
-  );
-}
+import { Maps } from "./Maps";
+export { Maps } from "./Maps";
 function App() {
   const [tour, preview] = useState(false);
   const [passwordConfirmed, confirmPassword] = useState(false);
@@ -303,6 +84,7 @@ function App() {
     [dir, data] = useState<Dir | null>(null),
     [layers, maps] = useState<Layer[]>([]);
   const [mapError, setMapError] = useState(false);
+  const [mapNotices,setMapNotices]=useState(0);
   const [route, go] = useState("mesa"),
     [msg, say] = useState(""),
     [busy, wait] = useState(false),
@@ -328,7 +110,7 @@ function App() {
     set(c);
     if (c.state !== "ready") {
       data(null);
-      maps([]);
+      maps([]);setMapNotices(0);
       setProfile(null); selectContext(""); setProfileError("");
       return c;
     }
@@ -338,6 +120,7 @@ function App() {
     ]);
     data(d);
     setMapError(l===null); maps(l??[]);
+    if(!c.admin){try{const n=await api("map_notices");setMapNotices(Array.isArray(n)?n.length:0);}catch{setMapNotices(0);}}else setMapNotices(0);
     await refreshProfile();
     lastRefresh.current=Date.now();
     return c;
@@ -345,7 +128,7 @@ function App() {
   function clear() {
     set(undefined);
     data(null);
-    maps([]);
+    maps([]);setMapNotices(0);
     setProfile(null); selectContext(""); setProfileError("");
     go("mesa");
   }
@@ -463,7 +246,7 @@ function App() {
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
-    if(id==="shared-map"&&layers.length>0&&!ctx?.admin){go("shared-map");say("");return;}
+    if(id==="shared-map"&&(layers.length>0||mapNotices>0)&&!ctx?.admin){go("shared-map");say("");return;}
     if(!governanceAllowed)return;
     if(id.startsWith("admin:")){void work(async()=>{
       const c=await refresh();
@@ -686,9 +469,9 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,layers.length>0&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
           ) : page === "shared-map" && !ctx.admin ? (
-            <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
+            <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers} refresh={refresh}/></>
           ) : governanceAllowed && ctx.admin ? (
             <div className={compactGovernance?"governance-space governance-compact":"governance-space"}>
               <div className="governance-heading">
@@ -751,7 +534,7 @@ function App() {
               ) : page === "journeys" ? (
                 <><AdminJourneysPanel catalog={catalogue} open={openDestination}/><PrivateG03Desk key={verifiedActor+":"+selection+":gov-journeys"} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[]} open={openDestination} surface="governance"/></>
               ) : page === "map" ? (
-                mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps key={route} journey={selectedAdmin?.id} dir={dir} run={run} layers={layers} />
+                mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps key={route} journey={selectedAdmin?.id} dir={dir} run={run} layers={layers} refresh={refresh} />
               ) : (
                 <p>Opção indisponível.</p>
               )}

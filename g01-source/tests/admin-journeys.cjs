@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),{JSDOM}=require('jsdom'),esbuild=requ
  export const privateJourneyApi=async(op)=>{if(op==='desk')return {state:'ready',actions:[]};if(op==='manage_summary')return {admin:window.adminAllowed,managed:[],catalog:[],offers:[]};throw Error('Não deveria escrever')};
  export const privateHistory=async()=>({events:[],next:null}),privateRecipientLookup=async()=>{throw Error('fixture')};
  export const client={auth:{signInWithPassword:async()=>({data:{session:{},user}}),getUser:async()=>({data:{user}}),signOut:async()=>({error:null})},rpc:async()=>({data:profile(),error:null})};
- export const api=async(op)=>{window.calls.push(op);if(op==='context')return {state:'ready',name:'Pessoa fictícia',admin:window.adminAllowed,secs:['saude'],...(window.adminAllowed?{admin_journeys:window.omitCatalog?[]:registry}:{})};if(op==='directory')return directory;if(op==='layers')return [{id:'map1',label:'Lote sintético',version:'Teste',total:1,scopes:[]}];if(op==='structure_detail')return {history:[],members:[]};if(op==='account_history')return {events:[],next:null};if(op==='account_placement_history')return {links:[],origins:[]};throw Error('Operação inesperada: '+op)};
+ export const api=async(op)=>{window.calls.push(op);if(op==='context')return {state:'ready',name:'Pessoa fictícia',admin:window.adminAllowed,secs:['saude'],...(window.adminAllowed?{admin_journeys:window.omitCatalog?[]:registry}:{})};if(op==='directory')return directory;if(op==='layers')return [{id:'map1',label:'Lote sintético',version:'Teste',total:1,scopes:[]}];if(op==='map_status')return {current:'v1',selected:'v1',versions:[],revision:'0',layers:[{id:'map1',label:'Lote sintético',version:'Teste',total:1,scopes:[]}],comparison:[]};if(op==='map_review')return [];if(op==='structure_detail')return {history:[],members:[]};if(op==='account_history')return {events:[],next:null};if(op==='account_placement_history')return {links:[],origins:[]};throw Error('Operação inesperada: '+op)};
  `}))
  }}],define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].text;
  const w=new JSDOM('<div id="root"></div>',{runScripts:'outside-only',url:'https://example.invalid/',pretendToBeVisual:true}).window;
@@ -72,7 +72,7 @@ const assert=require('node:assert/strict'),{JSDOM}=require('jsdom'),esbuild=requ
  await click("Minha conta");await click("Atualizar ambiente");
  await until(()=>!d.querySelector('.governance-nav'),'competência retirada');
  assert(!d.querySelector('[aria-label="Jornadas administrativas"]'));
- assert(w.calls.every(op=>['context','directory','layers','structure_detail','account_history','account_placement_history'].includes(op)));
+ assert(w.calls.every(op=>['context','directory','layers','structure_detail','account_history','account_placement_history','map_status','map_review','map_notices'].includes(op)));
  console.log('PASS D02 UI: 19 jornadas com destino real, busca MIA, contexto atualizado e catálogo indisponível; nenhum clique administrativo grava sem confirmação.');
  }finally{w.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
