@@ -296,6 +296,7 @@ function App() {
   const [ctx, set] = useState<Context>(),
     [dir, data] = useState<Dir | null>(null),
     [layers, maps] = useState<Layer[]>([]);
+  const [mapError, setMapError] = useState(false);
   const [page, go] = useState("mesa"),
     [msg, say] = useState(""),
     [busy, wait] = useState(false),
@@ -324,10 +325,10 @@ function App() {
     }
     const [d, l] = await Promise.all([
       c.admin ? api("directory") : null,
-      api("layers"),
+      api("layers").catch(()=>null),
     ]);
     data(d);
-    maps(l);
+    setMapError(l===null); maps(l??[]);
     await refreshProfile();
     lastRefresh.current=Date.now();
   }
@@ -668,7 +669,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
+            <Desk name={displayName} actions={deskActions(governanceAllowed,layers.length>0&&!ctx.admin)} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers}/></>
           ) : governanceAllowed && ctx.admin ? (
@@ -720,7 +721,7 @@ function App() {
                   <div className="governance-options">
                     <button onClick={()=>go("users")}><Users/><span>Usuários<small>{dir ? dir.users.length+" contas cadastradas" : "Consultar contas"}{dir&&dir.pending.length>0?" · "+dir.pending.length+" cadastros a conferir":""}</small></span><ArrowRight/></button>
                     <button onClick={()=>go("org")}><Building2/><span>Estrutura<small>{dir?dir.sections.length+" secretarias cadastradas":"Consultar estrutura"}</small></span><ArrowRight/></button>
-                    <button onClick={()=>go("map")}><Layers/><span>Mapa compartilhado<small>{layers.length+" camadas disponíveis"}</small></span><ArrowRight/></button>
+                    <button onClick={()=>go("map")}><Layers/><span>Mapa compartilhado<small>{mapError?"Consulta indisponível":layers.length+" camadas disponíveis"}</small></span><ArrowRight/></button>
                   </div>
                 </section>
               ) : page === "org" && dir ? (
@@ -728,7 +729,7 @@ function App() {
               ) : page === "users" && dir ? (
                 <Accounts dir={dir} run={runAccount} />
               ) : page === "map" ? (
-                <Maps dir={dir} run={run} layers={layers} />
+                mapError ? <button disabled={busy} onClick={()=>void work(refresh)}>Tentar carregar o mapa novamente</button> : <Maps dir={dir} run={run} layers={layers} />
               ) : (
                 <p>Opção indisponível.</p>
               )}
@@ -740,3 +741,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+

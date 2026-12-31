@@ -15,7 +15,8 @@ export async function api(
   fields: Record<string, unknown> = {},
   file?: File,
 ) {
-  const token = (await client?.auth.getSession())?.data.session?.access_token;
+  const session = (await client?.auth.getSession())?.data.session;
+  const token = session?.access_token;
   if (!token) throw Error("Entre novamente.");
   const headers: Record<string, string> = {
     Authorization: "Bearer " + token,
@@ -38,7 +39,9 @@ export async function api(
     redirect: "error",
   });
   const result = await response.json();
+  if ((await client?.auth.getSession())?.data.session?.user.id !== session.user.id) throw Error("A sessão mudou. Entre novamente.");
   if (!response.ok)
     throw Error(result.error || "Serviço municipal indisponível.");
   return result;
 }
+
