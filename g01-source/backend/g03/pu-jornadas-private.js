@@ -17,13 +17,18 @@ var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
 var acsCareCode = "saude.acs.acompanhamentos";
-var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode].includes(code) && v === 1;
+var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel"];
+var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode,...ubsCodes].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
     { code: unitCode, version: 1, label: "Consultar minha unidade de atua\xE7\xE3o" },
     { code: acsCode, version: 1, label: "ACS: meu território e visitas" },
     { code: acsRegistryCode, version: 1, label: "ACS: cadastros da microárea" },
-    { code: acsCareCode, version: 1, label: "ACS: acompanhamentos e busca ativa" }
+    { code: acsCareCode, version: 1, label: "ACS: acompanhamentos e busca ativa" },
+    { code: ubsCodes[0], version: 1, label: "UBS: recepção e agenda" },
+    { code: ubsCodes[1], version: 1, label: "UBS: triagem de enfermagem" },
+    { code: ubsCodes[2], version: 1, label: "UBS: chamadas e consultas" },
+    { code: ubsCodes[3], version: 1, label: "UBS: painel de chamadas" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,

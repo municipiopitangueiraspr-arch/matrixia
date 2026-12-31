@@ -45,7 +45,7 @@ export function PrivateJourneyAdmin({load,request,onPendingChange}:{load:()=>Pro
  const publishOption=publishOptions.find(x=>key(x)===publication);
  const offerOptions=data?.catalog.filter(x=>x.available&&["published","updating"].includes(x.state)&&x.version===x.current_version)||[];
  const offerOption=offerOptions.find(x=>key(x)===published);
- const permittedDestinations=data?.destinations?.filter(x=>!["saude.acs.territorio_visitas","saude.acs.cadastros","saude.acs.acompanhamentos"].includes(offerOption?.code??"")||x.code==="saude_vigilancia_sanitaria");
+ const permittedDestinations=data?.destinations?.filter(x=>!offerOption?.code.startsWith("saude.")||x.code==="saude_vigilancia_sanitaria");
  const selectedDest=permittedDestinations?.find(x=>x.code===dest),selectedUnit=selectedDest?.units.find(x=>x.id===unit);
  const validPeriod=Boolean(iso(start)&&iso(end)&&+new Date(iso(start))<+new Date(iso(end))&&data&&+new Date(iso(end))>+new Date(data.as_of));
  const [action,setAction]=useState<"draft"|"publish"|"offer"|"lifecycle"|"withdraw">("draft");

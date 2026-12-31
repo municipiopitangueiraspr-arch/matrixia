@@ -4,7 +4,7 @@ import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
 import { profileApi } from "./profileApi";
-import { Desk, deskActions, healthFoundationActions, healthRegistryActions, acsFieldActions, acsRegistryAction, acsReviewAction, acsCareActions, healthCatalogAction, type Destination } from "./Desk";
+import { Desk, deskActions, healthFoundationActions, healthRegistryActions, acsFieldActions, acsRegistryAction, acsReviewAction, acsCareActions, healthCatalogAction, ubsActions, type Destination } from "./Desk";
 import { Structure, orgActive, type Org } from "./Structure";
 export { Structure } from "./Structure";
 import { Accounts, type AccountRun } from "./Accounts";
@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { api, client } from "./api";
 import "./style.css";
-type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown;health_foundation?:boolean;acs_field?:boolean;acs_registry?:boolean;acs_care?:boolean };
+type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown;health_foundation?:boolean;acs_field?:boolean;acs_registry?:boolean;acs_care?:boolean;ubs_roles?:string[] };
 type User = {
   subject: string;
   name: string;
@@ -67,6 +67,8 @@ const read = (form: HTMLFormElement) =>
 type Run = (op: string, data: Fields, file?: File) => Promise<boolean>;
 import { Maps } from "./Maps";
 import {HealthFoundation,type HealthTab} from "./HealthFoundation";
+import {UbsWorkspace,type UbsRole} from "./UbsWorkspace";
+import {UbsPanel} from "./UbsPanel";
 import {AcsCareWorkspace} from "./AcsCareWorkspace";
 import {AcsRegistryWorkspace} from "./AcsRegistryWorkspace";
 import {AcsWorkspace} from "./AcsWorkspace";
@@ -252,9 +254,11 @@ function App() {
   const acsAllowed=!!ctx?.acs_field&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const acsRegistryAllowed=!!ctx?.acs_registry&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const acsCareAllowed=!!ctx?.acs_care&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
+  const ubsRoles=(!profile||current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role))?(ctx?.ubs_roles??[]):[];
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
+    if(id.startsWith("ubs:")){const role=id.slice(4);if(ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.ubs_roles?.includes(role))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(["acs:care","acs:search","acs:demands","acs:catalog"].includes(id)){if(id==="acs:catalog"?healthAllowed:acsCareAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&(id==="acs:catalog"?c.health_foundation:c.acs_care))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id==="acs:registry"||id==="acs:reviews"){if(id==="acs:registry"?acsRegistryAllowed:healthAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&(id==="acs:registry"?c.acs_registry:c.health_foundation))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("acs:")){if(acsAllowed)void work(async()=>{const c=await refresh();if(c.acs_field&&c.state==="ready")go(id);else notify("warning","Esta jornada não está disponível.");});return;}
@@ -316,7 +320,7 @@ function App() {
         busy={busy}
       />
       {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
-      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":signed&&ready&&(page.startsWith("registry:")||page.startsWith("acs:"))?"s02-main":undefined}>
+      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":signed&&ready&&(page.startsWith("registry:")||page.startsWith("acs:")||page.startsWith("ubs:"))?"s02-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (
             <p className="notice" role="status">
@@ -482,7 +486,11 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction]:[]),...(acsCareAllowed?acsCareActions:[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction]:[]),...(acsCareAllowed?acsCareActions:[]),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+          ) : page==="ubs:panel" && ubsRoles.includes("panel") ? (
+            <UbsPanel key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
+          ) : page.startsWith("ubs:") && ubsRoles.includes(page.slice(4)) ? (
+            <UbsWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as Exclude<UbsRole,"panel">} back={()=>{go("mesa");say("")}}/>
           ) : (["acs:care","acs:search","acs:demands"].includes(page)&&acsCareAllowed)||(page==="acs:catalog"&&healthAllowed) ? (
             <AcsCareWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} manager={page==="acs:catalog"} start={page==="acs:search"?"searches":page==="acs:demands"?"demands":"followups"} back={()=>{go("mesa");say("")}}/>
           ) : page==="acs:registry" && acsRegistryAllowed || page==="acs:reviews" && healthAllowed ? (
