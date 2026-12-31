@@ -1,0 +1,16 @@
+# MatrixIA PU · S05 — Atendimento clínico e encaminhamentos
+## Fluxo
+A jornada **Chamadas e consultas** da S04 passa a oferecer, após iniciar o encontro, **Registrar atendimento**. A anotação SOAP é registrada pelo médico: relato do cidadão, observações, avaliação e plano, tipo de atendimento e conduta final. Nenhuma avaliação, diagnóstico, orientação ou prescrição é gerada pelo sistema. Na consulta iniciada pela S05, o encerramento exige evolução confirmada; encontros históricos sem o contrato S05 permanecem preservados.
+A revisão exige motivo e preserva todas as versões. A consulta encerrada permanece disponível em "Meus atendimentos" (somente encontros do profissional na lotação autorizada); a edição após encerramento está bloqueada. Não é acesso longitudinal ao prontuário.
+## Encaminhamentos e registro complementar
+- A condição é informada pelo profissional, com código CIAP-2/CID-10, versão e situação avaliada; a validação é de formato, não de conteúdo da tabela oficial. Sem diagnóstico automático.
+- Procedimentos efetivamente realizados usam exclusivamente o catálogo canônico existente e quantidade confirmada; catálogo vazio não é preenchido com códigos fictícios. A atualização/importação do catálogo oficial será rodada própria.
+- O encaminhamento cria uma demanda canônica para o serviço de destino ativo (ou recepção de referência configurada), ligada por FK à mesma pessoa, demanda, episódio e encontro de origem. Bloqueia duplicidade de solicitação ativa para a mesma pessoa/serviço; caso preexista demanda legítima, confira com o setor responsável.
+- A justificativa clínica fica na fonte do encaminhamento; recepção e TV não visualizam o conteúdo. O médico do destino somente recebe a justificativa ao iniciar seu próprio encontro, respeitando lotação e concessão vigentes. A origem acompanha o estado da nova demanda sem acesso às anotações de outro médico.
+## Segurança e dados
+Reutiliza o contrato G03 `saude.ubs.consultorio.v1`, lotação profissional ativa, CBO médico e autenticação S04. A consulta de dados e as ações são validadas pelo backend a cada chamada. A sessão atual e a vinculação do autor original do encontro são exigidas para leitura e edição. Não há acesso genérico por cargo administrativo, enfermagem ou conta do painel. O frontend não persiste conteúdo clínico em armazenamento local; apenas o localizador de recibo opaco já existente na S04 evita repetição após resposta incerta.
+Migração incremental somente adiciona metadados de documentação, autoria, concessão e justificativa clínica reservada nas tabelas canônicas já existentes. Não cria segunda pessoa, demanda, episódio ou prontuário. RLS permanece habilitada, sem novos privilégios ou políticas públicas.
+## Referências técnicas da coleta
+- Ministério da Saúde, Manual PEC — Atendimentos: https://sisaps.saude.gov.br/sistemas/esusaps/docs/manual/PEC/PEC_05_atendimentos/
+- Ministério da Saúde, Ficha de Atendimento Individual: https://sisaps.saude.gov.br/sistemas/esusaps/docs/manual/CDS/CDS_03/
+A estrutura prepara a coleta, mas não equivale a certificação, exportação LEDI ou interoperabilidade e-SUS. Prescrição, exames, regulação, farmácia e prontuário longitudinal seguem contratos próprios.
