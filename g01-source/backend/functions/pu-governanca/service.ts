@@ -1,4 +1,5 @@
 import { MAP_OPS,mapM02 } from "./map-m02.ts";
+import { HEALTH_FOUNDATION_OPS,canManageHealth,healthFoundation } from "./health-foundation.ts";
 import { ADMIN_JOURNEYS } from "./admin-journeys.ts";
 export type DB = (sql: string, args?: unknown[]) => Promise<any[]>;
 type Input = Record<string, unknown>;
@@ -203,8 +204,9 @@ export async function execute(
   file?: Uint8Array,
 ) {
   const ctx = await actor(q, id);
-  if (op === "context") return ctx.admin && ctx.state === "ready" ? { ...ctx, admin_journeys: ADMIN_JOURNEYS } : ctx;
+  if (op === "context") {const health_foundation=await canManageHealth(q,id,ctx);return ctx.admin && ctx.state === "ready" ? { ...ctx, health_foundation,admin_journeys: ADMIN_JOURNEYS } : {...ctx,health_foundation};}
   requireValue(ctx.state === "ready");
+  if(HEALTH_FOUNDATION_OPS.has(op))return healthFoundation({q,id,op,b,ctx,audit,PublicError});
   if(MAP_OPS.has(op))return mapM02({q,id,op,b,file,ctx,audit,PublicError});
   requireValue(ctx.admin);
   if(op==="account_edit"){

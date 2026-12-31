@@ -4,7 +4,7 @@ import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
 import { profileApi } from "./profileApi";
-import { Desk, deskActions, type Destination } from "./Desk";
+import { Desk, deskActions, healthFoundationActions, type Destination } from "./Desk";
 import { Structure, orgActive, type Org } from "./Structure";
 export { Structure } from "./Structure";
 import { Accounts, type AccountRun } from "./Accounts";
@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { api, client } from "./api";
 import "./style.css";
-type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown };
+type Context = { state: string; name: string; admin: boolean; secs: string[];origin?:{status:string};functional_ready?:boolean;activation_revision?:string;admin_journeys?:unknown;health_foundation?:boolean };
 type User = {
   subject: string;
   name: string;
@@ -66,6 +66,7 @@ const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Fields;
 type Run = (op: string, data: Fields, file?: File) => Promise<boolean>;
 import { Maps } from "./Maps";
+import {HealthFoundation,type HealthTab} from "./HealthFoundation";
 export { Maps } from "./Maps";
 function App() {
   const [tour, preview] = useState(false);
@@ -243,9 +244,11 @@ function App() {
   const current = profile?.contexts.find(c=>contextKey(c)===selection);
   const displayName = profile?.preferred || ctx?.name || "";
   const governanceAllowed = !!ctx?.admin && (!profile || current?.role==="admin");
+  const healthAllowed=!!ctx?.health_foundation&&(!profile||governanceAllowed||(current?.role==="secretario"&&current.sec==="saude_vigilancia_sanitaria"&&!current.unit));
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
+    if(id.startsWith("health:")){if(healthAllowed)void work(async()=>{const c=await refresh();if(c.health_foundation&&c.state==="ready")go(id);else notify("warning","Esta atividade não está disponível neste momento.");});return;}
     if(id==="shared-map"&&(layers.length>0||mapNotices>0)&&!ctx?.admin){go("shared-map");say("");return;}
     if(!governanceAllowed)return;
     if(id.startsWith("admin:")){void work(async()=>{
@@ -303,7 +306,7 @@ function App() {
         busy={busy}
       />
       {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
-      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":undefined}>
+      <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (
             <p className="notice" role="status">
@@ -469,7 +472,9 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?healthFoundationActions:[])]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+          ) : page.startsWith("health:") && healthAllowed ? (
+            <HealthFoundation key={verifiedActor+":"+selection+":"+page} start={page.slice(7) as HealthTab} back={()=>{go("mesa");say("")}} openMunicipal={governanceAllowed?()=>openDestination("org"):undefined} openMap={ctx.admin?()=>openDestination("map"):layers.length>0?()=>openDestination("shared-map"):undefined}/>
           ) : page === "shared-map" && !ctx.admin ? (
             <><button onClick={()=>go("mesa")}><ChevronLeft/>Espaço MIA</button><h1>Mapa compartilhado</h1><Maps dir={null} run={run} layers={layers} refresh={refresh}/></>
           ) : governanceAllowed && ctx.admin ? (

@@ -2,10 +2,16 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
+export const healthFoundationActions:DeskAction[]=[
+ {id:"health:units",label:"Configurar unidades de saúde",description:"Vincular CNES às unidades da estrutura municipal",keywords:"saude unidade ubs estabelecimento cnes configurar cadastrar",icon:"org",journey:true},
+ {id:"health:teams",label:"Organizar equipes de saúde",description:"Cadastrar equipes e informar o INE",keywords:"saude equipe ine cadastrar organizar esf eap",icon:"users",journey:true},
+ {id:"health:rooms",label:"Cadastrar salas de atendimento",description:"Organizar triagem, consultórios e vacinação",keywords:"saude sala consultorio cadastro triagem vacina painel",icon:"org",journey:true},
+ {id:"health:territory",label:"Organizar microáreas da Saúde",description:"Definir equipes responsáveis e consultar territórios",keywords:"saude microarea territorio equipe acs mapa atribuir cadastrar",icon:"map",journey:true},
+];
 export function deskActions(admin:boolean,sharedMap:boolean):DeskAction[]{
  const own:DeskAction={id:"profile",label:"Meu Perfil",description:"Consultar ou atualizar sua identidade digital",keywords:"nome foto telefone cargo lotacao dados pessoais",icon:"profile"};
  const actions:DeskAction[]=[own];
