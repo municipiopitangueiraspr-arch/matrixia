@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, UserRound, Users } from "lucide-react";
 import { MiaAvatar } from "./MiaAvatar";
 
-export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
+export type Destination = "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`ace:${"field"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
 export type DeskAction = {id:Destination;label:string;description:string;keywords:string;icon:Icon;journey?:boolean};
 const icons={profile:UserRound,gov:ShieldCheck,users:Users,org:Building2,map:Layers};
@@ -30,6 +30,10 @@ export const acsCareActions:DeskAction[]=[
  {id:"acs:demands",label:"Minhas solicitações de Saúde",description:"Acompanhar os pedidos encaminhados ao setor responsável",keywords:"acs demanda solicitacao servico consulta exame encaminhar",icon:"org",journey:true}
 ];
 export const healthCatalogAction:DeskAction={id:"acs:catalog",label:"Catálogo de serviços da Saúde",description:"Organizar serviços e departamento de recepção de referência",keywords:"saude catalogo servico recepcao demanda secretaria configurar",icon:"org",journey:true};
+export const aceActions:DeskAction[]=[
+ {id:"ace:field",label:"ACE: meu território de endemias",description:"Mapa, inspeções, retornos e monitoramento por ovitrampas",keywords:"ace endemias vigilancia dengue lote mapa inspeção ovitrampa",icon:"map",journey:true},
+ {id:"ace:entomology",label:"Vigilância: análise entomológica",description:"Conferir amostras recebidas, contagens e retificações",keywords:"vigilancia entomologia laboratorio amostra ovitrampa ovos",icon:"profile",journey:true}
+];
 export const ubsActions:DeskAction[]=[
  {id:"ubs:reception",label:"Recepção e agenda da UBS",description:"Receber solicitações, agendar e registrar chegadas",keywords:"ubs recepcao demanda agenda agendar consulta entrada paciente",icon:"users",journey:true},
  {id:"ubs:triage",label:"Triagem de enfermagem",description:"Chamar pacientes e registrar a avaliação da triagem",keywords:"ubs triagem enfermagem chamar sintomas sinais vitais",icon:"profile",journey:true},

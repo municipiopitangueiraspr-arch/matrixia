@@ -8,8 +8,8 @@ const journey="saude.acs.territorio_visitas",contract=journey+".v1";
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const writes=new Set(["acs_visit","acs_return_reschedule","acs_return_cancel"]);
 export const ACS_OPS=new Set(["acs_context","acs_territory","acs_household","acs_agenda","acs_receipt","acs_close_intent",...writes]);
-export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"|"care"="visits"){
- const journeyCode=kind==="registry"?"saude.acs.cadastros":kind==="care"?"saude.acs.acompanhamentos":journey;
+export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"|"care"|"ace"="visits"){
+ const journeyCode=kind==="registry"?"saude.acs.cadastros":kind==="care"?"saude.acs.acompanhamentos":kind==="ace"?"saude.ace.territorio_vigilancia":journey;
  if(ctx.state!=="ready"||!ctx.functional_ready||ctx.origin?.sec!==HEALTH||!ctx.origin.id||!ctx.origin.placement_id)return [];
  return q(`select a.id assignment,p.id posting,p.unit_id,p.team_id,p.microarea_id,u.display_name unit_name,t.display_name team_name,m.display_name area_name
  from pu_journey_candidate.assignments a join pu_journey_candidate.offers o on o.id=a.offer_id
@@ -22,14 +22,14 @@ export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visi
  join public.municipal_departments d on d.secretariat_code=u.secretariat_code and d.code=u.department_code and d.active
  join public.municipal_secretariats s on s.code=o.destination and s.active
  join pu_entry.health_professional_accounts l on l.subject=a.recipient and l.valid_from<=now() and l.valid_until is null
- join public.health_professional_postings p on p.professional_id=l.person_id and p.unit_id=u.id and p.cbo_code='515105' and p.valid_from<=now() and p.valid_until is null
+ join public.health_professional_postings p on p.professional_id=l.person_id and p.unit_id=u.id and p.cbo_code=$8 and p.valid_from<=now() and p.valid_until is null
  join public.health_teams t on t.id=p.team_id and t.unit_id=p.unit_id
  join public.health_team_microareas tm on tm.microarea_id=p.microarea_id and tm.team_id=p.team_id and tm.unit_id=p.unit_id and tm.valid_from<=now() and tm.valid_until is null
  join public.territory_microareas m on m.id=p.microarea_id
  where a.recipient=$1 and a.origin_id=$2 and a.employment_id=$3 and a.activation_revision=$4::bigint and a.origin_destination_snapshot=$5 and o.destination=$5
  and o.code=$6 and o.version=1 and v.contract_key=$7 and c.state in ('published','updating') and not c.blocked and not v.blocked and o.review_generation=c.review_generation
  and a.revoked_at is null and o.withdrawn_at is null and a.starts_at<=now() and now()<a.ends_at and o.starts_at<=now() and now()<o.ends_at
- order by a.id,p.id${lock?" for share of a,o,c,v,ao,pl,ph,u,d,s,l,p,tm":""}`,[id,ctx.origin.id,ctx.origin.placement_id,ctx.activation_revision,HEALTH,journeyCode,journeyCode+".v1"]);
+ order by a.id,p.id${lock?" for share of a,o,c,v,ao,pl,ph,u,d,s,l,p,tm":""}`,[id,ctx.origin.id,ctx.origin.placement_id,ctx.activation_revision,HEALTH,journeyCode,journeyCode+".v1",kind==="ace"?"515140":"515105"]);
 }
 export async function acsField({q,id,op,b,ctx,audit,PublicError}:Args){
  function must(x:unknown,m="Atividade indisponível na sua microárea."):asserts x{if(!x)throw new PublicError(m)}
