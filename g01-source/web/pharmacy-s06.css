@@ -20,3 +20,6 @@
  .s06-workspace .s06-detail-open .s06-back-list{display:inline-flex;min-height:44px;justify-content:flex-start;margin-bottom:4px}
  .s06-workspace .s06-queue:not(.s06-detail-open) .s06-detail{display:none}
 }
+/* An unavailable action must not resemble an inviting primary action. */
+.s06-detail button.primary:disabled,.s06-form button.primary:disabled{background:var(--status-neutral-bg,#edf0f4);color:var(--status-neutral,#47576b);border:1px solid #b5c0ce;box-shadow:none;opacity:1;cursor:not-allowed}
+.s06-detail .acs-note .status-visual,.s06-form .acs-note .status-visual{margin-bottom:4px}
