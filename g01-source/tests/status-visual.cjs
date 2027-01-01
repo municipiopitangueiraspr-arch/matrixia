@@ -18,10 +18,10 @@ const card=w.document.querySelector('.mia-attention');assert(card.textContent.in
 
 const code=buildSync({stdin:{contents:"export {fieldAttention} from './web/useFieldAttention';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,platform:'node',format:'cjs',define:{'import.meta.env.VITE_PU_PUBLISHABLE_KEY':'""'}}).outputFiles[0].text;
 const mod={exports:{}};new Function('module','exports','require',code)(mod,mod.exports,require);
-(async()=>{const calls=[];const scoped=async(op,fields,file,actor)=>{calls.push({op,fields,actor});assert.equal(actor,'ficticio');return op.endsWith('_context')?{scopes:[{assignment:'a',posting:'p',role:'field'}]}:{returns:[{name:'NÃO EXIBIR'}],collections:[{name:'NÃO EXIBIR'}]};};
-const acs=await mod.exports.fieldAttention('acs','ficticio',scoped);assert.equal(acs.destination,'acs:agenda');assert.match(acs.summary,/^1 atividade/);assert(!JSON.stringify(acs).includes('NÃO EXIBIR'));assert.deepEqual(calls[1].fields,{assignment:'a',posting:'p'});
-const ace=await mod.exports.fieldAttention('ace','ficticio',scoped);assert.match(ace.summary,/^2 atividades/);assert.equal(ace.destination,'ace:agenda');
-let n=0;assert.equal(await mod.exports.fieldAttention('acs','ficticio',async()=>{n++;return {scopes:[{},{}]}}),null);assert.equal(n,1);
+(async()=>{const calls=[];const scoped=async(op,fields,file,actor)=>{calls.push({op,fields,actor});assert.equal(actor,'ficticio');return op.endsWith('_context')?{scopes:[{assignment:'a',posting:'p',role:'field'}]}:{role:op.startsWith('ace')?'ace':'acs',today:'2027-01-01',state:'ready',returns:{overdue:1,today:0,future:0},collections:{overdue:0,today:1,future:0},unused:'NÃO EXIBIR'};};
+const acs=await mod.exports.fieldAttention('acs','ficticio',scoped);assert.equal(acs.destination,'acs:agenda');assert.match(acs.summary,/^1 em atraso/);assert(!JSON.stringify(acs).includes('NÃO EXIBIR'));assert.deepEqual(calls[1].fields,{assignment:'a',posting:'p'});
+const ace=await mod.exports.fieldAttention('ace','ficticio',scoped);assert.match(ace.summary,/^1 em atraso · 1 para hoje/);assert.equal(ace.destination,'ace:agenda');
+let n=0;assert.match((await mod.exports.fieldAttention('acs','ficticio',async()=>{n++;return {scopes:[{},{}]}})).summary,/Escolha sua microárea/);assert.equal(n,1);
 assert.equal(await mod.exports.fieldAttention('ace','ficticio',async()=>({scopes:[{role:'entomology'}]})),null);
 await assert.rejects(()=>mod.exports.fieldAttention('acs','ficticio',async()=>{throw Error('indisponível')}));
 console.log('PASS MIA: resumo das agendas reais por área, sem nomes, sem agregar escopo ambíguo e sem inventar contagem.');

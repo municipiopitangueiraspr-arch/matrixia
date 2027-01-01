@@ -1,3 +1,4 @@
+import {dueCounts} from "./field-agenda-summary.ts";
 import type {DB} from "./service.ts";
 import {acsScopes,type Context} from "./acs-field.ts";
 import {ubsScopes} from "./ubs-flow.ts";
@@ -8,7 +9,7 @@ type Args={q:DB;id:string;op:string;b:Input;ctx:Context;audit:(q:DB,id:string,op
 const fieldWrites=new Set(["ace_inspect","ace_return_change","ace_site_create","ace_site_retire","ace_cycle_install","ace_cycle_collect"]);
 const labWrites=new Set(["ace_lab_result"]);
 const writes=new Set([...fieldWrites,...labWrites]);
-export const ACE_OPS=new Set([...writes,"ace_context","ace_territory","ace_lot_detail","ace_agenda","ace_lab_list","ace_lab_detail","ace_receipt","ace_close_intent"]);
+export const ACE_OPS=new Set([...writes,"ace_context","ace_territory","ace_lot_detail","ace_agenda","ace_work_summary","ace_lab_list","ace_lab_detail","ace_receipt","ace_close_intent"]);
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const enumOf=(v:unknown,values:string[])=>typeof v==="string"&&values.includes(v);
 export async function aceField({q,id,op,b,ctx,audit,PublicError}:Args){
@@ -47,6 +48,13 @@ export async function aceField({q,id,op,b,ctx,audit,PublicError}:Args){
  async function pending(v:unknown){must(uuid(v));const r=await one(returnSQL+" and i.id=$3",[mv,area,v]);must(r&&b.revision===r.revision,"Confira a revisão e o vínculo do retorno.");return r}
  if(op==="ace_territory"){must(field);const lots=await q(lotSql+" order by l.registry_code",[mv,area]);const ids=JSON.stringify(lots.map(x=>x.id)),refs=JSON.stringify(lots.map(x=>x.source_reference));const last=await q("select distinct on(lot_id) lot_id,outcome,focus_state,visit_on::text from public.ace_inspections where microarea_id=$1 and lot_id in(select value::uuid from jsonb_array_elements_text($2::text::jsonb)) order by lot_id,recorded_at desc,id",[area,ids]);const pendingReturns=await returns();const features=await q("select f as feature from pu_entry.layer l cross join lateral jsonb_array_elements(l.features) f where l.version_id=$1 and l.label='Lotes_Urbanos' and f->>'source' in(select jsonb_array_elements_text($2::text::jsonb))",[mv,refs]);return {today,map_version:mv,scope,lots:lots.map(l=>({...l,...last.find(x=>x.lot_id===l.id),pending:pendingReturns.some(r=>r.lot_id===l.id)})),features:features.map(x=>x.feature)}}
  if(op==="ace_lot_detail"){const l=await lot(b.lot);const buildings=await q("select b.id,b.registry_code,bs.source_reference from public.territory_building_lots bl join public.territory_buildings b on b.id=bl.building_id join public.territory_building_sources bs on bs.building_id=b.id and bs.map_version_id=$1 where bl.lot_id=$2 order by b.registry_code",[mv,l.id]);const sites=await q(sitesSQL+" and s.lot_id=$4 order by s.site_code",[mv,area,u,l.id]);return {lot:l,buildings,inspections:await q("select id,building_id,visit_on::text,outcome,activity_kind,property_kind,focus_state,reason,observations,actions,return_on::text from public.ace_inspections where lot_id=$1 and microarea_id=$2 order by recorded_at desc limit 40",[l.id,area]),sites:await Promise.all(sites.map(async s=>({...s,cycles:await q(cyclesSQL+" where c.site_id=$1 order by c.recorded_at desc limit 30",[s.id])}))),returns:(await returns()).filter(r=>r.lot_id===l.id)}}
+ if(op==="ace_work_summary"){
+  must(field);
+  if(!await one("select 1 from ("+lotSql+") lots limit 1",[mv,area]))return {role:"ace",today,state:"not_configured"};
+  const returns=await dueCounts(q,"select id,due_on as due from ("+returnSQL+") scoped",[mv,area],today);
+  const collections=await dueCounts(q,"select id,due_on as due from ("+cyclesSQL+" where c.site_id in(select id from ("+sitesSQL+") current_sites) and c.collection_status is null) scoped",[mv,area,u],today);
+  return {role:"ace",today,state:"ready",returns,collections};
+ }
  if(op==="ace_agenda"){must(field);const sites=await q(sitesSQL,[mv,area,u]);const cycles=await q(cyclesSQL+" where c.site_id in(select value::uuid from jsonb_array_elements_text($1::text::jsonb)) and c.collection_status is null order by c.due_on",[JSON.stringify(sites.map(s=>s.id))]);return {today,returns:await returns(),collections:cycles.map(c=>({...c,...sites.find(s=>s.id===c.site_id),cycle_id:c.id}))}}
  if(op==="ace_lab_list"||op==="ace_lab_detail"){must(!field);const rows=await q(cyclesSQL+" join public.ace_ovitrap_sites s on s.id=c.site_id and s.unit_id=c.unit_id where c.unit_id=$1 and c.collection_status='collected'"+(op==="ace_lab_detail"?" and c.id=$2":"")+" order by c.collection_on desc,c.id limit 200",op==="ace_lab_detail"?[u,b.cycle]:[u]);if(op==="ace_lab_list")return {today,rows};must(rows.length===1,"Amostra não disponível nesta unidade.");return {today,item:rows[0],history:await q("select revision_no,result_kind,egg_count,result_on::text,source_reference,invalid_reason,correction_reason from public.ace_ovitrap_results where cycle_id=$1 and unit_id=$2 order by revision_no desc",[rows[0].id,u])}}
  must(uuid(b.intent),"Identificação do registro ausente.");

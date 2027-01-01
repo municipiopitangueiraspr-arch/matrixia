@@ -80,3 +80,15 @@
 .field-refinement .field-map-hint{font-size:.77rem;color:#526984;margin:3px 0 6px;line-height:1.4}
 .field-refinement .acs-dot.neutral{background:#7e8999}
 @media(max-width:480px){.field-refinement .m03-search-field input::placeholder{font-size:.82rem}}
+
+/* R28: operational dates organized without hiding any pending activity. */
+.field-agenda-groups{display:grid;gap:12px}
+.field-agenda-group{min-width:0}
+.field-agenda-group h3{margin:8px 0 5px;font-size:0.9rem;line-height:1.4}
+.field-agenda-group .acs-return:first-of-type,.field-agenda-group .s12-row:first-of-type{margin-top:0}
+
+@media(max-width:480px){
+ .field-agenda-group .acs-actions,.field-agenda-group .s12-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .field-agenda-group .acs-actions button:first-child,.field-agenda-group .s12-actions button:first-child{grid-column:1/-1}
+ .field-agenda-group .acs-actions button,.field-agenda-group .s12-actions button{min-width:0;overflow-wrap:normal}
+}

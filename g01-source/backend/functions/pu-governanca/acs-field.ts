@@ -1,3 +1,4 @@
+import {dueCounts} from "./field-agenda-summary.ts";
 import type {DB} from "./service.ts";
 import {HEALTH} from "./health-foundation.ts";
 import {stableJson,validCivilDate} from "./registry-rules.ts";
@@ -7,7 +8,7 @@ type Args={q:DB;id:string;op:string;b:Input;ctx:Context;audit:(q:DB,id:string,op
 const journey="saude.acs.territorio_visitas",contract=journey+".v1";
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const writes=new Set(["acs_visit","acs_return_reschedule","acs_return_cancel"]);
-export const ACS_OPS=new Set(["acs_context","acs_territory","acs_household","acs_agenda","acs_receipt","acs_close_intent",...writes]);
+export const ACS_OPS=new Set(["acs_context","acs_territory","acs_household","acs_agenda","acs_work_summary","acs_receipt","acs_close_intent",...writes]);
 export async function acsScopes(q:DB,id:string,ctx:Context,lock=false,kind:"visits"|"registry"|"care"|"ace"="visits"){
  const journeyCode=kind==="registry"?"saude.acs.cadastros":kind==="care"?"saude.acs.acompanhamentos":kind==="ace"?"saude.ace.territorio_vigilancia":journey;
  if(ctx.state!=="ready"||!ctx.functional_ready||ctx.origin?.sec!==HEALTH||!ctx.origin.id||!ctx.origin.placement_id)return [];
@@ -68,6 +69,11 @@ export async function acsField({q,id,op,b,ctx,audit,PublicError}:Args){
  }
  if(op==="acs_household"){const l=await lot(b.lot);const households=await q(`select h.id,h.unit_reference,h.address_line,h.address_number,h.no_number,h.neighborhood from public.territory_households h join public.territory_building_sources s on s.building_id=h.building_id and s.map_version_id=$1 where h.lot_id=$2 order by h.unit_reference`,[mv,l.id]);return {lot:l,households:await Promise.all(households.map(async h=>({...h,people:await q(residentSql+" order by p.full_name",[h.id])}))),visits:await q("select id,visit_date,modality,outcome,purpose from pu_entry.acs_visits where actor=$1 and microarea_id=$2 and lot_id=$3 order by created_at desc limit 25",[id,scope.microarea_id,l.id])}}
  const scopedReturns=`select r.id,r.due_date::text,r.state,r.revision::text,v.lot_id,v.household_id,v.person_id,v.purpose,l.registry_code from pu_entry.acs_returns r join pu_entry.acs_visits v on v.id=r.visit_id join public.territory_lots l on l.id=v.lot_id join public.territory_lot_sources s on s.lot_id=l.id and s.map_version_id=$3 join public.territory_lot_microareas a on a.lot_id=l.id and a.microarea_id=$2 and a.valid_until is null and a.valid_from<=now() where v.actor=$1 and v.microarea_id=$2 and (v.household_id is null or exists(select 1 from public.territory_households h join public.territory_building_sources bs on bs.building_id=h.building_id and bs.map_version_id=$3 where h.id=v.household_id and h.lot_id=v.lot_id and (v.person_id is null or exists(select 1 from public.family_residences fr join public.families f on f.id=fr.family_id and f.closed_at is null join public.family_memberships fm on fm.family_id=f.id and fm.valid_until is null and fm.valid_from<=now() where fr.household_id=h.id and fr.valid_until is null and fr.valid_from<=now() and fm.person_id=v.person_id))))`;
+ if(op==="acs_work_summary"){
+  if(!await one("select 1 from ("+lotSql+") lots limit 1",base))return {role:"acs",today,state:"not_configured"};
+  const returns=await dueCounts(q,"select id,due_date as due from ("+scopedReturns+" and r.state='PENDENTE') scoped",[id,scope.microarea_id,mv],today);
+  return {role:"acs",today,state:"ready",returns};
+ }
  if(op==="acs_agenda")return {today,returns:await q(scopedReturns+" and r.state='PENDENTE' order by r.due_date,r.id",[id,scope.microarea_id,mv])};
  must(uid(b.intent),"Gravação não identificada.");
  const old=await one("select operation,request_digest,result from pu_entry.registry_receipts where actor=$1 and intent=$2",[id,b.intent]);
