@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild'),fs=require('fs');
+const code=esbuild.buildSync({entryPoints:['backend/functions/pu-governanca/pharmacy-s06.ts'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text;
+const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);
+const op='ubs_pharmacy_lot_ledger';
+assert(m.exports.PHARMACY_READS.has(op));assert(!m.exports.PHARMACY_WRITES.has(op));assert(m.exports.pharmacyAllowed(op,'pharmacy_manage'));
+for(const role of ['consultation','dental','reception','pharmacy_dispense','nursing','triage','panel','vaccination','secretary','admin'])assert(!m.exports.pharmacyAllowed(op,role));
+const src=fs.readFileSync('backend/functions/pu-governanca/pharmacy-s06.ts','utf8');const sql=src.slice(src.indexOf('const lotLedgerSql='),src.indexOf('export async function pharmacyS06'));
+for(const table of ['pharmacy_receipt_lots','pharmacy_manual_receipts','pharmacy_dispense_lots','health_vaccination_records','pharmacy_stock_losses'])assert(sql.includes(table),table);
+for(const absent of ['person_id','prescription_id','episode_id','demand_id','source_reference','a.login','diagnosis'])assert(!sql.includes(absent),absent);
+assert(!/\b(insert|update|delete)\s+(?:into|public\.|pu_entry\.|from)/i.test(sql));
+assert.equal((sql.match(/warehouse_id=\$1 and [a-z]\.lot_id=\$2/g)||[]).length,5);
+console.log('PASS R25: extrato exclusivamente de leitura e gestão, cinco origens delimitadas, sem projeção de identificadores clínicos.');

@@ -4,9 +4,9 @@ import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Scope={assignment:string;posting:string;unit_id:string;department:string;role:string};
 type Args={q:DB;id:string;op:string;b:Input;scope:Scope;today:string;must:(v:unknown,m?:string)=>void;finish?:(result:Input,meta:Input)=>Promise<any>;digest?:string};
-export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_detail","ubs_pharmacy_metadata_history"]);
+export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_detail","ubs_pharmacy_metadata_history","ubs_pharmacy_lot_ledger"]);
 export const PHARMACY_WRITES=new Set(["ubs_rx_issue","ubs_rx_cancel","ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_stock_loss","ubs_pharmacy_dispense"]);
-export function pharmacyAllowed(op:string,role:string){return op.startsWith("ubs_rx_")?(role==="consultation"||role==="dental"):op==="ubs_pharmacy_stock"||["ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_metadata_history","ubs_pharmacy_stock_loss"].includes(op)?role==="pharmacy_manage":role==="pharmacy_dispense";}
+export function pharmacyAllowed(op:string,role:string){return op.startsWith("ubs_rx_")?(role==="consultation"||role==="dental"):op==="ubs_pharmacy_stock"||["ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_metadata_history","ubs_pharmacy_stock_loss","ubs_pharmacy_lot_ledger"].includes(op)?role==="pharmacy_manage":role==="pharmacy_dispense";}
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 // Factual text supplied by the qualified prescriber, never calculated or inferred.
 export function prescriptionDetails(row:Input,must:Args["must"]){
@@ -30,6 +30,30 @@ export async function pharmacyLotStock(q:DB,w:string,today:string){
    or exists(select 1 from public.inventory_receipt_allocations ia join public.procurement_receipt_lines rl on rl.id=ia.receipt_line_id join public.procurement_order_lines ol on ol.id=rl.order_line_id join public.procurement_minute_items mi on mi.id=ol.minute_item_id where ia.warehouse_id=$1 and mi.catalog_item_id=l.catalog_item_id and ia.allocated_quantity<>coalesce((select sum(pl.quantity) from public.pharmacy_receipt_lots pl where pl.receipt_line_id=ia.receipt_line_id and pl.warehouse_id=ia.warehouse_id),0))) reconciliation_required
   from public.pharmacy_lots l join public.procurement_catalog_items c on c.id=l.catalog_item_id join public.pharmacy_products pr on pr.catalog_item_id=c.id left join lateral(select sum(quantity) total from public.pharmacy_receipt_lots where warehouse_id=$1 and lot_id=l.id)a on true left join lateral(select sum(quantity) total from pu_entry.pharmacy_manual_receipts where warehouse_id=$1 and lot_id=l.id)m on true left join lateral(select sum(i.quantity) total from public.inventory_issues i where i.id in(select z.issue_id from public.pharmacy_dispense_lots z where z.warehouse_id=$1 and z.lot_id=l.id union all select vr.inventory_issue_id from public.health_vaccination_records vr where vr.warehouse_id=$1 and vr.lot_id=l.id and vr.inventory_issue_id is not null))x on true left join lateral(select sum(i.quantity) total from pu_entry.pharmacy_stock_losses sl join public.inventory_issues i on i.id=sl.issue_id where sl.warehouse_id=$1 and sl.lot_id=l.id)loss on true where a.total is not null or m.total is not null order by l.expires_on,l.batch_code,l.id`,[w,today])
  }
+// Logistics-only projection. No prescriptions, patients, episodes or clinical notes are returned.
+const lotLedgerSql=`
+select 'purchase:'||l.receipt_line_id::text movement_key,'purchase' kind,'Entrada por compra' label,l.quantity::text quantity,r.received_on::text occurred_on,e.occurred_at recorded_at,r.document_reference, nullif(btrim(a.name),'') actor_name,case when nullif(btrim(a.name),'') is not null then 'current' end actor_name_source
+from public.pharmacy_receipt_lots l join public.procurement_receipt_lines rl on rl.id=l.receipt_line_id join public.procurement_receipts r on r.id=rl.receipt_id
+left join public.inventory_operation_events e on e.receipt_line_id=l.receipt_line_id and e.warehouse_id=l.warehouse_id and e.event_kind='allocate'
+left join public.pharmacy_operation_events pe on pe.operation_key=e.operation_key and pe.operation_kind='allocate'
+left join pu_entry.account a on a.subject=pe.actor_id
+where l.warehouse_id=$1 and l.lot_id=$2
+union all
+select 'manual:'||m.id::text,'manual',case when m.source_kind='opening_balance' then 'Saldo inicial conferido' else 'Entrada manual documentada' end,m.quantity::text,m.received_on::text,m.recorded_at,m.document_reference,m.actor_name_snapshot,'historical'
+from pu_entry.pharmacy_manual_receipts m where m.warehouse_id=$1 and m.lot_id=$2
+union all
+select 'dispense:'||i.id::text,'dispense','Dispensação',(-i.quantity)::text,d.dispensed_on::text,coalesce(e.occurred_at,pe.occurred_at),null,nullif(btrim(a.name),''),case when nullif(btrim(a.name),'') is not null then 'current' end
+from public.pharmacy_dispense_lots l join public.inventory_issues i on i.id=l.issue_id join public.pharmacy_dispensations d on d.id=l.dispensation_id
+left join public.inventory_operation_events e on e.issue_id=i.id left join public.pharmacy_operation_events pe on pe.operation_key=d.operation_key and pe.operation_kind='dispense'
+left join pu_entry.account a on a.subject=d.actor_id
+where l.warehouse_id=$1 and l.lot_id=$2
+union all
+select 'vaccination:'||i.id::text,'vaccination','Aplicação registrada',(-i.quantity)::text,v.occurred_on::text,v.recorded_at,null,nullif(btrim(a.name),''),case when nullif(btrim(a.name),'') is not null then 'current' end
+from public.health_vaccination_records v join public.inventory_issues i on i.id=v.inventory_issue_id left join pu_entry.account a on a.subject=v.actor_id
+where v.warehouse_id=$1 and v.lot_id=$2
+union all
+select 'loss:'||l.id::text,'loss',case l.loss_kind when 'expired' then 'Baixa por vencimento' when 'damaged' then 'Baixa por avaria' else 'Perda documentada' end,(-i.quantity)::text,l.occurred_on::text,l.recorded_at,l.document_reference,l.actor_name_snapshot,'historical'
+from pu_entry.pharmacy_stock_losses l join public.inventory_issues i on i.id=l.issue_id where l.warehouse_id=$1 and l.lot_id=$2`;
 export async function pharmacyS06({q,id,op,b,scope,today,must,finish,digest}:Args){
  must(pharmacyAllowed(op,scope.role),"Atividade farmacêutica indisponível para sua competência.");
  const one=async(s:string,a:unknown[]=[]) => (await q(s,a))[0],u=scope.unit_id,p=scope.posting;
@@ -70,6 +94,14 @@ export async function pharmacyS06({q,id,op,b,scope,today,must,finish,digest}:Arg
   const history=w?await queuePage(q,`select r.id,r.operation_key,r.recorded_at,r.received_on::text,r.source_kind,r.source_label,r.document_reference,r.reason,r.actor_name_snapshot,r.quantity,c.description,c.measure_unit,l.batch_code,l.manufacturer,l.expires_on::text from pu_entry.pharmacy_manual_receipts r join public.procurement_catalog_items c on c.id=r.catalog_item_id join public.pharmacy_lots l on l.id=r.lot_id where r.warehouse_id=$1 and r.unit_id=$2`,[w.id,u],{page:b.manual_page??1,page_size:40,query:b.manual_query??""},must,{fields:["description","batch_code","manufacturer","document_reference","source_label","actor_name_snapshot"],order:"recorded_at desc,id desc"}):null;
   const losses=w?await queuePage(q,`select r.id,r.recorded_at,r.occurred_on::text,r.loss_kind,r.document_reference,r.reason,r.actor_name_snapshot,i.quantity::text,c.description,c.measure_unit,l.batch_code,l.manufacturer,l.expires_on::text from pu_entry.pharmacy_stock_losses r join public.inventory_issues i on i.id=r.issue_id join public.procurement_catalog_items c on c.id=r.catalog_item_id join public.pharmacy_lots l on l.id=r.lot_id where r.warehouse_id=$1 and r.unit_id=$2`,[w.id,u],{page:b.loss_page??1,page_size:40,query:b.loss_query??""},must,{fields:["description","batch_code","manufacturer","document_reference","actor_name_snapshot"],order:"recorded_at desc,id desc"}):null;
   return {today,locations:wh,warehouse:w?.id??null,losses:losses?.rows??[],loss_page:losses?.meta??null,warehouses:await q("select w.id,w.display_name,w.code from public.inventory_warehouses w left join public.pharmacy_locations l on l.warehouse_id=w.id where w.unit_id=$1 and l.warehouse_id is null order by w.display_name",[u]),products:await products(true),catalog:await q("select c.id,c.code,c.description,c.measure_unit from public.procurement_catalog_items c where not exists(select 1 from public.pharmacy_products p where p.catalog_item_id=c.id) order by c.description limit 500"),receipts:receipts.filter(x=>Number(x.received_quantity)>Number(x.allocated)),manual_receipts:history?.rows??[],manual_page:history?.meta??null,lots:w?await stock(w.id):[]};
+ }
+ if(op==="ubs_pharmacy_lot_ledger"){
+  const w=await warehouse(b.warehouse);must(uid(b.lot),"Selecione um lote existente.");
+  const lot=(await stock(w.id)).find(x=>x.id===b.lot);must(lot,"Lote indisponível nesta farmácia.");
+  const args=[w.id,lot.id];const page=await queuePage(q,lotLedgerSql,args,{page:b.page??1,page_size:40,query:b.query??""},must,{fields:["label","document_reference","actor_name"],order:"occurred_on desc,recorded_at desc nulls last,movement_key"});
+  const sum=await one("select (coalesce(sum(quantity::numeric),0)=$3::numeric) consistent from ("+lotLedgerSql+") movements",[...args,lot.available]);
+  const inconsistent=!!lot.reconciliation_required||!Number.isFinite(Number(lot.available))||Number(lot.available)<0||sum?.consistent!==true;
+  return {today,warehouse_name:w.display_name,lot:{id:lot.id,description:lot.description,measure_unit:lot.measure_unit,batch_code:lot.batch_code,manufacturer:lot.manufacturer,expires_on:lot.expires_on,expired:lot.expired,available:lot.available,reconciliation_required:inconsistent},rows:page.rows,page:page.meta};
  }
  if(op==="ubs_pharmacy_metadata_history"){
   must(uid(b.catalog_item),"Selecione o produto.");must(await one("select 1 from public.pharmacy_products where catalog_item_id=$1",[b.catalog_item]),"Produto indisponível.");
