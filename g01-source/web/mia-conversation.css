@@ -31,3 +31,27 @@
 .mia-next-actions{display:flex;flex-wrap:wrap;gap:.5rem}.mia-next-actions:empty{display:none}.mia-next-actions button{min-height:44px;border:1px solid #c9d5e6;border-radius:12px;background:white;color:#334155;padding:.55rem .7rem;font-weight:650;cursor:pointer;text-align:left}.mia-next-actions button:hover{border-color:#6366f1;color:#4338ca}
 
 .mia-chat-panel .care-form{display:grid;gap:.35rem;align-items:stretch;padding:0;margin:0;min-width:0}.mia-chat-panel .care-form label{min-width:0}.mia-chat-panel .care-form input[type="checkbox"]{flex:none;width:20px;height:20px}.mia-chat-panel .care-form button,.mia-search-action>button{min-height:44px}.mia-search-action>button{justify-self:start;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;padding:.6rem .9rem;cursor:pointer}
+
+/* MS10: prioritize the conversation without removing normal journeys. */
+.mia-chat-panel .mia-chat-heading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.45rem}
+.mia-chat-panel .mia-chat-heading>div{min-width:0}
+.mia-chat-panel .mia-chat-close{justify-self:end}
+.mia-chat-panel .mia-fact-card .mia-facts:has(>div:only-child){grid-template-columns:1fr}
+.mia-chat-panel .mia-fact-card .mia-facts:has(>div:only-child)>div:not(.mia-fact-group){display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.mia-chat-panel .mia-fact-card .mia-facts:has(>div:only-child)>div:not(.mia-fact-group) dd{font-size:1.35rem}
+@media(max-width:480px){
+ .mia-chat-panel .mia-chat-heading{grid-template-columns:minmax(0,1fr) auto}
+ .mia-chat-panel .mia-chat-heading>div{grid-row:1;grid-column:1}
+ .mia-chat-panel .mia-chat-close{grid-row:1;grid-column:2}
+ .mia-chat-panel .mia-chat-heading .mia-cancel{grid-column:1/-1;grid-row:2;justify-self:start;padding:.4rem .7rem}
+}
+/* The legacy desk margin is intended for top-level shortcuts, not each chat button. */
+.intelligent-desk .mia-chat-panel button{margin:0}
+.intelligent-desk .mia-chat-panel>form input{margin:0}
+.mia-chat-panel .mia-new-conversation{display:inline-flex;align-items:center;gap:.4rem;justify-content:center}
+@media(max-width:480px){
+ .mia-chat-panel .mia-chat-heading:has(.mia-new-conversation){grid-template-columns:minmax(0,1fr) 44px 44px}
+ .mia-chat-panel .mia-chat-heading .mia-new-conversation{grid-column:2;grid-row:1;width:44px;min-width:44px;padding:0}
+ .mia-chat-panel .mia-chat-heading .mia-new-conversation span{display:none}
+ .mia-chat-panel .mia-chat-heading:has(.mia-new-conversation) .mia-chat-close{grid-column:3}
+}
