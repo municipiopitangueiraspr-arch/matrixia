@@ -1,3 +1,4 @@
+import type {WorkStart} from "./useUbsWorkAttention";
 import {StatusVisual,operationalTone,type StatusTone} from "./StatusVisual";
 import {TransactionNotice,workflowNoticeKind} from "./TransactionNotice";
 import {QueuePager} from "./QueuePager";
@@ -24,12 +25,12 @@ const sk=(s:Scope)=>s.assignment+":"+String(s.posting??"");
 const norm=(v:any)=>String(v??"").trim().toLocaleLowerCase("pt-BR");
 const requestStatus=(r:Row)=>r.cancelled_at?"Cancelada":r.return_done||(!r.needs_return&&r.outbound_done)?"Transporte concluído":r.stale&&!r.outbound_done?"Agendamento alterado":r.return_count?(r.outbound_done?"Ida concluída · retorno planejado":"Ida e retorno planejados"):r.outbound_done?"Ida concluída · retorno pendente":r.outbound_count?"Ida planejada":"Aguardando viagem";
 export function requestStatusTone(r:Row):StatusTone{return r.cancelled_at?"neutral":r.return_done||(!r.needs_return&&r.outbound_done)?"success":r.stale&&!r.outbound_done?"attention":r.return_count||r.outbound_count?"info":"attention";}
-export function TransportWorkspace({actor,role,back}:{actor:string;role:TransportRole;back:()=>void}){
+export function TransportWorkspace({actor,role,back,start}:{actor:string;role:TransportRole;back:()=>void;start?:WorkStart}){
  const manager=role==="transport_manage",storageKey="matrixia-s10:"+actor+":"+role;
- const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[tab,setTab]=useState(manager?"requests":"trips"),[query,setQuery]=useState(""),[showAll,setShowAll]=useState(false),[editor,setEditor]=useState<Editor|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[formError,setFormError]=useState(""),[pending,setPending]=useState<Locator|null>(()=>{try{const o=JSON.parse(sessionStorage.getItem(storageKey)||"null");return o&&typeof o.assignment==="string"&&typeof o.intent==="string"&&typeof o.operation==="string"?o:null}catch{return null}}),[missing,setMissing]=useState(false);
+ const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[tab,setTab]=useState(manager&&start!=="trips"?"requests":"trips"),[query,setQuery]=useState(""),[showAll,setShowAll]=useState(false),[editor,setEditor]=useState<Editor|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[formError,setFormError]=useState(""),[pending,setPending]=useState<Locator|null>(()=>{try{const o=JSON.parse(sessionStorage.getItem(storageKey)||"null");return o&&typeof o.assignment==="string"&&typeof o.intent==="string"&&typeof o.operation==="string"?o:null}catch{return null}}),[missing,setMissing]=useState(false);
  useEffect(()=>{const hide=()=>{if(document.hidden)setNotice(old=>workflowNoticeKind(old)==="warning"?old:"")};document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide)},[]);
  const live=useRef(true),seq=useRef(0),lock=useRef(false),current=useRef<Scope|null>(null),selected=useRef<string|null>(null),editing=useRef(false),detailRef=useRef<HTMLElement>(null);editing.current=!!editor;
- const pageRef=useRef({section:manager?"requests":"trips",query:"",filter:"active",page:1,page_size:40});
+ const pageRef=useRef({section:manager&&start!=="trips"?"requests":"trips",query:"",filter:"active",page:1,page_size:40});
  const [candidateQuery,setCandidateQuery]=useState("");const candidateRef=useRef({candidate_query:"",candidate_page:1,candidate_page_size:40});
  const invoke=(op:string,b:Row={})=>api(op,b,undefined,actor),fields=(s:Scope)=>({assignment:s.assignment,posting:s.posting});
  async function refresh(chosen?:Scope,tripId?:string|null,quiet=false){

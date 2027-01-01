@@ -535,7 +535,7 @@ function App() {
           ) : page==="ubs:panel" && ubsRoles.includes("panel") ? (
             <UbsPanel key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : ["ubs:transport_manage","ubs:transport_driver"].includes(page) && ubsRoles.includes(page.slice(4)) ? (
-            <TransportWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as TransportRole} back={()=>{go("mesa");say("")}}/>
+            <TransportWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as TransportRole} start={workStart} back={()=>{go("mesa");say("")}}/>
           ) : ["ubs:regulation_review","ubs:regulation_ops","ubs:exam_collection","ubs:exam_result"].includes(page) && ubsRoles.includes(page.slice(4)) ? (
             <RegulationWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as RegRole} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("ubs:") && ubsRoles.includes(page.slice(4)) ? (

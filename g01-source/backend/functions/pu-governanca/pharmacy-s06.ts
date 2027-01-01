@@ -4,7 +4,7 @@ import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Scope={assignment:string;posting:string;unit_id:string;department:string;role:string};
 type Args={q:DB;id:string;op:string;b:Input;scope:Scope;today:string;must:(v:unknown,m?:string)=>void;finish?:(result:Input,meta:Input)=>Promise<any>;digest?:string};
-export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_detail","ubs_pharmacy_metadata_history","ubs_pharmacy_lot_ledger"]);
+export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_work_summary","ubs_pharmacy_detail","ubs_pharmacy_metadata_history","ubs_pharmacy_lot_ledger"]);
 export const PHARMACY_WRITES=new Set(["ubs_rx_issue","ubs_rx_cancel","ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_stock_loss","ubs_pharmacy_dispense"]);
 export function pharmacyAllowed(op:string,role:string){return op.startsWith("ubs_rx_")?(role==="consultation"||role==="dental"):op==="ubs_pharmacy_stock"||["ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_metadata_history","ubs_pharmacy_stock_loss","ubs_pharmacy_lot_ledger"].includes(op)?role==="pharmacy_manage":role==="pharmacy_dispense";}
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
@@ -175,6 +175,12 @@ export async function pharmacyS06({q,id,op,b,scope,today,must,finish,digest}:Arg
   must(total<=Number(r.received_quantity)-Number(r.allocated),"Quantidade excede o saldo do recebimento.");await q("insert into public.inventory_receipt_allocations(receipt_line_id,warehouse_id,allocated_quantity,allocated_on) values($1,$2,$3,$4)",[r.id,w.id,total,today]);for(const l of rows)await q("insert into public.pharmacy_receipt_lots(receipt_line_id,warehouse_id,lot_id,quantity) values($1,$2,$3,$4)",[r.id,w.id,l.id,l.quantity]);
   await q("insert into public.inventory_operation_events(operation_key,event_kind,catalog_item_id,occurred_at,municipal_day,request,result,receipt_line_id,warehouse_id) values($1,'allocate',$2,now(),$3,$4::jsonb,$5::jsonb,$6,$7)",[b.intent,r.catalog_item_id,today,JSON.stringify({receipt_line:r.id,warehouse:w.id,lots:rows}),JSON.stringify({allocated:total}),r.id,w.id]);
   await q("insert into public.pharmacy_operation_events(operation_key,operation_kind,request_digest,occurred_at,municipal_day,warehouse_id,receipt_line_id,actor_id,assignment_id) values($1,'allocate',$2,now(),$3,$4,$5,$6,$7)",[b.intent,digest,today,w.id,r.id,id,scope.assignment]);return finish!({ok:true,id:r.id,allocated:total},{warehouse:w.id,receipt:r.id,quantity:total})
+ }
+ if(op==="ubs_pharmacy_work_summary"){
+  const wh=await locations();
+  if(wh.length!==1)return {role:scope.role,today,state:wh.length?"choose_location":"not_configured"};
+  const [counts]=await q(`select count(*) filter(where status='pending')::int pending,count(*) filter(where status='partial')::int partial from (${rxSql} and rx.target_warehouse_id=$1 and w.unit_id=$2) work`,[wh[0].id,u,today]);
+  return {role:scope.role,today,state:"ready",pending:counts.pending,partial:counts.partial};
  }
  const wh=await locations();if(write)must(uid(b.warehouse),"Selecione a farmácia antes da entrega.");const w=b.warehouse?await warehouse(b.warehouse):wh[0];
  if(op==="ubs_pharmacy_queue"){if(!w)return {today,locations:wh,warehouse:null,prescriptions:[],page:null};const section=b.section??"all";must(["queue","history","all"].includes(String(section)),"Confira a lista.");const page=await queuePage(q,rxSql+" and rx.target_warehouse_id=$1 and w.unit_id=$2",[w.id,u,today],b,must,{fields:["full_name","preferred_name","case status when 'pending' then 'Aguardando dispensação' when 'partial' then 'Dispensação parcial' when 'complete' then 'Entregue' when 'cancelled' then 'Cancelada' when 'expired' then 'Validade encerrada' else '' end"],order:"issued_at desc,id",where:section==="queue"?"status in ('pending','partial')":section==="history"?"status not in ('pending','partial')":"true"});return {today,locations:wh,warehouse:w.id,prescriptions:page.rows,page:page.meta}}

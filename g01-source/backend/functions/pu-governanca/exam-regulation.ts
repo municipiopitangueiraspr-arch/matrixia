@@ -5,7 +5,7 @@ import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Scope={assignment:string;posting:string|null;unit_id:string;department:string;role:string};
 type Args={q:DB;id:string;op:string;b:Input;scope:Scope;today:string;must:(v:unknown,m?:string)=>void;finish?:(r:Input,m:Input)=>Promise<any>;digest?:string;practitionersList?:(flow:string)=>Promise<any[]>};
-export const REG_READS=new Set(["ubs_regulation_list","ubs_regulation_detail","ubs_exam_lab_list","ubs_exam_lab_detail"]);
+export const REG_READS=new Set(["ubs_regulation_list","ubs_regulation_work_summary","ubs_regulation_detail","ubs_exam_lab_list","ubs_exam_lab_detail"]);
 export const REG_WRITES=new Set(["ubs_regulation_advance","ubs_exam_sample","ubs_exam_report"]);
 export function regAllowed(op:string,role:string){return op.startsWith("ubs_regulation_")?["regulation_review","regulation_ops"].includes(role):op==="ubs_exam_sample"?["exam_collection","exam_result"].includes(role):op==="ubs_exam_report"?role==="exam_result":["exam_collection","exam_result"].includes(role)}
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
@@ -33,6 +33,14 @@ export async function examRegulation({q,id,op,b,scope,today,must,finish,digest,p
  async function item(){must(uid(b.demand));const rows=await q(base+" and d.id=$3",[u,scope.department,b.demand]);must(rows.length===1,"Solicitação indisponível ou exige conciliação de pedidos.");return rows[0]}
  async function history(caseId:unknown){if(!caseId)return [];return q(`select sequence_no,event_kind,occurred_at,scheduled_for,destination_label,priority_label,completion_reference,${review?"reason":"case when event_kind in ('returned','denied','cancelled') then 'Decisão registrada; confira com o setor responsável.' when event_kind='absent' then 'Não comparecimento confirmado.' end as reason"} from public.health_regulation_events where case_id=$1 order by sequence_no desc limit 100`,[caseId])}
  async function reports(order:unknown){if(!order)return [];return q(`select r.id,r.sample_id,r.reported_at,r.received_at,r.source_reference,r.revision_no,r.correction_reason,(select coalesce(jsonb_agg(jsonb_build_object('component_code',o.component_code,'numeric_value',o.numeric_value::text,'text_value',o.text_value,'unit_label',o.unit_label,'reference_label',o.reference_label) order by o.component_code),'[]'::jsonb) from public.health_exam_observations o where o.report_id=r.id) observations from public.health_exam_reports r where r.exam_order_id=$1 order by revision_no desc`,[order])}
+ if(op==="ubs_regulation_work_summary"){
+  const [x]=await q(`select count(distinct demand_id) filter(where stage='new' or (stage in ('returned','resubmitted') and demand_status='resubmitted'))::int awaiting_receipt,
+    count(distinct demand_id) filter(where stage='queued')::int awaiting_review,
+    count(distinct demand_id) filter(where stage='authorized' and sample_count=0 and report_count=0)::int awaiting_booking,
+    count(distinct demand_id) filter(where stage='booked' and (scheduled_for at time zone 'America/Sao_Paulo')::date=$3::date)::int booked_today
+    from (${base}) work`,[u,scope.department,today]);
+  return review?{role:scope.role,today,awaiting_receipt:x.awaiting_receipt,awaiting_review:x.awaiting_review}:{role:scope.role,today,awaiting_receipt:x.awaiting_receipt,awaiting_booking:x.awaiting_booking,booked_today:x.booked_today};
+ }
  if(op==="ubs_regulation_list"||op==="ubs_exam_lab_list"){const state=b.filter??"all";must(["active","all"].includes(String(state)),"Confira a situação.");const page=await queuePage(q,base,[u,scope.department],b,must,{fields:["full_name","preferred_name","service","exam_name","case stage when 'new' then 'Aguardando recebimento' when 'queued' then 'Em análise' when 'authorized' then 'Autorizada' when 'booked' then 'Agendada' when 'returned' then 'Devolvida' when 'resubmitted' then 'Reenviada' when 'denied' then 'Não autorizada' when 'cancelled' then 'Cancelada' when 'completed' then 'Concluída' when 'absent' then 'Não compareceu' else '' end"],order:"requested_at,demand_id,order_id nulls first",where:state==="active"?"stage not in ('completed','cancelled','denied')":"true"});return {today,rows:page.rows.map(summary),page:page.meta}}
  const d=await item();const local=multiRole(d.care_flow);
  if(op==="ubs_regulation_detail")return {item:summary(d),history:await history(d.case_id),clinical_reason:review?(await one("select clinical_reason from public.health_referral_sources where target_demand_id=$1 and person_id=$2",[d.demand_id,d.person_id]))?.clinical_reason??null:null,

@@ -4,7 +4,7 @@ import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Scope={assignment:string;posting:string|null;unit_id:string;department:string;role:string};
 type Args={q:DB;id:string;op:string;b:Input;scope:Scope;today:string;must:(v:unknown,m?:string)=>void;finish?:(r:Input,m:Input)=>Promise<any>;digest?:string};
-export const TRANSPORT_READS=new Set(["ubs_transport_list","ubs_transport_trip_detail"]);
+export const TRANSPORT_READS=new Set(["ubs_transport_list","ubs_transport_work_summary","ubs_transport_trip_detail"]);
 export const TRANSPORT_WRITES=new Set(["ubs_transport_request","ubs_transport_request_cancel","ubs_transport_vehicle_create","ubs_transport_vehicle_active","ubs_transport_driver_verify","ubs_transport_driver_active","ubs_transport_trip_create","ubs_transport_assign","ubs_transport_remove","ubs_transport_trip_cancel","ubs_transport_trip_event","ubs_transport_passenger_event"]);
 export function transportAllowed(op:string,role:string){if(op==="ubs_transport_request")return role==="regulation_ops";if(op==="ubs_transport_request_cancel")return role==="regulation_ops"||role==="transport_manage";if(TRANSPORT_READS.has(op))return role==="transport_manage"||role==="transport_driver";if(["ubs_transport_trip_event","ubs_transport_passenger_event"].includes(op))return role==="transport_driver";return role==="transport_manage"}
 const uid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
@@ -44,6 +44,18 @@ export async function transportS10({q,id,op,b,scope,today,must,finish}:Args){
  where a.active and not a.provisional and a.pending_reset is null and g.resource_id=$1 and pl.sec='saude_vigilancia_sanitaria' and g.origin_destination_snapshot=pl.sec and o.review_generation=c.review_generation and g.revoked_at is null and o.withdrawn_at is null and g.starts_at<=now() and now()<g.ends_at and o.starts_at<=now() and now()<o.ends_at order by a.name,a.subject`,[u,scope.department])}
  const vehicles=()=>q("select id,plate,display_name,passenger_capacity,active from public.municipal_fleet_vehicles where unit_id=$1 order by active desc,display_name,plate",[u]);
  const drivers=()=>q("select d.id,d.subject,d.license_category,d.valid_until::text,d.active,a.name from public.health_transport_drivers d join pu_entry.account a on a.subject=d.subject where d.unit_id=$1 order by d.active desc,a.name",[u]);
+ if(op==="ubs_transport_work_summary"){
+  const dateParam="$"+(tripArgs.length+1);
+  const [trips]=await q(`select count(*) filter(where stage='planned' and (planned_departure_at at time zone 'America/Sao_Paulo')::date=${dateParam}::date)::int planned_today,
+    count(*) filter(where stage in ('departed','arrived'))::int in_progress from (${tripSql}) work`,[...tripArgs,today]);
+  const common={role:scope.role,today,planned_today:trips.planned_today,in_progress:trips.in_progress};
+  if(!manager)return common;
+  const [requests]=await q(`select count(*) filter(where cancelled_at is null and not stale and outbound_count=0 and not outbound_done)::int awaiting_trip,
+    count(*) filter(where cancelled_at is null and needs_return and outbound_done and return_count=0 and not return_done)::int awaiting_return,
+    count(*) filter(where cancelled_at is null and stale and not outbound_done)::int requires_review
+    from (${reqSql} where r.target_unit_id=$1) work`,[u]);
+  return {...common,awaiting_trip:requests.awaiting_trip,awaiting_return:requests.awaiting_return,requires_review:requests.requires_review};
+ }
  if(op==="ubs_transport_list"){
  const section=b.section??"trips",state=b.filter??"all";must(["requests","trips"].includes(String(section))&&["active","all"].includes(String(state)),"Confira os filtros.");
  const params=(name:string)=>section===name?b:{page:1,page_size:b.page_size??200};

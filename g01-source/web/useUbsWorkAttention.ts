@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
 import {api} from "./api";
 import type {StatusTone} from "./StatusVisual";
-const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição"} as const;
+const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
 type Role=keyof typeof labels;
-export type WorkStart="agenda"|"resume";
+export type WorkStart="agenda"|"resume"|"trips";
 export type WorkAttention={title:string;summary:string;actionLabel:string;destination:`ubs:${Role}`;tone:StatusTone;start?:WorkStart};
 const isRole=(s:string):s is Role=>Object.prototype.hasOwnProperty.call(labels,s);
 const count=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
@@ -17,11 +17,39 @@ export async function ubsWorkAttention(actor:string,roles:string[],request=api):
   const items=context.scopes.filter((s:any)=>s.role===role);
   if(!items.length)return null; // current backend no longer authorizes this role
   const base={title:labels[role],destination:`ubs:${role}` as const};
-  if(items.length!==1)return {...base,summary:"Escolha sua lotação para conferir o trabalho disponível.",actionLabel:"Escolher lotação",tone:"info" as const};
+  if(items.length!==1)return {...base,summary:"Escolha sua lotação para conferir o trabalho disponível.",actionLabel:"Escolher lotação",tone:"neutral" as const};
   const {assignment,posting}=items[0];
   if(typeof assignment!=="string"||!(posting===null||typeof posting==="string"))throw Error("Contexto incompleto.");
-  const data=await request("ubs_work_summary",{assignment,posting},undefined,actor);
+  const op=role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
+  const data=await request(op,{assignment,posting},undefined,actor);
   if(data?.role!==role||typeof data.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.today))throw Error("Resumo indisponível.");
+  if(role==="pharmacy_dispense"){
+   if(data.state==="not_configured")return {...base,summary:"Nenhuma farmácia cadastrada nesta unidade. Solicite a configuração à gestão.",actionLabel:"Abrir farmácia",tone:"attention"};
+   if(data.state==="choose_location")return {...base,summary:"Há mais de uma farmácia nesta unidade. Confira a farmácia selecionada na jornada.",actionLabel:"Abrir farmácia",tone:"neutral"};
+   if(data.state!=="ready"||!count(data.pending)||!count(data.partial))throw Error("Resumo indisponível.");
+   const summary=[data.pending?plural(data.pending,"receita aguardando entrega","receitas aguardando entrega"):null,data.partial?plural(data.partial,"receita parcialmente atendida","receitas parcialmente atendidas"):null].filter(Boolean).join(" · ")||"Nenhuma receita aguardando dispensação nesta farmácia.";
+   return {...base,summary,actionLabel:data.pending||data.partial?"Ver receitas pendentes":"Abrir farmácia",tone:data.pending||data.partial?"attention":"neutral"};
+  }
+  if(role==="regulation_review"||role==="regulation_ops"){
+   if(!count(data.awaiting_receipt))throw Error("Resumo indisponível.");
+   const first=data.awaiting_receipt?plural(data.awaiting_receipt,"solicitação a receber","solicitações a receber"):null;
+   if(role==="regulation_review"){
+    if(!count(data.awaiting_review))throw Error("Resumo indisponível.");
+    return {...base,summary:[first,data.awaiting_review?plural(data.awaiting_review,"solicitação em análise","solicitações em análise"):null].filter(Boolean).join(" · ")||"Nenhuma solicitação nova ou em análise nesta competência.",actionLabel:"Abrir avaliação",tone:data.awaiting_receipt||data.awaiting_review?"attention":"neutral"};
+   }
+   if(!count(data.awaiting_booking)||!count(data.booked_today))throw Error("Resumo indisponível.");
+   return {...base,summary:[first,data.awaiting_booking?plural(data.awaiting_booking,"solicitação autorizada para agendar","solicitações autorizadas para agendar"):null,data.booked_today?plural(data.booked_today,"agendamento de hoje","agendamentos de hoje"):null].filter(Boolean).join(" · ")||"Nenhuma solicitação nova, autorização para agendar ou agendamento de hoje.",actionLabel:"Abrir regulação",tone:data.awaiting_receipt||data.awaiting_booking?"attention":"neutral"};
+  }
+  if(role==="transport_manage"||role==="transport_driver"){
+   if(!count(data.planned_today)||!count(data.in_progress))throw Error("Resumo indisponível.");
+   const trips=[data.planned_today?plural(data.planned_today,"viagem planejada para hoje","viagens planejadas para hoje"):null,data.in_progress?plural(data.in_progress,"viagem em andamento","viagens em andamento"):null];
+   if(role==="transport_manage"){
+    if(!count(data.awaiting_trip)||!count(data.awaiting_return)||!count(data.requires_review))throw Error("Resumo indisponível.");
+    const requests=data.awaiting_trip||data.awaiting_return||data.requires_review;
+    return {...base,summary:[data.requires_review?plural(data.requires_review,"agendamento alterado para revisar","agendamentos alterados para revisar"):null,data.awaiting_trip?plural(data.awaiting_trip,"solicitação aguardando viagem","solicitações aguardando viagem"):null,data.awaiting_return?plural(data.awaiting_return,"retorno aguardando planejamento","retornos aguardando planejamento"):null,...trips].filter(Boolean).join(" · ")||"Nenhuma solicitação aguardando planejamento ou revisão; nenhuma viagem de hoje ou em andamento.",actionLabel:requests?"Ver solicitações":"Ver viagens",tone:requests?"attention":data.in_progress?"info":"neutral",start:requests?undefined:"trips"};
+   }
+   return {...base,summary:trips.filter(Boolean).join(" · ")||"Nenhuma viagem planejada para hoje ou em andamento.",actionLabel:"Ver minhas viagens",tone:data.in_progress?"info":"neutral"};
+  }
   if(role==="reception"){
    if(!count(data.new_requests)||!count(data.awaiting_arrival))throw Error("Resumo indisponível.");
    const summary=[data.new_requests?plural(data.new_requests,"nova solicitação","novas solicitações"):null,data.awaiting_arrival?plural(data.awaiting_arrival,"agendamento aguardando chegada hoje","agendamentos aguardando chegada hoje"):null].filter(Boolean).join(" · ")||"Nenhuma nova solicitação ou chegada agendada pendente.";
