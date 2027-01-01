@@ -5,3 +5,4 @@
 - Validação de campos, indicador de carregamento, recortes de acesso e instruções de recuperação permanecem no contexto do formulário. Não apresentar o estado de consulta como sucesso de gravação.
 - Confirmar ações sensíveis por componentes acessíveis da interface, não pela janela nativa do navegador.
 - Novas jornadas e módulos aderem ao mesmo componente, tom e convenção. Não criar variantes de toast inline por módulo.
+- Avisos devem ficar acima do painel modal nativo, inclusive em celular. O teste em Chromium confirma que o elemento está na camada superior e os botões de erro recebem interação, mesmo com o modal aberto.

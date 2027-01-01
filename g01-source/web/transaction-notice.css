@@ -1,4 +1,4 @@
-.transaction-popup{position:fixed!important;z-index:6500!important;top:clamp(14px,9vh,96px)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(450px,calc(100vw - 32px));max-width:none!important;box-sizing:border-box;display:flex!important;align-items:center;gap:13px;padding:16px!important;margin:0!important;border:1px solid #a5dfbe!important;border-radius:16px!important;background:#f1fcf6!important;color:#145b39!important;box-shadow:0 14px 40px #23364b36;animation:none!important;font-size:14px!important;line-height:1.4}
+.transaction-popup{position:fixed!important;z-index:6500!important;top:clamp(14px,9vh,96px)!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;width:min(450px,calc(100vw - 32px));max-width:none!important;box-sizing:border-box;display:flex!important;align-items:center;gap:13px;padding:16px!important;margin:0!important;border:1px solid #a5dfbe!important;border-radius:16px!important;background:#f1fcf6!important;color:#145b39!important;box-shadow:0 14px 40px #23364b36;animation:none!important;font-size:14px!important;line-height:1.4}
 .transaction-popup>svg{flex:none}
 .transaction-popup>div{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
 .transaction-popup strong{font-size:16px}
@@ -11,3 +11,5 @@
 .transaction-popup>div>small{font-size:13px;font-weight:500;margin-top:5px}
 .transaction-popup footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px}
 .transaction-popup footer button:last-child{background:#fff!important;font-weight:750!important}
+
+.transaction-popup::backdrop{background:transparent;pointer-events:none}
