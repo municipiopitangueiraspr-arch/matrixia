@@ -15,6 +15,10 @@ const icons={success:CheckCircle2,attention:AlertTriangle,error:XCircle,neutral:
 export function StatusVisual({tone,children,className=""}:{tone:StatusTone;children:ReactNode;className?:string}){
  const Icon=icons[tone];return <span className={"status-visual status-"+tone+" "+className}><Icon size={15} aria-hidden="true"/><span>{children}</span></span>;
 }
+export function acsLotTone(households:unknown,useKind:unknown):"assigned"|"neutral"|"pending"{
+ if(Number(households)>0)return "assigned";
+ return ["commercial","public","vacant","other"].includes(String(useKind))?"neutral":"pending";
+}
 export type DeskAttention={title:string;summary:string;actionLabel:string;onAction:()=>void};
 export function AttentionCard({attention}:{attention:DeskAttention}){
  return <section className="mia-attention" aria-label="Atenção necessária"><div><StatusVisual tone="attention">Atenção</StatusVisual><strong>{attention.title}</strong><small>{attention.summary}</small></div><button type="button" onClick={attention.onAction}>{attention.actionLabel}<ArrowRight size={17}/></button></section>;

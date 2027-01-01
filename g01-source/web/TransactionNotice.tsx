@@ -11,6 +11,11 @@ export function explainFailure(text:string){
  if(/atualize|versão|mudou|conflito/i.test(text))return {problem:text,next:"Atualize a consulta, confira as informações e tente novamente."};
  return {problem:text,next:"Confira as informações indicadas e volte à atividade para corrigir ou tentar novamente."};
 }
+export function workflowNoticeKind(text:string):Kind{
+ if(/rascunho retomado|consulta atualizada|intenção encerrada sem nova gravação/i.test(text))return "info";
+ if(/rascunho foi descartado|rascunho descartado|gravação a conferir/i.test(text))return "warning";
+ return "success";
+}
 export function TransactionNotice({kind,text,className="",onClose,onRetry}:{kind:Kind;text:string;className?:string;onClose?:()=>void;onRetry?:()=>void}){
  const [dismissed,setDismissed]=useState(false),previous=useRef<HTMLElement|null>(null);
  const critical=kind==="error"||kind==="warning";

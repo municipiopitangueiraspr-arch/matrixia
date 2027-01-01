@@ -12,8 +12,8 @@ import "./clinical-s05.css";
 const date=(v:string)=>v?new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"}).format(new Date(v)):"";
 const attendance:Record<string,string>={scheduled:"Consulta agendada",programmed:"Cuidado programado",spontaneous:"Demanda espontânea",initial_listening:"Escuta inicial",other:"Outro atendimento"};
 const statuses:Record<string,string>={active:"Ativa",latent:"Latente",resolved:"Resolvida",suspected:"Suspeita",other:"Outra situação"};
-type Props={episode:string|null;read:(op:string,fields:Row)=>Promise<any>;save:(op:string,fields:Row)=>Promise<unknown>;close:()=>void;busy:boolean;error:string;refresh:number;message:string};
-export function ClinicalSheet({episode,read,save,close,busy,error,refresh,message}:Props){
+type Props={episode:string|null;read:(op:string,fields:Row)=>Promise<any>;save:(op:string,fields:Row)=>Promise<unknown>;close:()=>void;busy:boolean;error:string;refresh:number;message:string;onNoticeClose?:()=>void};
+export function ClinicalSheet({episode,read,save,close,busy,error,refresh,message,onNoticeClose}:Props){
  const [target,setTarget]=useState(episode),[data,setData]=useState<Row|null>(null),[history,setHistory]=useState<Row[]|null>(null),[failure,setFailure]=useState(""),[loading,setLoading]=useState(true),[tab,setTab]=useState("soap");
  const seq=useRef(0);const input=useRef({target,read});input.current={target,read};
  async function load(checkOnly=false){const n=++seq.current;const {target,read}=input.current; if(!checkOnly){setLoading(true);setFailure("")}
@@ -27,7 +27,7 @@ export function ClinicalSheet({episode,read,save,close,busy,error,refresh,messag
   <div className="s05-sheet">{failure&&<div className="acs-alert" role="alert">{failure}<button onClick={()=>void load()}>Tentar novamente</button></div>}{loading&&<p role="status">Carregando atendimento…</p>}
   {target&&!episode&&<button className="quiet-back" disabled={busy} onClick={()=>setTarget(null)}><ArrowLeft size={15}/> Voltar ao histórico</button>}
   {!target&&history&&<><p className="acs-note">Até 100 atendimentos concluídos por você nesta lotação. Não é o prontuário longitudinal do cidadão.</p>{history.length?history.map(h=><button className="ubs-row" key={h.id} onClick={()=>{setTab("soap");setTarget(h.episode_id)}}><span><strong>{personName(h)}</strong><small>{h.service} · {date(h.started_at)}</small></span><span>Consultar</span></button>):<p className="acs-empty">Nenhum atendimento concluído nesta lotação.</p>}</>}
-  {target&&message&&refresh>0&&!loading&&<TransactionNotice kind="success" text={message} className="acs-success"/>}{target&&data&&<ClinicalContent key={target+":"+refresh} data={data} tab={tab} setTab={setTab} read={read} busy={busy} error={error} save={(op,b)=>save(op,{...b,episode:target})}/>}
+  {target&&message&&refresh>0&&!loading&&<TransactionNotice kind="success" text={message} className="acs-success" onClose={onNoticeClose}/>}{target&&data&&<ClinicalContent key={target+":"+refresh} data={data} tab={tab} setTab={setTab} read={read} busy={busy} error={error} save={(op,b)=>save(op,{...b,episode:target})}/>}
   </div>
  </MapModal>
 }

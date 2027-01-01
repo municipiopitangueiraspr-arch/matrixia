@@ -84,3 +84,10 @@ main.m03-main{width:min(1540px,96%);padding:14px 0 40px}
 .matrix-map-point{r:calc(2.5px / var(--map-zoom,1))}
 
 .m03-drawing svg{touch-action:none;cursor:grab}
+
+/* R08: the shared map must remain comfortable on touch screens. */
+@media(pointer:coarse),(max-width:1180px){
+ .m02.m03 .m03-actions button,.m02.m03 .m03-toolrow button,.m02.m03 .m02-import button,.m02.m03 .m03-plain-icon{min-height:44px!important}
+ .m02.m03 .m03-icon-button,.m02.m03 .m03-plain-icon{min-width:44px!important}
+}
+@media(pointer:coarse),(max-width:1180px){.m02-import button{min-height:44px!important}}

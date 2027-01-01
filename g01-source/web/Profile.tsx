@@ -62,7 +62,7 @@ export function ProfileView({profile,save,back,readonly=false}:{profile:Personal
           <label>Como prefere ser chamado?<input name="preferred" maxLength={80} value={preferred} onChange={e=>name(e.target.value)} disabled={readonly||busy}/></label>
           <label>Telefone<input name="phone" type="tel" maxLength={24} value={phone} onChange={e=>tel(e.target.value)} disabled={readonly||busy} placeholder="(00) 00000-0000"/></label>
           <label>Cargo principal<input value={profile.job??"Não cadastrado"} readOnly/></label>
-          {message&&<TransactionNotice kind={error?"error":"success"} className={error?"profile-error":"profile-success"} text={message}/>}
+          {message&&<TransactionNotice kind={error?"error":"success"} className={error?"profile-error":"profile-success"} text={message} onClose={()=>say(old=>old===message?"":old)}/>}
           {!readonly&&<button className="primary" disabled={busy}><Check size={18}/>{busy?"Aguarde…":"Salvar meu perfil"}</button>}
         </form>
       </section>
@@ -85,7 +85,7 @@ export function AdminProfile({subject,departments}:{subject:string;departments:D
   const selected=placements.find(c=>c.id===placement);
   const options=departments.filter(d=>d.sec===selected?.sec&&!profile?.contexts.some(c=>c.id===placement&&c.dept===d.code&&c.configured));
   return <section className="card profile-admin"><h2><UserRound size={20}/> Identidade funcional</h2>
-    {message&&<TransactionNotice kind="success" text={message}/>}{!profile?<><p>{loading?"Consultando…":"Não foi possível consultar este perfil."}</p>{!loading&&<button onClick={()=>void load()}>Tentar novamente</button>}</>:<>
+    {message&&<TransactionNotice kind="success" text={message} onClose={()=>say(old=>old===message?"":old)}/>}{!profile?<><p>{loading?"Consultando…":"Não foi possível consultar este perfil."}</p>{!loading&&<button onClick={()=>void load()}>Tentar novamente</button>}</>:<>
       <form onSubmit={e=>{e.preventDefault();void update({job:job.trim()||null})}}><label>Cargo principal<input value={job} maxLength={100} onChange={e=>setJob(e.target.value)} disabled={loading}/></label><button disabled={loading}>Salvar cargo</button></form>
       <h3>Lotações por departamento</h3>
       {profile.contexts.map(c=><div className="context-row" key={contextKey(c)}><span>{contextLabel(c)}<em>{c.journeys.length?c.journeys.join(" · "):"Sem jornadas atribuídas"}</em></span>{c.configured&&c.dept&&!c.journeys.length&&<button disabled={loading} onClick={()=>{if(confirm("Retirar a lotação deste departamento?"))void update({placement:c.id,dept:c.dept,remove:"yes"})}}>Retirar</button>}</div>)}

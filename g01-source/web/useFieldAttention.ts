@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {api} from "./api";
 type Role="acs"|"ace";
-type Alert={title:string;summary:string;actionLabel:string;destination:"acs:agenda"|"ace:field"};
+type Alert={title:string;summary:string;actionLabel:string;destination:"acs:agenda"|"ace:agenda"};
 // Use the same authorized context and agenda as the field workspace. Never retain individual records.
 export async function fieldAttention(role:Role,actor:string,request=api):Promise<Alert|null>{
  const context=await request(role+"_context",{},undefined,actor);
@@ -14,7 +14,7 @@ export async function fieldAttention(role:Role,actor:string,request=api):Promise
  if(!Array.isArray(agenda?.returns)||(role==="ace"&&!Array.isArray(agenda?.collections)))return null;
  const count=agenda.returns.length+(role==="ace"?agenda.collections.length:0);
  if(!count)return null;
- return {title:role==="acs"?"Seus retornos do ACS":"Suas pendências do ACE",summary:count===1?"1 atividade aguardando acompanhamento.":count+" atividades aguardando acompanhamento.",actionLabel:role==="acs"?"Abrir meus retornos":"Abrir território",destination:role==="acs"?"acs:agenda":"ace:field"};
+ return {title:role==="acs"?"Seus retornos do ACS":"Suas pendências do ACE",summary:count===1?"1 atividade aguardando acompanhamento.":count+" atividades aguardando acompanhamento.",actionLabel:role==="acs"?"Abrir meus retornos":"Abrir pendências",destination:role==="acs"?"acs:agenda":"ace:agenda"};
 }
 export function useFieldAttention({actor,context,active,acs,ace,epoch}:{actor:string;context:string;active:boolean;acs:boolean;ace:boolean;epoch:number}){
  const key=JSON.stringify([actor,context,active,acs,ace,epoch]);

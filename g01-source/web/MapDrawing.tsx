@@ -34,7 +34,7 @@ export function layout(sheets: Sheet[]) {
 }
 export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPending=false,areaTones }: {
  sheets: Sheet[]; onPick?:(label:string,feature:MapFeature,index:number)=>void;workspace?:boolean;
- focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned">;onlyPending?:boolean;areaTones?:ReadonlyMap<string,string>;
+ focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned"|"neutral">;onlyPending?:boolean;areaTones?:ReadonlyMap<string,string>;
 }) {
   const objects = useMemo(() => layout(sheets), [sheets]);
   // A server refresh can return a new array with exactly the same map.
@@ -109,7 +109,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
       objects.map(({ f, xy, color,label,index }, i) => {
         const tone=label==="Lotes_Urbanos"&&f.source?tones?.get(f.source):undefined;
         if(onlyPending&&label==="Lotes_Urbanos"&&tone!=="pending")return null;
-        const display=tone==="pending"?"#c67815":tone==="assigned"?(f.source?areaTones?.get(f.source):undefined)??"#28805f":color;
+        const display=tone==="pending"?"#c67815":tone==="assigned"?(f.source?areaTones?.get(f.source):undefined)??"#28805f":tone==="neutral"?"#7e8999":color;
         const attrs = {
           key: i,
           stroke: f.valid===false?"#bc2e3d":display,

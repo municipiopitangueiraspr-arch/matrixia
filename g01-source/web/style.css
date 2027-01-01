@@ -876,3 +876,23 @@ dialog.m03-dialog textarea{max-width:100%;min-width:0}
  .profile-page .profile-grid form label{margin:6px 0}
  .profile-page .profile-grid form .primary{margin-top:8px}
 }
+
+/* R08: the raster city has a white background. Blend it with the page rather
+   than leaving a visible rectangular seam under operational workspaces. */
+.app{background-blend-mode:multiply,normal,normal}
+.app:has(.entry--access),.app:has(.desk),.app:has(.success-overlay){background-blend-mode:normal}
+@media(pointer:coarse){
+ .governance-space .governance-breadcrumb button{min-height:44px}
+ .governance-space .org-icon-button,.governance-space .org-fold{min-width:44px;min-height:44px}
+ .mia-space-header .context-choice{min-height:44px}
+}
+/* R08: retain the focused central search, give work cards room to breathe. */
+@media(min-width:851px){
+ .intelligent-desk{max-width:960px}
+ .intelligent-desk .desk-journeys{width:min(100%,940px)}
+ .desk-journey-group .desk-journey-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+}
+@media(pointer:coarse){
+ .m03-icon-button,.m03-plain-icon,.m03-tool-active{min-height:44px;min-width:44px}
+ .m02-workspace button:not(:disabled),.m03-workspace button:not(:disabled){min-height:44px}
+}

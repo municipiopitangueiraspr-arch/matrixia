@@ -1,5 +1,5 @@
 import {StatusVisual,operationalTone} from "./StatusVisual";
-import {TransactionNotice} from "./TransactionNotice";
+import {TransactionNotice,workflowNoticeKind} from "./TransactionNotice";
 import {AcsDraftGate,useAcsDraftContinuity,useDraftField,confirmDiscard,requireDraft,definiteDraftError,sameDraftRow,resetDraftConfirmation,type DraftBag} from "./acs-draft";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,RefreshCw,Plus,Search,ClipboardCheck,MapPin,CalendarDays,ShieldCheck} from "lucide-react";
@@ -31,6 +31,7 @@ function SanitaryWorkspaceInner({actor,role,back}:{actor:string;role:VisaRole;ba
  const manager=role==="management",registry=role==="sanitary_registry",inspector=role==="sanitary_inspect";
  const api=(op:string,b:Row={})=>governanceApi(op,b,undefined,actor);
  const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[query,setQuery]=useState(""),[tab,setTab]=useState("list"),[edit,setEdit]=useState<Editor|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[formError,setFormError]=useState(""),[pending,setPending]=useState<Locator|null>(()=>readLocator(actor,role)),[missing,setMissing]=useState(false),[stats,setStats]=useState<Row|null>(null),[period,setPeriod]=useState({from:"",to:""});
+ useEffect(()=>{const hide=()=>{if(document.hidden)setNotice(old=>workflowNoticeKind(old)==="warning"?old:"")};document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide)},[]);
  const live=useRef(true),lock=useRef(false),seq=useRef(0),chosen=useRef<Scope|null>(null),selected=useRef<string|null>(null),searchTerm=useRef(""),editing=useRef(false),detailRef=useRef<HTMLElement>(null);editing.current=!!edit;const draft=useRef<Record<string,unknown>>({});const protectedRef=useRef(false);
  function close(){if(confirmDiscard(draft)){draft.current={};setEdit(null)}}
  const fields=(s=chosen.current):Row=>manager?{manager:true}:s?{assignment:s.assignment,posting:null}:{};
@@ -75,7 +76,7 @@ function SanitaryWorkspaceInner({actor,role,back}:{actor:string;role:VisaRole;ba
  <button className="quiet-back" disabled={lock.current} onClick={back}><ArrowLeft size={18}/> Espaço MIA</button>
  <header className="acs-heading"><div><span className="acs-eyebrow">Saúde · Vigilância Sanitária</span><h1>{titles[role]}</h1><p>{scope?scope.unit_name:manager?"Gestão da Secretaria de Saúde":"Conferindo competência institucional."}</p></div><button type="button" className="specialty-refresh" aria-label="Atualizar atividade" title="Atualizar atividade" disabled={disabled} onClick={()=>void refresh()}><RefreshCw size={18}/></button></header>
  <p className="s14-info"><ShieldCheck size={18}/> Registro administrativo local. Não emite licença, auto, sanção ou comunicação oficial.</p>
- {notice&&<TransactionNotice kind="success" text={notice} className="acs-success"/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
+ {notice&&<TransactionNotice kind={workflowNoticeKind(notice)} text={notice} className="acs-success" onClose={()=>setNotice(old=>old===notice?"":old)}/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {pending&&<section className="acs-alert"><strong>Gravação a conferir</strong><p>Não repita até consultar o servidor.</p><button disabled={busy} onClick={()=>void recover()}>Conferir gravação</button>{missing&&<button disabled={busy} onClick={()=>void recover(true)}>Encerrar intenção não gravada</button>}</section>}
  {scopes.length>1&&<label className="acs-scope">Unidade de atuação<select disabled={disabled} value={scope?.assignment??""} onChange={x=>{const s=scopes.find(a=>a.assignment===x.target.value);if(s){selected.current=null;void refresh(s)}}}><option value="">Selecione</option>{scopes.map(s=><option key={s.assignment} value={s.assignment}>{s.unit_name}</option>)}</select></label>}
  {busy&&!data&&<p role="status">Conferindo a atividade…</p>}

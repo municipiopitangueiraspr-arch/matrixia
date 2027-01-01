@@ -1,3 +1,4 @@
+import {StatusVisual} from "./StatusVisual";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,Download,RefreshCw,BarChart3,Clock3,Building2} from "lucide-react";
 import {api} from "./api";
@@ -61,8 +62,8 @@ export function HealthReportWorkspace({actor,back}:{actor:string;back:()=>void})
    <p className="s15-period" role="status">{section==="production"?"Produção de "+formatDay(data.from)+" até "+formatDay(data.to):"Situação atual em "+formatDay(data.today)+" · independente das datas escolhidas"}{dirty&&" · Confirme o novo período em Consultar."}</p>
    <p className="s15-preparation">Os números são registros da MatrixIA, não cobertura de toda a Saúde. “A configurar” indica uma base cadastral atual ausente; “—” não significa ausência de atividade. A configuração atual não certifica a produção histórica.</p>
    <div className="s15-grid">{groups.map(group=><article className="acs-card s15-group" key={group.title}><h2>{group.title}</h2><p>{group.description}</p><dl>{group.metrics.map(([key,label])=>{
-    const metric=(section==="production"?data.period:data.current)[key],prep=metricPreparation(key,data.preparation);
-    return <div key={key}><dt>{label}{prep.status!=="configured"&&<details className={"s15-metric-state "+prep.status}><summary aria-label={label+": "+prep.label}>{prep.label}</summary><small>{prep.detail}</small></details>}</dt><dd data-metric={key}>{reportMetricText(key,metric,data.preparation)}</dd></div>;
+    const metric=(section==="production"?data.period:data.current)[key],prep=metricPreparation(key,data.preparation),value=reportMetricText(key,metric,data.preparation);
+    return <div key={key}><dt>{label}{prep.status!=="configured"&&<details className={"s15-metric-state "+prep.status}><summary aria-label={label+": "+prep.label}><StatusVisual tone={prep.status==="not-configured"?"attention":"neutral"}>{prep.label}</StatusVisual></summary><small>{prep.detail}</small></details>}</dt><dd data-metric={key}>{value==="Indisponível"||value==="—"?<StatusVisual tone="neutral">{value}</StatusVisual>:section==="pending"&&typeof metric==="number"&&metric>0?<StatusVisual tone="attention">{value}</StatusVisual>:value}</dd></div>;
    })}</dl>{section==="pending"&&group.metrics.some(([key])=>key==="acs_returns_overdue")&&<aside className="s15-territorial"><h3>Conferência territorial dos retornos atrasados do ACS</h3>{data.territorial_returns?<><p><strong>{data.territorial_returns.linked}</strong> com referência territorial compatível · <strong>{data.territorial_returns.review}</strong> para conferir lote, moradia ou vínculo.</p><small>Não equivale a permissão para execução, atribuição ou transferência automática. O histórico permanece íntegro.</small></>:<p>A classificação está indisponível até conferir o mapa e as camadas. O total registrado é preservado no CSV.</p>}</aside>}</article>)}</div>
    <p className="s15-footnote">Os indicadores contam registros da MatrixIA, não pessoas únicas atendidas. Não representam produção oficial do SUS ou certificação de exportação. O CSV inclui produção, pendências e estrutura, sem nomes, CPF, CNS ou prontuários.</p>
   </>}

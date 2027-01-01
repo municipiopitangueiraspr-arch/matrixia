@@ -86,7 +86,7 @@ export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:Re
  return <section className="s02" aria-label="Cadastro único da Saúde">
  <button className="quiet-back" onClick={back}><ChevronLeft size={17}/> Espaço MIA</button>
  <div className="s02-heading"><div><span className="s02-eyebrow"><UserRound size={17}/> Secretaria de Saúde</span><h1>Cadastro único da Saúde</h1><p className="s02-heading-copy">Uma identidade, um território e vínculos preservados ao longo do tempo.</p></div><button type="button" disabled={busy||loading} onClick={()=>{setError("");void context()}}><RefreshCw size={17}/> Atualizar</button></div>
- {!editor&&pendingPanel()}{!editor&&error&&<TransactionNotice kind="error" text={error} className="s02-error"/>}{success&&<TransactionNotice kind="success" text={success} className="s02-success"/>}
+ {!editor&&pendingPanel()}{!editor&&error&&<TransactionNotice kind="error" text={error} className="s02-error"/>}{success&&<TransactionNotice kind="success" text={success} onClose={()=>setSuccess(old=>old===success?"":old)} className="s02-success"/>}
  {loading&&!ctx?<p role="status">Consultando a base municipal…</p>:!ctx?<div className="s02-empty"><strong>Cadastro indisponível neste contexto.</strong><p>Confira o vínculo e atualize a consulta.</p></div>:<>
  <nav className="s02-tabs" aria-label="Cadastro único">{tabs.map(t=><button key={t.id} aria-pressed={tab===t.id} onClick={()=>switchTab(t.id)} disabled={busy||!!pending}><t.icon size={19}/> {names[t.id]}</button>)}</nav>
  <section className="s02-surface">
