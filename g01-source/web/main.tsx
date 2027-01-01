@@ -293,8 +293,8 @@ function App() {
   function openDestination(id:Destination,start?:WorkStart){
     if(id==="profile"){openMyProfile();return;}
     if(id==="report:health"){if(healthAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.health_foundation)go(id);else notify("warning","Esta jornada não está disponível.");});return;}
-    if(id.startsWith("visa:")){const role=id.slice(5),manager=role==="management";if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
-    if(id.startsWith("epi:")){const role=id.slice(4),manager=["catalog","indicators"].includes(role);if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
+    if(id.startsWith("visa:")){const role=id.slice(5),manager=role==="management";if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role))){setWorkStart(start);go(id)}else notify("warning","Esta jornada não está disponível.");});return;}
+    if(id.startsWith("epi:")){const role=id.slice(4),manager=["catalog","indicators"].includes(role);if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role))){setWorkStart(start);go(id)}else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("ace:")){const field=id==="ace:field"||id==="ace:agenda";if(field?aceAllowed:ubsRoles.includes("entomology"))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(field?c.ace_field:c.ubs_roles?.includes("entomology")))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("ubs:")){const role=id.slice(4);if(ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.ubs_roles?.includes(role)){setWorkStart(start);go(id);}else notify("warning","Esta jornada não está disponível.");});return;}
     if(["acs:care","acs:search","acs:demands","acs:catalog"].includes(id)){if(id==="acs:catalog"?healthAllowed:acsCareAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&(id==="acs:catalog"?c.health_foundation:c.acs_care))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
@@ -523,9 +523,9 @@ function App() {
           ) : page==="report:health"&&healthAllowed ? (
             <HealthReportWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("visa:")&&(page==="visa:management"?healthAllowed:ubsRoles.includes(page.slice(5))) ? (
-            <SanitaryWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(5) as VisaRole} back={()=>{go("mesa");say("")}}/>
+            <SanitaryWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(5) as VisaRole} start={workStart} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("epi:")&&(["epi:catalog","epi:indicators"].includes(page)?healthAllowed:ubsRoles.includes(page.slice(4))) ? (
-            <EpiWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as EpiRole} back={()=>{go("mesa");say("")}}/>
+            <EpiWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as EpiRole} start={workStart} back={()=>{go("mesa");say("")}}/>
           ) : ((page==="ace:field"||page==="ace:agenda")&&aceAllowed)||(page==="ace:entomology"&&ubsRoles.includes("entomology")) ? (
             <AceWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page==="ace:entomology"?"entomology":"field"} start={page==="ace:agenda"?"agenda":"map"} back={()=>{go("mesa");say("")}}/>
           ) : page==="ubs:vaccination_manage" && ubsRoles.includes("vaccination_manage") ? (

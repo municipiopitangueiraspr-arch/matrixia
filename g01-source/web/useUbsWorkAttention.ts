@@ -1,10 +1,11 @@
 import {useEffect,useState} from "react";
 import {api} from "./api";
 import type {StatusTone} from "./StatusVisual";
-const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",pharmacy_manage:"Medicamentos e estoque",exam_collection:"Coleta de exames",exam_result:"Resultados de exames",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
+const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",pharmacy_manage:"Medicamentos e estoque",exam_collection:"Coleta de exames",exam_result:"Resultados de exames",epi_investigate:"Investigação epidemiológica",sanitary_inspect:"Inspeções e retornos sanitários",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
 type Role=keyof typeof labels;
-export type WorkStart="agenda"|"resume"|"trips"|"stock_attention"|"exam_first_sample"|"exam_first_result"|"exam_association_review";
-export type WorkAttention={title:string;summary:string;actionLabel:string;destination:`ubs:${Role}`;tone:StatusTone;start?:WorkStart};
+export type WorkStart="agenda"|"resume"|"trips"|"stock_attention"|"exam_first_sample"|"exam_first_result"|"exam_association_review"|"epi_notified"|"epi_investigating"|"epi_followups"|"visa_agenda";
+export type WorkAttention={title:string;summary:string;actionLabel:string;destination:`ubs:${Exclude<Role,"epi_investigate"|"sanitary_inspect">}`|"epi:epi_investigate"|"visa:sanitary_inspect";tone:StatusTone;start?:WorkStart};
+const destinationFor=(role:Role):WorkAttention["destination"]=>role==="epi_investigate"?"epi:epi_investigate":role==="sanitary_inspect"?"visa:sanitary_inspect":`ubs:${role}`;
 const isRole=(s:string):s is Role=>Object.prototype.hasOwnProperty.call(labels,s);
 const count=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const plural=(n:number,one:string,many:string)=>n+" "+(n===1?one:many);
@@ -16,13 +17,25 @@ export async function ubsWorkAttention(actor:string,roles:string[],request=api):
  const results=await Promise.allSettled(wanted.map(async(role):Promise<WorkAttention|null>=>{
   const items=context.scopes.filter((s:any)=>s.role===role);
   if(!items.length)return null; // current backend no longer authorizes this role
-  const base={title:labels[role],destination:`ubs:${role}` as const};
+  const base={title:labels[role],destination:destinationFor(role)};
   if(items.length!==1)return {...base,summary:"Escolha sua lotação para conferir o trabalho disponível.",actionLabel:"Escolher lotação",tone:"neutral" as const};
   const {assignment,posting}=items[0];
   if(typeof assignment!=="string"||!(posting===null||typeof posting==="string"))throw Error("Contexto incompleto.");
-  const op=role==="exam_collection"||role==="exam_result"?"ubs_exam_lab_work_summary":role==="pharmacy_manage"?"ubs_pharmacy_stock_summary":role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
+  const op=role==="epi_investigate"?"epi_work_summary":role==="sanitary_inspect"?"visa_work_summary":role==="exam_collection"||role==="exam_result"?"ubs_exam_lab_work_summary":role==="pharmacy_manage"?"ubs_pharmacy_stock_summary":role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
   const data=await request(op,{assignment,posting},undefined,actor);
   if(data?.role!==role||typeof data.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.today))throw Error("Resumo indisponível.");
+  if(role==="epi_investigate"||role==="sanitary_inspect"){
+   const dates=role==="epi_investigate"?data.followups:data.pending;
+   if(!dates||!count(dates.overdue)||!count(dates.today)||!count(dates.future))throw Error("Resumo indisponível.");
+   const suffix=role==="epi_investigate"?"acompanhamento":"pendência",pluralSuffix=role==="epi_investigate"?"acompanhamentos":"pendências";
+   const pieces=[dates.overdue?plural(dates.overdue,suffix+" em atraso",pluralSuffix+" em atraso"):null,dates.today?plural(dates.today,suffix+" para hoje",pluralSuffix+" para hoje"):null,dates.future?plural(dates.future,suffix+" "+(role==="epi_investigate"?"futuro":"futura"),pluralSuffix+" "+(role==="epi_investigate"?"futuros":"futuras")):null];
+   if(role==="sanitary_inspect")return {...base,summary:pieces.filter(Boolean).join(" · ")||"Nenhum retorno ou correção pendente nesta unidade.",actionLabel:"Abrir agenda sanitária",tone:dates.overdue||dates.today?"attention":"neutral",start:"visa_agenda"};
+   if(!count(data.to_receive)||!count(data.investigating))throw Error("Resumo indisponível.");
+   const follow=dates.overdue||dates.today||dates.future;
+   const start:WorkStart|undefined=data.to_receive?"epi_notified":follow?"epi_followups":data.investigating?"epi_investigating":undefined;
+   const summary=[data.to_receive?plural(data.to_receive,"notificação a receber","notificações a receber"):null,data.investigating?plural(data.investigating,"investigação em andamento","investigações em andamento"):null,...pieces].filter(Boolean).join(" · ")||"Nenhuma notificação ou investigação em aberto nesta unidade.";
+   return {...base,summary,actionLabel:start==="epi_notified"?"Ver notificações a receber":start==="epi_followups"?"Ver acompanhamentos":start==="epi_investigating"?"Abrir investigações":"Abrir investigação",tone:data.to_receive||dates.overdue||dates.today?"attention":data.investigating?"info":"neutral",start};
+  }
   if(role==="exam_collection"||role==="exam_result"){
    const dateCounts=(v:any)=>v&&count(v.through_today)&&count(v.future)&&count(v.undated);
    if(!dateCounts(data.samples)||!count(data.association_review)||(role==="exam_result"&&!dateCounts(data.results)))throw Error("Resumo indisponível.");
@@ -77,7 +90,7 @@ export async function ubsWorkAttention(actor:string,roles:string[],request=api):
   return {...base,summary:[data.in_progress?plural(data.in_progress,"atividade em andamento","atividades em andamento"):null,data.waiting?plural(data.waiting,"pessoa aguardando","pessoas aguardando"):null].filter(Boolean).join(" · ")||"Nenhuma pessoa aguardando nesta competência.",actionLabel:data.in_progress===1?"Retomar atividade":"Abrir fila",tone:data.in_progress?"info" as const:data.waiting?"attention" as const:"neutral" as const,start:(data.in_progress===1?"resume":undefined) as WorkStart|undefined};
  }));
  // A failed source is unavailable, not a zero. A revoked scope disappears.
- return results.flatMap<WorkAttention>((r,i)=>r.status==="fulfilled"?(r.value?[r.value]:[]):[{title:labels[wanted[i]],summary:"Não foi possível conferir as pendências agora. Tente abrir a jornada.",destination:`ubs:${wanted[i]}` as const,actionLabel:"Abrir jornada",tone:"attention" as const}]);
+ return results.flatMap<WorkAttention>((r,i)=>r.status==="fulfilled"?(r.value?[r.value]:[]):[{title:labels[wanted[i]],summary:"Não foi possível conferir as pendências agora. Tente abrir a jornada.",destination:destinationFor(wanted[i]),actionLabel:"Abrir jornada",tone:"attention" as const}]);
 }
 export function useUbsWorkAttention({actor,context,active,roles,epoch}:{actor:string;context:string;active:boolean;roles:string[];epoch:number}){
  const roleKey=[...new Set(roles.filter(isRole))].sort().join(",");
@@ -91,7 +104,7 @@ export function useUbsWorkAttention({actor,context,active,roles,epoch}:{actor:st
    const n=++serial;
    if(document.hidden){setState({key,alerts:[]});return;}
    try{const alerts=await ubsWorkAttention(actor,roleKey.split(","));if(live&&n===serial&&!document.hidden)setState({key,alerts});}
-   catch{if(live&&n===serial&&!document.hidden)setState({key,alerts:roleKey.split(",").filter(isRole).map(role=>({title:labels[role],summary:"Não foi possível conferir o trabalho de hoje. Tente abrir a jornada.",actionLabel:"Abrir jornada",destination:`ubs:${role}`,tone:"attention"}))});}
+   catch{if(live&&n===serial&&!document.hidden)setState({key,alerts:roleKey.split(",").filter(isRole).map(role=>({title:labels[role],summary:"Não foi possível conferir o trabalho de hoje. Tente abrir a jornada.",actionLabel:"Abrir jornada",destination:destinationFor(role),tone:"attention"}))});}
   };
   void refresh();
   window.addEventListener("focus",refresh);

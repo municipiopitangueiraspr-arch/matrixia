@@ -67,3 +67,9 @@
 .s13-facts,.s13-metrics{gap:7px;margin:9px 0}
 .s13-facts div,.s13-metrics article{padding:10px}
 .s13-detail .s13-record .ubs-actions{margin:4px 0}
+
+/* R32: operational dates shown separately from clinical classification. */
+.s13-workspace .s32-epi-status{display:flex;flex-direction:column;gap:5px;align-items:flex-start;max-width:46%;min-width:0}
+.s13-workspace .s32-epi-status .status-visual{white-space:normal}
+@media(max-width:850px){.s13-workspace .s32-empty-detail{display:none}}
+@media(max-width:480px){.s13-workspace .ubs-row{display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px!important;justify-items:start}.s13-workspace .s32-epi-status{max-width:100%;width:100%;align-items:flex-start}}

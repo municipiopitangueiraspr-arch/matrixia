@@ -76,3 +76,7 @@
 .s14-return-guidance .status-visual{margin-bottom:4px}
 .s14-record[id^="visa-pending-"]{scroll-margin-top:15px}
 @media(max-width:850px){.s14-est-detail-open .s14-est-list,.s14-est-columns:not(.s14-est-detail-open) .s14-est-detail{display:none}}
+
+/* R32: direct return agenda; its explicit back action also works on desktop. */
+.s14-workspace .specialty-list-back.s32-back-agenda{display:inline-flex}
+@media(max-width:480px){.s14-agenda .ubs-row{display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px!important;justify-items:start}.s14-agenda .ubs-row>span:first-child{min-width:0;overflow-wrap:anywhere}}
