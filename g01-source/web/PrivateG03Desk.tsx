@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {UnitDesk} from "./UnitDesk";
 import {type DeskAction,type Destination} from "./Desk";
@@ -101,5 +102,5 @@ export function PrivateG03Desk({actor,name,actions,open,warning,allowAdmin,surfa
  {summary&&allowAdmin&&summary.admin&&<p>{summary.catalog.length===0?"Nenhuma versão cadastrada. Prepare a primeira implementação revisada.":summary.catalog.length+" versões cadastradas no catálogo."}</p>}
  {summary&&journal.status==="clear"&&choices.length>0?<div className="governance-options">{choices.map(a=><button key={a.id} type="button" disabled={busy} aria-label={a.label} onClick={()=>choose(a.id)}><span>{a.label}<small>{a.description}</small></span></button>)}</div>:!busy&&journal.status==="clear"&&<p>Nenhuma ação de gestão confirmada para este contexto.</p>}
  <button type="button" disabled={busy||recovering} onClick={()=>{setBusy(true);void check()}}>Atualizar jornadas</button>
- </section>:<UnitDesk actor={actor} name={name} actions={[...actions,...choices]} open={choose} warning={warning}/>}{busy&&<p role="status">Confirmando competência…</p>}{notice&&<p role="status">{notice}</p>}</>;
+ </section>:<UnitDesk actor={actor} name={name} actions={[...actions,...choices]} open={choose} warning={warning}/>}{busy&&<p role="status">Confirmando competência…</p>}{notice&&<TransactionNotice kind={/indisponível|não foi possível/i.test(notice)?"warning":"info"} text={notice}/>}</>;
 }

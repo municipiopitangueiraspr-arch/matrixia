@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {AcsDraftGate,useAcsDraftContinuity,useDraftField,confirmDiscard,requireDraft,definiteDraftError,sameDraftRow,resetDraftConfirmation,type DraftBag} from "./acs-draft";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,RefreshCw,Plus,Search,ClipboardCheck,MapPin,CalendarDays,ShieldCheck} from "lucide-react";
@@ -73,7 +74,7 @@ function SanitaryWorkspaceInner({actor,role,back}:{actor:string;role:VisaRole;ba
  <button className="quiet-back" disabled={lock.current} onClick={back}><ArrowLeft size={18}/> Espaço MIA</button>
  <header className="acs-heading"><div><span className="acs-eyebrow">Saúde · Vigilância Sanitária</span><h1>{titles[role]}</h1><p>{manager?"Designações e acompanhamento operacional":registry?"Cadastros, atividade econômica e localização":"Registre os fatos da fiscalização e acompanhe as correções."}</p></div><button type="button" aria-label="Atualizar atividade" disabled={disabled} onClick={()=>void refresh()}><RefreshCw size={18}/></button></header>
  <p className="s14-info"><ShieldCheck size={18}/> Registro administrativo local. Não emite licença, auto, sanção ou comunicação oficial.</p>
- {notice&&<p className="acs-success" role="status"><ClipboardCheck size={17}/>{notice}</p>}{error&&<p className="acs-alert" role="alert">{error}</p>}
+ {notice&&<TransactionNotice kind="success" text={notice} className="acs-success"/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {pending&&<section className="acs-alert"><strong>Gravação a conferir</strong><p>Não repita até consultar o servidor.</p><button disabled={busy} onClick={()=>void recover()}>Conferir gravação</button>{missing&&<button disabled={busy} onClick={()=>void recover(true)}>Encerrar intenção não gravada</button>}</section>}
  {scopes.length>1&&<label className="acs-scope">Unidade de atuação<select disabled={disabled} value={scope?.assignment??""} onChange={x=>{const s=scopes.find(a=>a.assignment===x.target.value);if(s){selected.current=null;void refresh(s)}}}><option value="">Selecione</option>{scopes.map(s=><option key={s.assignment} value={s.assignment}>{s.unit_name}</option>)}</select></label>}{scope&&<p className="acs-note">Unidade: {scope.unit_name}</p>}
  {busy&&!data&&<p role="status">Conferindo a atividade…</p>}

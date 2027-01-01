@@ -1,3 +1,4 @@
+import {WorkflowFeedback} from "./TransactionNotice";
 import {useEffect,useRef,useState} from "react";
 import type {PrivateSummary} from "./PrivateJourneySummary";
 type Suggestion={id:string;job_label:string;label:string;version:number;unit_label:string;available:boolean};
@@ -37,7 +38,7 @@ export function PrivateJourneySuggestions({load,request,onPendingChange}:{load:(
   catch{setStatus("Comprovante indisponível. Não repita a operação.")}
   finally{lock.current=false;setBusy(false)}
  }
- return <section className="card g03-management" aria-label="Modelos sugeridos por cargo" aria-busy={busy}><header><h2>Modelos sugeridos por cargo</h2></header><p>Um modelo recomenda jornadas. Nenhuma pessoa recebe acesso por possuir esse cargo. Não inclua dados pessoais no nome do modelo.</p><p role="status">{status}</p>
+ return <section className="card g03-management" aria-label="Modelos sugeridos por cargo" aria-busy={busy}><header><h2>Modelos sugeridos por cargo</h2></header><p>Um modelo recomenda jornadas. Nenhuma pessoa recebe acesso por possuir esse cargo. Não inclua dados pessoais no nome do modelo.</p><WorkflowFeedback text={status} busy={busy}/>
  {pending&&<button disabled={busy} onClick={()=>void receipt()}>Conferir recibo do modelo</button>}
  {summary&&<fieldset disabled={busy||!!pending}>
  <label>Secretaria<select aria-label="Secretaria do modelo" value={dest} onChange={e=>{setDest(e.target.value);setOffer("");setUnit("");edit()}}><option value="">Selecione</option>{summary.managed_destinations?.map(x=><option value={x.code} key={x.code}>{x.label}</option>)}</select></label>

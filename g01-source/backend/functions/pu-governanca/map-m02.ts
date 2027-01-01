@@ -9,11 +9,11 @@ const uid=(s:unknown)=>typeof s==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0
 const operational=(label:string)=>label==="Lotes_Urbanos"||label==="Edificacoes";
 const polygon=(f:Item)=>f.kind==="LWPOLYLINE"&&f.closed&&f.valid===true;
 const hex=async(b:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(b)))).map(x=>x.toString(16).padStart(2,"0")).join("");
-export const MAP_OPS=new Set(["layers","geometry","import","share","unshare","map_status","map_publish","map_notices","map_review","map_review_options","map_resolve","map_health","map_microarea","map_assign"]);
+export const MAP_OPS=new Set(["layers","geometry","import","share","unshare","map_status","map_publish","map_notices","map_review","map_review_options","map_resolve","map_health","map_microarea","map_assign","map_assign_batch"]);
 export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
   function must(x:unknown,msg="Mapa indisponível neste contexto."):asserts x{if(!x)throw new PublicError(msg);}
   const one=async(s:string,a:unknown[]=[])=> (await q(s,a))[0];
-  const healthWrite=["map_microarea","map_assign"].includes(op);
+  const healthWrite=["map_microarea","map_assign","map_assign_batch"].includes(op);
   const write=["import","map_publish","share","unshare","map_resolve"].includes(op)||healthWrite;
   if(write&&!healthWrite)must(ctx.admin);
   const state=await one("select current_id,revision::text from pu_entry.map_state where singleton for "+(write?"update":"share"));
@@ -68,6 +68,24 @@ export async function mapM02({q,id,op,b,file,ctx,audit,PublicError}:Args){
       must(!await one("select 1 from public.territory_microareas where lower(display_name)=lower($1)",[b.name.trim()]),"Já existe uma microárea com esse nome.");
       const row=await one("insert into public.territory_microareas(code,display_name) values('MA-'||gen_random_uuid()::text,$1) returning id",[b.name.trim()]);
       await audit(q,id,"map.microarea",{microarea:row.id});return {ok:true};
+    }
+    if(op==="map_assign_batch"){
+      must(b.confirmed===true&&b.revision===state.revision&&Array.isArray(b.assignments)&&b.assignments.length>0&&b.assignments.length<=2000,"Confira a proposta e a versão atual do mapa.");
+      const rows=b.assignments as Input[], seen=new Set<string>();
+      for(const row of rows){must(row&&uid(row.lot)&&uid(row.microarea)&&!seen.has(String(row.lot)),"Há lotes ou microáreas inválidos ou repetidos na proposta.");seen.add(String(row.lot));}
+      const payload=JSON.stringify(rows.map(r=>({lot:r.lot,microarea:r.microarea})));
+      const proof=await one(`select count(*)::int total,count(*) filter(where s.lot_id is null or a.id is null or (m.microarea_id is not null and m.microarea_id<>t.microarea))::int conflicts
+        from jsonb_to_recordset($1::text::jsonb) t(lot uuid,microarea uuid)
+        left join public.territory_lot_sources s on s.lot_id=t.lot and s.map_version_id=$2
+        left join public.territory_microareas a on a.id=t.microarea
+        left join public.territory_lot_microareas m on m.lot_id=t.lot and m.valid_until is null`,[payload,active]);
+      must(proof?.total===rows.length&&proof.conflicts===0,"A proposta contém lote indisponível ou já atribuído a outra microárea. Atualize e confira.");
+      const inserted=await one(`with changed as (insert into public.territory_lot_microareas(lot_id,microarea_id,valid_from)
+        select t.lot,t.microarea,now() from jsonb_to_recordset($1::text::jsonb) t(lot uuid,microarea uuid)
+        where not exists(select 1 from public.territory_lot_microareas m where m.lot_id=t.lot and m.valid_until is null)
+        returning lot_id) select count(*)::int n from changed`,[payload]);
+      if(inserted.n)await audit(q,id,"map.assign_batch",{version_id:active,confirmed:rows.length,inserted:inserted.n,assignments:rows.map(r=>({lot:r.lot,microarea:r.microarea}))});
+      return {ok:true,assigned:rows.length,inserted:inserted.n};
     }
     if(op==="map_assign"){
       must(uid(b.lot)&&uid(b.microarea)&&b.revision===state.revision,"O mapa mudou. Atualize a lista.");

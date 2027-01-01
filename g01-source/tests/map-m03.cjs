@@ -15,3 +15,13 @@ assert.equal(searchFeatures([lots,roads],'6',records,new Set(['Lotes_Urbanos:0']
 assert.equal(searchFeatures([roads],'6',records).length,0);
 assert.equal(searchFeatures([lots,roads],'',records).length,0);
 console.log('PASS M03: busca por elemento nativo, registro, texto sem acentos, microárea e recorte apenas de camadas visíveis/pendências.');
+const proposalJs=buildSync({entryPoints:['web/MapProvisional.ts'],bundle:true,platform:'node',format:'cjs',write:false}).outputFiles[0].text;
+const pm={exports:{}};new Function('module','exports',proposalJs)(pm,pm.exports);
+const sample=Array.from({length:1567},(_,i)=>({lot_id:String(i),source_reference:'lot:'+i}));
+const geometry=sample.map((x,i)=>({...f(x.source_reference),xy:[i,0,i+.1,0,i+.1,1,i,1],valid:true}));
+const areas=Array.from({length:5},(_,i)=>({id:'area-'+i,display_name:'Microárea '+(i+1)}));
+const groups=pm.exports.balancedAreas(sample,geometry,areas);
+assert.deepEqual(groups.map(x=>x.entries.length),[314,314,313,313,313]);assert.equal(new Set(groups.flatMap(g=>g.entries.map(x=>x.lot.lot_id))).size,1567);
+assert(groups.every((g,i)=>i===0||Number(groups[i-1].entries.at(-1).lot.lot_id)<Number(g.entries[0].lot.lot_id)));
+assert.deepEqual(pm.exports.balancedAreas(sample,geometry.slice(1),areas),[]);
+console.log('PASS M03: divisão geográfica provisória com 1567 lotes, 5 grupos equilibrados, sem duplicidade e rejeição de geometria ausente.');

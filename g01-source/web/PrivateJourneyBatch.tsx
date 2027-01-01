@@ -1,3 +1,4 @@
+import {WorkflowFeedback} from "./TransactionNotice";
 import {useEffect,useRef,useState} from "react";
 import type {PrivateSummary} from "./PrivateJourneySummary";
 import type {Nomination} from "./PrivateJourneySecretary";
@@ -49,7 +50,7 @@ export function PrivateJourneyBatch({load,lookup,request,onPendingChange}:{load:
  }
  return <section className="card g03-management" aria-label="Atribuir jornadas em lote" aria-busy={busy}>
  <header><h2>Atribuir jornadas em lote</h2></header>
- <p>Selecione de 2 a 10 servidores para a mesma oferta, unidade e vigência. Cada atribuição tem seu próprio resultado.</p><p role="status">{status}</p>
+ <p>Selecione de 2 a 10 servidores para a mesma oferta, unidade e vigência. Cada atribuição tem seu próprio resultado.</p><WorkflowFeedback text={status} busy={busy}/>
  {summary&&!finished&&<fieldset disabled={busy}>
  <label>Jornada disponibilizada<select aria-label="Jornada do lote" value={offer} onChange={e=>{clearSelection();setOffer(e.target.value);setUnit("");const x=summary.secretary_offers?.find(o=>o.id===e.target.value);if(x){setStart(dt(summary.as_of));setEnd(dt(x.ends_at))}}}><option value="">Selecione</option>{summary.secretary_offers?.filter(x=>x.available).map(x=><option key={x.id} value={x.id}>{x.label} · Versão {x.version} · {x.destination}</option>)}</select></label>
  <label>Unidade<select aria-label="Unidade do lote" value={unit} onChange={e=>{clearSelection();setUnit(e.target.value)}}><option value="">Selecione</option>{current?.units.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>

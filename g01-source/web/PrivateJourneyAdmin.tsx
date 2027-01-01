@@ -1,3 +1,4 @@
+import {WorkflowFeedback} from "./TransactionNotice";
 import {useEffect,useRef,useState} from "react";
 import type {PrivateSummary} from "./PrivateJourneySummary";
 type Request=(operation:string,body:Record<string,unknown>)=>Promise<unknown>;
@@ -57,7 +58,7 @@ export function PrivateJourneyAdmin({load,request,onPendingChange}:{load:()=>Pro
  return <section className="card g03-management" aria-label="Administração privada de jornadas" aria-busy={busy}>
  <header><h2>Administração de jornadas</h2><button disabled={busy||!!pending} onClick={()=>void refresh()}>Atualizar administração</button></header>
  <p>Prepare somente implementações revisadas. A publicação de uma versão não atribui acesso aos servidores.</p>
- <p role="status">{status}</p>
+ <WorkflowFeedback text={status} busy={busy}/>
  {pending&&<div role="alert"><p>Há uma gravação a conferir antes de novas ações.</p><button disabled={busy} onClick={()=>void checkReceipt()}>Conferir recibo</button><button disabled={busy||!canRetry} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
  {data?.admin&&<fieldset disabled={busy||!!pending}>
  <label>O que deseja fazer?<select aria-label="Ação de administração" value={action} onChange={e=>{setAction(e.target.value as typeof action);edit()}}><option value="draft">Preparar versão</option><option value="publish">Publicar versão revisada</option><option value="offer">Disponibilizar por unidade</option><option value="lifecycle">Suspender, reabrir, bloquear ou encerrar</option><option value="withdraw">Retirar oferta</option></select></label>

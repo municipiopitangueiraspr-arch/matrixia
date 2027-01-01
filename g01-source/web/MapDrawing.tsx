@@ -32,9 +32,9 @@ export function layout(sheets: Sheet[]) {
   );
   return shape;
 }
-export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPending=false }: {
+export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPending=false,areaTones }: {
  sheets: Sheet[]; onPick?:(label:string,feature:MapFeature,index:number)=>void;workspace?:boolean;
- focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned">;onlyPending?:boolean;
+ focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned">;onlyPending?:boolean;areaTones?:ReadonlyMap<string,string>;
 }) {
   const objects = useMemo(() => layout(sheets), [sheets]);
   const [view, set] = useState({ x: 0, y: 0, z: 1 }),
@@ -95,7 +95,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
       objects.map(({ f, xy, color,label,index }, i) => {
         const tone=label==="Lotes_Urbanos"&&f.source?tones?.get(f.source):undefined;
         if(onlyPending&&label==="Lotes_Urbanos"&&tone!=="pending")return null;
-        const display=tone==="pending"?"#c67815":tone==="assigned"?"#28805f":color;
+        const display=tone==="pending"?"#c67815":tone==="assigned"?(f.source?areaTones?.get(f.source):undefined)??"#28805f":color;
         const attrs = {
           key: i,
           stroke: f.valid===false?"#9b5e26":display,
@@ -124,7 +124,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
           />
         );
       }),
-    [objects,onPick,tones,onlyPending],
+    [objects,onPick,tones,onlyPending,areaTones],
   );
   return (
     <section className={"m01-view"+(workspace?" m03-drawing":"")}>

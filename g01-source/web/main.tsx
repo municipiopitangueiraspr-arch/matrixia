@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {healthSetupAction} from "./Desk";
 import {healthReportAction} from "./Desk";
 import type {VisaRole} from "./SanitaryWorkspace";
@@ -351,7 +352,7 @@ function App() {
         exit={signed ? () => void work(exit) : undefined}
         busy={busy}
       />
-      {toast&&<aside className={"matrix-toast "+toast.kind} role={toast.kind==="error"||toast.kind==="warning"?"alert":"status"}><span>{toast.text}</span><button type="button" aria-label="Fechar notificação" onClick={()=>setToast(null)}>×</button></aside>}
+      {toast&&<TransactionNotice key={toast.id} kind={toast.kind} text={toast.text} className="matrix-toast" onClose={()=>setToast(null)}/>}
       <main className={compactGovernance?"governance-compact-main":signed&&ready&&(page==="map"||page==="shared-map")?"m03-main":signed&&ready&&page.startsWith("health:")?"s01-main":signed&&ready&&(page==="report:health"||page.startsWith("registry:")||page.startsWith("visa:")||page.startsWith("epi:")||page.startsWith("ace:")||page.startsWith("acs:")||page.startsWith("ubs:"))?"s02-main":undefined}>
         <fieldset disabled={busy}>
           {msg && (

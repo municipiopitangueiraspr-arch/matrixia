@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {AcsDraftGate,useAcsDraftContinuity,useDraftField,confirmDiscard,requireDraft,definiteDraftError,sameDraftRow,resetDraftConfirmation,type DraftBag} from "./acs-draft";
 import {useEffect,useRef,useState,useMemo} from "react";
 import {ArrowLeft,MapPin,CalendarDays,RefreshCw,CheckCircle,Home,Users,Plus} from "lucide-react";
@@ -70,7 +71,7 @@ function AcsWorkspaceInner({actor,start,back}:{actor:string;start:"territory"|"a
  return <section className="acs-workspace"><button type="button" className="quiet-back" onClick={back} disabled={working.current}><ArrowLeft size={18}/> Espaço MIA</button>
  <header className="acs-heading"><div><span className="acs-eyebrow">Saúde · ACS</span><h1>Meu território e visitas</h1><p>{selected?selected.area_name+" · "+selected.team_name+" · "+selected.unit_name:"Organize seu dia e acompanhe as famílias da sua área."}</p></div><button type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw size={16}/> Atualizar</button></header>
  {scopes.length>1&&<label className="acs-scope">Microárea de atuação<select aria-label="Microárea de atuação" value={selected?scopeKey(selected):""} disabled={busy||!!pending} onChange={e=>{const s=scopes.find(x=>scopeKey(x)===e.target.value);if(s)void refresh(s)}}><option value="">Escolha a microárea</option>{scopes.map(s=><option key={scopeKey(s)} value={scopeKey(s)}>{s.area_name} · {s.unit_name}</option>)}</select></label>}
- {notice&&<p role="status" className="acs-success"><CheckCircle size={18}/>{notice}</p>}{error&&<p role="alert" className="acs-alert">{error}</p>}
+ {notice&&<TransactionNotice kind="success" text={notice} className="acs-success"/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {pending&&<section className="acs-alert"><strong>Gravação a conferir</strong><p>O registro pode ter sido salvo. Não faça outra gravação antes de conferir.</p><button disabled={busy} onClick={()=>void recover()}>Conferir registro</button>{absent&&<button disabled={busy} onClick={()=>void recover(true)}>Encerrar sem repetir</button>}</section>}
  {busy&&!territory&&<p role="status">Conferindo seu acesso…</p>}
  {territory&&agenda&&<><nav className="acs-tabs" aria-label="Atividades ACS"><button aria-pressed={tab==="territory"} onClick={()=>setTab("territory")}><MapPin size={18}/> Meu território</button><button aria-pressed={tab==="agenda"} onClick={()=>setTab("agenda")}><CalendarDays size={18}/> Meus retornos <span>{agenda.returns.length}</span></button></nav>

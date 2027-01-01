@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {useAcsDraftContinuity,AcsDraftGate,confirmDiscard,definiteDraftError,requireDraft,resetDraftConfirmation,sameDraftRow} from "./acs-draft";
 import {QueuePager} from "./QueuePager";
 import {VaccinationSheet} from "./VaccinationSheet";
@@ -97,7 +98,7 @@ export function UbsWorkspace({actor,role,back}:{actor:string;role:Exclude<UbsRol
  if(gate.paused)return <AcsDraftGate error={gate.error} retry={gate.retry} discard={gate.discard}/>;
  return <section className="acs-workspace ubs-workspace"><button className="quiet-back" disabled={lock.current} onClick={back}><ArrowLeft size={18}/> Espaço MIA</button>
  <header className="acs-heading"><div><span className="acs-eyebrow">Saúde · UBS</span><h1>{roleNames[role]}</h1><p>{scope?scope.unit_name+" · "+scope.department_name:"Atividades da sua unidade de Saúde."}</p></div><div className="ubs-actions">{(["consultation","dental","psychology","physiotherapy","nutrition"].includes(role))&&data&&<button disabled={disabled} onClick={()=>{setFormError("");setNotice("");setClinical({episode:null})}}>Meus atendimentos</button>}<button disabled={busy} onClick={()=>void refresh()}><RefreshCw size={16}/> Atualizar</button></div></header>
- {notice&&<p className="acs-success" role="status"><CheckCircle size={18}/>{notice}</p>}{error&&<p className="acs-alert" role="alert">{error}</p>}
+ {notice&&!clinical&&<TransactionNotice kind="success" text={notice} className="acs-success"/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {pending&&<div className="acs-alert"><strong>Operação a conferir</strong><p>Antes de repetir, confirme a operação anterior.</p><button disabled={busy} onClick={()=>void recover()}>Conferir registro</button>{absent&&<button disabled={busy} onClick={()=>void recover(true)}>Encerrar sem repetir</button>}</div>}
  {scopes.length>1&&<label className="acs-scope">Unidade de atuação<select aria-label="Unidade de atuação" disabled={disabled} value={scope?sk(scope):""} onChange={e=>{const s=scopes.find(x=>sk(x)===e.target.value);if(s){dayRef.current="";void refresh(s,null)}}}><option value="">Selecione</option>{scopes.map(s=><option key={sk(s)} value={sk(s)}>{s.unit_name} · {s.department_name}{s.posting?" · Lotação profissional":""}</option>)}</select></label>}
  {busy&&!data&&<p role="status">Conferindo competência e fila…</p>}

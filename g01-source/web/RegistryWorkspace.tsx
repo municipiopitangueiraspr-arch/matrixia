@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {useEffect,useRef,useState} from "react";
 import {Users,Home,UserRound,BriefcaseMedical,ChevronLeft,Search,Plus,ArrowRight,CheckCircle2,AlertCircle,MapPin,RefreshCw} from "lucide-react";
 import {api} from "./api";
@@ -84,7 +85,7 @@ export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:Re
  return <section className="s02" aria-label="Cadastro único da Saúde">
  <button className="quiet-back" onClick={back}><ChevronLeft size={17}/> Espaço MIA</button>
  <div className="s02-heading"><div><span className="s02-eyebrow"><UserRound size={17}/> Secretaria de Saúde</span><h1>Cadastro único da Saúde</h1><p>Uma identidade, um território e vínculos preservados ao longo do tempo.</p></div><button type="button" disabled={busy||loading} onClick={()=>{setError("");void context()}}><RefreshCw size={17}/> Atualizar</button></div>
- {!editor&&pendingPanel()}{!editor&&error&&<p className="s02-error" role="alert">{error}</p>}{success&&<p className="s02-success" role="status"><CheckCircle2 size={17}/> {success}</p>}
+ {!editor&&pendingPanel()}{!editor&&error&&<TransactionNotice kind="error" text={error} className="s02-error"/>}{success&&<TransactionNotice kind="success" text={success} className="s02-success"/>}
  {loading&&!ctx?<p role="status">Consultando a base municipal…</p>:!ctx?<div className="s02-empty"><strong>Cadastro indisponível neste contexto.</strong><p>Confira o vínculo e atualize a consulta.</p></div>:<>
  <nav className="s02-tabs" aria-label="Cadastro único">{tabs.map(t=><button key={t.id} aria-pressed={tab===t.id} onClick={()=>switchTab(t.id)} disabled={busy||!!pending}><t.icon size={19}/> {names[t.id]}</button>)}</nav>
  <section className="s02-surface">
@@ -102,7 +103,7 @@ export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:Re
  {!searched&&!detail&&<div className="s02-empty"><Search size={30}/><strong>Comece procurando um cadastro.</strong><p>{tab==="professionals"?"Se o profissional ainda não é cidadão cadastrado, registre a pessoa primeiro.":"O sistema procura antes de criar para evitar duplicidades."}</p>{tab==="professionals"&&<button onClick={()=>switchTab("people")}>Ir para cidadãos</button>}</div>}
  </div></section></>}
  {editor&&ctx&&<MapModal key={editor.kind+":"+(editor.row?.id??"")} title={formTitles[editor.kind]} wide={["person-create","person-edit","house-create","house-edit","responsible"].includes(editor.kind)} busy={busy} close={()=>{setEditor(null);setError("")}}>
- {pendingPanel()}{error&&<p className="s02-error" role="alert">{error}</p>}
+ {pendingPanel()}{error&&<TransactionNotice kind="error" text={error} className="s02-error"/>}
  <RegistryForm editor={editor} context={ctx} busy={busy||!!pending} submit={save} openMap={openMap?()=>{if(confirm("Abrir o mapa agora? Os dados ainda não salvos deste formulário serão descartados."))openMap()}:undefined}/>
  </MapModal>}
  </section>

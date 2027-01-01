@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {AcsDraftGate,useAcsDraftContinuity,useDraftField,confirmDiscard,requireDraft,definiteDraftError,sameDraftRow,resetDraftConfirmation,type DraftBag} from "./acs-draft";
 import {useEffect,useRef,useState,useMemo} from "react";
 import {ArrowLeft,MapPin,RefreshCw,CheckCircle,Plus,Home,Users,UserRound,ClipboardCheck} from "lucide-react";
@@ -70,7 +71,7 @@ function AcsRegistryWorkspaceInner({actor,manager=false,back}:{actor:string;mana
  const disabled=busy||!!pending;
  if(continuity.paused)return <AcsDraftGate {...continuity}/>;
  return <section className="acs-workspace s032-workspace"><button className="quiet-back" disabled={lock.current} onClick={back}><ArrowLeft size={18}/> Espaço MIA</button><header className="acs-heading"><div><span className="acs-eyebrow">Saúde · {manager?"Gestão":"ACS"}</span><h1>{manager?"Revisões cadastrais do ACS":"Cadastros da minha microárea"}</h1><p>{manager?"Confira solicitações de identidade e regularize o cadastro único.":scope?scope.area_name+" · "+scope.team_name+" · "+scope.unit_name:"Selecione um lote para organizar seus domicílios e famílias."}</p></div><button disabled={busy} onClick={()=>void refresh()}><RefreshCw size={16}/> Atualizar</button></header>
- {notice&&<p className="acs-success" role="status"><CheckCircle size={18}/>{notice}</p>}{error&&<p className="acs-alert" role="alert">{error}</p>}
+ {notice&&<TransactionNotice kind="success" text={notice} className="acs-success"/>}{error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {pending&&<div className="acs-alert"><strong>Conferir gravação anterior</strong><p>Não inicie outra gravação até verificar esta.</p><button disabled={busy} onClick={()=>void recover()}>Conferir registro</button>{absent&&<button disabled={busy} onClick={()=>void recover(true)}>Encerrar sem repetir</button>}</div>}
  {scopes.length>1&&<label className="acs-scope">Microárea<select aria-label="Microárea" value={scope?sk(scope):""} disabled={disabled} onChange={e=>{const s=scopes.find(x=>sk(x)===e.target.value);if(s)void refresh(s)}}><option value="">Escolha</option>{scopes.map(s=><option key={sk(s)} value={sk(s)}>{s.area_name} · {s.unit_name}</option>)}</select></label>}
  {!manager&&territory&&<nav className="acs-tabs"><button aria-pressed={tab==="territory"} onClick={()=>setTab("territory")}><MapPin size={18}/> Território</button><button aria-pressed={tab==="reviews"} onClick={()=>setTab("reviews")}><ClipboardCheck size={18}/> Minhas revisões <span>{reviews.filter(r=>r.state==="PENDENTE").length}</span></button></nav>}
