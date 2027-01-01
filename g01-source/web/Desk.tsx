@@ -1,5 +1,5 @@
 import {MiaConversation,type MiaChatRequest,type MiaChatStatus,type MiaSearchEditor} from "./MiaConversation";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, useRef } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import {AttentionCard,StatusVisual,type StatusTone,type DeskAttention} from "./StatusVisual";
 import { MiaAvatar } from "./MiaAvatar";
@@ -90,6 +90,7 @@ export function searchActions(actions:DeskAction[],query:string):DeskAction[]{re
 export function Desk({name,actions,open,warning,emptyMessage,actor,attention,chat,chatStatus,searchEditor,warningTone="attention"}:{chat?:MiaChatRequest;chatStatus?:MiaChatStatus;searchEditor?:MiaSearchEditor;warningTone?:StatusTone;attention?:DeskAttention[];actor?:string;emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
  const [query,set]=useState(""),[index,highlight]=useState(0),[show,visible]=useState(false),[explicit,setExplicit]=useState<Destination|null>(null);
  const listId=useId(),searchId=useId();
+ const journeyInput=useRef<HTMLInputElement|null>(null);
  const [,refreshPreferences]=useState(0);
  const items=useMemo(()=>searchActions(actions,query),[actions,query]);
  const active=items.length?Math.min(index,items.length-1):0;
@@ -112,12 +113,12 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,cha
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
-  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
+  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} findJourney={()=>{set("");highlight(0);setExplicit(null);visible(true);journeyInput.current?.focus()}} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
 
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>
     <Search aria-hidden="true" size={24}/>
-    <input id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
+    <input ref={journeyInput} id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
       if(e.key==="Escape"){
         setExplicit(null);
         highlight(0);

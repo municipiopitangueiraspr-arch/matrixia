@@ -1,6 +1,6 @@
 import type {MiaSearchTarget} from "./mia-search-target";
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {MessageCircle,Send,X,RotateCcw} from "lucide-react";
+import {MessageCircle,Send,X,RotateCcw,Search} from "lucide-react";
 import {StatusVisual} from "./StatusVisual";
 type Facts=Record<string,number|Record<string,number>>;
 type Section={role:string;label:string;context:string;state:string;day?:string;facts:Facts;unprepared?:string[]};
@@ -20,7 +20,7 @@ function AnswerView({answer,openSearch,journeys,openJourney,reprogram}:{answer:A
 export type MiaSearchEditor=(target:MiaSearchTarget,cancel:()=>void,done:()=>void)=>ReactNode;
 export type MiaChatStatus=()=>Promise<{eligible:boolean;online:boolean}>;
 export type MiaChatRequest=(question:string,signal:AbortSignal,previousId?:string)=>Promise<Answer>;
-export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor}:{searchEditor?:MiaSearchEditor;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
+export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor,findJourney}:{searchEditor?:MiaSearchEditor;findJourney?:()=>void;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
  const [target,setTarget]=useState<MiaSearchTarget|null>(null);
  const [open,setOpen]=useState(false),[question,setQuestion]=useState(""),[asked,setAsked]=useState(""),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const questionInput=useRef<HTMLInputElement|null>(null);
@@ -51,6 +51,7 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
    {asked&&<p className="mia-user-message">{asked}</p>}
    {busy&&<p role="status">Conferindo sua pergunta…</p>}
    {target&&searchEditor?searchEditor(target,()=>setTarget(null),()=>{clear();}):answer&&<div aria-live="polite"><AnswerView reprogram={searchEditor&&openSearch?setTarget:undefined} answer={answer} journeys={journeys} openJourney={openJourney?id=>{clear();setOpen(false);openJourney(id);}:undefined} openSearch={openSearch?()=>{clear();setOpen(false);openSearch();}:undefined}/></div>}
+   {findJourney&&!target&&!busy&&(!availability.online||answer?.kind==="unsupported"||answer?.kind==="clarify"||!!error)&&<div className="mia-journey-fallback"><button type="button" onClick={()=>{clear();setOpen(false);findJourney()}}><Search size={18}/> Encontrar uma jornada</button><small>Pesquisa das suas atividades disponíveis, sem depender da IA.</small></div>}
    {error&&<div role="alert"><StatusVisual tone="error">{error}</StatusVisual><button type="button" onClick={()=>{setError("");setAsked("");setAnswer(null)}}>Cancelar</button></div>}
 
    <small>Ambiente de testes: use somente informações fictícias. A MIA não registra alterações sem sua confirmação.</small>
