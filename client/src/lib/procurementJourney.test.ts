@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AtasWorkspaceData,
   CompraListaPersistida,
@@ -777,6 +777,13 @@ describe("mesa de trabalho", () => {
 });
 
 describe("buscas e rótulos", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("não oferece itens de ata vencida após a virada do ano", () => {
+    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    expect(searchItems(workspace(), "papel", null)).toHaveLength(0);
+  });
   it("encontra atas, itens e pedidos ignorando acentos", () => {
     const data = workspace();
     expect(searchAtas(data.atas, "expediente")).toHaveLength(1);
