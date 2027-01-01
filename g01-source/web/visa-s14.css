@@ -80,3 +80,13 @@
 /* R32: direct return agenda; its explicit back action also works on desktop. */
 .s14-workspace .specialty-list-back.s32-back-agenda{display:inline-flex}
 @media(max-width:480px){.s14-agenda .ubs-row{display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px!important;justify-items:start}.s14-agenda .ubs-row>span:first-child{min-width:0;overflow-wrap:anywhere}}
+
+/* R33: agenda counter must fit alongside the label on narrow devices. */
+@media(max-width:480px){
+ .s14-workspace .acs-tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+ .s14-workspace .acs-tabs button{min-width:0;padding:8px 6px;white-space:normal}
+ .s14-workspace .acs-tabs .s33-visa-agenda-tab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+ .s33-visa-agenda-tab>svg{display:none}
+ .s33-visa-agenda-label{min-width:0;overflow-wrap:anywhere}
+ .s33-visa-agenda-tab>.status-visual{flex:none;min-width:max-content;gap:4px!important;padding:4px 6px!important}
+}

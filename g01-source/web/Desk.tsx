@@ -101,6 +101,9 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
  const suggestions=useMemo(()=>items.length?[]:suggestedActions(actions,query),[actions,query,items.length]);
  const first=name.trim().split(/\s+/)[0]||"servidor";
  const groups=groupJourneys(actions);
+ // Presentation order only: preserve every authorized action and its factual status.
+ const attentionOrder=(item:DeskAttention)=>item.tone==="error"?0:(!item.tone||item.tone==="attention")?1:item.tone==="info"?2:3;
+ const orderedAttention=[...(attention??[])].sort((a,b)=>attentionOrder(a)-attentionOrder(b));
  const shortcuts=(ids:Destination[])=>ids.map(id=>actions.find(a=>a.id===id)).filter((a):a is DeskAction=>!!a);
  const favoriteCards=shortcuts(preferences.favorites),recentCards=shortcuts(preferences.recent.filter(id=>!preferences.favorites.includes(id)));
  const card=(a:DeskAction)=>{const Icon=icons[a.icon];const favorite=preferences.favorites.includes(a.id);return <article key={a.id} className="desk-journey-card"><button type="button" className="desk-journey" onClick={()=>openEffective(a.id)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={22}/></span><strong>{a.label}</strong><small>{a.description}</small></button>{actor&&pinnable(a.id)&&<button type="button" className="desk-favorite-toggle" aria-pressed={favorite} aria-label={(favorite?"Remover dos favoritos: ":"Favoritar: ")+a.label} title={favorite?"Remover dos favoritos":"Favoritar"} onClick={()=>{rememberAction(actor,actions,a.id,"favorite");refreshPreferences(n=>n+1)}}><Star size={18} fill={favorite?"currentColor":"none"}/></button>}</article>};
@@ -108,8 +111,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
-  {warning&&<p className="desk-warning" role="status"><StatusVisual tone={warningTone}>{warningTone==="error"?"Impedimento":"Atenção"}</StatusVisual><span>{warning}</span></p>}
-  {attention?.map(item=><AttentionCard key={item.title} attention={item}/>)}
+
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>
     <Search aria-hidden="true" size={24}/>
@@ -129,6 +131,11 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
    </div>}
    <p className="desk-search-help">Encontre uma atividade disponível para você. Ex.: {actions.some(a=>a.id==="users")?"Gerenciar usuários":groups[0]?.actions[0]?.label??"Meu Perfil"}.</p>
   </div>
+  {warning&&<p className="desk-warning" role="status"><StatusVisual tone={warningTone}>{warningTone==="error"?"Impedimento":"Atenção"}</StatusVisual><span>{warning}</span></p>}
+  {orderedAttention.length>0&&<section className="desk-work-attention" aria-labelledby="desk-work-title">
+   <h2 id="desk-work-title">Trabalho do dia</h2>
+   {orderedAttention.map(item=><AttentionCard key={item.title} attention={item}/>)}
+  </section>}
   <section className="desk-journeys" aria-labelledby="journeys-title">
    <h2 id="journeys-title">Minhas jornadas</h2>
    {groups.length?<>{actor&&(favoriteCards.length>0||recentCards.length>0)&&<section className="desk-shortcuts" aria-label="Acessos rápidos">{favoriteCards.length>0&&<div><h3>Favoritos</h3><div className="desk-quick-list">{favoriteCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}><Star size={16} fill="currentColor"/>{a.label}</button>)}</div></div>}{recentCards.length>0&&<div><h3>Recentes</h3><div className="desk-quick-list">{recentCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}>{a.label}</button>)}</div></div>}<small>Acessos rápidos desta sessão, conforme suas atividades disponíveis.</small></section>}{groups.map((group,index)=><details className="desk-journey-group" key={group.label} open={groups.length<=3||index===0}><summary><span>{group.label}</span><small>{group.actions.length} {group.actions.length===1?"atividade":"atividades"}</small></summary><div className="desk-journey-grid">{group.actions.map(card)}</div></details>)}</>:<p>{emptyMessage??"Suas jornadas aparecerão aqui assim que forem disponibilizadas."}</p>}

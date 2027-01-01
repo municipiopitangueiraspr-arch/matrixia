@@ -41,3 +41,24 @@
 .mia-attention--info small,.mia-attention--info button{color:var(--status-info);border-color:var(--status-info-accent)}
 .mia-attention--neutral{border-color:var(--status-neutral-accent);background:var(--status-neutral-bg);color:var(--status-neutral)}
 .mia-attention--neutral small,.mia-attention--neutral button{color:var(--status-neutral);border-color:var(--status-neutral-accent)}
+
+/* R33: search comes first in DOM and visual order; all work cards remain available. */
+.desk-work-attention{width:min(740px,100%);margin:16px auto 0;text-align:left;display:grid;gap:8px;min-width:0}
+.desk-work-attention h2{font-size:1rem;margin:0;color:#243858;font-weight:750}
+.desk-work-attention .mia-attention{width:100%;margin:0;min-width:0}
+.desk-work-attention .mia-attention strong,.desk-work-attention .mia-attention small{overflow-wrap:anywhere}
+.mia-attention--error{border-color:var(--status-error-accent);background:var(--status-error-bg);color:var(--status-error)}
+.mia-attention--error small,.mia-attention--error button{color:var(--status-error);border-color:var(--status-error-accent)}
+.mia-attention--success{border-color:var(--status-ok-accent);background:var(--status-ok-bg);color:var(--status-ok)}
+.mia-attention--success small,.mia-attention--success button{color:var(--status-ok);border-color:var(--status-ok-accent)}
+@media(max-width:480px){
+ .intelligent-desk .mia-float{width:clamp(84px,24vw,102px)}
+ .intelligent-desk h1{font-size:clamp(25px,7vw,32px);margin-top:5px}
+ .intelligent-desk .desk-search-area{margin-top:12px}
+ .intelligent-desk .desk-search input{min-height:44px}
+ .desk-work-attention{margin-top:10px;gap:8px}
+ .desk-work-attention .mia-attention{gap:7px;padding:9px 10px}
+ .desk-work-attention .mia-attention button{min-height:44px;white-space:normal;text-align:left}
+ .desk-work-attention .mia-attention>div{gap:3px}
+ .desk-work-attention .mia-attention small{line-height:1.4}
+}
