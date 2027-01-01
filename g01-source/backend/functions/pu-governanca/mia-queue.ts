@@ -1,10 +1,11 @@
 import {buildMiaModelRequest,validateMiaIntent} from "./mia-intent.ts";
+import {focusMiaMetric,type Section} from "./mia-desk.ts";
 export type QueueDB=(sql:string,args?:unknown[])=>Promise<any[]>;
 type DB=QueueDB;
 export type QueueActor = {state:string};
 export type QueueError = new(message:string)=>Error;
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
-type RoleSection={role:string};
+type RoleSection=Section;
 type Snapshot={sections:RoleSection[];unavailable:string[]};
 const getRoles=(s:Snapshot)=>[...new Set(s.sections.map(x=>x.role))].sort();
 const sameRoles=(a:string[],b:string[])=>a.length===b.length&&a.every((r,i)=>r===b[i]);
@@ -40,7 +41,7 @@ export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<st
  const current=await snapshot(),roles=getRoles(current);
  must(Array.isArray(job.roles)&&sameRoles(job.roles,roles),"Seus acessos foram atualizados. Envie novamente a pergunta.");
  const intent=validateMiaIntent(job.result,roles);
- const sections=intent.kind==="overview"?current.sections:intent.kind==="select"?current.sections.filter(s=>intent.roles.includes(s.role)):[];
+ const sections=intent.kind==="metric"?focusMiaMetric(current.sections,intent.roles[0],intent.metric!):intent.kind==="overview"?current.sections:intent.kind==="select"?current.sections.filter(s=>intent.roles.includes(s.role)):[];
  if(intent.kind==="acs_missed"){
   must(missed&&roles.includes("acs_care"),"Esta consulta não está disponível para sua competência.");
   return {state:"complete",engine:"qwen3.5:4b",kind:intent.kind,sections:[],unavailable:current.unavailable,missed:await missed!()};

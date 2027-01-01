@@ -2,7 +2,7 @@ import {metricPreparation} from "./health-report-preparation.ts";
 // Read-only projection. Every query goes through its existing authenticated journey.
 type Read = (op:string, fields?:Record<string,unknown>)=>Promise<any>;
 type Fact = number | Record<string,number>;
-type Section = {role:string;label:string;context:string;state:"ready"|"not_configured"|"choose_location"|"unavailable";day?:string;facts:Record<string,Fact>;unprepared?:string[]};
+export type Section = {role:string;label:string;context:string;state:"ready"|"not_configured"|"choose_location"|"unavailable";day?:string;facts:Record<string,Fact>;unprepared?:string[]};
 const dates=["overdue","today","future"],careDates=[...dates,"undated"],examDates=["through_today","future","undated"];
 type Shape = Record<string,true|string[]>;
 type Contract={op:string;label:string;fields:Shape};
@@ -98,4 +98,12 @@ export async function miaDeskSnapshot(read:Read,admin:boolean,healthManager=fals
   }
  }
  return {sections,unavailable};
+}
+
+// Select only the canonical fact from the freshly authorized snapshot.
+export function focusMiaMetric(sections:Section[],role:string,metric:string):Section[]{
+ const eligible=sections.filter(s=>s.role===role);
+ const matches=eligible.filter(s=>Object.hasOwn(s.facts,metric)||s.unprepared?.includes(metric));
+ if(matches.length)return matches.map(s=>({...s,facts:Object.hasOwn(s.facts,metric)?{[metric]:s.facts[metric]}:{},state:Object.hasOwn(s.facts,metric)?s.state:s.state==="ready"?"not_configured":s.state,...(s.unprepared?{unprepared:s.unprepared.filter(k=>k===metric)}:{})}));
+ return [{role,label:role==="governance"?"Governança":"Gestão da Saúde",context:eligible[0]?.context??"",state:"unavailable",facts:{}}];
 }
