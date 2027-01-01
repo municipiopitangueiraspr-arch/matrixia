@@ -32,7 +32,7 @@ global.syntheticApi=async (op)=>{
  if(op==='ubs_pharmacy_stock')return {locations:[],warehouses:[],warehouse:null,lots:[],products:[],receipts:[],catalog:[]};
  if(op.endsWith('_context'))return {scopes:revoked?[]:[sc]};
  if(op==='acs_territory')return territory;if(op==='acs_agenda')return {today,returns:[ret]};
- if(op==='acs_care_list')return {today,followups:[],searches:[]};if(op==='acs_care_services'||op==='acs_care_demands')return [];
+ if(op==='acs_care_list')return {today,followups:[],searches:[]};if(op==='acs_care_services')return [];if(op==='acs_care_demands')return {rows:[],more:false};
  throw Error('Unexpected: '+op)
 };
 const el=(selector)=>document.querySelector(selector),button=(name)=>[...document.querySelectorAll('button')].find(x=>x.textContent.trim()===name);

@@ -287,7 +287,7 @@ function App() {
   const acsRegistryAllowed=!!ctx?.acs_registry&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const acsCareAllowed=!!ctx?.acs_care&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const ubsRoles=(!profile||current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role))?(ctx?.ubs_roles??[]):[];
-  const fieldAttention=useFieldAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",acs:acsAllowed,ace:aceAllowed,epoch:deskEpoch});
+  const fieldAttention=useFieldAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",acs:acsAllowed,ace:aceAllowed,care:acsCareAllowed,epoch:deskEpoch});
   const ubsWork=useUbsWorkAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",roles:ubsRoles,epoch:deskEpoch});
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination,start?:WorkStart){

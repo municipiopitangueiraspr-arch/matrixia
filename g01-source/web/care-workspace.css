@@ -11,3 +11,19 @@
 .care-demand{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #e1e7f0;padding:12px 0}.care-demand p{font-size:.84rem;color:#536b87;margin:5px 0;overflow-wrap:anywhere}.care-demand button{font-size:.81rem}.care-state{display:inline-block;font-size:.76rem;background:#e7effe;color:#264a9a;padding:5px 8px;border-radius:14px}.care-spaced{margin-top:15px}.care-pager{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.care-detail{scroll-margin-top:85px}
 @media(max-width:850px){.care-columns{grid-template-columns:1fr}.care-tabs button{flex:1 1 auto}.care-actions button{min-height:43px}.care-demand button{min-height:42px}}
 @media(max-width:480px){.care-tabs button{font-size:.74rem;gap:4px;padding:4px}.care-tabs svg{width:15px}.care-summary{grid-template-columns:1fr}.care-actions button{flex:1 1 auto}.care-row-side small{font-size:.7rem}.care-list-head .primary{width:100%}.care-search button{min-width:76px}}
+
+/* R29: date groups and direct linked-work actions are readable on touch screens. */
+.care-workspace .field-agenda-group .care-row{margin:3px 0}
+.care-workspace .care-demand>div{min-width:0;overflow-wrap:anywhere}
+.care-workspace .care-demand .primary{margin:8px 0 0;width:100%}
+.care-workspace .care-detail .acs-note button{display:block;margin-top:8px;min-height:44px}
+@media(max-width:480px){
+ .care-workspace .care-actions .primary{flex:1 1 100%}
+ .care-workspace .care-tabs button{min-height:44px;white-space:normal}
+ .care-workspace .care-demand>div:last-child{width:100%}
+}
+
+.care-workspace .care-row>div:first-child{min-width:0;flex:1}
+.care-workspace .care-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:46%}
+.care-workspace .care-row-side .status-visual{white-space:normal;text-align:right}
+@media(max-width:850px){.care-workspace .care-empty-detail{display:none}}
