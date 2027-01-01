@@ -1,0 +1,8 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom')
+const html=fs.readFileSync('docs/index.html','utf8');const file=html.match(/src="\.\/assets\/([^\"]+\.js)"/)?.[1];assert(file)
+const w=new JSDOM('<div id="root"></div>',{url:'https://example.invalid/',runScripts:'outside-only'}).window
+let calls=0;w.fetch=()=>{calls++;throw Error('Rede proibida')};w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder
+const built=require('esbuild').buildSync({entryPoints:['docs/assets/'+file],bundle:true,format:'iife',platform:'browser',write:false,define:{'import.meta.url':JSON.stringify(new URL('assets/'+file,w.location.href).href)},loader:{'.css':'empty'}}).outputFiles[0].text
+w.eval(built);const wait=()=>new Promise(r=>setTimeout(r,65));const d=w.document
+const button=t=>[...d.querySelectorAll('button')].find(b=>b.textContent.trim()===t)
+ ;(async()=>{await wait();assert(d.querySelector('[name=login]'));assert(d.querySelector('[name=password]'));assert(!button('Conhecer as telas sem entrar'),'Demonstração ainda disponível no login');assert(!button('Redefinir senha'),'Redefinição pública ainda disponível');assert.equal(d.querySelectorAll('.entry--login form button').length,1);assert.match(d.querySelector('.entry--login h1').textContent,/Entre na MatrixIA/);assert.match(d.querySelector('.entry--login p').textContent,/Eu sou a MIA/);assert(!d.querySelector('nav'));assert.equal(calls,0);console.log('PASS entrada única: MIA, login, senha e Entrar; sem demonstração ou redefinição pública')})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>w.close())

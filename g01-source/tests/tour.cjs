@@ -12,19 +12,16 @@ assert.equal(searchActions(deskActions(false,true),'mapa')[0].id,'shared-map')
 console.log('PASS horários civis municipais, pesquisa por acentos e opções reais')
 const w=new JSDOM('<div id="root"></div>',{url:'https://municipiopitangueiraspr-arch.github.io/MIA/',runScripts:'outside-only'}).window
 let requests=0;w.fetch=()=>{requests++;throw Error('rede')};w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder
-// Use the actual entry named in Vite's HTML. With lazy journeys there are multiple
-// ESM chunks; rebundle the built entry for JSDOM's script-only evaluator.
+// The demonstration is no longer part of the published entry. Mount it only in
+// this isolated regression fixture, preserving the same component checks.
 const html=fs.readFileSync('docs/index.html','utf8');
-const file=html.match(/src="\.\/assets\/([^"]+\.js)"/)?.[1];assert(file,'Entrada compilada ausente');
-const assetURL=new URL('assets/'+file, w.location.href).href
-const built=require('esbuild').buildSync({entryPoints:['docs/assets/'+file],bundle:true,format:'iife',platform:'browser',write:false,define:{'import.meta.url':JSON.stringify(assetURL)},loader:{'.css':'empty'}}).outputFiles[0].text
+const built=require('esbuild').buildSync({stdin:{contents:`import {createRoot} from 'react-dom/client';import {Tour} from './web/Tour';const root=createRoot(document.getElementById('root'));root.render(<Tour close={()=>{window.tourClosed=true;root.unmount()}}/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,format:'iife',platform:'browser',write:false,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_PU_PUBLISHABLE_KEY':'"sb_publishable_LOCAL_TEST_ONLY"'},loader:{'.css':'empty','.webp':'dataurl'}}).outputFiles[0].text
 w.eval(built)
 const wait=()=>new Promise(r=>setTimeout(r,45))
 async function check(){await wait()
 assert(w.document.querySelector('.mia-space-header .mia-logo svg'), 'Logo original ausente');
 const button=label=>[...w.document.querySelectorAll('button')].find(x=>x.textContent.trim()===label)
 const click=async el=>{assert(el);el.click();await wait()}
-await click(button('Conhecer as telas sem entrar'))
 assert(w.document.querySelector('.desk .mia-head .mia-blink'));assert.match(w.document.querySelector('.desk h1').textContent,/^(Bom dia|Boa tarde|Boa noite), Equipe!$/);assert.match(w.document.querySelector('.desk-journeys').textContent,/Suas jornadas aparecerão/);assert(!button('Atualizar mesa'));assert(!w.document.querySelector('.desk .mia-spin'))
 await click(w.document.querySelector('.mia-account-button'));await click(button('Meu Perfil'))
 assert.equal(w.document.querySelector('h1').textContent,'Meu Perfil')
@@ -58,5 +55,5 @@ await click(w.document.querySelector('[aria-label="Administração"]'));await cl
 await click(w.document.querySelector('.mia-account-button'));await click(button('Voltar ao login'))
  const css=fs.readFileSync('docs/assets/'+html.match(/href="\.\/assets\/([^"]+\.css)"/)?.[1],'utf8')
 assert.match(css,/miaHeadLook/);assert.doesNotMatch(css,/miaOccasionalSpin|miaBalletHop|miaSoftLandingShadow/);assert.match(css,/prefers-reduced-motion/)
-assert.equal(requests,0);assert(w.document.querySelector('[type=password]'));console.log('PASS');w.close()}
+assert.equal(requests,0);assert(w.tourClosed===true);assert(!w.document.querySelector('.desk'));console.log('PASS demonstração isolada, não exposta no login');w.close()}
 check().catch(e=>{console.log(e.message);w.close();process.exitCode=1})

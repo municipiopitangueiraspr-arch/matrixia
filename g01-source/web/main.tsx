@@ -9,7 +9,6 @@ import {epiActions} from "./Desk";
 import {aceActions} from "./Desk";
 import { PrivateG03Desk } from "./PrivateG03Desk";
 import { adminJourneys, administrativeActions, AdminJourneysPanel, type JourneyId } from "./AdminJourneys";
-import { Tour } from "./Tour";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
 import { profileApi } from "./profileApi";
@@ -105,7 +104,6 @@ import type {UbsRole} from "./UbsWorkspace";
 import type {RegistryTab} from "./RegistryWorkspace";
 export { Maps } from "./Maps";
 function App() {
-  const [tour, preview] = useState(false);
   const [passwordConfirmed, confirmPassword] = useState(false);
   const [verifiedActor,setVerifiedActor]=useState("");
   const [deskEpoch,setDeskEpoch]=useState(0);
@@ -336,7 +334,6 @@ function App() {
   }
   function openMyProfile(){go("profile");say("");}
   function chooseContext(key:string){if(profile?.contexts.some(c=>contextKey(c)===key)){selectContext(key);go("mesa");say("");}}
-  if (!signed && tour) return <Tour close={() => preview(false)} />;
   const compactGovernance=!!(signed&&ready&&governanceAllowed&&(page==="users"||page==="org"));
   return (
     <div className="app">
@@ -394,7 +391,7 @@ function App() {
             <section className="entry card entry--access entry--login">
               <MiaAvatar caption={false} />
               <h1>Entre na MatrixIA</h1>
-              <p>Use seu login ou e-mail da prefeitura.</p>
+              <p>Olá! Eu sou a MIA. Informe seu login ou e-mail da prefeitura e sua senha para entrar.</p>
               {client ? (
                 <form onSubmit={login}>
                   <label>
@@ -419,13 +416,6 @@ function App() {
                   </label>
                   <button className="primary">
                     Entrar <ArrowRight />
-                  </button>
-                  <button
-                    type="button"
-                    style={{ width: "100%", marginTop: 12 }}
-                    onClick={() => preview(true)}
-                  >
-                    Conhecer as telas sem entrar
                   </button>
                 </form>
               ) : (
