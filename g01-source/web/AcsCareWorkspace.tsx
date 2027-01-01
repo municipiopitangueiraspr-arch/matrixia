@@ -15,10 +15,8 @@ import "./map-m02.css";
 import "./care-workspace.css";
 type Tab="followups"|"searches"|"demands";
 type Scope={assignment:string;posting:string;unit_name:string;team_name:string;area_name:string};
-type Locator={intent:string;operation:string;assignment?:string;posting?:string;manager:boolean};
+import {type CareLocator as Locator,careLocatorKey as locatorKey,readCareLocator as restore} from "./acs-care-receipt";
 const scopeKey=(s:Scope)=>s.assignment+":"+s.posting;
-const locatorKey=(actor:string,m:boolean)=>"matrixia-s033:"+actor+":"+m;
-function restore(actor:string,m:boolean):Locator|null{try{const x=JSON.parse(sessionStorage.getItem(locatorKey(actor,m))||"null");return x&&typeof x.intent==="string"&&typeof x.operation==="string"&&x.manager===m?x:null}catch{return null}}
 const cat=(x:Row)=>CARE_CATEGORIES[x.category as keyof typeof CARE_CATEGORIES]??x.category;
 const barrier=(x:Row)=>CARE_BARRIERS[x.barrier as keyof typeof CARE_BARRIERS]??"Não informada";
 const name=(x:Row)=>x.preferred_name||x.full_name;

@@ -1,4 +1,4 @@
-import type {MiaChatRequest,MiaChatStatus} from "./MiaConversation";
+import type {MiaChatRequest,MiaChatStatus,MiaSearchEditor} from "./MiaConversation";
 import { useState, useEffect, useRef } from "react";
 import { Desk, type Destination, type DeskAction } from "./Desk";
 import { privateJourneyApi } from "./api";
@@ -31,7 +31,7 @@ export function UnitDesk({
   actions,
   open,
   name,
-  warning,attention,warningTone,chat,chatStatus,
+  warning,attention,warningTone,chat,chatStatus,searchEditor,
 }: {
   actor: string;
   actions: DeskAction[];
@@ -41,7 +41,7 @@ export function UnitDesk({
   attention?:DeskAttention[];
   warningTone?:StatusTone;
   chat?:MiaChatRequest;
-  chatStatus?:MiaChatStatus;
+  chatStatus?:MiaChatStatus;searchEditor?:MiaSearchEditor;
 }) {
   const [rows, setRows] = useState<Unit[]>([]),
     [selected, select] = useState<Unit | null>(null),
@@ -155,7 +155,7 @@ export function UnitDesk({
           attention={attention}
           warningTone={warningTone}
           chat={chat}
-          chatStatus={chatStatus}
+          chatStatus={chatStatus} searchEditor={searchEditor}
           emptyMessage={
             loading
               ? "Conferindo suas jornadas…"

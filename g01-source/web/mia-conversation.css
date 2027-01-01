@@ -5,12 +5,12 @@
 .mia-chat-heading{display:flex;align-items:start;justify-content:space-between;gap:.6rem;text-align:left}
 .mia-chat-heading strong{display:block;font-size:1.1rem}
 .mia-chat-panel small{display:block;font-size:.82rem;color:#536173}
-.mia-chat-close,.mia-chat-panel form button{min-width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:12px;cursor:pointer}
+.mia-chat-close,.mia-chat-panel>form button{min-width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:12px;cursor:pointer}
 .mia-chat-close{background:#eef2f7;color:#334155}
-.mia-chat-panel form{display:flex;gap:.5rem}
-.mia-chat-panel form input{border:1px solid #cbd5e1;min-width:0;flex:1;border-radius:14px;padding:.75rem;min-height:44px;background:#fff;color:#25324a}
-.mia-chat-panel form button{background:#4338ca;color:white}
-.mia-chat-panel form button:disabled{opacity:.5;cursor:default}
+.mia-chat-panel>form{display:flex;gap:.5rem}
+.mia-chat-panel>form input{border:1px solid #cbd5e1;min-width:0;flex:1;border-radius:14px;padding:.75rem;min-height:44px;background:#fff;color:#25324a}
+.mia-chat-panel>form button{background:#4338ca;color:white}
+.mia-chat-panel>form button:disabled{opacity:.5;cursor:default}
 .mia-chat-panel p{margin:0;color:#334155;overflow-wrap:anywhere}
 .mia-user-message{background:#eef2ff;border-radius:14px;padding:.7rem;justify-self:end;max-width:100%}
 .mia-answer{display:grid;gap:.75rem}
@@ -24,8 +24,10 @@
 .mia-fact-group .mia-facts>div{background:#fff}
 @media(max-width:480px){.mia-chat-panel{padding:.75rem}.mia-conversation{margin-bottom:.75rem}.mia-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.mia-chat-panel .mia-chat-heading{align-items:center;padding:0;margin:0;border:0;min-height:0}.mia-chat-panel form{padding:0;margin:0;align-items:center;min-height:0}.mia-chat-panel form input{height:48px;min-height:48px;box-sizing:border-box}.mia-cancel{justify-self:start;min-height:44px;border:1px solid #cbd5e1;border-radius:12px;background:white;padding:.5rem .8rem}.mia-facts>div:has(dt:first-child){overflow-wrap:anywhere}
+.mia-chat-panel .mia-chat-heading{align-items:center;padding:0;margin:0;border:0;min-height:0}.mia-chat-panel>form{padding:0;margin:0;align-items:center;min-height:0}.mia-chat-panel>form input{height:48px;min-height:48px;box-sizing:border-box}.mia-cancel{justify-self:start;min-height:44px;border:1px solid #cbd5e1;border-radius:12px;background:white;padding:.5rem .8rem}.mia-facts>div:has(dt:first-child){overflow-wrap:anywhere}
 
 .mia-missed-item{display:grid;gap:.2rem;padding:.7rem .55rem;border-radius:10px;background:#f8fafc;border-left:3px solid #cbd5e1;overflow-wrap:anywhere}.mia-missed-item strong{color:#1e293b}
 
 .mia-next-actions{display:flex;flex-wrap:wrap;gap:.5rem}.mia-next-actions:empty{display:none}.mia-next-actions button{min-height:44px;border:1px solid #c9d5e6;border-radius:12px;background:white;color:#334155;padding:.55rem .7rem;font-weight:650;cursor:pointer;text-align:left}.mia-next-actions button:hover{border-color:#6366f1;color:#4338ca}
+
+.mia-chat-panel .care-form{display:grid;gap:.35rem;align-items:stretch;padding:0;margin:0;min-width:0}.mia-chat-panel .care-form label{min-width:0}.mia-chat-panel .care-form input[type="checkbox"]{flex:none;width:20px;height:20px}.mia-chat-panel .care-form button,.mia-search-action>button{min-height:44px}.mia-search-action>button{justify-self:start;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;padding:.6rem .9rem;cursor:pointer}
