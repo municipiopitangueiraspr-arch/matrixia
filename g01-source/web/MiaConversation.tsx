@@ -30,7 +30,7 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
  function clear(){setTarget(null);previousId.current=undefined;controller.current?.abort();controller.current=null;serial.current++;setQuestion("");setAsked("");setAnswer(null);setError("");setBusy(false);}
  useEffect(()=>{const hidden=()=>{if(document.hidden){clear();setOpen(false);}};document.addEventListener("visibilitychange",hidden);return()=>{controller.current?.abort();serial.current++;document.removeEventListener("visibilitychange",hidden)}},[actor]);
  async function send(){
-  const text=question.trim();if(busy||!text)return;
+  const text=question.trim();if(busy||!text||!availability?.online)return;
   const current=++serial.current;controller.current=new AbortController();setBusy(true);setError("");setTarget(null);setAnswer(null);setAsked(text);
   try{
    const result=await request(text,controller.current.signal,previousId.current);
@@ -43,8 +43,8 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
  return <div className="mia-conversation">
   {!open?<button type="button" className="mia-chat-open" onClick={()=>setOpen(true)}><MessageCircle size={19}/> Conversar com a MIA{!availability.online&&<span aria-label="Motor desconectado"> · Offline</span>}</button>:<section aria-label="Conversa com a MIA" className="mia-chat-panel">
    <div className="mia-chat-heading"><div><strong>Converse comigo</strong><small>Consulte suas atividades da Saúde e Governança.</small></div>{asked&&<button type="button" className="mia-cancel" onClick={clear}>Nova conversa</button>}<button type="button" className="mia-chat-close" aria-label="Fechar conversa" onClick={()=>{clear();setOpen(false)}}><X size={21}/></button></div>
-   {!asked&&<p className="mia-chat-hint">Por exemplo: “O que tenho para fazer hoje?”</p>}
-   <form onSubmit={e=>{e.preventDefault();void send()}}><input aria-label="Sua pergunta para MIA" placeholder="O que você precisa saber?" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} disabled={busy||!!target} autoComplete="off"/><button type="submit" aria-label="Enviar pergunta" disabled={busy||!!target||!question.trim()}><Send size={19}/></button></form>
+   {!availability.online&&<StatusVisual tone="attention">A MIA está sem conexão com o motor de linguagem. As suas jornadas continuam disponíveis. A conexão será conferida novamente.</StatusVisual>}{!asked&&availability.online&&<p className="mia-chat-hint">Por exemplo: “O que tenho para fazer hoje?”</p>}
+   <form onSubmit={e=>{e.preventDefault();void send()}}><input aria-label="Sua pergunta para MIA" placeholder="O que você precisa saber?" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} disabled={busy||!!target||!availability.online} autoComplete="off"/><button type="submit" aria-label="Enviar pergunta" disabled={busy||!!target||!availability.online||!question.trim()}><Send size={19}/></button></form>
    {busy&&<button type="button" className="mia-cancel" onClick={clear}>Cancelar pergunta</button>}
    {asked&&<p className="mia-user-message">{asked}</p>}
    {busy&&<p role="status">Conferindo sua pergunta…</p>}
