@@ -16,10 +16,10 @@ import { profileApi } from "./profileApi";
 import { Desk, deskActions, healthFoundationActions, healthRegistryActions, acsFieldActions, acsRegistryAction, acsReviewAction, acsCareActions, healthCatalogAction, ubsActions, type Destination } from "./Desk";
 import { Structure, orgActive, type Org } from "./Structure";
 export { Structure } from "./Structure";
-import { Accounts, type AccountRun } from "./Accounts";
+import { Accounts, newAccountListMemory, type AccountRun } from "./Accounts";
 export { Accounts } from "./Accounts";
 import { MiaAvatar } from "./MiaAvatar";
-import { useState, useEffect, useRef, lazy, Suspense, Component, type ReactNode, type FormEvent } from "react";
+import { useState, useEffect, useRef, useMemo, lazy, Suspense, Component, type ReactNode, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -280,6 +280,7 @@ function App() {
   const current = profile?.contexts.find(c=>contextKey(c)===selection);
   const displayName = profile?.preferred || ctx?.name || "";
   const governanceAllowed = !!ctx?.admin && (!profile || current?.role==="admin");
+  const accountListMemory=useMemo(newAccountListMemory,[verifiedActor,selection,signed,ready,governanceAllowed]);
   const healthAllowed=!!ctx?.health_foundation&&(!profile||governanceAllowed||(current?.role==="secretario"&&current.sec==="saude_vigilancia_sanitaria"&&!current.unit));
   const aceAllowed=!!ctx?.ace_field&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const acsAllowed=!!ctx?.acs_field&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
@@ -616,7 +617,7 @@ function App() {
               ) : page === "org" && dir ? (
                 <Structure key={route} journey={selectedAdmin?.id} dir={dir} run={runStructure} detail={body=>api("structure_detail",body)} />
               ) : page === "users" && dir ? (
-                <Accounts key={route} journey={selectedAdmin?.id} dir={dir} run={runAccount} />
+                <Accounts key={route} journey={selectedAdmin?.id} dir={dir} run={runAccount} memory={accountListMemory} />
               ) : page === "journeys" ? (
                 <><AdminJourneysPanel catalog={catalogue} open={openDestination}/><PrivateG03Desk key={verifiedActor+":"+selection+":gov-journeys"} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[]} open={openDestination} surface="governance"/></>
               ) : page === "map" ? (

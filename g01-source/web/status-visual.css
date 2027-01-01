@@ -30,3 +30,9 @@
  .intelligent-desk .desk-search-area{margin-top:12px}
  .intelligent-desk .desk-journeys{margin-top:14px}
 }
+
+/* R09: field validation is local, accessible and never depends on browser language. */
+.account-wizard input[aria-invalid=true]{border:2px solid var(--status-error-accent)!important;outline-color:var(--status-error-accent)!important}
+.account-wizard .account-field-error{display:flex;align-items:flex-start;gap:7px;margin:5px 0 8px;padding:8px 10px;color:var(--status-error);background:var(--status-error-bg);border-left:3px solid var(--status-error-accent);border-radius:8px;font-size:.88rem;font-weight:650}
+.account-field-error svg{flex:none;margin-top:2px}
+.account-location-copy .account-origin-pending{justify-self:start;max-width:100%;white-space:normal!important}

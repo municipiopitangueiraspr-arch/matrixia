@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Desk, deskActions } from "./Desk";
-import { Accounts, type AccountDirectory } from "./Accounts";
+import { Accounts, newAccountListMemory, type AccountDirectory } from "./Accounts";
 import { Structure } from "./Structure";
 import { MatrixHeader } from "./MatrixHeader";
 import { ProfileView, contextKey, type PersonalProfile } from "./Profile";
@@ -20,6 +20,7 @@ const exampleAccounts:AccountDirectory={
 export function Tour({ close }: { close: () => void }) {
   const [tab, set] = useState(0);
   const [current,pickContext]=useState(sample.contexts[0]);
+  const accountListMemory=useMemo(newAccountListMemory,[contextKey(current)]);
   const [layer, pick] = useState("Lotes");
   return (
     <div className="app">
@@ -49,7 +50,7 @@ export function Tour({ close }: { close: () => void }) {
               })}
             </nav>
             {tab === 1 ? (
-              <Accounts dir={exampleAccounts} preview run={async()=>({status:"unknown"})}/>
+              <Accounts dir={exampleAccounts} preview memory={accountListMemory} run={async()=>({status:"unknown"})}/>
             ) : tab === 2 ? (
               <Structure preview run={async()=>false} dir={{
                 sections:[{name:"Administração e Finanças",code:"adm",id:"",sec:"",dept:"",acronym:"ADM",active:true},{name:"Saúde",code:"saude",id:"",sec:"",dept:"",acronym:"SMS",active:true}],
