@@ -1,7 +1,8 @@
+import {metricPreparation} from "./health-report-preparation.ts";
 // Read-only projection. Every query goes through its existing authenticated journey.
 type Read = (op:string, fields?:Record<string,unknown>)=>Promise<any>;
 type Fact = number | Record<string,number>;
-type Section = {role:string;label:string;context:string;state:"ready"|"not_configured"|"choose_location"|"unavailable";day?:string;facts:Record<string,Fact>};
+type Section = {role:string;label:string;context:string;state:"ready"|"not_configured"|"choose_location"|"unavailable";day?:string;facts:Record<string,Fact>;unprepared?:string[]};
 const dates=["overdue","today","future"],careDates=[...dates,"undated"],examDates=["through_today","future","undated"];
 type Shape = Record<string,true|string[]>;
 type Contract={op:string;label:string;fields:Shape};
@@ -30,7 +31,17 @@ function count(v:unknown):number{
 }
 function project(raw:any,shape:Shape){return Object.fromEntries(Object.entries(shape).map(([k,keys])=>[k,keys===true?count(raw?.[k]):Object.fromEntries(keys.map(key=>[key,count(raw?.[k]?.[key])]))]));}
 function label(v:unknown){return typeof v==="string"?v.slice(0,120):"";}
-export async function miaDeskSnapshot(read:Read,admin:boolean){
+// Management uses the same S15 report as the graphical journey. A zero is
+// shown only from a configured source, and no suppressed epidemiology is exposed.
+const healthGroups:{label:string;shape:Shape}[]=[
+ {label:"Gestão da Saúde · Rede municipal",shape:{open_demands:true,open_episodes:true}},
+ {label:"Gestão da Saúde · ACS",shape:{acs_returns_overdue:true,acs_followups_overdue:true,search_open:true}},
+ {label:"Gestão da Saúde · Vacinação",shape:{vaccination_overdue:true}},
+ {label:"Gestão da Saúde · ACE",shape:{ace_returns_overdue:true}},
+ {label:"Gestão da Saúde · Regulação",shape:{regulation_open:true}},
+ {label:"Gestão da Saúde · Vigilância Sanitária",shape:{sanitary_pending:true,sanitary_overdue:true}},
+ ];
+export async function miaDeskSnapshot(read:Read,admin:boolean,healthManager=false){
  const sections:Section[]=[],unavailable:string[]=[];
  if(admin){
   const base={role:"governance",label:"Governança",context:"Administração geral",facts:{}};
@@ -40,6 +51,31 @@ export async function miaDeskSnapshot(read:Read,admin:boolean){
    if(!d.users.every((u:any)=>typeof u.active==="boolean"))throw Error("Diretório indisponível");
    sections.push({...base,state:"ready",facts:{users:d.users.length,active:d.users.filter((u:any)=>u.active).length,provisional:d.users.filter((u:any)=>u.provisional===true).length,pending:d.pending.length,sections:d.sections.length,departments:d.departments.length,units:d.units.length}});
   }catch{sections.push({...base,state:"unavailable"});}
+ }
+ if(healthManager){
+  const role="health_management",context="Secretaria de Saúde · Prefeitura Única";
+  try{
+   const r=await read("health_integrated_report");
+   if(r?.scope!=="municipal"||typeof r.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(r.today)||!r.preparation||!r.current)throw Error("Relatório indisponível");
+   const group=(label:string,source:any,shape:Shape,groupContext=context)=>{
+    const base={role,context:groupContext,label,day:r.today,facts:{}};
+    try{
+     const facts:Record<string,Fact>={},unprepared:string[]=[];let unchecked=false;
+     for(const k of Object.keys(shape)){
+      const value=count(source?.[k]),prep=metricPreparation(k,r.preparation);
+      if(prep.status!=="configured")unprepared.push(k);if(prep.status==="unknown")unchecked=true;
+      // S15 displays registered nonzero facts even if current preparation is
+      // absent. A zero without confirmed configuration must not imply no work.
+      if(value!==0||prep.status==="configured")facts[k]=value;
+     }
+     sections.push({...base,state:Object.keys(facts).length?"ready":unchecked?"unavailable":"not_configured",facts,...(unprepared.length?{unprepared}:{})});
+    }catch{sections.push({...base,state:"unavailable"});}
+   };
+   for(const g of healthGroups)group(g.label,r.current,g.shape);
+   if(typeof r.from==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(r.from)&&r.to===r.today){
+    group("Produção registrada no mês",r.period,{demands_created:true,demands_completed:true,absence_events:true,arrivals:true,triaged:true,encounters_medical:true,encounters_nursing:true},context+" · "+r.from.split("-").reverse().join("/")+" a "+r.to.split("-").reverse().join("/"));
+   }
+  }catch{sections.push({role,label:"Gestão da Saúde",context,state:"unavailable",facts:{}});}
  }
  for(const [kind,op] of [["acs","acs_context"],["acs_care","acs_care_context"],["ace","ace_context"],["ubs","ubs_context"]] as const){
   let scopes:any[];

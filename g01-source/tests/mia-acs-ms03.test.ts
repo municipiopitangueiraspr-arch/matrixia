@@ -29,7 +29,7 @@ import {validateMiaIntent} from "../backend/functions/pu-governanca/mia-intent.t
 test("historical question never becomes current missed search even if model mislabeled kind",()=>{
  assert.deepEqual(validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"historical"},["acs_care"]),{kind:"unsupported",roles:[],time_scope:"historical"});
  assert.equal(validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"current"},["acs_care"]).kind,"acs_missed");
- assert.throws(()=>validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"current"},["reception"]));
+ assert.deepEqual(validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"current"},["reception"]),{kind:"unsupported",roles:[],time_scope:"current"});
 });
 test("homonymous preferred names retain full names and authorized residence reference",async()=>{
  const r=await miaAcsMissed(async(op)=>op==="acs_care_context"?{scopes:[{assignment:"a",posting:"p"}]}:{searches:[{id:"1",source_kind:"missed_appointment",full_name:"Mateus Fictício Um",preferred_name:"Mateus",unit_reference:"Domicílio A"},{id:"2",source_kind:"missed_appointment",full_name:"Mateus Fictício Dois",preferred_name:"Mateus",unit_reference:"Domicílio B"}],more_searches:false});

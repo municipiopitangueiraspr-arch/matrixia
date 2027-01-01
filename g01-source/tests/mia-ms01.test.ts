@@ -48,7 +48,8 @@ test('different canonical scopes do not combine or substitute identifiers',async
 import {validateMiaIntent} from '../backend/functions/pu-governanca/mia-intent.ts';
 test('model can select only current role; cannot request other roles or mutation',()=>{
  assert.deepEqual(validateMiaIntent({kind:'select',roles:['acs']},['acs']),{kind:'select',roles:['acs']});
- for(const bad of [{kind:'execute',roles:['acs']},{kind:'select',roles:['governance']},{kind:'select',roles:[]}])assert.throws(()=>validateMiaIntent(bad,['acs']));
+ assert.deepEqual(validateMiaIntent({kind:'select',roles:['governance']},['acs']),{kind:'unsupported',roles:[]});
+ for(const bad of [{kind:'execute',roles:['acs']},{kind:'select',roles:['unknown']},{kind:'select',roles:[]}])assert.throws(()=>validateMiaIntent(bad,['acs']));
 });
 import {buildMiaModelRequest} from '../backend/functions/pu-governanca/mia-intent.ts';
 test('follow-up supplies only previous validated intent and still-authorized roles',()=>{
