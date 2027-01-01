@@ -37,6 +37,11 @@ else
   tar --zstd -xf "$tmp/ollama.tar.zst" -C /usr
   getent group ollama >/dev/null || groupadd --system ollama
   id ollama >/dev/null 2>&1 || useradd --system -g ollama -m -d /usr/share/ollama -s /usr/sbin/nologin ollama
+  # A private umask can leave the archive's implicit parent directory root-only.
+  # Keep it non-writable by the service; give only its group traversal/read access.
+  [[ -d /usr/lib/ollama && ! -L /usr/lib/ollama && $(stat -c %u /usr/lib/ollama) == 0 ]] || die "Diretório inesperado do motor Ollama."
+  chgrp ollama /usr/lib/ollama
+  chmod 750 /usr/lib/ollama
   install -d -o ollama -g ollama -m 750 /usr/share/ollama
   cat >"$tmp/ollama.service" <<'UNIT'
 [Unit]
@@ -56,6 +61,7 @@ WantedBy=multi-user.target
 UNIT
   replace_only_same_or_new "$tmp/ollama.service" /etc/systemd/system/ollama.service 644
 fi
+runuser -u ollama -- test -x /usr/lib/ollama/llama-server || die "O usuário do serviço não consegue acessar llama-server; revise o grupo e a permissão do diretório do motor."
 install -d -m 755 /etc/systemd/system/ollama.service.d
 replace_only_same_or_new "$tmp/ollama-mia.conf" /etc/systemd/system/ollama.service.d/mia.conf 644
 systemctl daemon-reload
