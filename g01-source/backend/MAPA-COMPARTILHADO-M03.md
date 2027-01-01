@@ -7,3 +7,7 @@ Refinamento da entrega M02 (588d3639). Mantém toda a trajetória de importaçã
 - Não há geocodificação nem busca por endereço oficial sem dados e CRS confirmados. A ficha móvel segue abaixo do mapa e recebe foco visual com respeito à preferência de movimento reduzido.
 
 Validação local: PostgreSQL 17.12, PostGIS 3.3.7, GoTrue 2.200.0, cinco contas e seis versões fictícias. 14 grupos nativos, 6 cenários Chromium (3 tamanhos, secretário, compartilhamento e administrador), 20 marcadores PASS na regressão G01/M02/M03 e build TypeScript/Vite. Os testes de navegador verificaram seleção por busca e clique no contorno, zoom, recolhimento, histórico, atualização de camada, atribuição, importação/publicação e ausência de overflow. O ambiente remoto permanece destinado à homologação com a equipe. M02 é preservada, e nenhum DXF ou dado fictício é publicado na base remota por esta entrega.
+
+### Homologação sintética de 31/12/2026
+A interface autenticada do secretário apresentou, confirmou e aplicou a proposta de cinco microáreas (314/314/313/313/313 lotes, total 1.567). O mapa exibiu zero pendências; foi preservado o DXF original. A distribuição é provisória por quantidade de lotes, não um cálculo populacional nem uma delimitação oficial.
+A conferência visual em zoom revelou círculos de pontos DXF ocultando os lotes. O raio agora é compensado pela escala, mantendo as referências legíveis e os contornos disponíveis sem alterar a geometria. Chromium: diâmetro equivalente de aproximadamente 5,92 px na visão inicial e após 12 ampliações.

@@ -79,3 +79,6 @@ main.m03-main{width:min(1540px,96%);padding:14px 0 40px}
 .m03-actions .primary{width:auto;margin:0;flex:0 0 auto;padding:8px 12px}.m03-actions{flex-basis:auto}.m03-technical{margin:11px 0;font-size:12px;border-top:1px solid #e7edf5}.m03-technical summary{font-size:12px}
 .m03-detail form .primary{margin-top:8px}.m03-detail form label{margin:4px 0}.m03-detail .m03-badge{margin:0 0 3px}
 @media(max-width:600px){.m03-actions{width:100%}.m03-actions .primary{width:auto;flex:1 1 auto}.m03-heading{width:100%}}
+
+/* Pontos do DXF são referências, não áreas preenchidas; preservam o tamanho visual ao ampliar. */
+.matrix-map-point{r:calc(2.5px / var(--map-zoom,1))}

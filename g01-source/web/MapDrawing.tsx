@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Feature } from "./dxf";
 export type MapFeature=Feature&{source?:string;valid?:boolean};
 export type Sheet = { label: string; features: MapFeature[]; color: string };
@@ -112,6 +112,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
             cx={xy[0]}
             cy={xy[1]}
             r={2.5}
+            className="matrix-map-point"
             fill={display}
           />
         ) : (
@@ -177,7 +178,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
           zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, p.x, p.y);
         }}
       >
-        <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
+        <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`} style={{"--map-zoom":view.z} as CSSProperties}>
           {drawing}
           {chosen && chosen.xy.length>2 && (
             <path d={"M"+chosen.xy.join(" ")+(chosen.f.closed?"Z":"")} stroke="#253f9a" strokeWidth={3} vectorEffect="non-scaling-stroke" fill={chosen.f.closed?"#ffe09a":"none"} fillOpacity={0.23} pointerEvents="none"/>
