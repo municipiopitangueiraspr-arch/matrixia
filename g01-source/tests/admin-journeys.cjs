@@ -76,7 +76,7 @@ const assert=require('node:assert/strict'),{JSDOM}=require('jsdom'),esbuild=requ
  await click("Minha conta");await click("Atualizar ambiente");
  await until(()=>!d.querySelector('.governance-nav'),'competência retirada');
  assert(!d.querySelector('[aria-label="Jornadas administrativas"]'));
- assert(w.calls.every(op=>['context','directory','layers','structure_detail','account_history','account_placement_history','map_status','map_review','map_notices','health_foundation'].includes(op)));
+ assert(w.calls.every(op=>['context','directory','layers','structure_detail','account_history','account_placement_history','map_status','map_review','map_notices','health_foundation','mia_chat_status'].includes(op)));
  console.log('PASS D02 UI: 19 jornadas com destino real, busca MIA, contexto atualizado e catálogo indisponível; nenhum clique administrativo grava sem confirmação.');
  }finally{w.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

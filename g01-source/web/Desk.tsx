@@ -1,3 +1,4 @@
+import {MiaConversation,type MiaChatRequest,type MiaChatStatus} from "./MiaConversation";
 import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import {AttentionCard,StatusVisual,type StatusTone,type DeskAttention} from "./StatusVisual";
@@ -86,7 +87,7 @@ export function greetingAt(now=new Date()):string{
  return hour>=5&&hour<12?"Bom dia":hour>=12&&hour<18?"Boa tarde":"Boa noite";
 }
 export function searchActions(actions:DeskAction[],query:string):DeskAction[]{return rankActions(actions,query);}
-export function Desk({name,actions,open,warning,emptyMessage,actor,attention,warningTone="attention"}:{warningTone?:StatusTone;attention?:DeskAttention[];actor?:string;emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
+export function Desk({name,actions,open,warning,emptyMessage,actor,attention,chat,chatStatus,warningTone="attention"}:{chat?:MiaChatRequest;chatStatus?:MiaChatStatus;warningTone?:StatusTone;attention?:DeskAttention[];actor?:string;emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
  const [query,set]=useState(""),[index,highlight]=useState(0),[show,visible]=useState(false),[explicit,setExplicit]=useState<Destination|null>(null);
  const listId=useId(),searchId=useId();
  const [,refreshPreferences]=useState(0);
@@ -111,6 +112,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
+  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus}/>}
 
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>

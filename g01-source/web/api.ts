@@ -57,7 +57,8 @@ export async function api(
   file?: File,
   expectedActor?: string,
 ) {
-  return request("/functions/v1/pu-governanca", { ...fields, op }, file, expectedActor);
+  const path=["mia_chat_status","mia_chat_start","mia_chat_poll","mia_chat_cancel"].includes(op)?"/functions/v1/pu-mia-chat":"/functions/v1/pu-governanca";
+  return request(path, { ...fields, op }, file, expectedActor);
 }
 export async function privateJourneyApi(
   op: string,
