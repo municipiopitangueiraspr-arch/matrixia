@@ -15,7 +15,7 @@ type Data={units:Unit[];teams:Team[];rooms:Room[];microareas:Microarea[];territo
 type Editor={type:"unit";row:Unit}|{type:"team";row?:Team}|{type:"room";row?:Room}|{type:"microarea"}|{type:"territory";row:Microarea}|{type:"history"};
 type Fields={unit:string;name:string;cnes:string;ine:string;kind:string;team:string;reason:string;confirmed:boolean};
 const empty:Fields={unit:"",name:"",cnes:"",ine:"",kind:"",team:"",reason:"",confirmed:false};
-const types={triage:"Triagem",consultation:"Consultório",vaccination:"Vacinação",dental:"Consultório odontológico",psychology:"Sala de Psicologia",physiotherapy:"Sala de Fisioterapia",nutrition:"Sala de Nutrição",procedure:"Procedimentos",other:"Outra finalidade"};
+const types={triage:"Triagem",consultation:"Consultório",nursing:"Sala de Enfermagem",vaccination:"Vacinação",dental:"Consultório odontológico",psychology:"Sala de Psicologia",physiotherapy:"Sala de Fisioterapia",nutrition:"Sala de Nutrição",procedure:"Procedimentos",other:"Outra finalidade"};
 const tabInfo=[{id:"units" as const,name:"Unidades",icon:Building2},{id:"teams" as const,name:"Equipes",icon:Users},{id:"rooms" as const,name:"Salas",icon:DoorOpen},{id:"territory" as const,name:"Microáreas",icon:MapPin}];
 const normal=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const date=(s:string)=>new Date(s).toLocaleString("pt-BR");

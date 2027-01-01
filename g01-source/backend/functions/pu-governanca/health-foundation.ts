@@ -156,7 +156,7 @@ export async function healthFoundation({q,id,op,b,ctx,audit,PublicError}:Args){
   if(!r&&dupe){must(dupe.kind===b.kind,"Já existe uma sala com esse nome.");return {ok:true,existing:true,id:dupe.id};}
   must(!dupe||dupe.id===r?.id,"Já existe uma sala com esse nome.");
   if(r){if(r.display_name===display)return {ok:true,existing:true,id:r.id};must(r.display_name===b.expected_name,"A sala foi alterada. Atualize e confira.");await q("update public.health_rooms set display_name=$2 where id=$1",[r.id,display]);await audit(q,id,"health.foundation.room_edit",{room:r.id,before_name:r.display_name,name:display});return {ok:true,id:r.id};}
-  must(["triage","consultation","vaccination","procedure","other","dental","psychology","physiotherapy","nutrition"].includes(String(b.kind)),"Selecione a finalidade da sala.");
+  must(["triage","consultation","vaccination","procedure","other","dental","psychology","physiotherapy","nutrition","nursing"].includes(String(b.kind)),"Selecione a finalidade da sala.");
   const row=await one("insert into public.health_rooms(unit_id,code,display_name,kind) values($1,'SALA-'||gen_random_uuid()::text,$2,$3) returning id",[u.id,display,b.kind]);
   await audit(q,id,"health.foundation.room_create",{unit:u.id,room:row.id,name:display,kind:b.kind});return {ok:true,id:row.id};
  }

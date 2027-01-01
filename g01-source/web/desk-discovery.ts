@@ -58,6 +58,7 @@ const aliases:Partial<Record<Destination,string[]>>={
  "acs:demands":["pedir consulta para paciente","solicitar serviço","acompanhar pedidos de saúde"],
  "ubs:reception":["marcar consulta","agendar consulta","agendar paciente","chegada de paciente","receber paciente","registrar chegada"],
  "ubs:triage":["chamar para triagem","fazer triagem","medir sinais vitais"],
+ "ubs:nursing":["consulta de enfermagem","atendimento do enfermeiro","processo de enfermagem"],
  "ubs:consultation":["chamar para consulta","atender paciente","consulta médica"],
  "ubs:panel":["painel tv","chamar pelo nome","televisão da recepção"],
  "ubs:pharmacy_dispense":["entregar remédio","dispensar medicamento","dispensação de medicamentos","entregar receita"],

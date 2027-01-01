@@ -13,7 +13,7 @@ assert.equal(reportMetricText('arrivals',0,{unit:false,service:false}),'—');
 assert.equal(reportMetricText('arrivals',4,{unit:false,service:false}),'4','Historical facts remain visible if current setup changes');
 assert.equal(reportMetricText('arrivals',undefined,{unit:true,service:true}),'Indisponível');
 assert.equal(metricPreparation('arrivals',{}).status,'unknown');
-assert.equal(metricPreparation('encounters_nursing',{}).status,'no-source');
+assert.equal(metricPreparation('encounters_nursing',{}).status,'unknown');assert.equal(metricPreparation('encounters_nursing',{unit:true,nursing_service:false,nursing_room:true}).status,'not-configured');assert.equal(metricPreparation('encounters_nursing',{unit:true,nursing_service:true,nursing_room:true}).status,'configured');
 assert.equal(reportMetricText('encounters_specialist',0,{}),'—');
 assert.equal(reportMetricText('epidemiology_notifications',null,{unit:false,epi_catalog:false}),'0 a 4 (reservado)');
 const prepared={...report,preparation:{unit:false,service:false},territorial_returns:{linked:2,review:1}};

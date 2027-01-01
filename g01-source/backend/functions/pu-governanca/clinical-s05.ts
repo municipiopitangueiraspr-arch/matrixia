@@ -8,7 +8,7 @@ export const CLINICAL_WRITES=new Set(["ubs_clinical_note","ubs_clinical_addendum
 export const CLINICAL_READS=new Set(["ubs_clinical_detail","ubs_clinical_history"]);
 const uuid=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 export async function clinicalS05({q,id,op,b,scope,services,must,finish,digest}:Args){
- const dental=scope.role==="dental",multi=multiRole(scope.role);must(scope.role==="consultation"||dental||multi,"Atendimento clínico indisponível para sua competência.");if(op.startsWith("ubs_dental_"))must(dental,"Ficha específica da Saúde Bucal.");
+ const dental=scope.role==="dental",multi=multiRole(scope.role),nursing=scope.role==="nursing";must(scope.role==="consultation"||dental||multi||nursing,"Atendimento clínico indisponível para sua competência.");if(nursing)must(CLINICAL_READS.has(op)||["ubs_clinical_note","ubs_clinical_addendum"].includes(op),"Atividade fora da jornada de enfermagem.");if(op.startsWith("ubs_dental_"))must(dental,"Ficha específica da Saúde Bucal.");
  const one=async(sql:string,args:unknown[]=[]) => (await q(sql,args))[0];
  const write=CLINICAL_WRITES.has(op),u=scope.unit_id,p=scope.posting,addendum=op==="ubs_clinical_addendum";
  const activeWrite=write&&!addendum&&!["ubs_exam_review","ubs_regulation_resubmit"].includes(op);
@@ -19,15 +19,15 @@ export async function clinicalS05({q,id,op,b,scope,services,must,finish,digest}:
  join public.health_demands d on d.id=ep.demand_id join public.person_master pm on pm.id=d.person_id join public.health_services s on s.id=d.service_id
  left join public.health_encounter_details dt on dt.encounter_id=e.id
  join public.health_ubs_flow_operations o on o.encounter_id=e.id and o.episode_id=e.episode_id and o.operation_kind='start_encounter' and o.posting_id=e.posting_id and o.actor_id=$3
- where e.unit_id=$1 and e.posting_id=$2 and ep.care_flow='${dental?"dental":multi?scope.role:"consultation"}'`;
+ where e.unit_id=$1 and e.posting_id=$2 and ep.care_flow='${dental?"dental":nursing?"nursing":multi?scope.role:"consultation"}'`;
  if(op==="ubs_clinical_history")return await q(base+" and e.ended_at is not null and ep.closed_at is not null order by e.ended_at desc,e.id limit 100",[u,p,id]);
  must(uuid(b.episode),"Selecione o atendimento.");
  const e=await one(base+" and e.episode_id=$4 order by e.started_at desc limit 1",[u,p,id,b.episode]);must(e);
  if(activeWrite)must(e.ended_at==null&&e.closed_at==null,"A consulta já foi encerrada. Nenhum registro foi alterado.");
  const active=await one("select result_stage,actor_id,posting_id,encounter_id from public.health_ubs_flow_operations where episode_id=$1 order by sequence_no desc limit 1",[e.episode_id]);
  if(activeWrite)must(active?.result_stage==="in_encounter"&&active.actor_id===id&&active.posting_id===p&&active.encounter_id===e.id);
- if(!e.practice_kind&&activeWrite)await q("insert into public.health_encounter_details(encounter_id,practice_kind,attendance_kind,participation_kind,s05_documentation_required) values($1,$3,$2,'individual',true)",[e.id,e.appointment_id?"scheduled":"spontaneous",dental?"dental":multi?scope.role:"medical"]);
- const notes=await q("select id,revision_no,recorded_at,subjective,objective,assessment,plan_text,correction_reason,attendance_kind,final_conduct from public.health_clinical_notes where encounter_id=$1 order by revision_no desc",[e.id]);
+ if(!e.practice_kind&&activeWrite)await q("insert into public.health_encounter_details(encounter_id,practice_kind,attendance_kind,participation_kind,s05_documentation_required) values($1,$3,$2,'individual',true)",[e.id,e.appointment_id?"scheduled":"spontaneous",dental?"dental":nursing?"nursing":multi?scope.role:"medical"]);
+ const notes=await q("select id,revision_no,recorded_at,subjective,objective,assessment,plan_text,correction_reason,attendance_kind,final_conduct,nursing_implementation,nursing_evolution from public.health_clinical_notes where encounter_id=$1 order by revision_no desc",[e.id]);
  if(op==="ubs_clinical_detail"){
   const addenda=await q("select id,sequence_no,source_revision_no,recorded_at,reason,addition from pu_entry.health_clinical_addenda where encounter_id=$1 order by sequence_no desc",[e.id]);
   const conditions=await q("select id,code_system,code_version,condition_code,status,note,recorded_at from public.health_condition_observations where encounter_id=$1 order by recorded_at,id",[e.id]);
@@ -44,7 +44,7 @@ export async function clinicalS05({q,id,op,b,scope,services,must,finish,digest}:
   const svc=e.ended_at?[]:await services(),examServices=svc.filter(x=>x.care_flow==="exam").map(x=>x.id);
   const examCatalog=e.ended_at?[]:await q("select id,display_name,official_catalog_code,official_catalog_version,service_id,requires_sample from public.health_exam_catalog where service_id in(select value::uuid from jsonb_array_elements_text($1::text::jsonb)) order by display_name limit 500",[JSON.stringify(examServices)]);
   const examCandidates=e.ended_at?[]:await q(`select d.id,d.service_id,d.request_description,s.display_name service from public.health_demands d join public.health_services s on s.id=d.service_id left join lateral(select event_kind from public.health_demand_events where demand_id=d.id order by sequence_no desc limit 1)de on true where d.person_id=$1 and d.requesting_unit_id=$2 and d.service_id in(select value::uuid from jsonb_array_elements_text($3::text::jsonb)) and coalesce(de.event_kind,'requested') in ('requested','accepted') and not exists(select 1 from public.health_exam_orders o where o.demand_id=d.id) and not exists(select 1 from public.health_referral_sources r where r.target_demand_id=d.id)`,[e.person_id,u,JSON.stringify(examServices)]);
-  return {encounter:e,notes,addenda,conditions,procedures,referrals,dentalAssessments,dentalFindings,examOrders:multi?[]:examOrders,examCatalog:multi?[]:examCatalog,examCandidates:multi?[]:examCandidates,multiprofessional:multi?await multiDetail({q,id,scope,e}):null,incoming:incoming?.clinical_reason??null,services:svc.filter(x=>x.care_flow!=="exam"),catalog:e.ended_at?[]:await q("select id,display_name,local_code,official_code,official_catalog_version from public.health_procedure_catalog order by display_name limit 500")};
+  return {encounter:e,notes,addenda,conditions,procedures,referrals,dentalAssessments,dentalFindings,examOrders:multi||nursing?[]:examOrders,examCatalog:multi||nursing?[]:examCatalog,examCandidates:multi||nursing?[]:examCandidates,multiprofessional:multi?await multiDetail({q,id,scope,e}):null,incoming:incoming?.clinical_reason??null,services:nursing?[]:svc.filter(x=>x.care_flow!=="exam"),catalog:e.ended_at||nursing?[]:await q("select id,display_name,local_code,official_code,official_catalog_version from public.health_procedure_catalog order by display_name limit 500")};
  }
  function str(v:unknown,max:number,required=false){must(v==null||typeof v==="string","Confira o texto informado.");const s=String(v??"").trim();must(s.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s)&&(!required||s.length>=3),"Confira o texto informado.");return s||null}
  if(addendum){
@@ -112,9 +112,10 @@ export async function clinicalS05({q,id,op,b,scope,services,must,finish,digest}:
  if(op==="ubs_clinical_note"){
   const prior=notes[0];const rev=Number(prior?.revision_no??0);must(b.note_revision===String(rev),"A anotação foi atualizada. Confira a revisão antes de salvar.");
   const subjective=str(b.subjective,4000),objective=str(b.objective,4000),assessment=str(b.assessment,4000,true),plan=str(b.plan_text,4000,true);
+  if(nursing)must(subjective||objective,"Registre a avaliação de enfermagem conforme o atendimento realizado.");const implementation=nursing?str(b.nursing_implementation,4000,true):null,evolution=nursing?str(b.nursing_evolution,4000,true):null;
   const attendance=String(b.attendance_kind);must(["scheduled","programmed","spontaneous","initial_listening","other"].includes(attendance),"Informe o tipo de atendimento.");
   const conduct=str(b.final_conduct,240,true);const reason=rev?str(b.correction_reason,500,true):null;
-  const n=await one("insert into public.health_clinical_notes(operation_key,encounter_id,revision_no,previous_note_id,previous_revision_no,correction_reason,recorded_at,subjective,objective,assessment,plan_text,actor_id,assignment_id,attendance_kind,final_conduct) values($1,$2,$3,$4,$5,$6,now(),$7,$8,$9,$10,$11,$12,$13,$14) returning id",[b.intent,e.id,rev+1,prior?.id??null,rev||null,reason,subjective,objective,assessment,plan,id,scope.assignment,attendance,conduct]);
+  const n=await one("insert into public.health_clinical_notes(operation_key,encounter_id,revision_no,previous_note_id,previous_revision_no,correction_reason,recorded_at,subjective,objective,assessment,plan_text,actor_id,assignment_id,attendance_kind,final_conduct,nursing_implementation,nursing_evolution) values($1,$2,$3,$4,$5,$6,now(),$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning id",[b.intent,e.id,rev+1,prior?.id??null,rev||null,reason,subjective,objective,assessment,plan,id,scope.assignment,attendance,conduct,implementation,evolution]);
   await q("update public.health_encounter_details set attendance_kind=$2,final_conduct=$3 where encounter_id=$1",[e.id,attendance,conduct]);return record("note",n.id,rev+1)
  }
  if(op==="ubs_clinical_condition"){

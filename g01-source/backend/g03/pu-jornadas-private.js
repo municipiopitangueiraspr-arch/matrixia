@@ -17,7 +17,7 @@ var unitCode = "governanca.unidade";
 var acsCode = "saude.acs.territorio_visitas";
 var acsRegistryCode = "saude.acs.cadastros";
 var acsCareCode = "saude.acs.acompanhamentos";
-var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista","saude.psicologia.atendimento","saude.fisioterapia.atendimento","saude.nutricao.atendimento","saude.ace.territorio_vigilancia","saude.vigilancia.entomologia","saude.vigilancia.notificacao","saude.vigilancia.investigacao","saude.vigilancia.sanitaria.cadastro","saude.vigilancia.sanitaria.inspecao"];
+var ubsCodes = ["saude.ubs.recepcao","saude.ubs.triagem","saude.ubs.consultorio","saude.ubs.painel","saude.farmacia.gestao","saude.farmacia.dispensacao","saude.vacinacao.registro","saude.vacinacao.gestao","saude.bucal.atendimento","saude.regulacao.avaliacao","saude.regulacao.agenda","saude.exames.coleta","saude.exames.resultado","saude.transporte.gestao","saude.transporte.motorista","saude.psicologia.atendimento","saude.fisioterapia.atendimento","saude.nutricao.atendimento","saude.ace.territorio_vigilancia","saude.vigilancia.entomologia","saude.vigilancia.notificacao","saude.vigilancia.investigacao","saude.vigilancia.sanitaria.cadastro","saude.vigilancia.sanitaria.inspecao","saude.ubs.enfermagem"];
 var has = (code, v) => [unitCode,acsCode,acsRegistryCode,acsCareCode,...ubsCodes].includes(code) && v === 1;
 var unitRegistry = Object.freeze({
   list: () => [
@@ -48,7 +48,8 @@ var unitRegistry = Object.freeze({
     { code: ubsCodes[20], version: 1, label: "Vigilância: notificação de agravo" },
     { code: ubsCodes[21], version: 1, label: "Vigilância: investigação epidemiológica" },
     { code: ubsCodes[22], version: 1, label: "Vigilância Sanitária: cadastro de estabelecimentos" },
-    { code: ubsCodes[23], version: 1, label: "Vigilância Sanitária: inspeções e retornos" }
+    { code: ubsCodes[23], version: 1, label: "Vigilância Sanitária: inspeções e retornos" },
+    { code: ubsCodes[24], version: 1, label: "UBS: atendimento de enfermagem" }
   ],
   has,
   contract: (code, v) => has(code, v) ? code + ".v1" : null,

@@ -31,3 +31,5 @@
 .s05-sheet .s06-rx .s06-rx-empty{margin:0;padding:9px 11px;text-align:left;font-size:.85rem;background:#f4f7fb;border-radius:8px;line-height:1.4}
 .s05-sheet .s06-rx>.acs-note{margin:6px 0 4px}
 .s05-sheet .s06-rx .s06-form label{margin:6px 0}
+
+.s05-sheet .s21-nursing-tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr))!important}.s05-sheet .s21-nursing-tabs button{min-height:44px}
