@@ -1,7 +1,9 @@
 const assert=require('node:assert/strict'),{buildSync}=require('esbuild');
 const js=buildSync({entryPoints:['web/MapSearch.tsx'],bundle:true,platform:'node',format:'cjs',write:false,jsx:'automatic'}).outputFiles[0].text;
 const mod={exports:{}};new Function('module','exports',js)(mod,mod.exports);
-const {searchFeatures,featureKey,elementNumber}=mod.exports;
+const {searchFeatures,featureKey,elementNumber,buildingReferenceLabel}=mod.exports;
+assert.equal(buildingReferenceLabel({source_reference:"Edificacoes:1184",registry_code:"EDI-7e698120-f3b7-4068-aeb4-31faa38eb91b"},0),"Edificação · elemento 1185");
+assert.equal(buildingReferenceLabel({registry_code:"EDI-7e698120-f3b7-4068-aeb4-31faa38eb91b"},1),"Edificação vinculada 2");
 const f=(source,text)=>({kind:'LWPOLYLINE',xy:[0,0,2,0,2,2],closed:true,source,text});
 const lots={label:'Lotes_Urbanos',color:'#00f',features:[f('Lotes_Urbanos:0'),f('Lotes_Urbanos:5')]};
 const roads={label:'Sistema_Viario',color:'#555',features:[f('Sistema_Viario:0','Avenida São João')]};

@@ -5,6 +5,11 @@ export type MapRecord={label:string;source_reference:string;registry_code:string
 export type MapPick={label:string;feature:MapFeature;index:number};
 export const featureKey=(label:string,source?:string)=>label+"\0"+(source??"");
 export const elementNumber=(f:MapFeature,index:number)=>f.source&&/:[0-9]+$/.test(f.source)?Number(f.source.split(":").at(-1))+1:index+1;
+export function buildingReferenceLabel(record:{source_reference?:string;registry_code?:string},index:number){
+ const match=record.source_reference?.match(/:(\d+)$/);
+ if(match)return "Edificação · elemento "+(Number(match[1])+1);
+ const code=record.registry_code?.trim();return code&&!/^(?:LOT-|EDI-)?[0-9a-f-]{36}$/i.test(code)?"Edificação · "+code:"Edificação vinculada "+(index+1);
+}
 export function featureTitle(label:string,f:MapFeature,index:number,display:(label:string)=>string){
  return (label==="Lotes_Urbanos"?"Lote":label==="Edificacoes"?"Edificação":display(label))+" · elemento "+elementNumber(f,index);
 }
