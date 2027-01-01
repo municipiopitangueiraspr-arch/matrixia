@@ -12,7 +12,7 @@ trap 'printf "MIA: instalação interrompida na etapa da linha %s. Não repita �
 [[ $(df -Pk /usr | awk 'NR==2{print $4}') -ge 15000000 ]] || die "Reserve pelo menos 15 GB livres."
 version=0.40.26
 archive_sha=af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d
-source_revision=934dd4ed5fa42407e34fb869289972ebab8a02dd
+source_revision=6cd87446e0165402f753024a01753be29da823de
 source_url="https://raw.githubusercontent.com/municipiopitangueiraspr-arch/matrixia/$source_revision/g01-source/backend/mia-lab/vps"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
@@ -20,8 +20,8 @@ echo "MIA: conferindo dependências básicas."
 apt-get update -qq
 apt-get install -y --no-install-recommends ca-certificates curl zstd python3
 fetch_checked(){ local name="$1" url="$2" digest="$3"; curl --fail --show-error --silent --location --proto '=https' --proto-redir '=https' --connect-timeout 20 --retry 2 "$url" -o "$tmp/$name"; printf '%s  %s\n' "$digest" "$tmp/$name" | sha256sum -c -; }
-# Arquivos do motor já revisados, fixados ao commit MS12.
-fetch_checked mia_worker.py "$source_url/mia_worker.py" d8a6a2ffb37faf7e8882f70b8eb606348c2e50cab8d215ad38e46993b934e580
+# Arquivos do motor já revisados, fixados ao commit de compatibilidade MS15.
+fetch_checked mia_worker.py "$source_url/mia_worker.py" 2aa12bf65ac273e69bc26d4e304ae45d97933ff7804dc0a54f70fcbb415910bc
 fetch_checked mia-worker.service "$source_url/mia-worker.service" 4118476bd6e728e7d2fbcb19a72a5995eadd02b4b5746715f4cfbadedd45e55a
 fetch_checked ollama-mia.conf "$source_url/ollama-mia.conf" 97dc42b65ccf1fa1edea1aedacfdd0b44106426baab942ee261e55448bdc762b
 fetch_checked make-credential.py "$source_url/make-credential.py" 332fb4e488baacbe3177ec5bcd77acd6930a14ed9f39d9ada4f1d00b1165d543
