@@ -53,3 +53,7 @@
 /* Request badges are grid items; a percentage width would shrink their own auto column. */
 .s10-request>.s10-request-status{width:max-content;max-width:100%;justify-self:end;text-align:left;overflow-wrap:normal}
 @media(max-width:500px){.s10-request>.s10-request-status{justify-self:start}}
+.s10-next-step{line-height:1.5}.s10-next-step .status-visual{margin-bottom:4px}
+.s10-workspace button.primary:disabled{background:var(--status-neutral-bg,#edf0f4);color:var(--status-neutral,#47576b);border:1px solid #b5c0ce;box-shadow:none;opacity:1;cursor:not-allowed}
+@media(max-width:850px){.s10-driver-detail-open .s10-trip-list,.s10-driver-trips:not(.s10-driver-detail-open) .s10-detail{display:none}}
+@media(max-width:850px){.s10-workspace:has(.s10-driver-detail-open)>.s10-filter{display:none}}
