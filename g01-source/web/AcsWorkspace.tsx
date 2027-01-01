@@ -32,11 +32,12 @@ function AcsWorkspaceInner({actor,start,back}:{actor:string;start:"territory"|"a
  function close(){if(confirmDiscard(draft)){draft.current={};setEdit(null)}}
  const api=(op:string,b:Row={})=>governanceApi(op,b,undefined,actor);
  function clear(){draft.current={};setTerritory(null);setAgenda(null);setDetail(null);setEdit(null)}
- async function refresh(chosen?:Scope){
+ async function refresh(chosen?:Scope,keepLot?:string){
   const n=++turn.current;clear();setBusy(true);setError("");
   try{const c=await api("acs_context");if(!live.current||n!==turn.current)return;const rows:Scope[]=Array.isArray(c.scopes)?c.scopes:[];setScopes(rows);const previous=chosen??scopeRef.current;const scope=rows.find(s=>previous&&scopeKey(s)===scopeKey(previous))??(rows.length===1?rows[0]:null);scopeRef.current=scope;setSelected(scope);
    if(!scope){if(!rows.length)setError("Nenhuma jornada de ACS disponível. Confira a lotação e a atribuição com a Secretaria de Saúde.");return}
    const fields={assignment:scope.assignment,posting:scope.posting};const [t,a]=await Promise.all([api("acs_territory",fields),api("acs_agenda",fields)]);if(!live.current||n!==turn.current||document.hidden)return;setTerritory(t);setAgenda(a);
+   if(keepLot&&chosen&&scopeKey(chosen)===scopeKey(scope)&&t.lots?.some((l:Row)=>l.id===keepLot)){const d=await api("acs_household",{...fields,lot:keepLot});if(live.current&&n===turn.current&&!document.hidden)setDetail(d)}
   }catch(e){if(live.current&&n===turn.current){clear();setError((e as Error).message)}}finally{if(live.current&&n===turn.current)setBusy(false)}
  }
  useEffect(()=>{live.current=true;void refresh();return()=>{live.current=false;++turn.current;draft.current={}}},[actor]);
@@ -59,7 +60,7 @@ function AcsWorkspaceInner({actor,start,back}:{actor:string;start:"territory"|"a
   if(!selected||pending||working.current)return;const locator={assignment:selected.assignment,posting:selected.posting,intent:crypto.randomUUID(),operation:op};
   try{sessionStorage.setItem(key(actor),JSON.stringify(locator))}catch{setError("Não foi possível garantir a conferência da gravação nesta aba.");return}
   setPending(locator);setAbsent(false);working.current=true;setBusy(true);setError("");setNotice("");
-  try{const r=await api(op,{...body,assignment:locator.assignment,posting:locator.posting,intent:locator.intent,confirmed:true});if(!live.current)return;if(!r?.ok)throw Error("Gravação sem confirmação.");forget();draft.current={};setEdit(null);setNotice("Registro confirmado pelo servidor.");await refresh(selected)}
+  try{const r=await api(op,{...body,assignment:locator.assignment,posting:locator.posting,intent:locator.intent,confirmed:true});if(!live.current)return;if(!r?.ok)throw Error("Gravação sem confirmação.");forget();draft.current={};setEdit(null);setNotice("Registro confirmado pelo servidor.");await refresh(selected,op==="acs_visit"?body.lot:undefined)}
   catch(e){if(live.current){const status=(e as {status?:number})?.status;if(status===400||status===403){forget();draft.current={};setEdit(null);await refresh(selected);setError((e as Error).message)}else{draft.current={};setEdit(null);setError("Não foi possível confirmar a gravação. Confira o registro antes de tentar novamente.")}}}
   finally{working.current=false;if(live.current)setBusy(false)}
  }
