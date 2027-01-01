@@ -1,0 +1,29 @@
+[Unit]
+Description=MatrixIA MIA text pilot (synthetic)
+After=network-online.target ollama.service
+Wants=network-online.target
+Requires=ollama.service
+
+[Service]
+Type=simple
+User=mia-worker
+Group=mia-worker
+WorkingDirectory=/opt/matrixia-mia
+LoadCredential=mia.json:/etc/matrixia-mia/mia.json
+ExecStart=/usr/bin/python3 -B /opt/matrixia-mia/mia_worker.py --threads 2
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=77
+TimeoutStopSec=150
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
