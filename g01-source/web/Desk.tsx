@@ -3,7 +3,7 @@ import { useId, useMemo, useState, useRef } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import {AttentionCard,StatusVisual,type StatusTone,type DeskAttention} from "./StatusVisual";
 import { MiaAvatar } from "./MiaAvatar";
-import { rankActions, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction, normalize } from "./desk-discovery";
+import { rankActions, relatedChatJourneys, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction, normalize } from "./desk-discovery";
 
 export type Destination = "health:setup"|"report:health"| "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"nursing"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`visa:${"management"|"sanitary_registry"|"sanitary_inspect"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"agenda"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
@@ -113,7 +113,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,cha
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
-  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} findJourney={()=>{set("");highlight(0);setExplicit(null);visible(true);journeyInput.current?.focus()}} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
+  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} relatedJourneys={question=>relatedChatJourneys(actions,question)} findJourney={()=>{set("");highlight(0);setExplicit(null);visible(true);journeyInput.current?.focus()}} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
 
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>

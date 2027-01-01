@@ -58,3 +58,5 @@
 .mia-journey-fallback{display:grid;gap:.3rem;justify-items:start;border-top:1px solid #e5eaf2;padding-top:.65rem}
 .mia-journey-fallback button{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.55rem .8rem;border:1px solid #c9d5e6;border-radius:12px;background:#fff;color:#334155}
 .mia-journey-fallback button:hover{color:#4338ca;border-color:#6366f1}
+
+.mia-related-journeys{display:grid;gap:.35rem;justify-items:start;padding:.55rem 0}

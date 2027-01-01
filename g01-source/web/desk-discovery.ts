@@ -105,6 +105,13 @@ export function rankActions(actions:DeskAction[],query:string,partial=false):Des
  }).filter((v):v is NonNullable<typeof v>=>v!==null)
    .sort((a,b)=>b.coverage-a.coverage||b.rank-a.rank||b.strength-a.strength||a.index-b.index).map(x=>x.action);
 }
+/** Explicit navigation only, using full-term coverage of the available journey catalog. */
+export function relatedChatJourneys(actions:DeskAction[],question:string):DeskAction[]{
+ const query=normalize(question);
+ const match=query.match(/^onde (?:eu )?(?:posso |devo |consigo )?(.+)$/);
+ if(!match||/\b(?:nao|exceto|sem|nunca)\b/.test(match[1]))return [];
+ return rankActions(actions.filter(a=>a.journey),match[1]).slice(0,3);
+}
 export function suggestedActions(actions:DeskAction[],query:string):DeskAction[]{
  const partial=rankActions(actions,query,true);
  return partial.slice(0,3);

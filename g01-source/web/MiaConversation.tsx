@@ -20,7 +20,7 @@ function AnswerView({answer,openSearch,journeys,openJourney,reprogram}:{answer:A
 export type MiaSearchEditor=(target:MiaSearchTarget,cancel:()=>void,done:()=>void)=>ReactNode;
 export type MiaChatStatus=()=>Promise<{eligible:boolean;online:boolean}>;
 export type MiaChatRequest=(question:string,signal:AbortSignal,previousId?:string)=>Promise<Answer>;
-export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor,findJourney}:{searchEditor?:MiaSearchEditor;findJourney?:()=>void;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
+export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor,findJourney,relatedJourneys}:{relatedJourneys?:(question:string)=>ChatJourney[];searchEditor?:MiaSearchEditor;findJourney?:()=>void;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
  const [target,setTarget]=useState<MiaSearchTarget|null>(null);
  const [open,setOpen]=useState(false),[question,setQuestion]=useState(""),[asked,setAsked]=useState(""),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const questionInput=useRef<HTMLInputElement|null>(null);
@@ -41,6 +41,7 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
   }catch(e){if(current===serial.current)setError(e instanceof Error?e.message:"Não foi possível conversar agora.");}
   finally{if(current===serial.current){setBusy(false);controller.current=null;}}
  }
+ const related=availability?.online&&!busy&&!target&&!error&&(answer?.kind==="unsupported"||answer?.kind==="clarify")&&relatedJourneys?relatedJourneys(asked):[];
  if(!availability?.eligible)return null;
  return <div className="mia-conversation">
   {!open?<button type="button" className="mia-chat-open" aria-expanded={open} onClick={()=>setOpen(true)}><MessageCircle size={19}/> Conversar com a MIA{!availability.online&&<span aria-label="Motor desconectado"> · Offline</span>}</button>:<section aria-label="Conversa com a MIA" className="mia-chat-panel">
@@ -51,6 +52,7 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
    {asked&&<p className="mia-user-message">{asked}</p>}
    {busy&&<p role="status">Conferindo sua pergunta…</p>}
    {target&&searchEditor?searchEditor(target,()=>setTarget(null),()=>{clear();}):answer&&<div aria-live="polite"><AnswerView reprogram={searchEditor&&openSearch?setTarget:undefined} answer={answer} journeys={journeys} openJourney={openJourney?id=>{clear();setOpen(false);openJourney(id);}:undefined} openSearch={openSearch?()=>{clear();setOpen(false);openSearch();}:undefined}/></div>}
+   {openJourney&&related.length>0&&<div className="mia-related-journeys"><strong>Jornadas relacionadas</strong><small>Pesquisa no seu catálogo de atividades.</small><div className="mia-next-actions">{related.map(j=><button type="button" key={j.id} onClick={()=>{clear();setOpen(false);openJourney(j.id)}}>{j.label}</button>)}</div></div>}
    {findJourney&&!target&&!busy&&(!availability.online||answer?.kind==="unsupported"||answer?.kind==="clarify"||!!error)&&<div className="mia-journey-fallback"><button type="button" onClick={()=>{clear();setOpen(false);findJourney()}}><Search size={18}/> Encontrar uma jornada</button><small>Pesquisa das suas atividades disponíveis, sem depender da IA.</small></div>}
    {error&&<div role="alert"><StatusVisual tone="error">{error}</StatusVisual><button type="button" onClick={()=>{setError("");setAsked("");setAnswer(null)}}>Cancelar</button></div>}
 
