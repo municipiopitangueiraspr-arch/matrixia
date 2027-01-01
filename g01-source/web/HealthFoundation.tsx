@@ -1,3 +1,4 @@
+import {StatusVisual,operationalTone} from "./StatusVisual";
 import {TransactionNotice} from "./TransactionNotice";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Building2,DoorOpen,Users,MapPin,Plus,CheckCircle2,AlertCircle,RefreshCw,History,Search,ArrowRight,ChevronLeft,Hospital} from "lucide-react";
@@ -18,7 +19,7 @@ const types={triage:"Triagem",consultation:"Consultório",vaccination:"Vacinaç�
 const tabInfo=[{id:"units" as const,name:"Unidades",icon:Building2},{id:"teams" as const,name:"Equipes",icon:Users},{id:"rooms" as const,name:"Salas",icon:DoorOpen},{id:"territory" as const,name:"Microáreas",icon:MapPin}];
 const normal=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const date=(s:string)=>new Date(s).toLocaleString("pt-BR");
-function Badge({ok,children}:{ok:boolean;children:React.ReactNode}){return <span className={"s01-badge "+(ok?"good":"waiting")}>{ok?<CheckCircle2 size={13}/>:<AlertCircle size={13}/>} {children}</span>}
+function Badge({ok,children}:{ok:boolean;children:React.ReactNode}){return <StatusVisual tone={ok?"success":"attention"} className={"s01-badge "+(ok?"good":"waiting")}>{children}</StatusVisual>}
 function Empty({title,copy,action}:{title:string;copy:string;action?:React.ReactNode}){return <div className="s01-empty"><span className="s01-empty-icon"><Hospital size={25}/></span><strong>{title}</strong><p>{copy}</p>{action}</div>}
 function EditorForm({editor,data,fields,setFields,busy,submit}:{editor:Exclude<Editor,{type:"history"}>;data:Data;fields:Fields;setFields:(f:Fields)=>void;busy:boolean;submit:()=>void}){
  const change=(k:keyof Fields,v:string|boolean)=>setFields({...fields,[k]:v});

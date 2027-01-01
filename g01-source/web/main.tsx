@@ -1,3 +1,4 @@
+import {useFieldAttention} from "./useFieldAttention";
 import {TransactionNotice} from "./TransactionNotice";
 import {healthSetupAction} from "./Desk";
 import {healthReportAction} from "./Desk";
@@ -31,6 +32,7 @@ import {
 } from "lucide-react";
 import { api, client } from "./api";
 import "./style.css";
+import "./status-visual.css";
 
 const HealthSetupWorkspace=lazy(()=>import("./HealthSetupWorkspace").then(m=>({default:m.HealthSetupWorkspace})));
 const HealthReportWorkspace=lazy(()=>import("./HealthReportWorkspace").then(m=>({default:m.HealthReportWorkspace})));
@@ -284,6 +286,7 @@ function App() {
   const acsRegistryAllowed=!!ctx?.acs_registry&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const acsCareAllowed=!!ctx?.acs_care&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const ubsRoles=(!profile||current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role))?(ctx?.ubs_roles??[]):[];
+  const fieldAttention=useFieldAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",acs:acsAllowed,ace:aceAllowed,epoch:deskEpoch});
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
   function openDestination(id:Destination){
     if(id==="profile"){openMyProfile();return;}
@@ -520,7 +523,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[healthSetupAction,...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined}/>{!ctx.admin&&mapNotices>0&&<div className="m02-compact-notice" role="status"><Layers size={20}/><span>Mapa municipal atualizado: {mapNotices} camada(s) com aviso.</span><button onClick={()=>openDestination("shared-map")}>Conferir mapa</button></div>}</>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[healthSetupAction,...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined} warningTone={mapError||profileError?"error":"attention"} attention={[...(!ctx.admin&&mapNotices>0?[{title:"Mapa municipal atualizado",summary:mapNotices===1?"1 camada precisa de conferência.":mapNotices+" camadas precisam de conferência.",actionLabel:"Conferir mapa",onAction:()=>openDestination("shared-map")}]:[]),...fieldAttention.map(a=>({...a,onAction:()=>openDestination(a.destination)}))]}/></>
           ) : page==="health:setup"&&healthAllowed ? (
             <HealthSetupWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}} open={openDestination}/>
           ) : page==="report:health"&&healthAllowed ? (

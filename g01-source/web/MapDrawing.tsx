@@ -112,7 +112,8 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
         const display=tone==="pending"?"#c67815":tone==="assigned"?(f.source?areaTones?.get(f.source):undefined)??"#28805f":color;
         const attrs = {
           key: i,
-          stroke: f.valid===false?"#9b5e26":display,
+          stroke: f.valid===false?"#bc2e3d":display,
+          strokeDasharray:f.valid===false?"4 2":tone==="pending"?"3 2":undefined,
           strokeWidth: 1.7,
           vectorEffect: "non-scaling-stroke",
           onClick: () => {

@@ -24,18 +24,21 @@ function valid(x: Unit) {
     ].every((v) => typeof v === "string" && v.trim())
   );
 }
+import type {DeskAttention,StatusTone} from "./StatusVisual";
 export function UnitDesk({
   actor,
   actions,
   open,
   name,
-  warning,
+  warning,attention,warningTone,
 }: {
   actor: string;
   actions: DeskAction[];
   open: (id: Destination) => void;
   name: string;
   warning?: string;
+  attention?:DeskAttention[];
+  warningTone?:StatusTone;
 }) {
   const [rows, setRows] = useState<Unit[]>([]),
     [selected, select] = useState<Unit | null>(null),
@@ -146,6 +149,8 @@ export function UnitDesk({
           actor={actor}
           actions={[...actions, ...items]}
           warning={warning}
+          attention={attention}
+          warningTone={warningTone}
           emptyMessage={
             loading
               ? "Conferindo suas jornadas…"

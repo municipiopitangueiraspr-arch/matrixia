@@ -1,3 +1,4 @@
+import {StatusVisual,operationalTone} from "./StatusVisual";
 import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,CheckCircle2,RefreshCw,MapPinned,Building2,Users,ClipboardList,Stethoscope,ShieldCheck} from "lucide-react";
 import {api} from "./api";
@@ -43,7 +44,7 @@ export function HealthSetupWorkspace({actor,back,open}:{actor:string;back:()=>vo
   {error&&<div role="alert" className="acs-alert"><p>{error}</p><button onClick={()=>void load()}>Tentar novamente</button></div>}
   {data&&<><div className="acs-card setup-r02-progress"><strong>{done} de {stages.length} etapas com registros básicos</strong><progress value={done} max={stages.length} aria-label="Etapas com registros básicos"/><p>Não é percentual de homologação. A equipe ainda precisa conferir cada unidade, catálogo, profissional e jornada.</p></div>
   <div className="setup-r02-list">{stages.map(({Icon,...s},i)=><article key={s.name} className={"acs-card setup-r02-stage"+(i===next?" setup-r02-next":"")}>
-    <div className="setup-r02-head"><Icon size={22}/><div><h2>{s.name}</h2><p>{s.description}</p></div><span className={s.done?"setup-r02-ok":"setup-r02-pending"}>{s.done?<><CheckCircle2 size={16}/> Registros básicos</>:i===next?"Próxima etapa":"A preparar"}</span></div>
+    <div className="setup-r02-head"><Icon size={22}/><div><h2>{s.name}</h2><p>{s.description}</p></div><StatusVisual tone={s.done?"success":i===next?"attention":"neutral"}>{s.done?"Registros básicos":i===next?"Próxima etapa":"A preparar"}</StatusVisual></div>
     <ul>{s.facts.map(f=><li key={f}>{f}</li>)}</ul>{s.help&&<p className="setup-r02-help">{s.help}</p>}
     {!!s.actions.length&&<div className="setup-r02-actions">{s.actions.map(a=><button key={a.id} type="button" onClick={()=>open(a.id)}>{a.label}<ArrowRight size={16}/></button>)}</div>}
   </article>)}</div><p className="setup-r02-foot">{data.notice} Este roteiro não cria dados ou permissões automaticamente.</p></>}

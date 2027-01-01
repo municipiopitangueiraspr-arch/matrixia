@@ -1,3 +1,4 @@
+import {StatusVisual,operationalTone} from "./StatusVisual";
 import {TransactionNotice} from "./TransactionNotice";
 import {useEffect,useRef,useState} from "react";
 import {Users,Home,UserRound,BriefcaseMedical,ChevronLeft,Search,Plus,ArrowRight,CheckCircle2,AlertCircle,MapPin,RefreshCw} from "lucide-react";
@@ -14,7 +15,7 @@ type Locator={intent:string;operation:string};
 const locatorKey=(actor:string)=>"matrixia-s02-receipt:"+actor;
 function loadLocator(actor:string):Locator|null{try{const raw=sessionStorage.getItem(locatorKey(actor));if(!raw)return null;const f=JSON.parse(raw);return typeof f.intent==="string"&&typeof f.operation==="string"?f:null}catch{return null}}
 const civil=(v:unknown)=>v?formatDate(String(v)):"Não informado";
-function Badge({ok,text}:{ok:boolean;text:string}){return <span className={"s02-badge "+(ok?"yes":"no")}>{ok?<CheckCircle2 size={13}/>:<AlertCircle size={13}/>} {text}</span>}
+function Badge({ok,text}:{ok:boolean;text:string}){return <StatusVisual tone={ok?"success":text==="Família encerrada"?"neutral":"attention"} className={"s02-badge "+(ok?"yes":"no")}>{text}</StatusVisual>}
 function Detail({tab,d,open,busy}:{tab:RegistryTab;d:Row;open:(e:Editor)=>void;busy:boolean}){
  const items=(pairs:[string,any][])=> <dl className="s02-data">{pairs.map(([name,v])=><div key={name}><dt>{name}</dt><dd>{v||"Não informado"}</dd></div>)}</dl>;
  if(tab==="people")return <><div className="s02-detail-head"><div><h2>{d.full_name}</h2>{d.preferred_name&&<p>Nome social ou de preferência: {d.preferred_name}</p>}</div><Badge ok={d.identity_state==="documented"} text={d.identity_state==="documented"?"Documento informado":"Identidade pendente"}/></div>
