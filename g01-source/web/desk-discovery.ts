@@ -1,7 +1,7 @@
 /** Local discovery over the already-authorized list; never a permission grant. */
 import type { DeskAction, Destination } from "./Desk";
 
-const normalize = (value:string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+export const normalize = (value:string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const stop = new Set("eu quero preciso gostaria de do da dos das um uma o a os as como onde para por me meu minha pode porfavor favor hoje aqui fazer".split(" "));
 // Small, explicit vocabulary. Avoid guessing at arbitrary words or silently widening permission checks.
 const equivalences = [

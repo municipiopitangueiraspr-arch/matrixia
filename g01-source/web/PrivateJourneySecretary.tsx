@@ -36,7 +36,7 @@ export function PrivateJourneySecretary({load,lookup,request,onPendingChange}:{l
  }
  function submit(op:Pending["op"],body:Record<string,unknown>){
   if(lock.current||pendingRef.current||!confirm||!recipient||!current||!resource||(op==="grant"&&historical))return;
-  const p={op,body:{...body,intent:crypto.randomUUID()}};pendingRef.current=p;setPending(p);setRetryable(false);setConfirm(false);lock.current=true;setBusy(true);void persist(p).finally(()=>{lock.current=false;setBusy(false)});
+  const p={op,body:{...body,intent:crypto.randomUUID()}};pendingRef.current=p;setPending(p);setStatus("Confirmando gravação…");setRetryable(false);setConfirm(false);lock.current=true;setBusy(true);void persist(p).finally(()=>{lock.current=false;setBusy(false)});
  }
  async function receipt(){const p=pendingRef.current;if(!p||lock.current)return;lock.current=true;setBusy(true);
   try{const r=await request("receipt",{intent:p.body.intent}) as {completed?:boolean;closed?:boolean;operation?:string};if(r.completed===true&&r.operation===p.op){pendingRef.current=null;setPending(null);await refresh("Gravação confirmada pelo recibo.");}else if(r.completed===false&&r.closed===true&&r.operation===p.op){pendingRef.current=null;setPending(null);setRetryable(false);await refresh("Intenção encerrada. Nenhuma gravação foi realizada por ela.");}else if(r.completed===false&&r.closed===undefined){setRetryable(true);setStatus("Recibo ainda não confirmado. Reenvie somente a mesma solicitação.")}else{setRetryable(false);setStatus("Recibo inconsistente. Não crie nova solicitação.")}}
@@ -49,7 +49,7 @@ export function PrivateJourneySecretary({load,lookup,request,onPendingChange}:{l
  return <section className="card g03-management" aria-label="Gestão do secretário" aria-busy={busy}>
  <header><h2>Distribuir jornadas</h2><button disabled={busy||!!pending} onClick={()=>void refresh()}>Atualizar ofertas</button></header>
  <p>Distribua somente jornadas disponibilizadas à sua secretaria, respeitando o escopo e a vigência.</p><WorkflowFeedback text={status} busy={busy}/>
- {pending&&<div role="alert"><p>Há uma gravação a conferir.</p><button disabled={busy} onClick={()=>void receipt()}>Conferir recibo</button><button disabled={busy||!retryable} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
+ {pending&&!busy&&<div role="alert"><p>Há uma gravação a conferir.</p><button disabled={busy} onClick={()=>void receipt()}>Conferir recibo</button><button disabled={busy||!retryable} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
  {summary&&<fieldset disabled={busy||!!pending}>
  {summary.secretary_offers?.length?<><label>Jornada disponibilizada<select aria-label="Jornada disponibilizada" value={offer} onChange={e=>selectOffer(e.target.value)}><option value="">Selecione</option>{summary.secretary_offers.map(x=><option key={x.id} value={x.id}>{x.label} · Versão {x.version} · {x.destination}{!x.available?" · Somente histórico":""}</option>)}</select></label>
  <label>Unidade<select aria-label="Unidade" value={unit} onChange={e=>{setUnit(e.target.value);clear()}}><option value="">Selecione</option>{current?.units.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import {AttentionCard,StatusVisual,type StatusTone,type DeskAttention} from "./StatusVisual";
 import { MiaAvatar } from "./MiaAvatar";
-import { rankActions, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction } from "./desk-discovery";
+import { rankActions, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction, normalize } from "./desk-discovery";
 
 export type Destination = "health:setup"|"report:health"| "profile"|"gov"|"users"|"org"|"map"|"shared-map"|`health:${"units"|"teams"|"rooms"|"territory"}`|`ubs:${"reception"|"triage"|"consultation"|"panel"|"pharmacy_manage"|"pharmacy_dispense"|"vaccination"|"vaccination_manage"|"dental"|"regulation_review"|"regulation_ops"|"exam_collection"|"exam_result"|"transport_manage"|"transport_driver"|"psychology"|"physiotherapy"|"nutrition"}`|`visa:${"management"|"sanitary_registry"|"sanitary_inspect"}`|`epi:${"catalog"|"indicators"|"epi_notify"|"epi_investigate"}`|`ace:${"field"|"agenda"|"entomology"}`|`acs:${"territory"|"agenda"|"registry"|"reviews"|"care"|"search"|"demands"|"catalog"}`|`registry:${"people"|"households"|"families"|"professionals"}`|`g03:${string}`|`admin:${string}`;
 type Icon = "profile"|"gov"|"users"|"org"|"map";
@@ -91,6 +91,8 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
  const [,refreshPreferences]=useState(0);
  const items=useMemo(()=>searchActions(actions,query),[actions,query]);
  const active=items.length?Math.min(index,items.length-1):0;
+ const exact=items.filter(a=>normalize(a.label)===normalize(query));
+ const chosen=explicit!==null?items.find(a=>a.id===explicit):items.length===1?items[0]:exact.length===1?exact[0]:undefined;
  const expanded=show&&query.trim().length>0;
  const preferences=preferencesFor(actor,actions);
  const openEffective=(id:Destination)=>{if(!actions.some(a=>a.id===id))return;rememberAction(actor,actions,id,"recent");refreshPreferences(n=>n+1);open(id)};
@@ -108,7 +110,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
   {warning&&<p className="desk-warning" role="status"><StatusVisual tone={warningTone}>{warningTone==="error"?"Impedimento":"Atenção"}</StatusVisual><span>{warning}</span></p>}
   {attention?.map(item=><AttentionCard key={item.title} attention={item}/>)}
   <div className="desk-search-area">
-   <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(items.length&&(items.length===1&&explicit===null||explicit!==null&&explicit===items[active]?.id))select(items[active]);else {setExplicit(null);highlight(0);visible(true)}}}>
+   <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>
     <Search aria-hidden="true" size={24}/>
     <input id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
       if(e.key==="Escape"){
@@ -119,7 +121,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,war
       }
       if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();visible(true);if(items.length){const next=explicit===null?(e.key==="ArrowDown"?0:items.length-1):(active+(e.key==="ArrowDown"?1:items.length-1))%items.length;setExplicit(items[next].id);highlight(next)} }
     }}/>
-    <button type="submit" aria-label="Abrir atividade selecionada" disabled={!items.length}><ArrowRight size={20}/></button>
+    <button type="submit" aria-label={chosen?"Abrir atividade selecionada":"Ver opções de atividade"} title={chosen?"Abrir atividade selecionada":"Ver opções de atividade"} disabled={!items.length}><ArrowRight size={20}/></button>
    </form>
    {expanded&&<div className="desk-results" id={listId} role={items.length?"listbox":undefined} aria-label="Atividades disponíveis">
     {items.length?items.map((a,i)=>{const Icon=icons[a.icon];return <button key={a.id} id={listId+"-"+i} role="option" aria-selected={i===active} className="desk-result" type="button" tabIndex={-1} onMouseEnter={()=>{highlight(i);setExplicit(a.id)}} onClick={()=>select(a)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={20}/></span><span><strong>{a.label}</strong><small>{a.description}</small></span><ArrowRight size={16}/></button>}):<><p role="status">Nenhuma atividade disponível para essa pesquisa. Tente outro termo.</p>{suggestions.length>0&&<div className="desk-suggestions" aria-label="Talvez você queira"><p>Talvez você queira:</p>{suggestions.map(a=><button key={a.id} type="button" onClick={()=>select(a)}>{a.label}<ArrowRight size={16}/></button>)}</div>}</>}

@@ -26,7 +26,7 @@ export function PrivateJourneyAdmin({load,request,onPendingChange}:{load:()=>Pro
  };
  function submit(op:Pending["op"],body:Record<string,unknown>){
   if(lock.current||pendingRef.current||!data?.admin||!confirm)return;
-  const p={op,body:{...body,intent:crypto.randomUUID()}};pendingRef.current=p;setPending(p);setCanRetry(false);lock.current=true;setBusy(true);setConfirm(false);
+  const p={op,body:{...body,intent:crypto.randomUUID()}};pendingRef.current=p;setPending(p);setStatus("Confirmando gravação…");setCanRetry(false);lock.current=true;setBusy(true);setConfirm(false);
   void save(p).finally(()=>{lock.current=false;setBusy(false)});
  }
  async function checkReceipt(){
@@ -59,7 +59,7 @@ export function PrivateJourneyAdmin({load,request,onPendingChange}:{load:()=>Pro
  <header><h2>Administração de jornadas</h2><button disabled={busy||!!pending} onClick={()=>void refresh()}>Atualizar administração</button></header>
  <p>Prepare somente implementações revisadas. A publicação de uma versão não atribui acesso aos servidores.</p>
  <WorkflowFeedback text={status} busy={busy}/>
- {pending&&<div role="alert"><p>Há uma gravação a conferir antes de novas ações.</p><button disabled={busy} onClick={()=>void checkReceipt()}>Conferir recibo</button><button disabled={busy||!canRetry} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
+ {pending&&!busy&&<div role="alert"><p>Há uma gravação a conferir antes de novas ações.</p><button disabled={busy} onClick={()=>void checkReceipt()}>Conferir recibo</button><button disabled={busy||!canRetry} onClick={()=>void retry()}>Reenviar a mesma solicitação</button></div>}
  {data?.admin&&<fieldset disabled={busy||!!pending}>
  <label>O que deseja fazer?<select aria-label="Ação de administração" value={action} onChange={e=>{setAction(e.target.value as typeof action);edit()}}><option value="draft">Preparar versão</option><option value="publish">Publicar versão revisada</option><option value="offer">Disponibilizar por unidade</option><option value="lifecycle">Suspender, reabrir, bloquear ou encerrar</option><option value="withdraw">Retirar oferta</option></select></label>
  {action==="draft"&&<section><h3>Preparar versão</h3>{data.draft_options?.length?<><label>Implementação revisada<select aria-label="Implementação revisada" value={draft} onChange={e=>{setDraft(e.target.value);edit()}}><option value="">Selecione</option>{data.draft_options.map(x=><option key={key(x)} value={key(x)}>{x.label} · Versão {x.version}</option>)}</select></label><label>Nome da jornada<input aria-label="Nome da jornada" value={label} maxLength={100} onChange={e=>{setLabel(e.target.value);edit()}}/></label></>:<p>Nenhuma nova implementação revisada disponível.</p>}</section>}
