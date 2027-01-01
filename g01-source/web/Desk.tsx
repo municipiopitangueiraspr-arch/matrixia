@@ -112,7 +112,7 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,cha
   <div className="desk-mascot"><MiaAvatar caption={false}/></div>
   <h1>{greetingAt()}, {first}!</h1>
   <p className="desk-question">O que vamos fazer hoje?</p>
-  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus}/>}
+  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
 
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>
