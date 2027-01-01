@@ -49,3 +49,7 @@
 .s10-detail{gap:8px}
 .s10-detail h3{margin:6px 0}
 @media(max-width:500px){.s10-request{grid-template-columns:1fr}.s10-request>.ubs-actions{grid-column:auto}.s10-filter{gap:3px}.s10-summary>span{padding:9px}}
+
+/* Request badges are grid items; a percentage width would shrink their own auto column. */
+.s10-request>.s10-request-status{width:max-content;max-width:100%;justify-self:end;text-align:left;overflow-wrap:normal}
+@media(max-width:500px){.s10-request>.s10-request-status{justify-self:start}}
