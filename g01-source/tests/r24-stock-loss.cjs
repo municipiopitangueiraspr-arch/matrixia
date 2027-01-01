@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild'),fs=require('fs');
+const code=esbuild.buildSync({entryPoints:['backend/functions/pu-governanca/pharmacy-s06.ts'],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text;
+const m={exports:{}};new Function('module','exports','require',code)(m,m.exports,require);
+assert(m.exports.PHARMACY_WRITES.has('ubs_pharmacy_stock_loss'));
+assert(m.exports.pharmacyAllowed('ubs_pharmacy_stock_loss','pharmacy_manage'));
+for(const role of ['consultation','dental','reception','pharmacy_dispense','nursing','triage','panel','vaccination'])assert(!m.exports.pharmacyAllowed('ubs_pharmacy_stock_loss',role));
+let stockSql='';
+(async()=>{await m.exports.pharmacyLotStock(async(s)=>{stockSql=s;return []},'fixture','2027-01-01');assert(stockSql.includes('coalesce(loss.total,0)'));assert(stockSql.includes('sl.issue_id is null'));assert(stockSql.includes('inventory_transfers'));assert(stockSql.includes('inventory_receipt_allocations'));assert(stockSql.includes('vr.inventory_issue_id is null'));const file=fs.readdirSync('backend/migrations').find(f=>f.endsWith('r24_pharmacy_stock_losses.sql'));assert(file);const sql=fs.readFileSync('backend/migrations/'+file,'utf8');assert(sql.includes('enable row level security'));assert(sql.includes('revoke all on table pu_entry.pharmacy_stock_losses from public,anon,authenticated'));assert(sql.includes('references public.inventory_issues(id,warehouse_id,catalog_item_id,issued_on)'));assert(!/\bquantity\s+(?:integer|numeric)\b/i.test(sql));console.log('PASS R24: baixa restrita à gestão, proveniência do mesmo saldo, guarda de conciliação e RLS preservadas.');})().catch(e=>{console.error(e);process.exitCode=1});
