@@ -20,17 +20,18 @@ function AnswerView({answer,openSearch,journeys,openJourney,reprogram}:{answer:A
 export type MiaSearchEditor=(target:MiaSearchTarget,cancel:()=>void,done:()=>void)=>ReactNode;
 export type MiaChatStatus=()=>Promise<{eligible:boolean;online:boolean}>;
 export type MiaChatRequest=(question:string,signal:AbortSignal,previousId?:string)=>Promise<Answer>;
-export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor,findJourney,relatedJourneys}:{relatedJourneys?:(question:string)=>ChatJourney[];searchEditor?:MiaSearchEditor;findJourney?:()=>void;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
+export function MiaConversation({actor,request,status,openSearch,journeys=[],openJourney,searchEditor,findJourney,relatedJourneys,dedicated=false,onBack}:{dedicated?:boolean;onBack?:()=>void;relatedJourneys?:(question:string)=>ChatJourney[];searchEditor?:MiaSearchEditor;findJourney?:()=>void;actor:string;request:MiaChatRequest;status:MiaChatStatus;openSearch?:()=>void;journeys?:ChatJourney[];openJourney?:(id:string)=>void}){
  const [target,setTarget]=useState<MiaSearchTarget|null>(null);
- const [open,setOpen]=useState(false),[question,setQuestion]=useState(""),[asked,setAsked]=useState(""),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [open,setOpen]=useState(dedicated),[question,setQuestion]=useState(""),[asked,setAsked]=useState(""),[answer,setAnswer]=useState<Answer|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const questionInput=useRef<HTMLInputElement|null>(null);
  const serial=useRef(0),controller=useRef<AbortController|null>(null),previousId=useRef<string|undefined>(undefined);
  const [availability,setAvailability]=useState<{eligible:boolean;online:boolean}|null>(null);
+ const [checked,setChecked]=useState(false);
  const statusRef=useRef(status);statusRef.current=status;
- useEffect(()=>{let alive=true;const refresh=async()=>{try{const value=await statusRef.current();if(alive){setAvailability(value.eligible?value:null);if(!value.eligible){clear();setOpen(false);}}}catch{if(alive){setAvailability(null);clear();setOpen(false);}}};void refresh();const timer=setInterval(refresh,30000);window.addEventListener("focus",refresh);return()=>{alive=false;clearInterval(timer);window.removeEventListener("focus",refresh)};},[actor]);
+ useEffect(()=>{let alive=true;const refresh=async()=>{try{const value=await statusRef.current();if(alive){setChecked(true);setAvailability(value.eligible?value:null);if(!value.eligible){clear();setOpen(dedicated);}else if(!value.online){clear();}}}catch{if(alive){setChecked(true);setAvailability(null);clear();setOpen(dedicated);}}};void refresh();const timer=setInterval(refresh,30000);window.addEventListener("focus",refresh);return()=>{alive=false;clearInterval(timer);window.removeEventListener("focus",refresh)};},[actor]);
  useEffect(()=>{if(open&&availability?.online)questionInput.current?.focus();},[open]);
  function clear(){setTarget(null);previousId.current=undefined;controller.current?.abort();controller.current=null;serial.current++;setQuestion("");setAsked("");setAnswer(null);setError("");setBusy(false);}
- useEffect(()=>{const hidden=()=>{if(document.hidden){clear();setOpen(false);}};document.addEventListener("visibilitychange",hidden);return()=>{controller.current?.abort();serial.current++;document.removeEventListener("visibilitychange",hidden)}},[actor]);
+ useEffect(()=>{const hidden=()=>{if(document.hidden){clear();setOpen(dedicated);}};document.addEventListener("visibilitychange",hidden);return()=>{controller.current?.abort();serial.current++;document.removeEventListener("visibilitychange",hidden)}},[actor]);
  async function send(){
   const text=question.trim();if(busy||!text||!availability?.online)return;
   const current=++serial.current;controller.current=new AbortController();setBusy(true);setError("");setTarget(null);setAnswer(null);setAsked(text);
@@ -42,10 +43,10 @@ export function MiaConversation({actor,request,status,openSearch,journeys=[],ope
   finally{if(current===serial.current){setBusy(false);controller.current=null;}}
  }
  const related=availability?.online&&!busy&&!target&&!error&&(answer?.kind==="unsupported"||answer?.kind==="clarify")&&relatedJourneys?relatedJourneys(asked):[];
- if(!availability?.eligible)return null;
- return <div className="mia-conversation">
+ if(!availability?.eligible)return dedicated?<section className="mia-conversation mia-dedicated-unavailable" aria-label="Disponibilidade da conversa"><StatusVisual tone={checked?"attention":"info"}>{checked?"A conversa ainda não está disponível neste contexto. Você pode realizar suas atividades pelas jornadas.":"Conferindo a disponibilidade da conversa…"}</StatusVisual>{findJourney&&<button type="button" className="mia-chat-open" onClick={findJourney}>Encontrar uma jornada</button>}</section>:null;
+ return <div className={"mia-conversation"+(dedicated?" mia-conversation-dedicated":"")}>
   {!open?<button type="button" className="mia-chat-open" aria-expanded={open} onClick={()=>setOpen(true)}><MessageCircle size={19}/> Conversar com a MIA{!availability.online&&<span aria-label="Motor desconectado"> · Offline</span>}</button>:<section aria-label="Conversa com a MIA" className="mia-chat-panel">
-   <div className="mia-chat-heading"><div><strong>Converse comigo</strong><small>Consulte suas atividades da Saúde e Governança.</small></div>{asked&&<button type="button" className="mia-cancel mia-new-conversation" aria-label="Nova conversa" title="Nova conversa" onClick={()=>{clear();questionInput.current?.focus()}}><RotateCcw size={18}/><span>Nova conversa</span></button>}<button type="button" className="mia-chat-close" aria-label="Fechar conversa" onClick={()=>{clear();setOpen(false)}}><X size={21}/></button></div>
+   <div className="mia-chat-heading"><div><strong>Converse comigo</strong><small>Consulte suas atividades da Saúde e Governança.</small></div>{asked&&<button type="button" className="mia-cancel mia-new-conversation" aria-label="Nova conversa" title="Nova conversa" onClick={()=>{clear();questionInput.current?.focus()}}><RotateCcw size={18}/><span>Nova conversa</span></button>}<button type="button" className="mia-chat-close" aria-label="Fechar conversa" onClick={()=>{clear();setOpen(false);onBack?.()}}><X size={21}/></button></div>
    {!availability.online&&<StatusVisual tone="attention">A MIA está sem conexão com o motor de linguagem. As suas jornadas continuam disponíveis. A conexão será conferida novamente.</StatusVisual>}{!asked&&availability.online&&<p className="mia-chat-hint">Por exemplo: “O que tenho para fazer hoje?”</p>}
    <form onSubmit={e=>{e.preventDefault();void send()}}><input ref={questionInput} aria-label="Sua pergunta para MIA" placeholder="O que você precisa saber?" maxLength={500} value={question} onChange={e=>setQuestion(e.target.value)} disabled={busy||!!target||!availability.online} autoComplete="off"/><button type="submit" aria-label="Enviar pergunta" disabled={busy||!!target||!availability.online||!question.trim()}><Send size={19}/></button></form>
    {busy&&<button type="button" className="mia-cancel" onClick={clear}>Cancelar pergunta</button>}

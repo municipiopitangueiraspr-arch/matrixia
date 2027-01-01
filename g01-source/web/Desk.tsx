@@ -1,6 +1,6 @@
 import {MiaConversation,type MiaChatRequest,type MiaChatStatus,type MiaSearchEditor} from "./MiaConversation";
-import { useId, useMemo, useState, useRef } from "react";
-import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users } from "lucide-react";
+import { useId, useMemo, useState, useRef, useEffect } from "react";
+import { ArrowRight, Building2, Layers, Search, ShieldCheck, Star, UserRound, Users, Home, MessageCircle, LayoutGrid, ChartNoAxesCombined } from "lucide-react";
 import {AttentionCard,StatusVisual,type StatusTone,type DeskAttention} from "./StatusVisual";
 import { MiaAvatar } from "./MiaAvatar";
 import { rankActions, relatedChatJourneys, suggestedActions, groupJourneys, pinnable, preferencesFor, rememberAction, normalize } from "./desk-discovery";
@@ -89,9 +89,12 @@ export function greetingAt(now=new Date()):string{
 export function searchActions(actions:DeskAction[],query:string):DeskAction[]{return rankActions(actions,query);}
 export function Desk({name,actions,open,warning,emptyMessage,actor,attention,chat,chatStatus,searchEditor,warningTone="attention"}:{chat?:MiaChatRequest;chatStatus?:MiaChatStatus;searchEditor?:MiaSearchEditor;warningTone?:StatusTone;attention?:DeskAttention[];actor?:string;emptyMessage?:string;name:string;actions:DeskAction[];open:(id:Destination)=>void;warning?:string}){
  const [query,set]=useState(""),[index,highlight]=useState(0),[show,visible]=useState(false),[explicit,setExplicit]=useState<Destination|null>(null);
+ const [surface,setSurface]=useState<"home"|"mia"|"journeys">("home");
+ const pendingSearchFocus=useRef(false);
  const listId=useId(),searchId=useId();
  const journeyInput=useRef<HTMLInputElement|null>(null);
  const [,refreshPreferences]=useState(0);
+ useEffect(()=>{if(surface!=="mia"&&pendingSearchFocus.current){pendingSearchFocus.current=false;journeyInput.current?.focus();}},[surface]);
  const items=useMemo(()=>searchActions(actions,query),[actions,query]);
  const active=items.length?Math.min(index,items.length-1):0;
  const exact=items.filter(a=>normalize(a.label)===normalize(query));
@@ -108,17 +111,26 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,cha
  const orderedAttention=[...(attention??[])].sort((a,b)=>attentionOrder(a)-attentionOrder(b));
  const shortcuts=(ids:Destination[])=>ids.map(id=>actions.find(a=>a.id===id)).filter((a):a is DeskAction=>!!a);
  const favoriteCards=shortcuts(preferences.favorites),recentCards=shortcuts(preferences.recent.filter(id=>!preferences.favorites.includes(id)));
+ const canChat=!!(actor&&chat&&chatStatus);
+ const goSearch=()=>{pendingSearchFocus.current=true;setSurface("home");set("");highlight(0);setExplicit(null);visible(true);};
+ const navigation=<nav className="desk-work-nav" aria-label="Espaço de trabalho">
+  <button type="button" aria-current={surface==="home"?"page":undefined} onClick={()=>setSurface("home")}><Home size={18}/> Início</button>
+  {canChat&&<button type="button" aria-current={surface==="mia"?"page":undefined} onClick={()=>setSurface("mia")}><MessageCircle size={18}/> MIA</button>}
+  <button type="button" aria-current={surface==="journeys"?"page":undefined} onClick={()=>setSurface("journeys")}><LayoutGrid size={18}/> Jornadas</button>
+  {actions.some(a=>a.id==="report:health")&&<button type="button" onClick={()=>openEffective("report:health")}><ChartNoAxesCombined size={18}/> Indicadores</button>}
+ </nav>;
  const card=(a:DeskAction)=>{const Icon=icons[a.icon];const favorite=preferences.favorites.includes(a.id);return <article key={a.id} className="desk-journey-card"><button type="button" className="desk-journey" onClick={()=>openEffective(a.id)}><span className={"desk-action-icon tone-"+a.icon}><Icon size={22}/></span><strong>{a.label}</strong><small>{a.description}</small></button>{actor&&pinnable(a.id)&&<button type="button" className="desk-favorite-toggle" aria-pressed={favorite} aria-label={(favorite?"Remover dos favoritos: ":"Favoritar: ")+a.label} title={favorite?"Remover dos favoritos":"Favoritar"} onClick={()=>{rememberAction(actor,actions,a.id,"favorite");refreshPreferences(n=>n+1)}}><Star size={18} fill={favorite?"currentColor":"none"}/></button>}</article>};
- return <section className="desk intelligent-desk">
-  <div className="desk-mascot"><MiaAvatar caption={false}/></div>
-  <h1>{greetingAt()}, {first}!</h1>
-  <p className="desk-question">O que vamos fazer hoje?</p>
-  {actor&&chat&&chatStatus&&<MiaConversation key={actor} actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} relatedJourneys={question=>relatedChatJourneys(actions,question)} findJourney={()=>{set("");highlight(0);setExplicit(null);visible(true);journeyInput.current?.focus()}} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/>}
-
+ if(surface==="mia"&&actor&&chat&&chatStatus)return <section className="desk intelligent-desk matrix-workspace matrix-mia-workspace">{navigation}<div className="mia-dedicated-heading"><MiaAvatar caption={false}/><div><h1>Conversar com a MIA</h1><p>Seu assistente de trabalho, conforme as atividades disponíveis para você.</p></div></div><MiaConversation key={actor} dedicated actor={actor} request={chat} status={chatStatus} searchEditor={searchEditor} relatedJourneys={question=>relatedChatJourneys(actions,question)} findJourney={goSearch} onBack={()=>setSurface("home")} journeys={actions} openJourney={id=>{const j=actions.find(a=>a.id===id);if(j)openEffective(j.id)}} openSearch={actions.some(a=>a.id==="acs:search")?()=>openEffective("acs:search"):undefined}/></section>;
+ return <section className="desk intelligent-desk matrix-workspace">
+  {navigation}
+  <div className="desk-hero">
+   {surface==="home"&&<div className="desk-mascot"><MiaAvatar caption={false}/></div>}
+   <div className="desk-hero-copy"><h1>{surface==="home"?`${greetingAt()}, ${first}!`:"Minhas jornadas"}</h1>
+   <p className="desk-question">{surface==="home"?"O que você precisa fazer hoje?":"Encontre a atividade que deseja realizar."}</p>
   <div className="desk-search-area">
    <form className="desk-search" role="search" onSubmit={e=>{e.preventDefault();if(chosen)select(chosen);else {setExplicit(null);highlight(0);visible(true)}}}>
     <Search aria-hidden="true" size={24}/>
-    <input ref={journeyInput} id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Qual atividade você deseja realizar?" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
+    <input ref={journeyInput} id={searchId} aria-label="Qual atividade você deseja realizar?" role="combobox" autoComplete="off" placeholder="Buscar uma atividade" value={query} onFocus={()=>visible(true)} onChange={e=>{set(e.target.value);highlight(0);setExplicit(null);visible(true)}} aria-expanded={expanded} aria-controls={expanded&&items.length?listId:undefined} aria-activedescendant={expanded&&items.length?listId+"-"+active:undefined} onKeyDown={e=>{
       if(e.key==="Escape"){
         setExplicit(null);
         highlight(0);
@@ -134,11 +146,12 @@ export function Desk({name,actions,open,warning,emptyMessage,actor,attention,cha
    </div>}
    <p className="desk-search-help">Encontre uma atividade disponível para você. Ex.: {actions.some(a=>a.id==="users")?"Gerenciar usuários":groups[0]?.actions[0]?.label??"Meu Perfil"}.</p>
   </div>
+  </div></div>
   {warning&&<p className="desk-warning" role="status"><StatusVisual tone={warningTone}>{warningTone==="error"?"Impedimento":"Atenção"}</StatusVisual><span>{warning}</span></p>}
-  {orderedAttention.length>0&&<section className="desk-work-attention" aria-labelledby="desk-work-title">
+  {surface==="home"&&<div className="desk-home-columns"><section className="desk-work-attention" aria-labelledby="desk-work-title">
    <h2 id="desk-work-title">Trabalho do dia</h2>
-   {orderedAttention.map(item=><AttentionCard key={item.title} attention={item}/>)}
-  </section>}
+   {orderedAttention.length?orderedAttention.map(item=><AttentionCard key={item.title} attention={item}/>):<p className="desk-empty-work">Nenhuma pendência foi apresentada nesta mesa. Consulte suas jornadas para continuar.</p>}
+  </section>{canChat&&<aside className="desk-mia-shortcut"><h2><MessageCircle size={21}/> MIA</h2><p>Converse com sua assistente sobre as atividades e informações disponíveis.</p><button type="button" className="mia-chat-open" onClick={()=>setSurface("mia")}>Conversar com a MIA <ArrowRight size={17}/></button><small>As jornadas continuam disponíveis mesmo quando o motor está offline.</small></aside>}</div>}
   <section className="desk-journeys" aria-labelledby="journeys-title">
    <h2 id="journeys-title">Minhas jornadas</h2>
    {groups.length?<>{actor&&(favoriteCards.length>0||recentCards.length>0)&&<section className="desk-shortcuts" aria-label="Acessos rápidos">{favoriteCards.length>0&&<div><h3>Favoritos</h3><div className="desk-quick-list">{favoriteCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}><Star size={16} fill="currentColor"/>{a.label}</button>)}</div></div>}{recentCards.length>0&&<div><h3>Recentes</h3><div className="desk-quick-list">{recentCards.map(a=><button key={a.id} onClick={()=>openEffective(a.id)}>{a.label}</button>)}</div></div>}<small>Acessos rápidos desta sessão, conforme suas atividades disponíveis.</small></section>}{groups.map((group,index)=><details className="desk-journey-group" key={group.label} open={groups.length<=3||index===0}><summary><span>{group.label}</span><small>{group.actions.length} {group.actions.length===1?"atividade":"atividades"}</small></summary><div className="desk-journey-grid">{group.actions.map(card)}</div></details>)}</>:<p>{emptyMessage??"Suas jornadas aparecerão aqui assim que forem disponibilizadas."}</p>}

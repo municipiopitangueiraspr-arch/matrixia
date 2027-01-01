@@ -35,6 +35,7 @@ import {
 import { api, client } from "./api";
 import "./style.css";
 import "./status-visual.css";
+import "./workspace-desk.css";
 
 const HealthSetupWorkspace=lazy(()=>import("./HealthSetupWorkspace").then(m=>({default:m.HealthSetupWorkspace})));
 const HealthReportWorkspace=lazy(()=>import("./HealthReportWorkspace").then(m=>({default:m.HealthReportWorkspace})));

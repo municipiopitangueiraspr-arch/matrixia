@@ -1,0 +1,44 @@
+/* MatrixIA: home organized around real work, with a separate conversation. */
+.matrix-workspace.intelligent-desk{max-width:1120px;text-align:left;min-width:0}
+.desk-work-nav{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:4px;background:#ffffffd9;border:1px solid #e1e5f0;border-radius:14px}
+.matrix-workspace .desk-work-nav button{display:flex;align-items:center;gap:7px;background:transparent;border:0;border-radius:9px;min-height:44px;padding:8px 14px;margin:0;font-weight:700;font-size:14px;color:#34456a}
+.matrix-workspace .desk-work-nav button[aria-current="page"]{background:#eee9ff;color:#5030bd;box-shadow:inset 0 -2px #593dd4}
+.matrix-workspace .desk-work-nav button:hover{background:#f3f0ff}
+.desk-hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(112px,19vw,218px);align-items:center;gap:16px;background:linear-gradient(120deg,#e9e6fc,#dceefb);border:1px solid #dce0f1;border-radius:18px;padding:16px 24px;min-width:0}
+.desk-hero:only-child,.desk-hero:not(:has(.desk-mascot)){grid-template-columns:minmax(0,1fr)}
+.desk-hero .desk-mascot{grid-column:2;grid-row:1;margin:0 auto;min-width:0}
+.desk-hero-copy{grid-column:1;grid-row:1;min-width:0}
+.matrix-workspace .desk-hero h1{margin:0;font-size:clamp(25px,3vw,38px);line-height:1.2}
+.matrix-workspace .desk-question{margin:4px 0 0;color:#34456a;font-size:clamp(15px,1.8vw,19px)}
+.matrix-workspace .desk-search-area{width:100%;margin:14px 0 0;max-width:670px}
+.matrix-workspace .desk-search{border-radius:12px;padding:6px 10px 6px 13px;box-shadow:none;min-height:56px}
+.matrix-workspace .desk-search button{min-height:44px;min-width:44px}
+.matrix-workspace .desk-search-help{text-align:left;color:#536173}
+.desk-home-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(230px,1fr);align-items:start;gap:14px;margin-top:16px}
+.desk-home-columns:not(:has(.desk-mia-shortcut)){grid-template-columns:minmax(0,1fr)}
+.matrix-workspace .desk-work-attention{width:100%;margin:0;min-width:0}
+.matrix-workspace .desk-work-attention h2,.matrix-workspace .desk-journeys h2,.desk-mia-shortcut h2{font-size:clamp(17px,2vw,22px);letter-spacing:-.025em;font-weight:800;color:#243858;margin:0 0 6px}
+.desk-empty-work{border:1px solid #e0e5f0;border-radius:12px;background:#fff;padding:12px;font-size:14px;line-height:1.5;color:#536173;margin:0}
+.desk-mia-shortcut{background:#fff;border:1px solid #e0e5f0;border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0}
+.desk-mia-shortcut h2{display:flex;gap:8px;align-items:center;margin:0;color:#4030a3}
+.desk-mia-shortcut p{font-size:14px;color:#34456a;margin:0;line-height:1.5}
+.desk-mia-shortcut small{font-size:12px;color:#596580;line-height:1.4}
+.matrix-workspace .desk-mia-shortcut .mia-chat-open{background:#593dd4;color:#fff;border:0;border-radius:10px;justify-content:space-between;width:100%;margin:0;padding:9px 12px;min-height:44px;text-align:left}
+.matrix-workspace .desk-journeys{width:100%;margin:20px 0 0;text-align:left}
+.matrix-workspace .desk-journey-group .desk-journey-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.matrix-workspace .desk-warning{margin:10px 0}
+.mia-dedicated-heading{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid #dce0f1;border-radius:14px;background:linear-gradient(120deg,#ede9ff,#e0f2fc);margin-bottom:12px;min-width:0}
+.matrix-workspace .mia-dedicated-heading .mia-float{width:64px;flex:none}
+.matrix-workspace .mia-dedicated-heading h1{margin:0;font-size:clamp(23px,3vw,30px);line-height:1.2}
+.mia-dedicated-heading p{margin:4px 0;color:#34456a;font-size:14px;line-height:1.4}
+.matrix-workspace .mia-conversation-dedicated,.mia-dedicated-unavailable{width:100%;max-width:100%;margin:0}
+.mia-dedicated-unavailable{background:#fff;border:1px solid #e1e5f0;border-radius:14px;padding:16px;display:grid;gap:10px}
+.mia-conversation-dedicated .mia-chat-panel{min-height:280px;border-radius:14px;box-shadow:none;align-content:start}
+.mia-conversation-dedicated .mia-chat-panel>form{order:10;margin-top:8px}
+.mia-conversation-dedicated .mia-chat-panel>small:last-child{order:11}
+.mia-conversation-dedicated .mia-chat-heading{border-bottom:1px solid #e1e5f0;padding-bottom:10px}
+@media(max-width:820px){.desk-home-columns{grid-template-columns:minmax(0,1fr)}.desk-hero{padding:14px;grid-template-columns:minmax(0,1fr) 106px;gap:8px}.desk-hero .mia-float{width:106px}.matrix-workspace .desk-hero h1{font-size:clamp(23px,4vw,32px)}}
+@media(max-width:480px){.desk-work-nav{justify-content:space-between;gap:0;padding:2px}.matrix-workspace .desk-work-nav button{flex:1 1 auto;justify-content:center;padding:8px 5px;gap:4px;font-size:12px}.desk-work-nav svg{width:15px;height:15px}.desk-hero{grid-template-columns:minmax(0,1fr) 68px;padding:12px;gap:4px 8px}.desk-hero .mia-float{width:68px}.desk-hero-copy{display:contents}.desk-hero-copy h1{grid-column:1;grid-row:1;align-self:start}.desk-hero-copy .desk-question{grid-column:1;grid-row:1;align-self:end;margin-top:30px}.desk-hero .desk-search-area{grid-row:2;grid-column:1/-1;margin-top:4px}.desk-hero .desk-mascot{align-self:center}.matrix-workspace .desk-search-help{font-size:11px}.matrix-workspace .desk-journey-group .desk-journey-grid{grid-template-columns:1fr}.mia-dedicated-heading{padding:8px;gap:8px}.matrix-workspace .mia-dedicated-heading .mia-float{width:48px}.mia-dedicated-heading p{font-size:12px}.mia-conversation-dedicated .mia-chat-panel{padding:10px}}
+/* Keep the mascot glow inside the allocated hero column at tablet widths. */
+.desk-hero .desk-mascot::before{width:100%;max-width:100%}
+@media(max-width:480px){.desk-hero-copy h1{grid-column:1;grid-row:1;align-self:start}.desk-hero-copy .desk-question{grid-column:1;grid-row:2;align-self:start;margin-top:0}.desk-hero .desk-mascot{grid-column:2;grid-row:1/3}.desk-hero .desk-search-area{grid-row:3;grid-column:1/-1}.desk-hero:not(:has(.desk-mascot)){grid-template-columns:minmax(0,1fr)}}

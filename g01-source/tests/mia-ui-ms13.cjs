@@ -19,8 +19,9 @@ createRoot(document.getElementById('root')).render(<Desk name="Teste" actor="fic
  const input=await wait(()=>d.querySelector('.mia-chat-panel input'));value(input,question);await wait(()=>!d.querySelector('.mia-chat-panel button[type=submit]').disabled);d.querySelector('.mia-chat-panel form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  await wait(()=>d.querySelector('.mia-source'));assert.equal(w.sent,1);assert.equal(w.routes.length,0);
  const options=[...d.querySelectorAll('.mia-related-journeys button')];
- assert.equal(options.length,expect?1:0,question);assert.equal(d.querySelector('.desk-search input').value,'');
+ assert.equal(options.length,expect?1:0,question);assert.equal(d.querySelector('.desk-search input'),null,'A pesquisa de jornadas não deve ocupar a tela dedicada');
  if(expect){assert.equal(options[0].textContent,'Cadastrar cidadãos');options[0].click();await wait(()=>!d.querySelector('.mia-chat-panel'));assert.deepEqual(Array.from(w.routes),['registry:people']);}
+ [...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='Início').click();await wait(()=>d.querySelector('.desk-search input'));assert.equal(d.querySelector('.desk-search input').value,'');
  w.close();
  }console.log('PASS MS13: sugestões de navegação explícita, somente jornadas disponíveis, pergunta não preenchida na busca e abertura por escolha.');
 })().catch(e=>{console.error(e);process.exitCode=1});
