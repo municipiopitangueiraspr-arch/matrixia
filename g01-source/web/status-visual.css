@@ -36,3 +36,8 @@
 .account-wizard .account-field-error{display:flex;align-items:flex-start;gap:7px;margin:5px 0 8px;padding:8px 10px;color:var(--status-error);background:var(--status-error-bg);border-left:3px solid var(--status-error-accent);border-radius:8px;font-size:.88rem;font-weight:650}
 .account-field-error svg{flex:none;margin-top:2px}
 .account-location-copy .account-origin-pending{justify-self:start;max-width:100%;white-space:normal!important}
+
+.mia-attention--info{border-color:var(--status-info-accent);background:var(--status-info-bg);color:var(--status-info)}
+.mia-attention--info small,.mia-attention--info button{color:var(--status-info);border-color:var(--status-info-accent)}
+.mia-attention--neutral{border-color:var(--status-neutral-accent);background:var(--status-neutral-bg);color:var(--status-neutral)}
+.mia-attention--neutral small,.mia-attention--neutral button{color:var(--status-neutral);border-color:var(--status-neutral-accent)}

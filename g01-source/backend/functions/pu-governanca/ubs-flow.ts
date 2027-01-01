@@ -15,7 +15,7 @@ const codes={reception:"saude.ubs.recepcao",triage:"saude.ubs.triagem",consultat
 type Role=keyof typeof codes;
 const nursing=["223505","223565"],doctors=["225125","225130","225142","225170"],dentists=["223208","223293","223272"];
 const writes=new Set([...CLINICAL_WRITES,...PHARMACY_WRITES,...VACCINE_WRITES,...REG_WRITES,...TRANSPORT_WRITES,"ubs_demand_create","ubs_demand_decide","ubs_schedule","ubs_checkin","ubs_call","ubs_recall","ubs_triage_record","ubs_encounter_start","ubs_encounter_end","ubs_episode_close"]);
-export const UBS_OPS=new Set([...writes,...CLINICAL_READS,...PHARMACY_READS,...VACCINE_READS,...REG_READS,...TRANSPORT_READS,"ubs_context","ubs_people","ubs_reception","ubs_demand_detail","ubs_queue","ubs_episode_detail","ubs_panel","ubs_receipt","ubs_close_intent"]);
+export const UBS_OPS=new Set([...writes,...CLINICAL_READS,...PHARMACY_READS,...VACCINE_READS,...REG_READS,...TRANSPORT_READS,"ubs_context","ubs_work_summary","ubs_people","ubs_reception","ubs_demand_detail","ubs_queue","ubs_episode_detail","ubs_panel","ubs_receipt","ubs_close_intent"]);
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const sha=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,"0")).join("");
 export async function ubsScopes(q:DB,id:string,ctx:Context,lock=false){
@@ -101,6 +101,21 @@ export async function ubsFlow({q,id,op,b,ctx,audit,PublicError}:Args){
  async function episode(v:unknown){must(clinical&&uid(v));const e=await one(episodeSql+" and ep.id=$3",[u,today,v]);must(e&&eligible(e));return e}
  const unitFields=(await one("select display_name from public.municipal_service_units where id=$1",[u]))?.display_name;
  async function queue(){const all=await q(episodeSql+" order by ep.arrived_at,ep.id",[u,today]);return all.filter(eligible)}
+ // Read-only projection for the MIA desk. Use the actual operational queue rules,
+ // never expose person names, episode IDs or clinical content in this response.
+ if(op==="ubs_work_summary"){
+  must(reception||clinical);
+  if(reception){
+   const [counts]=await q(`select count(*) filter(where status in ('requested','resubmitted'))::int new_requests,
+    count(*) filter(where status in ('scheduled','rescheduled') and episode_id is null and
+      (appointment_start at time zone 'America/Sao_Paulo')::date=$3::date)::int awaiting_arrival
+    from (${demandSql}) work`,[u,scope.department,today]);
+   return {role,today,new_requests:counts.new_requests,awaiting_arrival:counts.awaiting_arrival};
+  }
+  const waiting=role==="triage"?"waiting_triage":role==="vaccination"?"waiting_vaccination":"waiting_consultation";
+  const rows=await queue();
+  return {role,today,waiting:rows.filter(e=>e.stage===waiting).length,in_progress:rows.filter(e=>e.stage!==waiting).length};
+ }
  if(TRANSPORT_READS.has(op))return transportS10({q,id,op,b,scope,today,must});
  if(REG_READS.has(op))return examRegulation({q,id,op,b,scope,today,must,practitionersList});
  if(VACCINE_READS.has(op))return vaccinationS07({q,id,op,b,scope,today,must,episode});

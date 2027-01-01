@@ -1,3 +1,4 @@
+import {useUbsWorkAttention,type WorkStart} from "./useUbsWorkAttention";
 import {useFieldAttention} from "./useFieldAttention";
 import {TransactionNotice} from "./TransactionNotice";
 import {healthSetupAction} from "./Desk";
@@ -107,6 +108,7 @@ function App() {
   const [passwordConfirmed, confirmPassword] = useState(false);
   const [verifiedActor,setVerifiedActor]=useState("");
   const [deskEpoch,setDeskEpoch]=useState(0);
+  const [workStart,setWorkStart]=useState<WorkStart>();
   const loginInput = useRef<HTMLInputElement>(null);
   const returnToLogin = useRef(false);
   useEffect(() => {
@@ -286,14 +288,15 @@ function App() {
   const acsCareAllowed=!!ctx?.acs_care&&(!profile||(current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role)));
   const ubsRoles=(!profile||current?.sec==="saude_vigilancia_sanitaria"&&["servidor","operacional"].includes(current.role))?(ctx?.ubs_roles??[]):[];
   const fieldAttention=useFieldAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",acs:acsAllowed,ace:aceAllowed,epoch:deskEpoch});
+  const ubsWork=useUbsWorkAttention({actor:verifiedActor,context:selection,active:signed&&ready&&page==="mesa",roles:ubsRoles,epoch:deskEpoch});
   function openGovernance(){ void work(async()=>{await refresh();go("gov")}) }
-  function openDestination(id:Destination){
+  function openDestination(id:Destination,start?:WorkStart){
     if(id==="profile"){openMyProfile();return;}
     if(id==="report:health"){if(healthAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.health_foundation)go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("visa:")){const role=id.slice(5),manager=role==="management";if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("epi:")){const role=id.slice(4),manager=["catalog","indicators"].includes(role);if(manager?healthAllowed:ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(manager?c.health_foundation:c.ubs_roles?.includes(role)))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("ace:")){const field=id==="ace:field"||id==="ace:agenda";if(field?aceAllowed:ubsRoles.includes("entomology"))void work(async()=>{const c=await refresh();if(c.state==="ready"&&(field?c.ace_field:c.ubs_roles?.includes("entomology")))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
-    if(id.startsWith("ubs:")){const role=id.slice(4);if(ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.ubs_roles?.includes(role))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
+    if(id.startsWith("ubs:")){const role=id.slice(4);if(ubsRoles.includes(role))void work(async()=>{const c=await refresh();if(c.state==="ready"&&c.ubs_roles?.includes(role)){setWorkStart(start);go(id);}else notify("warning","Esta jornada não está disponível.");});return;}
     if(["acs:care","acs:search","acs:demands","acs:catalog"].includes(id)){if(id==="acs:catalog"?healthAllowed:acsCareAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&(id==="acs:catalog"?c.health_foundation:c.acs_care))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id==="acs:registry"||id==="acs:reviews"){if(id==="acs:registry"?acsRegistryAllowed:healthAllowed)void work(async()=>{const c=await refresh();if(c.state==="ready"&&(id==="acs:registry"?c.acs_registry:c.health_foundation))go(id);else notify("warning","Esta jornada não está disponível.");});return;}
     if(id.startsWith("acs:")){if(acsAllowed)void work(async()=>{const c=await refresh();if(c.acs_field&&c.state==="ready")go(id);else notify("warning","Esta jornada não está disponível.");});return;}
@@ -514,7 +517,7 @@ function App() {
               </form>
             </section>
           ) : page === "mesa" ? (
-            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[healthSetupAction,...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined} warningTone={mapError||profileError?"error":"attention"} attention={[...(!ctx.admin&&mapNotices>0?[{title:"Mapa municipal atualizado",summary:mapNotices===1?"1 camada precisa de conferência.":mapNotices+" camadas precisam de conferência.",actionLabel:"Conferir mapa",onAction:()=>openDestination("shared-map")}]:[]),...fieldAttention.map(a=>({...a,onAction:()=>openDestination(a.destination)}))]}/></>
+            <><PrivateG03Desk key={verifiedActor+":"+selection+":"+deskEpoch} actor={verifiedActor} allowAdmin={governanceAllowed} name={displayName} actions={[...deskActions(governanceAllowed,(layers.length>0||mapNotices>0)&&!ctx.admin),...(governanceAllowed?administrativeActions(catalogue):[]),...(healthAllowed?[healthSetupAction,...healthFoundationActions,...healthRegistryActions]:[]),...(acsAllowed?acsFieldActions:[]),...(acsRegistryAllowed?[acsRegistryAction]:[]),...(healthAllowed?[acsReviewAction,healthCatalogAction,healthReportAction]:[]),...(acsCareAllowed?acsCareActions:[]),...visaActions.filter(a=>a.id==="visa:management"?healthAllowed:ubsRoles.includes(a.id.slice(5))),...epiActions.filter(a=>["epi:catalog","epi:indicators"].includes(a.id)?healthAllowed:ubsRoles.includes(a.id.slice(4))),...aceActions.filter(a=>a.id==="ace:field"?aceAllowed:ubsRoles.includes("entomology")),...ubsActions.filter(a=>ubsRoles.includes(a.id.slice(4)))]} open={openDestination} warning={mapError?"Mapa indisponível. Atualize o ambiente para tentar novamente.":profileError?"Perfil indisponível neste momento. Você pode tentar novamente em Meu Perfil.":ctx.origin?.status==="pending_review"?"A origem funcional precisa ser confirmada pela Governança antes das futuras atividades operacionais.":undefined} warningTone={mapError||profileError?"error":"attention"} attention={[...(!ctx.admin&&mapNotices>0?[{title:"Mapa municipal atualizado",summary:mapNotices===1?"1 camada precisa de conferência.":mapNotices+" camadas precisam de conferência.",actionLabel:"Conferir mapa",onAction:()=>openDestination("shared-map")}]:[]),...fieldAttention.map(a=>({...a,onAction:()=>openDestination(a.destination)})),...ubsWork.map(a=>({...a,onAction:()=>openDestination(a.destination,a.start)}))]}/></>
           ) : page==="health:setup"&&healthAllowed ? (
             <HealthSetupWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}} open={openDestination}/>
           ) : page==="report:health"&&healthAllowed ? (
@@ -536,7 +539,7 @@ function App() {
           ) : ["ubs:regulation_review","ubs:regulation_ops","ubs:exam_collection","ubs:exam_result"].includes(page) && ubsRoles.includes(page.slice(4)) ? (
             <RegulationWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as RegRole} back={()=>{go("mesa");say("")}}/>
           ) : page.startsWith("ubs:") && ubsRoles.includes(page.slice(4)) ? (
-            <UbsWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as Exclude<UbsRole,"panel">} back={()=>{go("mesa");say("")}}/>
+            <UbsWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page.slice(4) as Exclude<UbsRole,"panel">} start={workStart} back={()=>{go("mesa");say("")}}/>
           ) : (["acs:care","acs:search","acs:demands"].includes(page)&&acsCareAllowed)||(page==="acs:catalog"&&healthAllowed) ? (
             <AcsCareWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} manager={page==="acs:catalog"} start={page==="acs:search"?"searches":page==="acs:demands"?"demands":"followups"} back={()=>{go("mesa");say("")}}/>
           ) : page==="acs:registry" && acsRegistryAllowed || page==="acs:reviews" && healthAllowed ? (

@@ -19,7 +19,7 @@ export function acsLotTone(households:unknown,useKind:unknown):"assigned"|"neutr
  if(Number(households)>0)return "assigned";
  return ["commercial","public","vacant","other"].includes(String(useKind))?"neutral":"pending";
 }
-export type DeskAttention={title:string;summary:string;actionLabel:string;onAction:()=>void};
+export type DeskAttention={title:string;summary:string;actionLabel:string;onAction:()=>void;tone?:StatusTone};
 export function AttentionCard({attention}:{attention:DeskAttention}){
- return <section className="mia-attention" aria-label="Atenção necessária"><div><StatusVisual tone="attention">Atenção</StatusVisual><strong>{attention.title}</strong><small>{attention.summary}</small></div><button type="button" onClick={attention.onAction}>{attention.actionLabel}<ArrowRight size={17}/></button></section>;
+ const tone=attention.tone??"attention";return <section className={"mia-attention mia-attention--"+tone} aria-label={tone==="attention"?"Atenção necessária":attention.title}><div><StatusVisual tone={tone}>{tone==="attention"?"Atenção":tone==="info"?"Em andamento":tone==="error"?"Impedimento":tone==="success"?"Confirmado":"Trabalho do dia"}</StatusVisual><strong>{attention.title}</strong><small>{attention.summary}</small></div><button type="button" onClick={attention.onAction}>{attention.actionLabel}<ArrowRight size={17}/></button></section>;
 }

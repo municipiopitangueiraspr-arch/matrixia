@@ -1,3 +1,4 @@
+import type {WorkStart} from "./useUbsWorkAttention";
 import {formatPtNumber} from "./format-pt-number";
 import {StatusVisual,operationalTone} from "./StatusVisual";
 import {TransactionNotice,workflowNoticeKind} from "./TransactionNotice";
@@ -21,15 +22,16 @@ const sk=(s:Scope)=>s.assignment+":"+String(s.posting??"");
 const key=(actor:string,role:UbsRole)=>"matrixia-s04:"+actor+":"+role;
 function restore(actor:string,role:UbsRole):Locator|null{try{const x=JSON.parse(sessionStorage.getItem(key(actor,role))||"null");return x&&typeof x.assignment==="string"&&typeof x.intent==="string"&&typeof x.operation==="string"?x:null}catch{return null}}
 const localDay=(s:string)=>s?.slice(0,10).split("-").reverse().join("/")||"Não informado";
-export function UbsWorkspace({actor,role,back}:{actor:string;role:Exclude<UbsRole,"panel">;back:()=>void}){
- const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[tab,setTab]=useState("demands"),[query,setQuery]=useState(""),[day,setDay]=useState(""),[room,setRoom]=useState(""),[editor,setEditor]=useState<UbsEditor|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[formError,setFormError]=useState(""),[busy,setBusy]=useState(false),[pending,setPending]=useState<Locator|null>(()=>restore(actor,role)),[absent,setAbsent]=useState(false);
+export function UbsWorkspace({actor,role,back,start}:{actor:string;role:Exclude<UbsRole,"panel">;back:()=>void;start?:WorkStart}){
+ const [scopes,setScopes]=useState<Scope[]>([]),[scope,setScope]=useState<Scope|null>(null),[data,setData]=useState<Row|null>(null),[detail,setDetail]=useState<Row|null>(null),[tab,setTab]=useState(role==="reception"&&start==="agenda"?"agenda":"demands"),[query,setQuery]=useState(""),[day,setDay]=useState(""),[room,setRoom]=useState(""),[editor,setEditor]=useState<UbsEditor|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[formError,setFormError]=useState(""),[busy,setBusy]=useState(false),[pending,setPending]=useState<Locator|null>(()=>restore(actor,role)),[absent,setAbsent]=useState(false);
  useEffect(()=>{const hide=()=>{if(document.hidden)setNotice(old=>workflowNoticeKind(old)==="warning"?old:"")};document.addEventListener("visibilitychange",hide);return()=>document.removeEventListener("visibilitychange",hide)},[]);
  const [clinical,setClinical]=useState<{episode:string|null}|null>(null),[clinicalRefresh,setClinicalRefresh]=useState(0);
  const [vaccine,setVaccine]=useState<{episode:string;revision:string}|null>(null),[vaccineRefresh,setVaccineRefresh]=useState(0);
  const live=useRef(true),seq=useRef(0),lock=useRef(false),scopeRef=useRef<Scope|null>(null),editorRef=useRef(false),pendingRef=useRef(false),selection=useRef<string|null>(null),dayRef=useRef(""),detailRef=useRef<HTMLElement>(null),listRef=useRef<HTMLElement>(null);
  editorRef.current=!!editor||!!clinical||!!vaccine;pendingRef.current=!!pending;
  const draft=useRef<Record<string,unknown>>({}),draftSource=useRef<{editor:UbsEditor;scope:Scope;data:Row}|null>(null);
- const pageRef=useRef({section:"demands",query:"",page:1,page_size:40});
+ const pageRef=useRef({section:role==="reception"&&start==="agenda"?"appointments":"demands",query:"",page:1,page_size:40});
+ const initialWork=useRef(start);
  const invoke=(op:string,b:Row={})=>api(op,b,undefined,actor);
  const fields=(scope:Scope|null)=>scope?{assignment:scope.assignment,posting:scope.posting}:{};
  function clearDraft(){draft.current={};draftSource.current=null;setEditor(null)}
@@ -38,7 +40,13 @@ export function UbsWorkspace({actor,role,back}:{actor:string;role:Exclude<UbsRol
   const n=++seq.current;if(!quiet){setData(null);setDetail(null);setBusy(true);setError("")}
   try{const c=await invoke("ubs_context");if(!live.current||n!==seq.current)return;const ss:Scope[]=c.scopes.filter((s:Scope)=>s.role===role);setScopes(ss);const old=chosen??scopeRef.current;const next=ss.find(s=>old&&sk(s)===sk(old))??(ss.length===1?ss[0]:null);setScope(next);scopeRef.current=next;if(!next){clear();if(!ss.length)setError("Esta jornada precisa de atribuição e lotação válidas na unidade.");return}
    const d=await invoke(role==="reception"?"ubs_reception":"ubs_queue",{...fields(next),...(role==="reception"?{...pageRef.current,...(dayRef.current?{day:dayRef.current}:{})}:{})});if(!live.current||n!==seq.current||document.hidden)return;setData(d);setError("");if(role==="reception"){setDay(d.day)}else setRoom(old=>(d.rooms??[]).some((r:Row)=>r.id===old)?old:(d.rooms?.length===1?d.rooms[0].id:""));
-   const sId=selectedId===undefined?selection.current:selectedId;selection.current=sId??null;
+   let sId=selectedId===undefined?selection.current:selectedId;
+   if(initialWork.current==="resume"&&ss.length===1&&role!=="reception"&&!pendingRef.current&&selectedId===undefined){
+    const stages=role==="triage"?["called_triage"]:role==="vaccination"?["called_vaccination"]:["called_consultation","in_encounter","encounter_ended"];
+    const ongoing=(d.episodes??[]).filter((e:Row)=>stages.includes(e.stage));
+    if(ongoing.length===1)sId=ongoing[0].id; // only open a confirmed detail; never execute a call or clinical action
+   }
+   initialWork.current=undefined;selection.current=sId??null;
    if(sId){try{const r=await invoke(role==="reception"?"ubs_demand_detail":"ubs_episode_detail",{...fields(next),[role==="reception"?"demand":"episode"]:sId});if(live.current&&n===seq.current&&!document.hidden)setDetail(r)}catch{if(live.current&&n===seq.current){setDetail(null);selection.current=null}}}
   }catch(e){if(live.current&&n===seq.current){clear();setError((e as Error).message)}}finally{if(live.current&&n===seq.current)setBusy(false)}
  }

@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),{buildSync}=require('esbuild'),fs=require('node:fs');
+const compile=(entry,platform='node')=>buildSync({entryPoints:[entry],bundle:true,write:false,platform,format:'cjs',define:{'import.meta.env.VITE_PU_PUBLISHABLE_KEY':'""'}}).outputFiles[0].text;
+const load=entry=>{const m={exports:{}};new Function('module','exports','require',compile(entry))(m,m.exports,require);return m.exports;};
+const {ubsWorkAttention}=load('web/useUbsWorkAttention.ts');
+assert(load('backend/functions/pu-governanca/ubs-flow.ts').UBS_OPS.has('ubs_work_summary'));
+const source=fs.readFileSync('backend/functions/pu-governanca/ubs-flow.ts','utf8'),projection=source.slice(source.indexOf('if(op==="ubs_work_summary")'),source.indexOf('if(TRANSPORT_READS.has(op))'));
+assert.match(projection,/must\(reception\|\|clinical\)/);assert.match(projection,/demandSql/);assert.match(projection,/await queue\(\)/);assert(!/\b(insert|update|delete)\s+(?:into|public\.|pu_entry\.|from)/i.test(projection));
+const scope={assignment:'scope',posting:'posting',role:'triage'};
+const cases=async()=>{
+ const calls=[];
+ const source=async(op,fields,file,actor)=>{assert.equal(actor,'ficticio');calls.push({op,fields});return op==='ubs_context'?{scopes:[scope]}:{role:'triage',today:'2027-01-01',waiting:3,in_progress:1,unused:'não mostrar'}};
+ let cards=await ubsWorkAttention('ficticio',['triage','panel','pharmacy_manage'],source);
+ assert.equal(cards.length,1);assert.equal(cards[0].start,'resume');assert.equal(cards[0].tone,'info');assert.match(cards[0].summary,/3 pessoas aguardando/);assert(!JSON.stringify(cards).includes('não mostrar'));assert.deepEqual(calls[1],{op:'ubs_work_summary',fields:{assignment:'scope',posting:'posting'}});
+ cards=await ubsWorkAttention('ficticio',['triage'],async()=>({scopes:[scope,{...scope,assignment:'other'}]}));assert.equal(cards[0].actionLabel,'Escolher lotação');assert(!cards[0].start);assert(!/\d/.test(cards[0].summary));
+ assert.deepEqual(await ubsWorkAttention('ficticio',['triage'],async()=>({scopes:[]})),[]);
+ const request=async(op)=>op==='ubs_context'?{scopes:[{assignment:'a',posting:null,role:'reception'}]}:{role:'reception',today:'2027-01-01',new_requests:0,awaiting_arrival:2};
+ cards=await ubsWorkAttention('ficticio',['reception'],request);assert.equal(cards[0].start,'agenda');assert.equal(cards[0].actionLabel,'Abrir agenda de hoje');
+ cards=await ubsWorkAttention('ficticio',['triage'],async op=>op==='ubs_context'?{scopes:[scope]}:{role:'triage',today:'2027-01-01',waiting:0,in_progress:0});assert.equal(cards[0].tone,'neutral');assert(!cards[0].start);
+ cards=await ubsWorkAttention('ficticio',['triage'],async op=>op==='ubs_context'?{scopes:[scope]}:{role:'triage',today:'2027-01-01',waiting:null,in_progress:0});assert.equal(cards[0].tone,'attention');assert.match(cards[0].summary,/Não foi possível/);assert(!cards[0].start);
+ cards=await ubsWorkAttention('ficticio',['triage'],async op=>{if(op==='ubs_context')return {scopes:[scope]};throw Error('Indisponível')});assert.match(cards[0].summary,/Não foi possível/);assert(!cards[0].start);
+ console.log('PASS R26: resumo da mesa por competência, contagens factuais, escolha explícita de lotação, sem dados pessoais ou zero inventado; atalhos de retomada e agenda.');
+};
+cases().catch(e=>{console.error(e);process.exitCode=1});
