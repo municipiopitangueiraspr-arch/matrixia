@@ -1,0 +1,9 @@
+# Saúde R30 — Estoque farmacêutico a conferir
+Resumo gerencial somente leitura, para a competência já existente `pharmacy_manage`. Não autoriza dispensação, baixa ou acesso ao prontuário.
+
+- `ubs_pharmacy_stock_summary` reutiliza `pharmacyLotStock`, as localizações autorizadas da unidade e o dia civil municipal. Retorna somente contagens disjuntas de lotes vencidos com saldo registrado positivo e lotes com pendência de conciliação explícita (inclui saldo inválido/negativo). Não soma medicamentos de medidas diferentes e não afirma estoque físico ou necessidade de compra.
+- A conciliação sinalizada tem precedência: lote vencido cujo saldo não é verificável fica no grupo de conferência, não nos dois. O saldo zero vencido não gera alerta. Não se criou limiar de validade futura, dado clínico, tabela, migration ou permissão.
+- Sem farmácia, orienta configuração; múltiplas farmácias não elegem a primeira automaticamente na gestão de estoque. A seleção explícita continua validada no servidor, com o saldo apenas da localização escolhida. A falha de leitura não vira zero.
+- MIA abre diretamente o estoque em filtro **A conferir**, com possibilidade de mostrar todos os lotes. Linha com vencimento e saldo confirmado exibe ação de baixa apenas se o fluxo atual a admite; restritos e conciliação não recebem esse atalho. O lote é selecionado pelo clique do usuário, mas espécie da perda, quantidade, data, documento, justificativa e confirmação continuam obrigatórios. Nenhuma baixa por inteligência artificial ou automática.
+- O extrato já existente permanece disponível para conferência e autoria. A baixa executa a operação existente, atualiza saldo e histórico; ao retornar à MIA, os contadores refletem somente o estado persistido.
+- Tudo relativo a um ambiente de laboratório sintético e homologação remota de teste. Não substitui conferência física, documentação ou protocolo farmacêutico, não certifica integração SUS.

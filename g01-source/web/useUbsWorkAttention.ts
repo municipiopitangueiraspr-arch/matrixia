@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
 import {api} from "./api";
 import type {StatusTone} from "./StatusVisual";
-const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
+const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",pharmacy_manage:"Medicamentos e estoque",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
 type Role=keyof typeof labels;
-export type WorkStart="agenda"|"resume"|"trips";
+export type WorkStart="agenda"|"resume"|"trips"|"stock_attention";
 export type WorkAttention={title:string;summary:string;actionLabel:string;destination:`ubs:${Role}`;tone:StatusTone;start?:WorkStart};
 const isRole=(s:string):s is Role=>Object.prototype.hasOwnProperty.call(labels,s);
 const count=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
@@ -20,9 +20,16 @@ export async function ubsWorkAttention(actor:string,roles:string[],request=api):
   if(items.length!==1)return {...base,summary:"Escolha sua lotação para conferir o trabalho disponível.",actionLabel:"Escolher lotação",tone:"neutral" as const};
   const {assignment,posting}=items[0];
   if(typeof assignment!=="string"||!(posting===null||typeof posting==="string"))throw Error("Contexto incompleto.");
-  const op=role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
+  const op=role==="pharmacy_manage"?"ubs_pharmacy_stock_summary":role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
   const data=await request(op,{assignment,posting},undefined,actor);
   if(data?.role!==role||typeof data.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.today))throw Error("Resumo indisponível.");
+  if(role==="pharmacy_manage"){
+   if(data.state==="not_configured")return {...base,summary:"Nenhuma farmácia cadastrada nesta unidade. Configure o local para conferir o estoque.",actionLabel:"Abrir gestão farmacêutica",tone:"attention"};
+   if(data.state==="choose_location")return {...base,summary:"Selecione a farmácia para conferir seus lotes e saldos.",actionLabel:"Escolher farmácia",tone:"neutral"};
+   if(data.state!=="ready"||!count(data.expired_with_balance)||!count(data.reconciliation_required))throw Error("Resumo indisponível.");
+   const pending=data.expired_with_balance||data.reconciliation_required;
+   return {...base,summary:[data.expired_with_balance?plural(data.expired_with_balance,"lote vencido com saldo registrado","lotes vencidos com saldo registrado"):null,data.reconciliation_required?plural(data.reconciliation_required,"lote para conferência","lotes para conferência"):null].filter(Boolean).join(" · ")||"Nenhum lote vencido com saldo registrado ou pendência de conferência identificada.",actionLabel:pending?"Conferir estoque":"Abrir estoque",tone:pending?"attention":"neutral",start:pending?"stock_attention":undefined};
+  }
   if(role==="pharmacy_dispense"){
    if(data.state==="not_configured")return {...base,summary:"Nenhuma farmácia cadastrada nesta unidade. Solicite a configuração à gestão.",actionLabel:"Abrir farmácia",tone:"attention"};
    if(data.state==="choose_location")return {...base,summary:"Há mais de uma farmácia nesta unidade. Confira a farmácia selecionada na jornada.",actionLabel:"Abrir farmácia",tone:"neutral"};

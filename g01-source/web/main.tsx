@@ -531,7 +531,7 @@ function App() {
           ) : page==="ubs:vaccination_manage" && ubsRoles.includes("vaccination_manage") ? (
             <VaccinationCatalogWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : (page==="ubs:pharmacy_manage"||page==="ubs:pharmacy_dispense") && ubsRoles.includes(page.slice(4)) ? (
-            <PharmacyWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page==="ubs:pharmacy_manage"?"pharmacy_manage":"pharmacy_dispense"} back={()=>{go("mesa");say("")}}/>
+            <PharmacyWorkspace key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} role={page==="ubs:pharmacy_manage"?"pharmacy_manage":"pharmacy_dispense"} start={workStart} back={()=>{go("mesa");say("")}}/>
           ) : page==="ubs:panel" && ubsRoles.includes("panel") ? (
             <UbsPanel key={verifiedActor+":"+selection+":"+page} actor={verifiedActor} back={()=>{go("mesa");say("")}}/>
           ) : ["ubs:transport_manage","ubs:transport_driver"].includes(page) && ubsRoles.includes(page.slice(4)) ? (

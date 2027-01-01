@@ -1,12 +1,13 @@
+import {lotStockReview} from "./pharmacy-stock-review.ts";
 import {queuePage} from "./queue-pagination.ts";
 import type {DB} from "./service.ts";
 import {validCivilDate} from "./registry-rules.ts";
 type Input=Record<string,unknown>;
 type Scope={assignment:string;posting:string;unit_id:string;department:string;role:string};
 type Args={q:DB;id:string;op:string;b:Input;scope:Scope;today:string;must:(v:unknown,m?:string)=>void;finish?:(result:Input,meta:Input)=>Promise<any>;digest?:string};
-export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_work_summary","ubs_pharmacy_detail","ubs_pharmacy_metadata_history","ubs_pharmacy_lot_ledger"]);
+export const PHARMACY_READS=new Set(["ubs_rx_context","ubs_pharmacy_stock","ubs_pharmacy_queue","ubs_pharmacy_work_summary","ubs_pharmacy_stock_summary","ubs_pharmacy_detail","ubs_pharmacy_metadata_history","ubs_pharmacy_lot_ledger"]);
 export const PHARMACY_WRITES=new Set(["ubs_rx_issue","ubs_rx_cancel","ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_stock_loss","ubs_pharmacy_dispense"]);
-export function pharmacyAllowed(op:string,role:string){return op.startsWith("ubs_rx_")?(role==="consultation"||role==="dental"):op==="ubs_pharmacy_stock"||["ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_metadata_history","ubs_pharmacy_stock_loss","ubs_pharmacy_lot_ledger"].includes(op)?role==="pharmacy_manage":role==="pharmacy_dispense";}
+export function pharmacyAllowed(op:string,role:string){return op.startsWith("ubs_rx_")?(role==="consultation"||role==="dental"):op==="ubs_pharmacy_stock"||["ubs_pharmacy_stock_summary","ubs_pharmacy_location","ubs_pharmacy_product","ubs_pharmacy_allocate","ubs_pharmacy_manual_receive","ubs_pharmacy_metadata","ubs_pharmacy_metadata_history","ubs_pharmacy_stock_loss","ubs_pharmacy_lot_ledger"].includes(op)?role==="pharmacy_manage":role==="pharmacy_dispense";}
 const uid=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 // Factual text supplied by the qualified prescriber, never calculated or inferred.
 export function prescriptionDetails(row:Input,must:Args["must"]){
@@ -89,8 +90,15 @@ export async function pharmacyS06({q,id,op,b,scope,today,must,finish,digest}:Arg
  const receiptBase=`select rl.id,rl.received_quantity::text,r.received_on::text,r.document_reference,o.reference_code,mi.catalog_item_id,c.description,c.measure_unit,coalesce((select sum(a.allocated_quantity) from public.inventory_receipt_allocations a where a.receipt_line_id=rl.id),0)::text allocated
  from public.procurement_receipt_lines rl join public.procurement_receipts r on r.id=rl.receipt_id and r.order_id=rl.order_id join public.procurement_orders o on o.id=rl.order_id join public.procurement_order_lines ol on ol.id=rl.order_line_id and ol.order_id=o.id join public.procurement_minute_items mi on mi.id=ol.minute_item_id join public.procurement_catalog_items c on c.id=mi.catalog_item_id join public.pharmacy_products pr on pr.catalog_item_id=c.id where o.requesting_unit_id=$1 and o.status in ('approved','closed') and r.received_on<=$2::date`;
  const stock=(w:string)=>pharmacyLotStock(q,w,today);
+ if(op==="ubs_pharmacy_stock_summary"){
+  const wh=await locations();
+  if(wh.length!==1)return {role:scope.role,today,state:wh.length?"choose_location":"not_configured"};
+  const rows=await stock(wh[0].id);let expired_with_balance=0,reconciliation_required=0;
+  for(const row of rows){const state=lotStockReview(row);if(state==="expired")expired_with_balance++;else if(state==="reconciliation")reconciliation_required++;}
+  return {role:scope.role,today,state:"ready",expired_with_balance,reconciliation_required};
+ }
  if(op==="ubs_pharmacy_stock"){
-  const wh=await locations();const w=b.warehouse?await warehouse(b.warehouse):wh[0];const receipts=await q(receiptBase+" order by r.received_on desc,rl.id limit 200",[u,today]);
+  const wh=await locations();const w=b.warehouse?await warehouse(b.warehouse):wh.length===1?wh[0]:null;const receipts=await q(receiptBase+" order by r.received_on desc,rl.id limit 200",[u,today]);
   const history=w?await queuePage(q,`select r.id,r.operation_key,r.recorded_at,r.received_on::text,r.source_kind,r.source_label,r.document_reference,r.reason,r.actor_name_snapshot,r.quantity,c.description,c.measure_unit,l.batch_code,l.manufacturer,l.expires_on::text from pu_entry.pharmacy_manual_receipts r join public.procurement_catalog_items c on c.id=r.catalog_item_id join public.pharmacy_lots l on l.id=r.lot_id where r.warehouse_id=$1 and r.unit_id=$2`,[w.id,u],{page:b.manual_page??1,page_size:40,query:b.manual_query??""},must,{fields:["description","batch_code","manufacturer","document_reference","source_label","actor_name_snapshot"],order:"recorded_at desc,id desc"}):null;
   const losses=w?await queuePage(q,`select r.id,r.recorded_at,r.occurred_on::text,r.loss_kind,r.document_reference,r.reason,r.actor_name_snapshot,i.quantity::text,c.description,c.measure_unit,l.batch_code,l.manufacturer,l.expires_on::text from pu_entry.pharmacy_stock_losses r join public.inventory_issues i on i.id=r.issue_id join public.procurement_catalog_items c on c.id=r.catalog_item_id join public.pharmacy_lots l on l.id=r.lot_id where r.warehouse_id=$1 and r.unit_id=$2`,[w.id,u],{page:b.loss_page??1,page_size:40,query:b.loss_query??""},must,{fields:["description","batch_code","manufacturer","document_reference","actor_name_snapshot"],order:"recorded_at desc,id desc"}):null;
   return {today,locations:wh,warehouse:w?.id??null,losses:losses?.rows??[],loss_page:losses?.meta??null,warehouses:await q("select w.id,w.display_name,w.code from public.inventory_warehouses w left join public.pharmacy_locations l on l.warehouse_id=w.id where w.unit_id=$1 and l.warehouse_id is null order by w.display_name",[u]),products:await products(true),catalog:await q("select c.id,c.code,c.description,c.measure_unit from public.procurement_catalog_items c where not exists(select 1 from public.pharmacy_products p where p.catalog_item_id=c.id) order by c.description limit 500"),receipts:receipts.filter(x=>Number(x.received_quantity)>Number(x.allocated)),manual_receipts:history?.rows??[],manual_page:history?.meta??null,lots:w?await stock(w.id):[]};
