@@ -6,6 +6,7 @@ import os
 import re
 import signal
 import stat
+import struct
 import threading
 import time
 import urllib.error
@@ -209,13 +210,38 @@ class Worker:
                 self.stop.wait(min(60,3*2**min(failures-1,5)))
         self.event("stopped")
 
+def credential_permissions(fd, directory):
+    st=os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        return False
+    mode=stat.S_IMODE(st.st_mode)
+    if mode in (0o400,0o600) and st.st_uid in (0,os.geteuid()):
+        return True
+    # systemd LoadCredential may use a named read-only ACL for the service UID;
+    # the apparent group bits in 0440 are the ACL mask, not group access.
+    # Accept only the exact protected ACL, never generic group-readable files.
+    uid=os.geteuid()
+    if (mode!=0o440 or st.st_uid!=0 or st.st_gid!=0 or uid==0
+        or os.path.dirname(directory)!="/run/credentials"
+        or not os.path.basename(directory).endswith(".service")):
+        return False
+    try:
+        data=os.getxattr(fd,"system.posix_acl_access")
+        if len(data)!=44 or struct.unpack_from("<I",data)[0]!=2:
+            return False
+        undefined=0xffffffff
+        entries=list(struct.iter_unpack("<HHI",data[4:]))
+        expected=[(1,4,undefined),(2,4,uid),(4,0,undefined),(16,4,undefined),(32,0,undefined)]
+        return sorted(entries)==sorted(expected)
+    except (OSError,AttributeError,struct.error):
+        return False
+
 def credentials():
     directory=os.environ.get("CREDENTIALS_DIRECTORY")
     if directory:
         path=os.path.join(directory,"mia.json")
         with open(path,"rb") as f:
-            st=os.fstat(f.fileno())
-            if not stat.S_ISREG(st.st_mode) or st.st_mode&0o077: raise Denied("credential_file_permissions")
+            if not credential_permissions(f.fileno(),directory): raise Denied("credential_file_permissions")
             body=json.load(f)
     else:
         body={"publishable":input("Chave publicável: ").strip(),
