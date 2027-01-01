@@ -19,3 +19,8 @@
  .s07-catalog .s07-refresh span{display:none}
  .s07-catalog .s07-row-head{gap:8px}
 }
+.s07-no-stock{display:grid;gap:10px;padding:14px}
+.s07-no-stock .status-visual{justify-self:start}
+.s07-no-stock p{margin:0;line-height:1.5}
+.s07-no-stock button{justify-self:start;min-height:44px}
+.s07-form button.primary:disabled{background:var(--status-neutral-bg,#edf0f4);color:var(--status-neutral,#47576b);border:1px solid #b5c0ce;box-shadow:none;opacity:1;cursor:not-allowed}
