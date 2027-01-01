@@ -23,3 +23,7 @@
 /* An unavailable action must not resemble an inviting primary action. */
 .s06-detail button.primary:disabled,.s06-form button.primary:disabled{background:var(--status-neutral-bg,#edf0f4);color:var(--status-neutral,#47576b);border:1px solid #b5c0ce;box-shadow:none;opacity:1;cursor:not-allowed}
 .s06-detail .acs-note .status-visual,.s06-form .acs-note .status-visual{margin-bottom:4px}
+.s06-manual-record{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.48fr);gap:12px;border:1px solid #dce6f0;border-radius:12px;padding:12px;margin:8px 0;overflow-wrap:anywhere}.s06-manual-record>div{display:grid;gap:5px;min-width:0}.s06-manual-record small{color:#526e8a}.s06-manual-record p{margin:0;line-height:1.45}.s06-manual-record .status-visual{justify-self:start}
+@media(max-width:640px){.s06-manual-record{grid-template-columns:1fr}.s06-workspace .s06-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.s06-manual-record>div+div{border-top:1px solid #dce6f0;padding-top:8px}}
+.s06-tabs.s06-tabs-manage{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:640px){.s06-tabs.s06-tabs-manage{grid-template-columns:repeat(2,minmax(0,1fr))}}
