@@ -1,9 +1,9 @@
 import {useEffect,useState} from "react";
 import {api} from "./api";
 import type {StatusTone} from "./StatusVisual";
-const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",pharmacy_manage:"Medicamentos e estoque",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
+const labels={reception:"Recepção",triage:"Triagem",consultation:"Consultório",nursing:"Enfermagem",vaccination:"Vacinação",dental:"Saúde bucal",psychology:"Psicologia",physiotherapy:"Fisioterapia",nutrition:"Nutrição",pharmacy_dispense:"Dispensação na farmácia",pharmacy_manage:"Medicamentos e estoque",exam_collection:"Coleta de exames",exam_result:"Resultados de exames",regulation_review:"Avaliação da regulação",regulation_ops:"Agenda da regulação",transport_manage:"Organização de viagens",transport_driver:"Minhas viagens"} as const;
 type Role=keyof typeof labels;
-export type WorkStart="agenda"|"resume"|"trips"|"stock_attention";
+export type WorkStart="agenda"|"resume"|"trips"|"stock_attention"|"exam_first_sample"|"exam_first_result"|"exam_association_review";
 export type WorkAttention={title:string;summary:string;actionLabel:string;destination:`ubs:${Role}`;tone:StatusTone;start?:WorkStart};
 const isRole=(s:string):s is Role=>Object.prototype.hasOwnProperty.call(labels,s);
 const count=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
@@ -20,9 +20,20 @@ export async function ubsWorkAttention(actor:string,roles:string[],request=api):
   if(items.length!==1)return {...base,summary:"Escolha sua lotação para conferir o trabalho disponível.",actionLabel:"Escolher lotação",tone:"neutral" as const};
   const {assignment,posting}=items[0];
   if(typeof assignment!=="string"||!(posting===null||typeof posting==="string"))throw Error("Contexto incompleto.");
-  const op=role==="pharmacy_manage"?"ubs_pharmacy_stock_summary":role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
+  const op=role==="exam_collection"||role==="exam_result"?"ubs_exam_lab_work_summary":role==="pharmacy_manage"?"ubs_pharmacy_stock_summary":role==="pharmacy_dispense"?"ubs_pharmacy_work_summary":role.startsWith("regulation_")?"ubs_regulation_work_summary":role.startsWith("transport_")?"ubs_transport_work_summary":"ubs_work_summary";
   const data=await request(op,{assignment,posting},undefined,actor);
   if(data?.role!==role||typeof data.today!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(data.today))throw Error("Resumo indisponível.");
+  if(role==="exam_collection"||role==="exam_result"){
+   const dateCounts=(v:any)=>v&&count(v.through_today)&&count(v.future)&&count(v.undated);
+   if(!dateCounts(data.samples)||!count(data.association_review)||(role==="exam_result"&&!dateCounts(data.results)))throw Error("Resumo indisponível.");
+   const parts=(x:any,kind:string)=>[x.through_today?plural(x.through_today,"agendado até hoje "+kind,"agendados até hoje "+kind):null,x.future?plural(x.future,"futuro "+kind,"futuros "+kind):null,x.undated?plural(x.undated,"sem data de agendamento "+kind,"sem data de agendamento "+kind):null];
+   const has=(x:any)=>x&&(x.through_today||x.future||x.undated);
+   const result=role==="exam_result"?data.results:null,sample=data.samples;
+   const start:WorkStart|undefined=has(result)?"exam_first_result":has(sample)?"exam_first_sample":data.association_review?"exam_association_review":undefined;
+   const actionLabel=start==="exam_first_result"?"Ver resultados a registrar":start==="exam_first_sample"?"Ver pedidos sem coleta":start==="exam_association_review"?"Conferir vínculos":"Abrir pedidos de exames";
+   const summary=[...(result?parts(result,"sem resultado registrado"):[]),...parts(sample,"sem primeira coleta"),data.association_review?plural(data.association_review,"pedido exige conferência de vínculo","pedidos exigem conferência de vínculo"):null].filter(Boolean).join(" · ")|| (role==="exam_result"?"Nenhuma pendência de primeira coleta ou registro inicial de resultado identificada.":"Nenhum pedido agendado sem primeira coleta registrada.");
+   return {...base,summary,actionLabel,tone:sample.through_today||sample.undated||result?.through_today||result?.undated||data.association_review?"attention":"neutral",start};
+  }
   if(role==="pharmacy_manage"){
    if(data.state==="not_configured")return {...base,summary:"Nenhuma farmácia cadastrada nesta unidade. Configure o local para conferir o estoque.",actionLabel:"Abrir gestão farmacêutica",tone:"attention"};
    if(data.state==="choose_location")return {...base,summary:"Selecione a farmácia para conferir seus lotes e saldos.",actionLabel:"Escolher farmácia",tone:"neutral"};

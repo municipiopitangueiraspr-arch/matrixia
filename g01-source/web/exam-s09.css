@@ -48,3 +48,14 @@
 .s09-result{padding:10px}
 .s09-detail .s09-result h3{margin:0}
 .s09-detail .s09-result .s09-result{background:#fff}
+
+/* R31: explicit factual lab status retains the existing list and detail pattern. */
+.s09-workspace .s31-association{cursor:default;border:1px solid #dce6f0;align-items:flex-start}
+.s09-workspace .s31-association>span:first-child{min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){.s09-workspace .s31-empty-detail{display:none}}
+
+@media(max-width:480px){
+ .s31-lab-workspace .ubs-row{display:grid!important;grid-template-columns:minmax(0,1fr);justify-items:start;gap:6px!important}
+ .s31-lab-workspace .ubs-row>span:first-child{width:100%;min-width:0;overflow-wrap:anywhere}
+ .s31-lab-workspace .ubs-row .status-visual{justify-self:start;text-align:left}
+}
