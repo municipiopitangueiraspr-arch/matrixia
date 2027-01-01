@@ -25,7 +25,7 @@ export function createMiaChatHandler({origin,authenticate,read,transaction}:Depe
    if(access?.state!=="ready")return reply(403,{error:"A sessão precisa ser regularizada antes de conversar."});
    if(b.op==="mia_chat_status")return reply(200,await transaction(async q=>{
     const eligible=(await q("select 1 from pu_entry.mia_pilot_actor where subject=$1 and expires_at>now()",[user.id])).length>0;
-    const online=eligible&&(await q("select 1 from pu_entry.mia_model_worker where expires_at>now() and last_seen_at>now()-interval '2 minutes' limit 1")).length>0;
+    const online=eligible&&(await q("select 1 from pu_entry.mia_model_worker w join pu_entry.account a on a.subject=w.subject and a.active and not a.provisional and a.pending_reset is null where w.expires_at>now() and w.last_seen_at>now()-interval '2 minutes' and not exists(select 1 from pu_entry.placement p where p.subject=w.subject) and not exists(select 1 from pu_journey_candidate.assignments j where j.recipient=w.subject and j.revoked_at is null) limit 1")).length>0;
     return {eligible,online};
    }));
    const snapshot=()=>miaDeskSnapshot((op,fields={})=>read(token,op,fields),access.admin===true);

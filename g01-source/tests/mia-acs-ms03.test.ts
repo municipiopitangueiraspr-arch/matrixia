@@ -31,3 +31,7 @@ test("historical question never becomes current missed search even if model misl
  assert.equal(validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"current"},["acs_care"]).kind,"acs_missed");
  assert.throws(()=>validateMiaIntent({kind:"acs_missed",roles:["acs_care"],time_scope:"current"},["reception"]));
 });
+test("homonymous preferred names retain full names and authorized residence reference",async()=>{
+ const r=await miaAcsMissed(async(op)=>op==="acs_care_context"?{scopes:[{assignment:"a",posting:"p"}]}:{searches:[{id:"1",source_kind:"missed_appointment",full_name:"Mateus Fictício Um",preferred_name:"Mateus",unit_reference:"Domicílio A"},{id:"2",source_kind:"missed_appointment",full_name:"Mateus Fictício Dois",preferred_name:"Mateus",unit_reference:"Domicílio B"}],more_searches:false});
+ assert.deepEqual(r.groups[0].items.map(x=>[x.name,x.preferred,x.reference]),[["Mateus Fictício Um","Mateus","Domicílio A"],["Mateus Fictício Dois","Mateus","Domicílio B"]]);
+});

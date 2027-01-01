@@ -16,9 +16,16 @@ export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<st
   const question=typeof input.question==="string"?input.question.trim():"";
   must(question.length>0&&question.length<=500,"Escreva uma pergunta de até 500 caracteres.");
   await q("update pu_entry.mia_text_job set state='cancelled',question=null,result=null where subject=$1 and state in ('pending','leased') and expires_at<=now()",[subject]);
-  must((await q("select 1 from pu_entry.mia_model_worker where expires_at>now() and last_seen_at>now()-interval '2 minutes' limit 1")).length,"A MIA está sem conexão com o motor agora. Tente novamente em instantes.");
+  must((await q("select 1 from pu_entry.mia_model_worker w join pu_entry.account a on a.subject=w.subject and a.active and not a.provisional and a.pending_reset is null where w.expires_at>now() and w.last_seen_at>now()-interval '2 minutes' and not exists(select 1 from pu_entry.placement p where p.subject=w.subject) and not exists(select 1 from pu_journey_candidate.assignments j where j.recipient=w.subject and j.revoked_at is null) limit 1")).length,"A MIA está sem conexão com o motor agora. Tente novamente em instantes.");
   const roles=getRoles(await snapshot());
-  const [job]=await q("insert into pu_entry.mia_text_job(subject,question,roles) values($1,$2,$3::text::jsonb) on conflict(subject) where state in ('pending','leased') do nothing returning id",[subject,question,JSON.stringify(roles)]);
+  let previous:string|null=null;
+  if(input.previous_id!==undefined&&input.previous_id!==null){
+   must(uuid(input.previous_id),"A conversa anterior não foi identificada.");
+   const [p]=await q("select id,roles from pu_entry.mia_text_job where id=$1 and subject=$2 and state='complete' and created_at>now()-interval '30 minutes'",[input.previous_id,subject]);
+   must(p&&sameRoles(p.roles,roles),"O contexto anterior mudou. Comece uma nova conversa.");
+   previous=p.id;
+  }
+  const [job]=await q("insert into pu_entry.mia_text_job(subject,question,roles,previous_id) values($1,$2,$3::text::jsonb,$4) on conflict(subject) where state in ('pending','leased') do nothing returning id",[subject,question,JSON.stringify(roles),previous]);
   must(job?.id,"Você já tem uma pergunta em processamento. Aguarde ou cancele.");
   return {state:"pending",id:job.id};
  }
@@ -42,15 +49,15 @@ export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<st
 }
 export async function miaQueueWorker(q:DB,worker:string,op:string,input:Record<string,unknown>,PublicError:QueueError){
  const must=(v:unknown,m="Trabalhador experimental não autorizado.")=>{if(!v)throw new PublicError(m)};
- must((await q("select 1 from pu_entry.mia_model_worker where subject=$1 and expires_at>now() for update",[worker])).length);
+ must((await q("select 1 from pu_entry.mia_model_worker w join pu_entry.account a on a.subject=w.subject and a.active and not a.provisional and a.pending_reset is null where w.subject=$1 and w.expires_at>now() and not exists(select 1 from pu_entry.placement p where p.subject=w.subject) and not exists(select 1 from pu_journey_candidate.assignments j where j.recipient=w.subject and j.revoked_at is null) for update of w for share of a",[worker])).length);
  if(op==="claim"){
   await q("update pu_entry.mia_model_worker set last_seen_at=now() where subject=$1",[worker]);
   // Expired payloads no longer need to be retained. No job may be leased twice.
   await q("update pu_entry.mia_text_job set state='cancelled',question=null,result=null where state in ('pending','leased') and expires_at<=now()");
-  const [job]=await q("select j.id,j.question,j.roles from pu_entry.mia_text_job j join pu_entry.mia_pilot_actor p on p.subject=j.subject and p.expires_at>now() join pu_entry.account a on a.subject=j.subject and a.active and not a.provisional and a.pending_reset is null where j.state='pending' and j.expires_at>now() order by j.created_at,j.id limit 1 for update of j skip locked");
+  const [job]=await q("select j.id,j.question,j.roles,prev.result previous from pu_entry.mia_text_job j left join pu_entry.mia_text_job prev on prev.id=j.previous_id and prev.subject=j.subject and prev.state='complete' join pu_entry.mia_pilot_actor p on p.subject=j.subject and p.expires_at>now() join pu_entry.account a on a.subject=j.subject and a.active and not a.provisional and a.pending_reset is null where j.state='pending' and j.expires_at>now() order by j.created_at,j.id limit 1 for update of j skip locked");
   if(!job)return {job:null};
   const [lease]=await q("update pu_entry.mia_text_job set state='leased',question=null,worker=$2,lease=gen_random_uuid() where id=$1 returning lease",[job.id,worker]);
-  return {job:{id:job.id,lease:lease.lease,request:buildMiaModelRequest(job.question,job.roles)}};
+  return {job:{id:job.id,lease:lease.lease,request:buildMiaModelRequest(job.question,job.roles,job.previous)}};
  }
  must(op==="complete"||op==="fail");
  must(uuid(input.id)&&uuid(input.lease),"Resposta não identificada.");

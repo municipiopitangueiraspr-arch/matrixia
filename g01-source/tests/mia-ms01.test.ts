@@ -50,3 +50,11 @@ test('model can select only current role; cannot request other roles or mutation
  assert.deepEqual(validateMiaIntent({kind:'select',roles:['acs']},['acs']),{kind:'select',roles:['acs']});
  for(const bad of [{kind:'execute',roles:['acs']},{kind:'select',roles:['governance']},{kind:'select',roles:[]}])assert.throws(()=>validateMiaIntent(bad,['acs']));
 });
+import {buildMiaModelRequest} from '../backend/functions/pu-governanca/mia-intent.ts';
+test('follow-up supplies only previous validated intent and still-authorized roles',()=>{
+ const r=buildMiaModelRequest('E os retornos?',['acs'],{kind:'select',roles:['acs'],raw:'never included'});
+ assert(r.messages[0].content.includes('Contexto anterior validado: select'));
+ assert(!JSON.stringify(r).includes('never included'));
+ const revoked=buildMiaModelRequest('E os retornos?',['acs'],{kind:'select',roles:['governance']});
+ assert(!revoked.messages[0].content.includes('Contexto anterior validado'));
+});
