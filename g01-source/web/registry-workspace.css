@@ -10,3 +10,24 @@
 .s02-lookup{border:1px solid #e0e8f3;background:#f9fbff;border-radius:10px;padding:10px;display:grid;gap:7px;min-width:0}.s02-field-heading{font-size:13px;font-weight:650;color:#2c4567;display:flex;justify-content:space-between;gap:5px}.s02-field-heading small{font-size:11px;color:#677a95;font-weight:400}.s02-selected{display:flex;align-items:center;gap:7px;padding:7px;border-radius:8px;background:#eaf5ed;color:#286b48}.s02-selected>div{flex:1;min-width:0}.s02-selected strong,.s02-selected small{display:block;overflow-wrap:anywhere;font-size:12px}.s02-selected button{border:0;background:transparent;min-height:30px;padding:3px 6px}.s02-lookup-results{display:grid;gap:4px;max-height:200px;overflow:auto}.s02-lookup-results button{display:flex;justify-content:space-between;text-align:left;gap:5px;padding:8px;background:white;border:1px solid #e2e9f3;margin:0;min-height:38px;font-size:12px}.s02-lookup-results strong,.s02-lookup-results small{display:block}.s02-lookup-results small{color:#61748e;font-size:11px}.s02-inline-link{justify-self:start;font-size:12px;padding:6px 10px;min-height:32px}
 main.s02-main{width:min(1320px,95%);padding:14px 0 50px}
 @media(max-width:780px){.s02-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.s02-workspace.with-detail:has(.s02-results){grid-template-columns:minmax(0,1fr)}.s02-grid,.s02-data{grid-template-columns:minmax(0,1fr)}.s02-surface,.s02-detail{padding:10px}.s02-list-header .primary{justify-self:start}.s02-search-row{flex-wrap:wrap}.s02-search-row select{max-width:90px}.s02-info{flex-wrap:wrap}.s02-info button{margin:0}.s02-heading h1{font-size:25px}.s02-member-row>div:last-child{gap:4px}}
+
+/* Auditoria visual: a busca e o cadastro vêm antes de textos contextuais. */
+.s02-heading button,.s02-tabs button,.s02-list-header .primary,.s02-search-row button,.s02-detail button,.s02-save{min-height:44px}
+.s02-results-back{display:none!important}
+.s02-lookup-results button{min-height:44px}
+.s02-empty{min-height:160px;padding:18px 12px}
+@media(max-width:780px){
+ .s02{gap:8px}
+ .s02-heading{gap:6px;align-items:center}
+ .s02-heading h1{font-size:23px;margin:0;line-height:1.2}
+ .s02-heading-copy{display:none}
+ .s02-tabs{gap:3px;padding:4px}
+ .s02-tabs button{padding:7px 9px;font-size:13px}
+ .s02-list-header{padding:0 0 7px;gap:6px}
+ .s02-list-header h2{font-size:18px}
+ .s02-main-search{padding:8px 0}
+ .s02-workspace.with-detail .s02-results{display:none}
+ .s02-results-back{display:inline-flex!important;align-items:center;gap:5px;margin:0 0 8px}
+ .s02-detail h2{font-size:18px}
+ .s02-detail-actions button,.s02-member-row button{min-height:44px}
+}

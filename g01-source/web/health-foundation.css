@@ -9,3 +9,11 @@
 main.s01-main{width:min(1320px,95%);padding:14px 0 50px}
 @media(max-width:780px){.s01-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.s01-tabs button{min-height:40px;font-size:13px;padding:8px}.s01-surface{padding:10px}.s01-row{grid-template-columns:36px minmax(0,1fr) auto;gap:7px;padding:10px 1px}.s01-row-icon{width:34px;height:34px}.s01-row-detail{grid-column:2/-1;grid-row:2;display:flex;align-items:center;flex-wrap:wrap}.s01-row button{grid-column:3;grid-row:1;font-size:11px;max-width:110px;white-space:normal}.s01-row-main strong{font-size:14px}.s01-info{flex-wrap:wrap}.s01-list-actions{width:100%}.s01-filters select{max-width:none}.s01-search{max-width:none;width:100%}.s01-heading h1{font-size:26px}}
 .s01-tabs,.s01-surface{margin:0}.s01-list-title{margin:0}.s01-filters{margin:0}
+
+/* Operational controls sized for touch; no contract changes. */
+.s01{gap:10px}
+.s01-heading button,.s01-list-actions button,.s01-row button,.s01-info button,.s01-help button,.s01-tabs button,.s01-filters select,.s01-search input,.s01-form .s01-save{min-height:44px}
+.s01-list-title p{line-height:1.4}
+.s01-form :is(input:not([type=checkbox]),select){min-height:44px}
+.s01-form .s01-check{min-height:44px}
+@media(max-width:780px){.s01-heading h1{font-size:24px}.s01-heading{gap:6px}.s01-heading button{margin-left:auto}.s01-tabs button{font-size:13px}.s01-row button{min-width:44px}.s01-row-detail{gap:6px}}

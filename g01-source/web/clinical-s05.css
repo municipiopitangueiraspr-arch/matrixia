@@ -4,3 +4,30 @@
 .s05-form .acs-confirm input[type=checkbox]{width:18px!important;height:18px!important;min-height:18px!important;flex:0 0 18px;margin:0}.s05-form .acs-confirm{justify-content:flex-start;margin:8px 0}.s05-form textarea{font:inherit;min-height:76px;background:#f7faff}.s05-form>button[type=submit]{min-height:44px}.s05-form label{gap:6px}.s05-grid{gap:8px 13px}.s05-sheet .ubs-selected{position:sticky;top:60px;z-index:2}
 
 .s05-form textarea{font-weight:400}
+
+/* Keep the patient identity and form in view without changing any clinical fields. */
+.s05-sheet{gap:8px}
+.s05-sheet .ubs-selected{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;margin:4px 0;padding:10px 12px;line-height:1.35}
+.s05-sheet .ubs-selected>svg{grid-row:1;align-self:start;margin-top:3px}
+.s05-sheet .ubs-selected>div{min-width:0;overflow-wrap:anywhere}
+.s05-sheet .ubs-selected small{line-height:1.35;margin-top:3px}
+.s05-sheet .s05-tabs{margin:6px 0 8px;padding:4px;border-radius:12px}
+.s05-sheet .s05-tabs button{min-height:44px;font-size:.85rem;padding:6px 9px}
+.s05-tab-hint{display:none;font-size:.78rem;color:#61758d;margin:4px 0 0}
+.s05-sheet .s05-form label{margin:6px 0;color:#365373}
+.s05-sheet .s05-form textarea{line-height:1.45;font-size:.95rem}
+.s05-sheet .s05-form .primary{min-height:44px}
+@media(max-width:640px){
+ dialog.m03-dialog:has(.s05-sheet){max-height:calc(100dvh - 24px)}
+ .s05-sheet .ubs-selected{grid-template-columns:auto minmax(0,1fr)}
+ .s05-sheet .s05-confirmed{grid-column:2}
+ .s05-sheet .s05-tabs{display:flex!important;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;gap:4px!important;margin:0 0 5px;padding:4px}
+ .s05-sheet .s05-tabs button{flex:0 0 auto;white-space:nowrap;padding:6px 12px;font-size:.8rem}
+ .s05-tab-hint{display:block}
+}
+@media(min-width:641px){.s05-sheet .s05-tabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))!important}}
+@media(max-width:640px){.s05-sheet .s05-tabs{flex-wrap:nowrap!important}.s05-sheet .s05-tabs button{flex:0 0 auto!important}}
+.s05-sheet .s06-rx{gap:8px}
+.s05-sheet .s06-rx .s06-rx-empty{margin:0;padding:9px 11px;text-align:left;font-size:.85rem;background:#f4f7fb;border-radius:8px;line-height:1.4}
+.s05-sheet .s06-rx>.acs-note{margin:6px 0 4px}
+.s05-sheet .s06-rx .s06-form label{margin:6px 0}

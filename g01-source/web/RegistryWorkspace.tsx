@@ -37,7 +37,7 @@ function Detail({tab,d,open,busy}:{tab:RegistryTab;d:Row;open:(e:Editor)=>void;b
 }
 export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:RegistryTab;actor:string;back:()=>void;openMap?:()=>void}){
  const [tab,setTab]=useState<RegistryTab>(start),[ctx,setCtx]=useState<Row|null>(null),[loading,setLoading]=useState(true),[searching,setSearching]=useState(false),[busy,setBusy]=useState(false),[query,setQuery]=useState(""),[mode,setMode]=useState("name"),[results,setResults]=useState<Row[]>([]),[searched,setSearched]=useState(false),[detail,setDetail]=useState<Row|null>(null),[editor,setEditor]=useState<Editor|null>(null),[error,setError]=useState(""),[success,setSuccess]=useState(""),[pending,setPending]=useState<Locator|null>(()=>loadLocator(actor)),[receiptAbsent,setReceiptAbsent]=useState(false);
- const alive=useRef(true),seq=useRef(0),lock=useRef(false);
+ const alive=useRef(true),seq=useRef(0),lock=useRef(false),resultsRef=useRef<HTMLDivElement>(null);
  async function context(){setLoading(true);try{const r=await api("registry_context");if(alive.current)setCtx(r)}catch(e){if(alive.current){setCtx(null);setError((e as Error).message)}}finally{if(alive.current)setLoading(false)}}
  useEffect(()=>{alive.current=true;void context();return()=>{alive.current=false;++seq.current}},[]);
  function switchTab(t:RegistryTab){++seq.current;setTab(t);setQuery("");setMode("name");setResults([]);setSearched(false);setDetail(null);setEditor(null);setSearching(false);setError("");setSuccess("")}
@@ -84,7 +84,7 @@ export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:Re
  const create=tab==="people"?"person-create":tab==="households"?"house-create":tab==="families"?"family-create":null;
  return <section className="s02" aria-label="Cadastro único da Saúde">
  <button className="quiet-back" onClick={back}><ChevronLeft size={17}/> Espaço MIA</button>
- <div className="s02-heading"><div><span className="s02-eyebrow"><UserRound size={17}/> Secretaria de Saúde</span><h1>Cadastro único da Saúde</h1><p>Uma identidade, um território e vínculos preservados ao longo do tempo.</p></div><button type="button" disabled={busy||loading} onClick={()=>{setError("");void context()}}><RefreshCw size={17}/> Atualizar</button></div>
+ <div className="s02-heading"><div><span className="s02-eyebrow"><UserRound size={17}/> Secretaria de Saúde</span><h1>Cadastro único da Saúde</h1><p className="s02-heading-copy">Uma identidade, um território e vínculos preservados ao longo do tempo.</p></div><button type="button" disabled={busy||loading} onClick={()=>{setError("");void context()}}><RefreshCw size={17}/> Atualizar</button></div>
  {!editor&&pendingPanel()}{!editor&&error&&<TransactionNotice kind="error" text={error} className="s02-error"/>}{success&&<TransactionNotice kind="success" text={success} className="s02-success"/>}
  {loading&&!ctx?<p role="status">Consultando a base municipal…</p>:!ctx?<div className="s02-empty"><strong>Cadastro indisponível neste contexto.</strong><p>Confira o vínculo e atualize a consulta.</p></div>:<>
  <nav className="s02-tabs" aria-label="Cadastro único">{tabs.map(t=><button key={t.id} aria-pressed={tab===t.id} onClick={()=>switchTab(t.id)} disabled={busy||!!pending}><t.icon size={19}/> {names[t.id]}</button>)}</nav>
@@ -98,8 +98,8 @@ export function RegistryWorkspace({start="people",actor,back,openMap}:{start?:Re
  {searching&&<p className="s02-muted" role="status">Consultando cadastro…</p>}
  {searched&&!results.length&&!detail&&<div className="s02-empty"><Search size={28}/><strong>Nenhum cadastro encontrado.</strong><p>Confira os dados ou inicie um cadastro novo quando necessário.</p></div>}
  <div className={"s02-workspace"+(detail?" with-detail":"")}>
- {results.length>0&&<div className="s02-results" aria-label="Resultados da pesquisa">{results.map(r=><button key={r.id} aria-pressed={detail?.id===r.id} disabled={busy} onClick={()=>void loadDetail(r.id)}><span><strong>{rowLabel(kinds[tab],r)}</strong><small>{rowSub(kinds[tab],r)}</small></span><ArrowRight size={16}/></button>)}</div>}
- {detail&&<aside className="s02-detail" aria-label="Ficha do cadastro"><Detail tab={tab} d={detail} open={open} busy={busy||!!pending}/></aside>}
+ {results.length>0&&<div ref={resultsRef} className="s02-results" aria-label="Resultados da pesquisa">{results.map(r=><button key={r.id} aria-pressed={detail?.id===r.id} disabled={busy} onClick={()=>void loadDetail(r.id)}><span><strong>{rowLabel(kinds[tab],r)}</strong><small>{rowSub(kinds[tab],r)}</small></span><ArrowRight size={16}/></button>)}</div>}
+ {detail&&<aside className="s02-detail" aria-label="Ficha do cadastro">{results.length>0&&<button type="button" className="s02-results-back" disabled={busy||!!pending} onClick={()=>{setDetail(null);requestAnimationFrame(()=>resultsRef.current?.querySelector<HTMLElement>("button")?.focus())}}><ChevronLeft size={17}/> Voltar aos resultados</button>}<Detail tab={tab} d={detail} open={open} busy={busy||!!pending}/></aside>}
  {!searched&&!detail&&<div className="s02-empty"><Search size={30}/><strong>Comece procurando um cadastro.</strong><p>{tab==="professionals"?"Se o profissional ainda não é cidadão cadastrado, registre a pessoa primeiro.":"O sistema procura antes de criar para evitar duplicidades."}</p>{tab==="professionals"&&<button onClick={()=>switchTab("people")}>Ir para cidadãos</button>}</div>}
  </div></section></>}
  {editor&&ctx&&<MapModal key={editor.kind+":"+(editor.row?.id??"")} title={formTitles[editor.kind]} wide={["person-create","person-edit","house-create","house-edit","responsible"].includes(editor.kind)} busy={busy} close={()=>{setEditor(null);setError("")}}>

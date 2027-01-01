@@ -21,3 +21,54 @@
 
 .s14-workspace .acs-card-head>.primary{width:auto;flex:0 0 auto;min-width:125px}.s14-workspace .acs-card-head>div{min-width:0}.s14-search{flex-wrap:nowrap}.s14-search label{min-width:0}.s14-search button{width:auto;flex:0 0 auto;padding-inline:12px}
 @media(max-width:500px){.s14-workspace .acs-card-head>.primary{width:100%}.s14-search{flex-wrap:wrap}.s14-search label{flex:1 1 100%}.s14-search button{flex:1}}
+
+/* Compact, role-specific refinement; no contract changes. */
+.s14-workspace{padding-top:8px}
+.s14-workspace .quiet-back{font-size:.85rem;min-height:36px;padding:4px 0}
+.s14-workspace .acs-heading{margin:6px 0 12px;align-items:flex-start}
+.s14-workspace .acs-heading>div{min-width:0}
+.s14-workspace .acs-heading h1{font-size:clamp(1.38rem,2.4vw,1.9rem);line-height:1.2;margin:5px 0;overflow-wrap:anywhere}
+.s14-workspace .specialty-refresh{flex:none;min-height:44px;padding:8px 12px}
+.s14-workspace .acs-card{padding:14px}
+.s14-workspace .acs-card h2{font-size:1.1rem;line-height:1.3;overflow-wrap:anywhere}
+.s14-workspace .acs-card-head,.s14-workspace .ubs-list-head{gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.s14-workspace .acs-card-head>.primary{width:auto;min-height:44px;margin:0;padding:9px 13px}
+.s14-workspace .ubs-row{min-height:56px;align-items:center;overflow-wrap:anywhere}
+.s14-workspace .ubs-row>span:first-child{min-width:0;flex:1}
+.s14-workspace .ubs-row>.ubs-badge{max-width:42%;text-align:center;white-space:normal}
+.s14-workspace .ubs-actions button,.s14-workspace .acs-card button:not(.ubs-row){min-height:44px}
+.s14-workspace .ubs-actions{margin:8px 0}
+.s14-workspace .acs-empty{padding:14px 8px;font-size:.88rem}
+.s14-workspace .acs-empty h2{font-size:1rem}
+.s14-workspace .acs-note{margin:7px 0;padding:9px 11px;font-size:.84rem}
+.s14-workspace .ubs-sub{margin:3px 0 5px}
+.s14-workspace .specialty-list-back{display:none;justify-self:start;min-height:44px;padding:6px 10px;font-size:.82rem}
+.s14-workspace .ubs-columns>section:nth-child(2),.s14-workspace .acs-columns>section:nth-child(2){scroll-margin-top:12px}
+.s14-form input[type=checkbox]{inline-size:18px;block-size:18px;flex:0 0 18px}
+.s14-form label.acs-confirm,.s14-form label.s14-confirm{min-height:44px;align-items:flex-start;padding:9px 0}
+.s14-form button{min-height:44px}
+.s14-form textarea{min-height:84px;resize:vertical}
+@media(max-width:850px){
+ .s14-workspace .specialty-list-back{display:inline-flex}
+ .s14-workspace .acs-heading p{max-width:none}
+ .s14-workspace .ubs-columns,.s14-workspace .acs-columns{gap:10px}
+}
+@media(max-width:500px){
+ .s14-workspace .specialty-refresh{width:44px;padding:8px}
+ .s14-workspace .specialty-refresh span{display:none}
+ .s14-workspace .acs-card{padding:12px}
+ .s14-workspace .acs-tabs{margin:8px 0;gap:4px}
+ .s14-workspace .acs-card-head>.primary{width:100%}
+ .s14-workspace .ubs-actions[aria-label="Paginação da fila"]{align-items:center}
+ .s14-workspace .ubs-actions[aria-label="Paginação da fila"]>.ubs-actions{margin:0}
+ .s14-workspace .ubs-row>.ubs-badge{font-size:.74rem}
+}
+.s14-info{font-size:.82rem;padding:8px 11px;margin:0 0 10px}
+.s14-info svg{flex:none}
+.s14-workspace .s14-empty{padding:16px 10px;gap:4px}
+.s14-workspace .s14-filter{margin:8px 0;gap:8px}
+.s14-filter input{min-height:44px}
+.s14-facts,.s14-metrics{gap:7px;margin:9px 0}
+.s14-facts div,.s14-metrics article{padding:10px}
+.s14-workspace .s14-actions button{min-height:44px}
+@media(max-width:500px){.s14-workspace .s14-est-row>span:last-child{max-width:42%;text-align:right}.s14-actions{width:100%}.s14-actions button{flex:1 1 auto}}

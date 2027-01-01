@@ -37,6 +37,9 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
  focus?:MapFocus|null;tones?:ReadonlyMap<string,"pending"|"assigned">;onlyPending?:boolean;areaTones?:ReadonlyMap<string,string>;
 }) {
   const objects = useMemo(() => layout(sheets), [sheets]);
+  // A server refresh can return a new array with exactly the same map.
+  // Preserve navigation while the layer order and normalized geometry remain stable.
+  const viewKey = useMemo(() => objects.map(o=>[o.label,o.f.source??o.index,o.xy.length,o.xy[0],o.xy[1],o.xy.at(-2),o.xy.at(-1)].join(":")).join("|"), [objects]);
   const [view, set] = useState({ x: 0, y: 0, z: 1 }),
     [picked, pick] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -49,7 +52,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
   useEffect(() => {
     reset();
     points.current.clear();
-  }, [objects]);
+  }, [viewKey]);
   // Focus the selected element from the search without changing native coordinates.
   useEffect(()=>{
     if(!focus)return;
@@ -59,7 +62,7 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(let j=0;j<o.xy.length;j+=2){left=Math.min(left,o.xy[j]);right=Math.max(right,o.xy[j]);top=Math.min(top,o.xy[j+1]);bottom=Math.max(bottom,o.xy[j+1]);}
     const z=Math.min(60,Math.max(1,Math.min(680/Math.max(1,right-left),450/Math.max(1,bottom-top))));
     set({x:500-(left+right)/2*z,y:340-(top+bottom)/2*z,z});
-  },[focus,objects]);
+  },[focus,viewKey]);
   useEffect(()=>{pick(null)},[onlyPending]);
   function zoom(f: number, x = 500, y = 340, dx = 0, dy = 0) {
     set((old) => {
@@ -75,6 +78,17 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
     new DOMPoint(e.clientX, e.clientY).matrixTransform(
       svg.current!.getScreenCTM()!.inverse(),
     );
+  useEffect(()=>{
+    const element=svg.current;if(!element)return;
+    const wheel=(event:WheelEvent)=>{
+      if(event.ctrlKey)return;
+      event.preventDefault();
+      const p=point(event);
+      zoom(event.deltaY<0?1.2:1/1.2,p.x,p.y);
+    };
+    element.addEventListener("wheel",wheel,{passive:false});
+    return()=>element.removeEventListener("wheel",wheel);
+  },[]);
   function move(e: React.PointerEvent<SVGSVGElement>) {
     const prev = points.current.get(e.pointerId);
     if (!prev) return;
@@ -172,11 +186,6 @@ export function MapDrawing({ sheets,onPick,workspace=false,focus,tones,onlyPendi
         onPointerMove={move}
         onPointerUp={(e) => points.current.delete(e.pointerId)}
         onPointerCancel={(e) => points.current.delete(e.pointerId)}
-        onWheel={(e) => {
-          if (e.ctrlKey) return;
-          const p = point(e);
-          zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, p.x, p.y);
-        }}
       >
         <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`} style={{"--map-zoom":view.z} as CSSProperties}>
           {drawing}

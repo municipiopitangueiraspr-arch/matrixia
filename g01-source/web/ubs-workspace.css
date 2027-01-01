@@ -13,3 +13,73 @@
 /* TV: contraste explícito contra o tema global de títulos. */
 .ubs-panel-head strong{color:#f8fbff!important}
 .ubs-panel:fullscreen{width:100vw;height:100vh}
+
+/* UBS visual refinement: scoped to the workspaces, not global modules. */
+.ubs-workspace .acs-heading{margin:5px 0 12px;align-items:center}
+.ubs-workspace .acs-heading .ubs-actions{margin:0;justify-content:flex-end;flex:0 1 auto}
+.ubs-workspace .acs-heading h1{margin:4px 0 5px;line-height:1.15}
+.ubs-workspace .ubs-actions button,.ubs-workspace .ubs-list-head .primary,.ubs-workspace .ubs-queue-head .primary{min-height:44px;font-size:.85rem}
+.ubs-workspace .ubs-row{min-height:62px}
+.ubs-workspace .ubs-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+.ubs-workspace .ubs-row strong{font-size:.94rem}
+.ubs-workspace .ubs-row small{font-weight:500;line-height:1.35}
+.ubs-workspace .ubs-badge{font-size:.74rem;font-weight:650;line-height:1.3;white-space:normal}
+.ubs-workspace .ubs-badge--accepted,.ubs-workspace .ubs-badge--arrived,.ubs-workspace .ubs-badge--in_encounter,.ubs-workspace .ubs-badge--completed,.ubs-workspace .ubs-badge--closed{background:#e2f4ec;color:#22664e}
+.ubs-workspace .ubs-badge--returned,.ubs-workspace .ubs-badge--resubmitted,.ubs-workspace .ubs-badge--absent{background:#fff3dd;color:#785219}
+.ubs-workspace .ubs-badge--cancelled,.ubs-workspace .ubs-badge--rejected{background:#f9e9e8;color:#923e37}
+.ubs-workspace .ubs-badge--called_triage,.ubs-workspace .ubs-badge--called_consultation,.ubs-workspace .ubs-badge--called_vaccination{background:#ddebf9;color:#1c527f}
+.ubs-workspace .ubs-detail-card .acs-card-head{align-items:flex-start}
+.ubs-workspace .ubs-detail-card .acs-card-head h2{overflow-wrap:anywhere}
+.ubs-workspace .ubs-list-total{font-size:.8rem;color:#61758d;margin:12px 0 0}
+.ubs-workspace .ubs-return-list{display:none;border:0;background:none;padding:8px 0;min-height:44px;color:#405f9a;box-shadow:none;justify-content:flex-start;font-weight:600;margin-bottom:4px}
+.ubs-workspace .ubs-queue-head>div:first-child{flex:1 1 220px}
+.ubs-workspace .ubs-queue-head label{display:grid;gap:5px;min-width:0}
+.ubs-workspace .ubs-queue-head select{width:100%;min-height:44px}
+.ubs-workspace .ubs-queue-head p{max-width:450px;line-height:1.45}
+.ubs-workspace .ubs-queue-head strong{color:#243e64}
+.ubs-form--s04 .ubs-measurements{display:grid;gap:10px}
+.ubs-form--s04 .ubs-measure-group{margin:0;min-width:0;border:1px solid #dbe5f2;border-radius:12px;padding:2px 12px 8px;background:#fbfcfe}
+.ubs-form--s04 .ubs-measure-group legend{font-weight:700;font-size:.85rem;color:#35547a;padding:0 5px}
+.ubs-form--s04 .ubs-measure-group label{min-width:0;line-height:1.3}
+.ubs-form--s04 .ubs-measure-group .ubs-form-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+.ubs-form--s04 .acs-confirm{padding:4px 0}
+.ubs-form--s04 .primary{min-height:44px}
+.ubs-panel-foot button{min-height:44px;min-width:44px}
+.ubs-panel-foot button[aria-pressed=true]{background:#ffffff2a!important;border-color:#a9eedf!important}
+.ubs-panel:fullscreen{overflow-y:auto;overflow-x:hidden}
+.ubs-panel-recent div span{min-width:0;overflow-wrap:anywhere}
+.ubs-panel-recent div span:last-child{text-align:right}
+@media(max-width:850px){
+ .ubs-workspace .ubs-return-list{display:inline-flex}
+ .ubs-workspace .ubs-detail-empty{display:none}
+ .ubs-workspace .ubs-queue-head label{flex:1 1 auto}
+ .ubs-workspace .ubs-queue-head .primary{width:100%}
+}
+@media(max-width:480px){
+ .ubs-workspace{padding-top:6px}
+ .ubs-workspace .acs-heading{align-items:flex-start;flex-wrap:wrap;gap:6px}
+ .ubs-workspace .acs-heading>div:first-child{flex:1 1 100%}
+ .ubs-workspace .acs-heading .ubs-actions{width:100%;justify-content:flex-start}
+ .ubs-workspace .acs-heading .ubs-actions button{flex:0 1 auto}
+ .ubs-workspace .ubs-tabs{gap:3px;margin:8px 0;padding:4px}
+ .ubs-workspace .ubs-tabs button{min-height:48px;gap:3px;padding:4px;flex-wrap:wrap;line-height:1.2}
+ .ubs-workspace .ubs-tabs svg{flex-shrink:0}
+ .ubs-workspace .ubs-tabs span{padding:2px 5px}
+ .ubs-workspace .ubs-list-head{gap:8px}
+ .ubs-workspace .ubs-badge{font-size:.73rem}
+ .ubs-workspace .ubs-queue-head>div:first-child{flex-basis:100%}
+ .ubs-form--s04 .ubs-measure-group .ubs-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ dialog.m03-dialog:has(.ubs-form--s04){max-height:calc(100dvh - 24px)}
+ .ubs-panel{gap:10px}
+ .ubs-panel-main{min-height:30vh;padding:6px!important}
+ .ubs-panel-foot>div{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ubs-panel-foot button{justify-content:center;font-size:.75rem;padding:7px!important}
+}
+@media(max-width:480px){
+ .ubs-workspace--reception .acs-heading,.ubs-workspace--triage .acs-heading{flex-wrap:nowrap;align-items:center}
+ .ubs-workspace--reception .acs-heading>div:first-child,.ubs-workspace--triage .acs-heading>div:first-child{min-width:0;flex:1 1 auto}
+ .ubs-workspace--reception .acs-heading .ubs-actions,.ubs-workspace--triage .acs-heading .ubs-actions{width:auto;flex:0 0 auto}
+ .ubs-workspace .ubs-tabs button{flex-wrap:nowrap;gap:4px;font-size:.78rem}
+ .ubs-workspace .ubs-tabs svg{display:none}
+ .ubs-workspace .ubs-tabs span{display:inline-block;flex:0 0 auto}
+}

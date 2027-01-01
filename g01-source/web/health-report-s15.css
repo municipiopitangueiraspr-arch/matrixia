@@ -30,3 +30,15 @@
 .s15-metric-state summary{cursor:pointer;display:list-item;width:fit-content;font-weight:650;padding:3px 0}
 .s15-metric-state summary:focus-visible{outline:2px solid #356760;outline-offset:3px;border-radius:3px}
 .s15-metric-state small{display:block;margin:4px 0;font-size:inherit}
+
+/* Keep caveats legible and present, without crowding the first fold. */
+.s15-workspace .s15-header{margin-bottom:8px}
+.s15-workspace .s15-filter{padding:10px 12px;gap:8px}
+.s15-workspace .s15-filter label{margin:0}
+.s15-workspace .s15-period{margin:8px 3px}
+.s15-workspace .s15-preparation{margin:0 0 8px}
+.s15-workspace .s15-tabs button{min-height:44px}
+.s15-workspace .s15-metric-state summary{min-height:26px;display:flex;align-items:center;gap:6px}
+.s15-workspace .s15-metric-state summary::before{content:"›";font-size:1rem;line-height:1}
+.s15-workspace .s15-metric-state[open] summary::before{transform:rotate(90deg)}
+@media(max-width:720px){.s15-workspace .s15-metric-state summary{min-height:44px}.s15-workspace .s15-filter{padding:10px;gap:8px}.s15-workspace .s15-group dd{white-space:normal;overflow-wrap:anywhere;max-width:43%}}

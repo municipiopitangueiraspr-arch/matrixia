@@ -3,3 +3,20 @@
 
 .s06-workspace{display:block}.s06-workspace>.quiet-back{display:inline-flex;justify-content:flex-start;width:auto}.s06-workspace>.acs-heading{margin-bottom:12px}.s06-workspace .s06-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;margin:12px 0;gap:12px}.s06-workspace .s06-toolbar>label{margin:0;min-width:0}.s06-workspace .s06-toolbar>button{width:auto;min-height:42px;align-self:end;margin:0}.s06-workspace>.ubs-search{margin:12px 0}.s06-workspace>.acs-card{margin-top:12px}.s06-workspace .s06-toolbar>label select{margin:0;width:100%}.s06-workspace .s06-tabs{margin:8px 0}
 @media(max-width:640px){.s06-workspace .s06-toolbar{grid-template-columns:1fr}.s06-workspace .s06-toolbar>button{width:100%}}
+/* Refinamento R07: lista e detalhe responsivos; identidade institucional preservada. */
+.s06-workspace .s06-refresh{min-width:44px;min-height:44px}
+.s06-queue .s06-queue-list .ubs-row[aria-pressed="true"]{border-color:#7185db;background:#edf0fc}
+.s06-workspace .s06-queue .s06-back-list{display:none}
+.s06-workspace .s06-toolbar select{min-height:44px}
+@media(max-width:640px){
+ .s06-workspace>.acs-heading{margin:4px 0 10px;gap:8px}
+ .s06-workspace>.acs-heading h1{margin:3px 0 4px;font-size:1.5rem}
+ .s06-workspace .s06-refresh{padding:8px;width:44px}
+ .s06-workspace .s06-refresh span{display:none}
+ .s06-workspace .s06-toolbar{padding:9px;margin:8px 0;gap:8px}
+ .s06-workspace>.ubs-search{margin:8px 0}
+ .s06-workspace .s06-tabs{margin:6px 0}
+ .s06-workspace .s06-detail-open .s06-queue-list{display:none}
+ .s06-workspace .s06-detail-open .s06-back-list{display:inline-flex;min-height:44px;justify-content:flex-start;margin-bottom:4px}
+ .s06-workspace .s06-queue:not(.s06-detail-open) .s06-detail{display:none}
+}
