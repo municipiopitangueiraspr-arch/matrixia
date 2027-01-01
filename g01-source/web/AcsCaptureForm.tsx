@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {useState,useEffect} from "react";
 import {useDraftField,type DraftBag} from "./acs-draft";
 import {HOUSEHOLD_OPTIONS} from "../backend/functions/pu-governanca/registry-rules";
@@ -44,7 +45,7 @@ export function AcsCaptureForm({editor,lots,today,busy,error,save,lookupLot,requ
  }save(op,body)}
  const invalid=busy||!f.confirmed||(k==="house-create"&&!f.building)||(k==="member-transfer"&&!f.dest_family)||(k==="family-move"&&!f.dest_house)||(k==="responsible"&&(!f.new_responsible||family?.members.some((m:Row)=>m.person_id!==f.new_responsible&&!relations[m.id])))||(k==="review-resolve"&&f.state==="RESOLVIDA"&&!resolution);
  return <form className="acs-form s032-form" onSubmit={e=>{e.preventDefault();if(!invalid)submit()}}>
- {error&&<p role="alert" className="acs-alert">{error}</p>}
+ {error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {k==="classify"&&<><p className="acs-note">Classifique o uso atual de {lotName(lot?.lot??{})}. O mapa original não será alterado.</p>{selection("usage","Qual é o uso deste lote?",lotLabels,true)}{note()}</>}
  {k==="house-create"&&<>{selection("building","Edificação confirmada no mapa",Object.fromEntries((lot?.buildings??[]).map((x:Row)=>[x.id,"Edificação "+element(x)])),true)}<p className="acs-note">Somente edificações geometricamente compatíveis com este lote são oferecidas.</p>{addresses()}</>}
  {k==="house-edit"&&<>{addresses()}{note()}</>}

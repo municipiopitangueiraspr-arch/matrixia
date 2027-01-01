@@ -127,6 +127,6 @@ function VisaForm({editor,data,detail,error,disabled,read,save,draft}:{draft:Dra
  {k==="rescheduled"&&<>{input("due_on","Nova data de retorno",{type:"date",min:today})}{area("note","Justificativa da reprogramação")}</>}
  {k==="resolved"&&<>{select("inspection","Inspeção de retorno realizada",Object.fromEntries((detail?.inspections??[]).filter((i:Row)=>i.outcome==="inspected"&&i.purpose==="return"&&i.id!==r.inspection_id).map((i:Row)=>[i.id,day(i.occurred_on)+" · "+i.note])),true)}{area("note","O que foi conferido no retorno?")}</>}
  {k==="cancelled"&&area("note","Justificativa do cancelamento")}
- {error&&<p className="acs-alert" role="alert">{error}</p>}<label className="s14-confirm"><input type="checkbox" checked={checked} onChange={x=>setChecked(x.target.checked)}/> Conferi as informações e confirmo o registro.</label><button className="primary" disabled={disabled||!checked}>Confirmar registro</button>
+ {error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}<label className="s14-confirm"><input type="checkbox" checked={checked} onChange={x=>setChecked(x.target.checked)}/> Conferi as informações e confirmo o registro.</label><button className="primary" disabled={disabled||!checked}>Confirmar registro</button>
  </form>
 }

@@ -1,3 +1,4 @@
+import {TransactionNotice} from "./TransactionNotice";
 import {useState,useEffect,useRef} from "react";
 import {useDraftField,type DraftBag} from "./acs-draft";
 import {Search,CheckCircle2} from "lucide-react";
@@ -43,7 +44,7 @@ export function AcsCareForm({editor,today,services,catalog,busy,error,findPerson
  case "fallback":op+="fallback";body={unit:u?.id,department:f.department||null,expected_department:u?.department_code??null};break;
  }save(op,body)}
  return <form className="acs-form care-form" onSubmit={e=>{e.preventDefault();submit()}}>
- {error&&<p className="acs-alert" role="alert">{error}</p>}
+ {error&&<TransactionNotice kind="error" text={error} className="acs-alert"/>}
  {k==="open"&&<PersonFind draft={draft} find={findPerson} person={person} select={p=>{setPerson(p);change("contact","");setContacts([])}}/>}
  {fup&&<div className="care-selected"><div><strong>{fup.preferred_name||fup.full_name}</strong><small>{CARE_CATEGORIES[fup.category as keyof typeof CARE_CATEGORIES]??fup.category}</small></div></div>}
  {s&&<div className="care-selected"><strong>{s.preferred_name||s.full_name}</strong><small>{searchStates[s.status]??s.status}</small></div>}
