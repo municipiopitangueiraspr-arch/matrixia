@@ -8,6 +8,6 @@ export async function confirmMiaSearch(target:MiaSearchTarget,read:(op:string,b?
  const scope={assignment:target.assignment,posting:target.posting};
  const [d,r]=await Promise.all([read("acs_care_list",{...scope,offset:0}),read("acs_care_search_detail",{...scope,case:target.case})]);
  const s=r?.search;
- if(d?.today!==target.today||s?.id!==target.case||s?.revision!==target.revision||s?.source_kind!=="missed_appointment"||["refused","resolved"].includes(s.status))throw Error("Essa busca mudou. Faça uma nova consulta antes de reprogramar.");
+ if(d?.today!==target.today||s?.id!==target.case||s?.revision!==target.revision||s?.source_kind!==(target.source??"missed_appointment")||["refused","resolved"].includes(s.status))throw Error("Essa busca mudou. Faça uma nova consulta antes de reprogramar.");
  return {search:s,today:d.today};
 }

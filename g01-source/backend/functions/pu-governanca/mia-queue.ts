@@ -8,7 +8,7 @@ type RoleSection={role:string};
 type Snapshot={sections:RoleSection[];unavailable:string[]};
 const getRoles=(s:Snapshot)=>[...new Set(s.sections.map(x=>x.role))].sort();
 const sameRoles=(a:string[],b:string[])=>a.length===b.length&&a.every((r,i)=>r===b[i]);
-export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<string,unknown>,snapshot:()=>Promise<Snapshot>,PublicError:QueueError,missed?:()=>Promise<unknown>){
+export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<string,unknown>,snapshot:()=>Promise<Snapshot>,PublicError:QueueError,missed?:()=>Promise<unknown>,searches?:()=>Promise<unknown>,demands?:()=>Promise<unknown>){
  const must=(v:unknown,m="A conversa experimental não está disponível para esta conta.")=>{if(!v)throw new PublicError(m)};
  // Caller is already authenticated, active and linked by canonical actor().
  must((await q("select 1 from pu_entry.mia_pilot_actor where subject=$1 and expires_at>now() for share",[subject])).length);
@@ -44,6 +44,10 @@ export async function miaQueueUser(q:DB,subject:string,op:string,input:Record<st
  if(intent.kind==="acs_missed"){
   must(missed&&roles.includes("acs_care"),"Esta consulta não está disponível para sua competência.");
   return {state:"complete",engine:"qwen3.5:4b",kind:intent.kind,sections:[],unavailable:current.unavailable,missed:await missed!()};
+ }
+ if(intent.kind==="acs_search"||intent.kind==="acs_demand_list"){
+  must(roles.includes("acs_care")&&(intent.kind==="acs_search"?searches:demands),"Esta consulta não está disponível para sua competência.");
+  return {state:"complete",engine:"qwen3.5:4b",kind:intent.kind,sections:[],unavailable:current.unavailable,...(intent.kind==="acs_search"?{searches:await searches!()}:{demands:await demands!()})};
  }
  return {state:"complete",engine:"qwen3.5:4b",kind:intent.kind,sections,unavailable:current.unavailable};
 }

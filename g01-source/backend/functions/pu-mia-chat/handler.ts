@@ -1,4 +1,4 @@
-import {miaAcsMissed} from "../pu-governanca/mia-acs.ts";
+import {miaAcsMissed,miaAcsDemands} from "../pu-governanca/mia-acs.ts";
 import {miaDeskSnapshot} from "../pu-governanca/mia-desk.ts";
 import {miaQueueUser,type QueueDB} from "../pu-governanca/mia-queue.ts";
 class MiaError extends Error {}
@@ -29,7 +29,7 @@ export function createMiaChatHandler({origin,authenticate,read,transaction}:Depe
     return {eligible,online};
    }));
    const snapshot=()=>miaDeskSnapshot((op,fields={})=>read(token,op,fields),access.admin===true,access.health_foundation===true);
-   return reply(200,await transaction(q=>miaQueueUser(q,user.id,b.op,b,snapshot,MiaError,()=>miaAcsMissed((op,fields={})=>read(token,op,fields)))));
+   return reply(200,await transaction(q=>miaQueueUser(q,user.id,b.op,b,snapshot,MiaError,()=>miaAcsMissed((op,fields={})=>read(token,op,fields)),()=>miaAcsMissed((op,fields={})=>read(token,op,fields),true),()=>miaAcsDemands((op,fields={})=>read(token,op,fields)))));
   }catch(e){
    if(e instanceof MiaError)return reply(403,{error:e.message});
    return reply(503,{error:"Não foi possível conversar agora. Suas jornadas continuam disponíveis."});
